@@ -81,20 +81,27 @@ set(DRAWGUI_SKIA2_REPO "https://github.com/BBDXF/libskia2"
 
 # --- Target triple -----------------------------------------------------------
 
-# libskia2 v0.1.0 publishes linux-x64 and windows-x64-msvc. Only linux-x64 is
-# consumed by this project today (7-1's scope is Linux; design.md section 3.2
-# lists Windows too, and the windows-x64-msvc tarball's existence matters for
-# that goal, but wiring up an MSVC build/CI job is explicitly out of scope for
-# this slice (7-1).
+# libskia2 v0.1.0 publishes linux-x64 and windows-x64-msvc. Both are
+# consumed today: linux-x64 by the host/CI build, and windows-x64-msvc by
+# the MSVC job (design.md section 3.2). The Windows tarball carries the same
+# layout (7 static libs + skia2Config.cmake under its own prefix), so the
+# only platform-specific part of this file is the triple-to-artifact mapping
+# and its pin; the fetch/verify/extract/consume path below is shared.
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$")
   set(_dg_skia2_target "linux-x64")
   set(_dg_skia2_sha256 "f3d698e92deb8b4c6c627a3a3dd132a95f89a6c8d5f5d5c8c27e4d02a55abb07")
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Windows" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$")
+  # CMake reports WIN32 hosts as x86_64 under both MinGW and MSVC; the
+  # tarball is MSVC-built, so the pin is MSVC-specific regardless of which
+  # generator drives this file. A MinGW consumer is expected to fail at link
+  # time (different C runtime/ABI) and is not a supported combination.
+  set(_dg_skia2_target "windows-x64-msvc")
+  set(_dg_skia2_sha256 "35fbc99f410b968989a99079b1d387c96e6449110ef4742334f73162159ba48f")
 else()
   message(FATAL_ERROR
     "FetchSkia2.cmake: no libskia2 mapping for ${CMAKE_SYSTEM_NAME} / "
-    "${CMAKE_SYSTEM_PROCESSOR}. Only linux-x64 is wired up in this slice; a "
-    "windows-x64-msvc tarball is published upstream but its CMake consumption "
-    "(and CI) is out of scope for 7-1.")
+    "${CMAKE_SYSTEM_PROCESSOR}. linux-x64 and windows-x64-msvc are wired up; "
+    "other triples are not published by libskia2 v0.1.0.")
 endif()
 
 set(DRAWGUI_SKIA2_SHA256 "${_dg_skia2_sha256}"

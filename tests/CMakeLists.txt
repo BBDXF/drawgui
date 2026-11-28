@@ -99,7 +99,6 @@ add_executable(drawgui_unit_test
   unit/test_shortcut_routing.cpp
   unit/test_node_removal.cpp
   unit/test_node_move.cpp
-  unit/test_popup.cpp
 
   # One TU per public runtime header, each including only that header: they
   # must compile standalone.
@@ -119,13 +118,15 @@ add_executable(drawgui_unit_test
 
 # 8-4's clipboard tests construct a real dg::WindowManager (the seam is
 # METHODS ON IT, not a free function - window_manager.h's own comment on
-# why), which exists only when SDL3 was found - this test file is added
-# conditionally rather than unconditionally, matching every other place in
-# this build that depends on dg::WindowManager (src/window/popup_host.cpp,
+# why), which exists only when SDL3 was found. test_popup.cpp depends on the
+# same two SDL3-gated types (dg::PopupHost, dg::WindowManager). Both files
+# are added conditionally rather than unconditionally, matching every other
+# place in this build that depends on dg::WindowManager (src/window/popup_host.cpp,
 # src/abi/abi_impl.cpp) rather than assuming SDL3 is always present the way
 # every OTHER file in this list already gets to.
 if(DRAWGUI_HAVE_SDL3)
   target_sources(drawgui_unit_test PRIVATE unit/test_clipboard.cpp
+    unit/test_popup.cpp
     unit/test_first_frame_present.cpp
     unit/test_expose_repaint.cpp
     unit/test_event_loop.cpp

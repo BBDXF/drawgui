@@ -144,29 +144,49 @@ endif()
 # --- SDL3 -------------------------------------------------------------------
 
 # Discovered rather than required. src/platform/sdl3/ and examples/01_sdl3_multi_window
-# are its only consumers, and a host without libsdl3-dev should still be able
+# are its only consumers, and a host without SDL3 should still be able
 # to build and test the CPU raster path and the golden images.
+#
+# Discovery is two-pronged. On Linux SDL3 ships a pkg-config file (sdl3.pc)
+# and that is the canonical way to find it. On Windows pkg-config is not the
+# convention: SDL3 installs a CMake package (SDL3Config.cmake, exporting
+# SDL3::SDL3), typically via vcpkg. Either path sets DRAWGUI_HAVE_SDL3; the
+# link target below is whichever was found.
 #
 # This is not the "a check that passes by having nothing to check" trap: a
 # target either builds or does not, and there is no test entry whose verdict
 # could be faked by its absence. The status line below says which way it went,
 # on every configure, so a missing SDL3 is visible rather than inferred.
-find_package(PkgConfig QUIET)
-
 set(DRAWGUI_HAVE_SDL3 OFF)
+set(DRAWGUI_SDL3_LINK_TARGET "")
+
+find_package(PkgConfig QUIET)
 if(PkgConfig_FOUND)
   pkg_check_modules(DRAWGUI_SDL3 QUIET IMPORTED_TARGET sdl3)
   if(DRAWGUI_SDL3_FOUND)
     set(DRAWGUI_HAVE_SDL3 ON)
+    set(DRAWGUI_SDL3_LINK_TARGET PkgConfig::DRAWGUI_SDL3)
+  endif()
+endif()
+
+# Windows/other pkg-config-less hosts: fall back to the official CMake
+# package (SDL3::SDL3). find_package(SDL3) is harmless on Linux where the
+# pkg-config path already won - this branch only runs if the one above did
+# not. A host with neither SDL3 source is skipped, not failed.
+if(NOT DRAWGUI_HAVE_SDL3)
+  find_package(SDL3 QUIET)
+  if(SDL3_FOUND AND TARGET SDL3::SDL3)
+    set(DRAWGUI_HAVE_SDL3 ON)
+    set(DRAWGUI_SDL3_LINK_TARGET SDL3::SDL3)
   endif()
 endif()
 
 if(DRAWGUI_HAVE_SDL3)
   message(STATUS
-    "SDL3 ${DRAWGUI_SDL3_VERSION}: building the multi-window backend and examples/01_sdl3_multi_window")
+    "SDL3 found (${DRAWGUI_SDL3_LINK_TARGET}): building the multi-window backend and examples/01_sdl3_multi_window")
 else()
   message(STATUS
-    "SDL3 not found (pkg-config sdl3): skipping the multi-window backend and "
+    "SDL3 not found (pkg-config sdl3 / find_package(SDL3)): skipping the multi-window backend and "
     "examples/01_sdl3_multi_window")
 endif()
 
@@ -278,7 +298,7 @@ if(DRAWGUI_HAVE_SDL3)
   # names no SDL type, and linking SDL3 PUBLIC would let every consumer include
   # SDL headers, which is exactly what that header exists to prevent. A static
   # library still forwards the link requirement itself, so the demo links.
-  target_link_libraries(drawgui PRIVATE PkgConfig::DRAWGUI_SDL3)
+  target_link_libraries(drawgui PRIVATE ${DRAWGUI_SDL3_LINK_TARGET})
 endif()
 
 add_library(drawgui::drawgui ALIAS drawgui)
