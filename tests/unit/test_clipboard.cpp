@@ -38,6 +38,17 @@
 #include "drawgui/widget/widget_set.h"
 #include "drawgui/window/window_manager.h"
 
+// make_headless_manager() sets SDL_VIDEODRIVER=dummy so the clipboard test
+// never touches a real desktop clipboard. The call to set it is spelled
+// differently per platform: POSIX has setenv(name, value, overwrite), MSVC
+// has _putenv_s(name, value). The first MSVC build (feat/windows-build) hit
+// setenv not existing at all under MSVC.
+#ifdef _WIN32
+#  define DG_SET_ENV(name, value) ::_putenv_s(name, value)
+#else
+#  define DG_SET_ENV(name, value) ::setenv(name, value, 1)
+#endif
+
 namespace {
 
 using dg::Color;
@@ -134,7 +145,7 @@ void select_prefix(FieldScene& scene, int count) {
 }
 
 WindowManager make_headless_manager() {
-  setenv("SDL_VIDEODRIVER", "dummy", 1);
+  DG_SET_ENV("SDL_VIDEODRIVER", "dummy");
   Expected<WindowManager, WindowError> made = WindowManager::create();
   REQUIRE(made.has_value());
   return std::move(made.value());

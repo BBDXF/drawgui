@@ -34,6 +34,16 @@
 #include "drawgui/render/render_tree.h"
 #include "drawgui/window/window_manager.h"
 
+// make_headless_manager() sets SDL_VIDEODRIVER=dummy so no window really
+// opens. The call to set it is spelled differently per platform: POSIX has
+// setenv(name, value, overwrite), MSVC has _putenv_s(name, value). The first
+// MSVC build (feat/windows-build) hit setenv not existing at all under MSVC.
+#ifdef _WIN32
+#  define DG_SET_ENV(name, value) ::_putenv_s(name, value)
+#else
+#  define DG_SET_ENV(name, value) ::setenv(name, value, 1)
+#endif
+
 namespace {
 
 using dg::Color;
@@ -58,7 +68,7 @@ constexpr PixelSize kViewport{64, 48};
 // report ("black window") would actually be seeing, so the fixture matches
 // the reported bug rather than an arbitrary pair of colours.
 WindowManager make_headless_manager() {
-  setenv("SDL_VIDEODRIVER", "dummy", 1);
+  DG_SET_ENV("SDL_VIDEODRIVER", "dummy");
   Expected<WindowManager, WindowError> made = WindowManager::create();
   REQUIRE(made.has_value());
   return std::move(made.value());

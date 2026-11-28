@@ -30,6 +30,16 @@
 #include "drawgui/window/popup_host.h"
 #include "drawgui/window/window_manager.h"
 
+// The headless fixtures set SDL_VIDEODRIVER=dummy so no window really opens.
+// The call to set it is spelled differently per platform: POSIX has
+// setenv(name, value, overwrite), MSVC has _putenv_s(name, value). The first
+// MSVC build (feat/windows-build) hit setenv not existing at all under MSVC.
+#ifdef _WIN32
+#  define DG_SET_ENV(name, value) ::_putenv_s(name, value)
+#else
+#  define DG_SET_ENV(name, value) ::setenv(name, value, 1)
+#endif
+
 namespace {
 
 using dg::PixelRect;
@@ -226,7 +236,7 @@ struct HostFixture {
   WindowId window;
 
   static HostFixture make() {
-    setenv("SDL_VIDEODRIVER", "dummy", 1);
+    DG_SET_ENV("SDL_VIDEODRIVER", "dummy");
     Expected<WindowManager, WindowError> made = WindowManager::create();
     REQUIRE(made.has_value());
     WindowSpec spec;
