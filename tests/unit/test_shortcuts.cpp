@@ -14,7 +14,13 @@
 // is the plain-C++ function this slice DOES build, so it is tested here
 // rather than deferred silently.
 
+// <ostream> must appear before doctest's CHECK/CAPTURE instantiate
+// operator<< for the std::string labels: libstdc++ pulls it in transitively,
+// but MSVC's <string_view> only declares the ostream insertion operators and
+// leaves them undefined until <ostream> is included. Without it the first
+// MSVC build (feat/windows-build) failed in __msvc_string_view.hpp.
 #include <optional>
+#include <ostream>
 #include <string>
 
 #include <doctest/doctest.h>
