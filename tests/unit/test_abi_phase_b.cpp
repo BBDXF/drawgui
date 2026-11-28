@@ -13,6 +13,7 @@
 
 #include "drawgui/abi/drawgui.h"
 #include "drawgui/render/prop_ids.generated.h"
+#include "dg_test_env.h"
 
 namespace {
 
@@ -46,7 +47,7 @@ struct App {
   dg_node_t* root = nullptr;
 
   App() {
-    setenv("SDL_VIDEODRIVER", "dummy", 1);
+    dg::set_dummy_driver();
     app = dg_app_create(nullptr);
     REQUIRE(app != nullptr);
     REQUIRE(dg_app_add_font(app, DG_TEST_FONT_DIR, "DgTest Latin") == DG_ERR_OK);

@@ -23,6 +23,7 @@
 #include "drawgui/base/pixel_geometry.h"
 #include "drawgui/graphics/types.h"
 #include "drawgui/window/window_manager.h"
+#include "dg_test_env.h"
 
 namespace {
 
@@ -39,7 +40,7 @@ using dg::WindowManager;
 using dg::WindowSpec;
 
 WindowManager make_headless_manager() {
-  setenv("SDL_VIDEODRIVER", "dummy", 1);
+  dg::set_dummy_driver();
   Expected<WindowManager, WindowError> made = WindowManager::create();
   REQUIRE(made.has_value());
   return std::move(made.value());

@@ -26,6 +26,7 @@
 #include "drawgui/widget/interaction.h"
 #include "drawgui/widget/widget_set.h"
 #include "drawgui/window/window_manager.h"
+#include "dg_test_env.h"
 
 namespace {
 
@@ -101,7 +102,7 @@ Cursor at(const Scene& s, NodeId id) {
 }
 
 dg::WindowManager make_headless_manager() {
-  setenv("SDL_VIDEODRIVER", "dummy", 1);
+  dg::set_dummy_driver();
   dg::Expected<dg::WindowManager, dg::WindowError> made = dg::WindowManager::create();
   REQUIRE(made.has_value());
   return std::move(made.value());
@@ -297,7 +298,7 @@ struct AbiFixture {
   dg_node_t* root = nullptr;
 
   AbiFixture() {
-    setenv("SDL_VIDEODRIVER", "dummy", 1);
+    dg::set_dummy_driver();
     app = dg_app_create(nullptr);
     REQUIRE(app != nullptr);
     dg_window_opts opts{};

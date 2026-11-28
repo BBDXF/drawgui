@@ -12,11 +12,12 @@
 #include <doctest/doctest.h>
 
 #include "drawgui/abi/drawgui.h"
+#include "dg_test_env.h"
 
 namespace {
 
 dg_app_t* create_headless_app() {
-  setenv("SDL_VIDEODRIVER", "dummy", 1);
+  dg::set_dummy_driver();
   return dg_app_create(nullptr);
 }
 

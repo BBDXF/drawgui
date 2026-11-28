@@ -15,6 +15,15 @@
 #include "popup_scene.h"
 #include "popup_window.h"
 
+// Selecting SDL's dummy video driver is spelled differently per platform:
+// POSIX has setenv(name, value, overwrite), MSVC has _putenv_s(name, value)
+// and no setenv at all (the first MSVC build, feat/windows-build, hit this).
+#ifdef _WIN32
+#  define DG_SET_ENV(name, value) ::_putenv_s((name), (value))
+#else
+#  define DG_SET_ENV(name, value) ::setenv((name), (value), 1)
+#endif
+
 namespace popup_check {
 namespace {
 
@@ -264,7 +273,7 @@ int run(std::ostream& out) {
   // measured directly for this slice - which is what lets the overlay
   // branch and PopupHost's dismissal routing be exercised for real, through
   // a genuine dg::WindowManager, rather than skipped.
-  setenv("SDL_VIDEODRIVER", "dummy", 1);
+  DG_SET_ENV("SDL_VIDEODRIVER", "dummy");
 
   out << "POPUP: placement math standalone, then the same math exercised through the real "
          "overlay API (PopupHost is overlay-only now - the native branch this check used to "

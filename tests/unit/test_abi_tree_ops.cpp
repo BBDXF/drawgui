@@ -15,6 +15,7 @@
 #include "drawgui/abi/drawgui.h"
 // DG_PROP_* are C-only macros in drawgui.h; C++ gets them from here.
 #include "drawgui/render/prop_ids.generated.h"
+#include "dg_test_env.h"
 
 namespace {
 
@@ -40,7 +41,7 @@ void set_disabled(dg_node_t* node, bool disabled) {
 }
 
 dg_app_t* create_headless_app() {
-  setenv("SDL_VIDEODRIVER", "dummy", 1);
+  dg::set_dummy_driver();
   return dg_app_create(nullptr);
 }
 
