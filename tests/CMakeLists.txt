@@ -7,6 +7,17 @@
 
 include(${CMAKE_CURRENT_LIST_DIR}/../cmake/FetchDoctest.cmake)
 
+# MSVC, unlike libstdc++, leaves operator<<(ostream&, string/string_view)
+# undefined until <ostream> is included, and doctest streams std::string
+# values from CHECK/CAPTURE/INFO on every failed assertion. Almost every test
+# file compares strings, so rather than add the include to each of ~80 files
+# the library's test executables force-include it here. The first MSVC build
+# (feat/windows-build) died in __msvc_string_view.hpp for exactly this.
+add_library(drawgui_test_ostream INTERFACE)
+if(MSVC)
+  target_compile_options(drawgui_test_ostream INTERFACE /FI ostream)
+endif()
+
 # --- Test fonts -------------------------------------------------------------
 
 # The font-fallback tests resolve against FOUR FONTS THIS BUILD GENERATES, not
@@ -182,7 +193,8 @@ target_link_libraries(drawgui_unit_test PRIVATE
   skia2::skia2
   drawgui::doctest
   drawgui_warnings
-  drawgui_sanitizers)
+  drawgui_sanitizers
+  drawgui_test_ostream)
 
 # The generated font directory, and the system one the coverage test scans.
 #
@@ -228,7 +240,8 @@ target_include_directories(drawgui_layout_identity PRIVATE
 target_link_libraries(drawgui_layout_identity PRIVATE
   drawgui::drawgui
   drawgui_warnings
-  drawgui_sanitizers)
+  drawgui_sanitizers
+  drawgui_test_ostream)
 
 add_test(NAME layout.incremental_equals_full
   COMMAND drawgui_layout_identity)
@@ -262,7 +275,8 @@ target_include_directories(drawgui_widget_identity PRIVATE
 target_link_libraries(drawgui_widget_identity PRIVATE
   drawgui::drawgui
   drawgui_warnings
-  drawgui_sanitizers)
+  drawgui_sanitizers
+  drawgui_test_ostream)
 
 add_test(NAME widgets.interaction_equals_full
   COMMAND drawgui_widget_identity)
@@ -280,7 +294,8 @@ target_link_libraries(drawgui_golden_test PRIVATE
   drawgui::drawgui
   skia2::skia2
   drawgui_warnings
-  drawgui_sanitizers)
+  drawgui_sanitizers
+  drawgui_test_ostream)
 
 # P6 sub-step a1's fifth golden scene is built through the C ABI
 # (include/drawgui/abi/drawgui.h), which only exists when SDL3 was found -
