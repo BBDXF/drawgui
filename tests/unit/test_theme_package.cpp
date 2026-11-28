@@ -14,7 +14,18 @@
 // with a RAII guard, so a failing assertion never leaves stray files for
 // the next run to trip over.
 
-#include <unistd.h>
+// getpid() (unistd.h) gives each test run a process-unique temp-directory
+// suffix so parallel invocations of the same test names do not collide. The
+// header and spelling differ per platform: POSIX has <unistd.h>/getpid(),
+// MSVC has <process.h>/_getpid(). The first MSVC build (feat/windows-build)
+// hit unistd.h not existing at all.
+#ifdef _WIN32
+#  include <process.h>
+#  define DG_TEST_PID() ::_getpid()
+#else
+#  include <unistd.h>
+#  define DG_TEST_PID() ::getpid()
+#endif
 
 #include <cstddef>
 #include <cstdint>
@@ -81,7 +92,7 @@ class TempDir {
  public:
   explicit TempDir(const std::string& name) {
     path_ = fs::temp_directory_path() /
-            ("drawgui_theme_package_test_" + name + "_" + std::to_string(::getpid()));
+            ("drawgui_theme_package_test_" + name + "_" + std::to_string(DG_TEST_PID()));
     fs::remove_all(path_);
     fs::create_directories(path_);
   }
