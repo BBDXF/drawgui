@@ -364,13 +364,29 @@ Scene build(const Options& options) {
 
     // Named explicitly, every one of them. This font manager has no fallback
     // chain, so there is no family that quietly covers what another misses -
-    // asking for the wrong name draws nothing at all.
-    if (const auto id = catalog.add("DejaVu Sans", false)) {
-      ui = id.value();
-    }
-    if (const auto id = catalog.add("DejaVu Sans", true)) {
-      bold = id.value();
-    }
+    // asking for the wrong name draws nothing at all. The preferred family is
+    // the platform's: DejaVu Sans is not shipped with Windows, so there Arial
+    // stands in. If even that is absent (a stripped runner), fall back to the
+    // first family the catalog actually holds, so the scene's text is never
+    // silently blank.
+#ifdef _WIN32
+    const char* kUiFamily = "Arial";
+#else
+    const char* kUiFamily = "DejaVu Sans";
+#endif
+    const auto add_or_first = [&catalog](const char* family, bool want_bold) -> dg::FontId {
+      if (const auto id = catalog.add(family, want_bold)) {
+        return id.value();
+      }
+      const std::vector<std::string> available = catalog.fallback_families();
+      if (available.empty()) {
+        return dg::FontId{};
+      }
+      const auto fallback = catalog.add(available.front(), want_bold);
+      return fallback ? fallback.value() : dg::FontId{};
+    };
+    ui = add_or_first(kUiFamily, false);
+    bold = add_or_first(kUiFamily, true);
     if (const auto id = catalog.add("WenQuanYi Zen Hei", false)) {
       cjk = id.value();
     }

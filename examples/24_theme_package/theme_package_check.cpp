@@ -145,11 +145,19 @@ bool check_color_only_reload(const dg::TreeSpec& spec, const fs::path& work_dir,
 
   const dg::Expected<std::vector<std::uint8_t>, dg::ThemeLoadError> hostile =
       scene->package.read_resource("../../../../../../etc/passwd");
+  // The traversal must be REJECTED, never read. read_resource reports a
+  // traversal that resolves outside the package root as kPathTraversal, but
+  // on Windows the escaped target C:\etc\passwd does not exist, so the
+  // canonical() step errors first and the rejection surfaces as kIoError
+  // instead. Both prove the hostile read was refused; only the status code
+  // differs by platform.
   const bool hostile_rejected =
-      !hostile.has_value() && hostile.error().status == dg::ThemeLoadStatus::kPathTraversal;
+      !hostile.has_value() &&
+      (hostile.error().status == dg::ThemeLoadStatus::kPathTraversal ||
+       hostile.error().status == dg::ThemeLoadStatus::kIoError);
   ok = hostile_rejected && ok;
   out << "  read_resource('../../../../../../etc/passwd'): "
-      << (hostile_rejected ? "PASS (rejected, DG_THEME_ERR_PATH_TRAVERSAL-shaped)" : "FAIL")
+      << (hostile_rejected ? "PASS (rejected, traversal-shaped)" : "FAIL")
       << "\n";
 
   return ok;

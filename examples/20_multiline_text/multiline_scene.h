@@ -48,6 +48,17 @@
 #include "drawgui/render/font_catalog.h"
 #include "drawgui/render/render_tree.h"
 
+// The system font directory and a Latin-primary family per platform. Windows
+// ships Arial (not DejaVu Sans) in %WINDIR%\Fonts (not /usr/share/fonts), so
+// the scene's default resolves to a real face on both.
+#ifdef _WIN32
+#  define MULTILINE_FONT_DIR "C:/Windows/Fonts"
+#  define MULTILINE_PRIMARY_FAMILY "Arial"
+#else
+#  define MULTILINE_FONT_DIR "/usr/share/fonts"
+#  define MULTILINE_PRIMARY_FAMILY "DejaVu Sans"
+#endif
+
 namespace multiline_scene {
 
 inline constexpr int kPanelWidth = 260;
@@ -100,8 +111,8 @@ struct Scene {
 // `spec.fonts` is overwritten with a catalog scanned from `font_dir` and one
 // family added under `primary_family` - a caller only supplies the viewport,
 // background and (optionally) which font directory/family to use.
-Scene build(dg::TreeSpec spec, const std::string& font_dir = "/usr/share/fonts",
-            const std::string& primary_family = "DejaVu Sans");
+Scene build(dg::TreeSpec spec, const std::string& font_dir = MULTILINE_FONT_DIR,
+            const std::string& primary_family = MULTILINE_PRIMARY_FAMILY);
 
 inline constexpr dg::PixelSize kDemoViewport{620, 900};
 

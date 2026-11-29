@@ -27,9 +27,20 @@ namespace {
 
 enum class Mode : std::uint8_t { kWindow, kVerify, kDumpPng };
 
+// The showcase's UI family. Windows ships Arial, not DejaVu Sans.
+#ifdef _WIN32
+constexpr const char* kUiFamily = "Arial";
+#else
+constexpr const char* kUiFamily = "DejaVu Sans";
+#endif
+
 struct Options {
   Mode mode = Mode::kWindow;
+#ifdef _WIN32
+  std::string font_dir = "C:/Windows/Fonts";
+#else
   std::string font_dir = "/usr/share/fonts";
+#endif
   std::string png_path;
   int tab = 0;
   int run_ms = 0;
@@ -122,7 +133,7 @@ int main(int argc, char** argv) {
     example::use_headless_driver();
   }
   dg::Expected<dg::App, dg::AppError> app =
-      example::make_app(options->font_dir, "DejaVu Sans", std::cout);
+      example::make_app(options->font_dir, kUiFamily, std::cout);
   if (!app) {
     return 1;
   }

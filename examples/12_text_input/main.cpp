@@ -44,6 +44,13 @@ constexpr int kFieldWidth = 260;
 constexpr int kFieldHeight = 36;
 constexpr const char* kFieldAInitial = "The quick brown fox jumps over the lazy dog";
 
+// The demo scene's UI family. Windows ships Arial, not DejaVu Sans.
+#ifdef _WIN32
+constexpr const char* kUiFamily = "Arial";
+#else
+constexpr const char* kUiFamily = "DejaVu Sans";
+#endif
+
 enum class Mode : std::uint8_t { kWindow, kVerify, kDumpPng };
 
 struct Options {
@@ -54,7 +61,11 @@ struct Options {
   bool preset_focus_a = false;
   bool preset_select_a = false;
   bool preset_compose_b = false;
+#ifdef _WIN32
+  std::string font_dir = "C:/Windows/Fonts";
+#else
   std::string font_dir = "/usr/share/fonts";
+#endif
   std::string png_path;
 };
 
@@ -370,8 +381,8 @@ int main(int argc, char** argv) {
   if (options->mode != Mode::kWindow) {
     example::use_headless_driver();
   }
-  dg::Expected<dg::App, dg::AppError> app =
-      example::make_app(options->font_dir, "DejaVu Sans", std::cout);
+  dg::Expected<dg::App, dg::AppError> app = example::make_app(
+      options->font_dir, kUiFamily, std::cout);
   if (!app) {
     return 1;
   }

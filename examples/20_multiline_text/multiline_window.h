@@ -19,7 +19,7 @@ namespace multiline_window {
 struct Settings {
   dg::PixelSize size = multiline_scene::kDemoViewport;
   int run_ms = 0;
-  std::string font_dir = "/usr/share/fonts";
+  std::string font_dir = MULTILINE_FONT_DIR;
 };
 
 int run(const Settings& settings, std::ostream& out);
