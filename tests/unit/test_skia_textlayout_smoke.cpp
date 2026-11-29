@@ -114,7 +114,7 @@ TEST_CASE("skia textlayout foundation: grapheme clusters (ZWJ family emoji count
   // `char utf8[]` (non-const), and a non-const std::string's own `.data()`
   // already returns `char*` in C++17 - the correct way to get a mutable
   // pointer without a const_cast.
-  std::string family_emoji = "\U0001F468\u200D\U0001F469\u200D\U0001F467\u200D\U0001F466";
+  std::string family_emoji = "\xF0\x9F\x91\xA8\xE2\x80\x8D\xF0\x9F\x91\xA9\xE2\x80\x8D\xF0\x9F\x91\xA7\xE2\x80\x8D\xF0\x9F\x91\xA6";
   skia_private::TArray<SkUnicode::CodeUnitFlags, true> flags;
   const bool ok = unicode->computeCodeUnitFlags(
       family_emoji.data(), static_cast<int>(family_emoji.size()), false, &flags);

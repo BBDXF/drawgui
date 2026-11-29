@@ -197,7 +197,7 @@ TEST_CASE("paragraph geometry: empty lines and a trailing newline own a caret") 
 
 TEST_CASE("paragraph geometry: offset_at snaps to a grapheme boundary inside a ZWJ sequence") {
   const Fonts fonts = make_fonts();
-  const std::string family = "\U0001F468\u200D\U0001F469\u200D\U0001F467\u200D\U0001F466";
+  const std::string family = "\xF0\x9F\x91\xA8\xE2\x80\x8D\xF0\x9F\x91\xA9\xE2\x80\x8D\xF0\x9F\x91\xA7\xE2\x80\x8D\xF0\x9F\x91\xA6";
   const std::string text = "A" + family + "B";
   const Paragraph para = build(fonts, text, 1000.0F);
   const int end_of_family = 1 + static_cast<int>(family.size());

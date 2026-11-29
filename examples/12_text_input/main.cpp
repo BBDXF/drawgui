@@ -183,7 +183,7 @@ int verify(dg::App& app, std::ostream& out) {
   check(text_b() == "\xE4\xB8\xAD", "one Backspace removes exactly one CJK character");
   drive.key(dg::Key::kBackspace);
   check(text_b().empty(), "a second Backspace clears the field");
-  const std::string family = "\U0001F468\u200D\U0001F469\u200D\U0001F467\u200D\U0001F466";
+  const std::string family = "\xF0\x9F\x91\xA8\xE2\x80\x8D\xF0\x9F\x91\xA9\xE2\x80\x8D\xF0\x9F\x91\xA7\xE2\x80\x8D\xF0\x9F\x91\xA6";
   wm.post_text_input(w.id(), "X" + family);
   drive.pump();
   check(text_b() == "X" + family, "typing \"X\" + the ZWJ family emoji produces it");
