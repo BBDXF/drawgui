@@ -16,10 +16,9 @@
 //   --idle-probe-ms N           measure idle CPU with a tooltip bound but nothing hovered
 //   --dump-png FILE             one frame to PNG. No display needed.
 
-#include <sys/resource.h>
-
 #include <chrono>
 #include <cstdint>
+#include <ctime>
 #include <iostream>
 #include <optional>
 #include <string>
@@ -284,13 +283,11 @@ int dump_png(dg::App& app, const std::string& path, std::ostream& out) {
   return example::write_png(*s.window, path, out);
 }
 
+// Process CPU time in ms, portable across POSIX and MSVC (which has no
+// getrusage / <sys/resource.h>): std::clock() is the standard portable
+// process-CPU clock, and CLOCKS_PER_SEC scales it to seconds.
 double cpu_ms() {
-  rusage usage{};
-  getrusage(RUSAGE_SELF, &usage);
-  const auto ms = [](const timeval& tv) {
-    return (static_cast<double>(tv.tv_sec) * 1000.0) + (static_cast<double>(tv.tv_usec) / 1000.0);
-  };
-  return ms(usage.ru_utime) + ms(usage.ru_stime);
+  return (static_cast<double>(std::clock()) / CLOCKS_PER_SEC) * 1000.0;
 }
 
 // pump(-1) blocks while nothing is pending, tooltip bound or not.
