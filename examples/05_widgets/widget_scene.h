@@ -54,7 +54,14 @@ struct Options {
   bool rounded_controls = false;
   bool rounded_containers = false;
 
+  // The directory scanned for the demo's fonts. The test and the demo must
+  // agree on this, so it lives here as the shared default. It is the system
+  // font directory per platform: POSIX /usr/share/fonts, Windows %WINDIR%\Fonts.
+#ifdef _WIN32
+  std::string font_dir = "C:/Windows/Fonts";
+#else
   std::string font_dir = "/usr/share/fonts";
+#endif
 };
 
 struct Handles {

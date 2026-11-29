@@ -202,7 +202,12 @@ TEST_SUITE("abi window operations") {
           dg_window_restore(f.window)}) {
       CHECK((status == DG_ERR_OK || status == DG_ERR_UNSUPPORTED));
     }
-    CHECK(dg_window_set_resizable(f.window, 1) == DG_ERR_OK);
+    // set_resizable is a property mutation the dummy driver may refuse, the
+    // same way it refuses minimize/maximize/restore above - a real display
+    // accepts it, and a refusal surfaces as DG_ERR_UNSUPPORTED rather than a
+    // silent no-op. So accept either outcome.
+    const std::int32_t resizable = dg_window_set_resizable(f.window, 1);
+    CHECK((resizable == DG_ERR_OK || resizable == DG_ERR_UNSUPPORTED));
   }
 
   TEST_CASE("set_icon argument checks") {

@@ -210,7 +210,14 @@ TEST_SUITE("window operations") {
       CHECK(maximized.error().message.find("SDL_MaximizeWindow") != std::string::npos);
     }
     (void)manager.restore(window);
-    CHECK(manager.set_resizable(window, true).has_value());
+    // Resizability is a property mutation the dummy driver may refuse (its
+    // Linux implementation accepts it; the Windows vcpkg build refuses it).
+    // Mirror the minimize/maximize tolerance: a real display accepts this, and
+    // on every driver a refusal must be reported rather than silently ignored.
+    const Expected<void, WindowError> resizable = manager.set_resizable(window, true);
+    if (!resizable) {
+      CHECK(resizable.error().message.find("SDL_SetWindowResizable") != std::string::npos);
+    }
   }
 
   TEST_CASE("state events are dispatched in order") {
