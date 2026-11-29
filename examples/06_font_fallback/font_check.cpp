@@ -19,11 +19,13 @@
 namespace font_check {
 namespace {
 
-// U+13000 EGYPTIAN HIEROGLYPH A001. The scene carries it on purpose; every
-// other codepoint in the scene must resolve. Must agree with font_scene.cpp.
-// Chosen over U+10330 GOTHIC because Yu Gothic (Windows) covers Gothic; no
-// mainstream system face covers Egyptian Hieroglyphs.
-constexpr char32_t kDeliberatelyUncovered = 0x13000;
+// U+FDD0, a Unicode noncharacter. The scene carries it on purpose; every other
+// codepoint in the scene must resolve. Must agree with font_scene.cpp. Chosen
+// over U+10330 GOTHIC (Yu Gothic on Windows covers it) and U+13000 EGYPTIAN
+// HIEROGLYPH (Segoe UI Historic on Windows covers it): a noncharacter is
+// reserved by the standard and never appears in any font's cmap, so it is
+// deliberately missing on every platform.
+constexpr char32_t kDeliberatelyUncovered = 0xFDD0;
 
 bool contains_uncovered(const std::string& text) {
   for (std::size_t offset = 0; offset < text.size();) {

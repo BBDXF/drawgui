@@ -37,21 +37,21 @@ constexpr int kMargin = 24;
 constexpr int kRowHeight = 34;
 constexpr int kScriptColumn = 150;
 
-// A codepoint chosen because NOTHING here covers it: U+13000 EGYPTIAN
-// HIEROGLYPH A001. It is in the scene on purpose - the missing-glyph decision
-// is supposed to be visible, and a demo that only shows successes cannot show
+// A codepoint chosen because NOTHING here covers it: U+FDD0, a Unicode
+// NONCHARACTER. It is in the scene on purpose - the missing-glyph decision is
+// supposed to be visible, and a demo that only shows successes cannot show
 // what failure looks like.
 //
 // The first choice was U+10000 LINEAR B SYLLABLE B008 A, and it was WRONG:
 // WenQuanYi Zen Hei covers it, so the row rendered perfectly and the demo
 // silently stopped demonstrating anything. Then U+10330 GOTHIC LETTER AHSA was
-// wrong on Windows: Yu Gothic covers it straight out of C:\Windows\Fonts.
-// font_check::verify() now REQUIRES this row to be missing, which is what
-// turned each of those into a failure instead of a passing lie. Egyptian
-// Hieroglyphs live in a plane that no mainstream system face (DejaVu, WenQuanYi,
-// Yu Gothic, Arial, Segoe UI, SimSun) ships, so the deliberate gap stays real on
-// every platform the CI runs.
-constexpr const char* kUncovered = "\xF0\x93\x80\x80";
+// wrong on Windows: Yu Gothic covers it straight out of C:\Windows\Fonts. And
+// U+13000 EGYPTIAN HIEROGLYPH is covered by Segoe UI Historic, which ships with
+// Windows. font_check::verify() now REQUIRES this row to be missing, which is
+// what turned each of those into a failure instead of a passing lie. A Unicode
+// noncharacter (U+FDD0-U+FDEF) is reserved by the standard and never appears in
+// a font's cmap, so it is deliberately uncovered on every platform the CI runs.
+constexpr const char* kUncovered = "\xEF\xB7\x90";
 
 TextStyle text_of(std::string content, FontId font, int size, std::uint32_t colour) {
   TextStyle text;
@@ -103,7 +103,7 @@ std::vector<Sample> build_samples() {
        "Hello \xE4\xB8\x96\xE7\x95\x8C \xF0\x9F\x8C\x8D \xD0\x9C\xD0\xB8\xD1\x80 "
        "\xE2\x86\x92 OK"},
       {"Emoji", "\xF0\x9F\x98\x80 \xF0\x9F\x91\x8D \xF0\x9F\x8E\xA8 \xF0\x9F\x9A\x80"},
-      {"No font", std::string{kUncovered} + kUncovered + " (uncovered script - expect boxes)"},
+      {"No font", std::string{kUncovered} + kUncovered + " (noncharacter - expect boxes)"},
   };
 }
 
