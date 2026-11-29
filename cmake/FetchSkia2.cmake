@@ -93,14 +93,14 @@ set(DRAWGUI_SKIA2_REPO "https://github.com/BBDXF/libskia2"
 # feat/windows-custom-directory-fontmgr.
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$")
   set(_dg_skia2_target "linux-x64")
-  set(_dg_skia2_sha256 "e1818b88bf6e8381c8a31a49b76b42144854c4e3a2bec459c463ebedb41080a0")
+  set(_dg_skia2_sha256 "e661ee33bdd539110d9cd0daafb3ba5606e69619bacdf7d025ffb79110385c9f")
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Windows" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$")
   # CMake reports WIN32 hosts as x86_64 under both MinGW and MSVC; the
   # tarball is MSVC-built, so the pin is MSVC-specific regardless of which
   # generator drives this file. A MinGW consumer is expected to fail at link
   # time (different C runtime/ABI) and is not a supported combination.
   set(_dg_skia2_target "windows-x64-msvc")
-  set(_dg_skia2_sha256 "2f3b4f9238ffaff52463aea9cbc9488baa716f6e6cfa4974c0270b2f95c8815d")
+  set(_dg_skia2_sha256 "d07cbce327375ef7d8f3ed51ac65260c45c4083133f80c7e06fb1ddff0c2176a")
 else()
   message(FATAL_ERROR
     "FetchSkia2.cmake: no libskia2 mapping for ${CMAKE_SYSTEM_NAME} / "
