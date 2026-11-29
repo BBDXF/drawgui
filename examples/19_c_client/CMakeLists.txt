@@ -53,7 +53,7 @@ if(DRAWGUI_HAVE_SDL3)
   # -Wextra/-Wpedantic/-Wconversion outright (D8021), so MSVC gets its own
   # flag set (/W4, /WX) the same way drawgui_warnings branches at the root.
   if(MSVC)
-    target_compile_options(drawgui_c_warnings INTERFACE /W4)
+    target_compile_options(drawgui_c_warnings INTERFACE /W4 /utf-8)
   else()
     target_compile_options(drawgui_c_warnings INTERFACE
       -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)

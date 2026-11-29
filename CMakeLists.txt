@@ -58,7 +58,7 @@ include(${CMAKE_CURRENT_LIST_DIR}/cmake/FetchSkia2.cmake)
 # SkTemplates.h, which is not something this project can fix.
 add_library(drawgui_warnings INTERFACE)
 if(MSVC)
-  target_compile_options(drawgui_warnings INTERFACE /W4 /permissive-)
+  target_compile_options(drawgui_warnings INTERFACE /W4 /permissive- /utf-8)
   if(DRAWGUI_WERROR)
     target_compile_options(drawgui_warnings INTERFACE /WX)
   endif()
