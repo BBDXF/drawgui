@@ -44,7 +44,7 @@ int dump_png(const Settings& settings, const std::string& path, std::ostream& ou
 
 // Blocks in WindowManager::pump() for exactly `idle_probe_ms` with nothing
 // animating and nothing else posting an event, and reports the process CPU
-// time (user+sys, via getrusage) consumed across that block - the measured
+// time (user+sys, via std::clock) consumed across that block - the measured
 // answer to design.md section 5.15.1's "wait_events() 阻塞，CPU 占用 0%".
 int idle_probe(const Settings& settings, int idle_probe_ms, std::ostream& out);
 
