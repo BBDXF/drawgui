@@ -19,9 +19,11 @@
 namespace font_check {
 namespace {
 
-// U+10330 GOTHIC LETTER AHSA. The scene carries it on purpose; every other
-// codepoint in the scene must resolve. Must agree with font_scene.cpp.
-constexpr char32_t kDeliberatelyUncovered = 0x10330;
+// U+13000 EGYPTIAN HIEROGLYPH A001. The scene carries it on purpose; every
+// other codepoint in the scene must resolve. Must agree with font_scene.cpp.
+// Chosen over U+10330 GOTHIC because Yu Gothic (Windows) covers Gothic; no
+// mainstream system face covers Egyptian Hieroglyphs.
+constexpr char32_t kDeliberatelyUncovered = 0x13000;
 
 bool contains_uncovered(const std::string& text) {
   for (std::size_t offset = 0; offset < text.size();) {
