@@ -33,6 +33,17 @@ option(DRAWGUI_BUILD_TESTS "Build the drawgui test suite" ${DRAWGUI_IS_TOP_LEVEL
 option(DRAWGUI_BUILD_EXAMPLES "Build the drawgui examples" ${DRAWGUI_IS_TOP_LEVEL})
 option(DRAWGUI_WERROR "Treat compiler warnings as errors" ON)
 
+# libskia2's windows-x64-msvc tarball is a Release build that links the
+# dynamic CRT (/MD). MSVC's default for a Debug config is /MDd, which
+# mismatches Skia's /MD and fails every target at link time with LNK2038
+# ("RuntimeLibrary 'MD_DynamicRelease' doesn't match 'MDd_DynamicDebug'").
+# Skia publishes no Debug tarball, so force the whole tree onto /MD in every
+# config rather than have the Debug job rebuild against a runtime that the one
+# third-party static archive cannot be relinked against.
+if(MSVC)
+  set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreadedDLL")
+endif()
+
 # design.md section 7 (constraint C4): ASan + UBSan run the test suite. OFF by
 # default - the instrumented build is roughly 2x slower and its binaries are
 # not what ships, so it is a deliberate extra run rather than the normal one.
