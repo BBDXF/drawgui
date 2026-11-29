@@ -63,7 +63,7 @@ struct Scene {
 
 NodeId button(dg::Window& w, NodeId parent, float width, const std::string& text) {
   const NodeId node = w.create(NodeKind::kButton, parent).value();
-  (void)w.set(node, {dg::prop::width(width), dg::prop::height(32)});
+  (void)w.set(node, {dg::prop::width(width), dg::prop::height(32.0f)});
   (void)w.set_text(node, DG_PROP_TEXT, text);
   return node;
 }
@@ -82,7 +82,7 @@ Scene open(dg::App& app) {
   dg::Window& w = *made.value();
   const NodeId body = w.create(NodeKind::kBox).value();
   (void)w.set(body, {dg::prop::width(kWidth), dg::prop::height(kHeight), dg::prop::row(),
-                     dg::prop::gap(12)});
+                     dg::prop::gap(12.0f)});
   for (const std::uint16_t id :
        {DG_PROP_PADDING_L, DG_PROP_PADDING_T, DG_PROP_PADDING_R, DG_PROP_PADDING_B}) {
     (void)w.set_prop(body, id, dg::PropValue::number(20));

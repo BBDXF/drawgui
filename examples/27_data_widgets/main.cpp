@@ -81,7 +81,7 @@ void padding(dg::Window& w, NodeId node, float px) {
 
 NodeId label(dg::Window& w, NodeId parent, const std::string& text, float width) {
   const NodeId node = w.create(NodeKind::kLabel, parent).value();
-  (void)w.set(node, {dg::prop::width(width), dg::prop::height(22)});
+  (void)w.set(node, {dg::prop::width(width), dg::prop::height(22.0f)});
   (void)w.set_text(node, DG_PROP_TEXT, text);
   (void)w.bind_token(node, DG_PROP_TEXT_COLOR, DG_TOKEN_COLOR_ON_SURFACE);
   (void)w.set_prop(node, DG_PROP_TEXT_ALIGN, dg::PropValue::option(DG_TEXT_ALIGN_LEFT));
@@ -142,35 +142,35 @@ Demo build(dg::Window& w) {
   d.w = &w;
   d.root = w.create(NodeKind::kBox).value();
   (void)w.set(d.root, {dg::prop::width(kWidth), dg::prop::height(kHeight), dg::prop::column(),
-                       dg::prop::gap(12)});
+                       dg::prop::gap(12.0f)});
   padding(w, d.root, 20);
 
   label(w, d.root, "Progress (determinate 0.42 / indeterminate)", 500);
   d.determinate = w.create(NodeKind::kProgress, d.root).value();
-  (void)w.set(d.determinate, {dg::prop::width(400), dg::prop::height(8)});
+  (void)w.set(d.determinate, {dg::prop::width(400.0f), dg::prop::height(8.0f)});
   (void)w.progress(d.determinate).value().set_value(0.42F);
   d.indeterminate = w.create(NodeKind::kProgress, d.root).value();
-  (void)w.set(d.indeterminate, {dg::prop::width(400), dg::prop::height(8)});
+  (void)w.set(d.indeterminate, {dg::prop::width(400.0f), dg::prop::height(8.0f)});
   (void)w.progress(d.indeterminate).value().set_indeterminate(true);
 
   const NodeId columns = w.create(NodeKind::kBox, d.root).value();
   // A plain box starts 240x120; this row takes the width and the height
   // left over.
-  (void)w.set(columns, {dg::prop::row(), dg::prop::gap(20), dg::prop::width_percent(100),
-                        dg::prop::grow(1)});
+  (void)w.set(columns, {dg::prop::row(), dg::prop::gap(20.0f), dg::prop::width_percent(100.0f),
+                        dg::prop::grow(1.0f)});
 
   d.tabs = w.create(NodeKind::kTabs, columns).value();
-  (void)w.set(d.tabs, {dg::prop::width(320), dg::prop::height(440)});
+  (void)w.set(d.tabs, {dg::prop::width(320.0f), dg::prop::height(440.0f)});
   dg::TabsRef tabs = w.tabs(d.tabs).value();
   for (const auto& [text, disabled] : std::vector<std::pair<std::string, bool>>{
            {"Tree", false}, {"About", false}, {"Locked", true}, {"Notes", false}}) {
     const NodeId panel = tabs.add(text, disabled).value();
-    (void)w.set(panel, {dg::prop::column(), dg::prop::gap(6)});
+    (void)w.set(panel, {dg::prop::column(), dg::prop::gap(6.0f)});
     padding(w, panel, 8);
     d.panels.push_back(panel);
   }
   d.tree = w.create(NodeKind::kTree, d.panels[0]).value();
-  (void)w.set(d.tree, {dg::prop::width(300), dg::prop::height(380)});
+  (void)w.set(d.tree, {dg::prop::width(300.0f), dg::prop::height(380.0f)});
   (void)w.tree(d.tree).value().set_items(tree_items());
   label(w, d.panels[1], "drawgui data controls", 280);
   label(w, d.panels[1], "ProgressBar, Tabs, TreeView, Table", 280);
@@ -178,7 +178,7 @@ Demo build(dg::Window& w) {
 
   d.rows = table_rows();
   d.table = w.create(NodeKind::kTable, columns).value();
-  (void)w.set(d.table, {dg::prop::width(kTableWidth), dg::prop::height(400)});
+  (void)w.set(d.table, {dg::prop::width(kTableWidth), dg::prop::height(400.0f)});
   dg::TableRef table = w.table(d.table).value();
   (void)table.set_columns({{"Name", std::nullopt, 45.0F, true},
                            {"Size", 90, std::nullopt, true},

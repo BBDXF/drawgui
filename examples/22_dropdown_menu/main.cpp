@@ -53,7 +53,7 @@ struct Scene {
 
 NodeId button(dg::Window& w, NodeId parent, const std::string& text) {
   const NodeId node = w.create(NodeKind::kButton, parent).value();
-  (void)w.set(node, {dg::prop::width(90), dg::prop::height(32)});
+  (void)w.set(node, {dg::prop::width(90.0f), dg::prop::height(32.0f)});
   (void)w.set_text(node, DG_PROP_TEXT, text);
   return node;
 }
@@ -72,7 +72,7 @@ Scene open(dg::App& app) {
   dg::Window& w = *made.value();
   const NodeId body = w.create(NodeKind::kBox).value();
   (void)w.set(body, {dg::prop::width(kWidth), dg::prop::height(kHeight), dg::prop::row(),
-                     dg::prop::gap(16)});
+                     dg::prop::gap(16.0f)});
   for (const std::uint16_t id :
        {DG_PROP_PADDING_L, DG_PROP_PADDING_T, DG_PROP_PADDING_R, DG_PROP_PADDING_B}) {
     (void)w.set_prop(body, id, dg::PropValue::number(20));
@@ -80,7 +80,7 @@ Scene open(dg::App& app) {
   Scene s{&w, {}, {}, {}};
   s.before = button(w, body, "Before");
   s.dropdown = w.create(NodeKind::kDropdown, body).value();
-  (void)w.set(s.dropdown, {dg::prop::width(180), dg::prop::height(32)});
+  (void)w.set(s.dropdown, {dg::prop::width(180.0f), dg::prop::height(32.0f)});
   (void)w.set_text(s.dropdown, DG_PROP_TEXT, "Choose a fruit");
   (void)w.dropdown(s.dropdown).value().set_items(kOptions);
   s.after = button(w, body, "After");
