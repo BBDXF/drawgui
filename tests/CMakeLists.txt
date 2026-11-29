@@ -202,7 +202,20 @@ target_link_libraries(drawgui_unit_test PRIVATE
 # machine keeping its fonts elsewhere can point the test at them instead of
 # having the test quietly report "nothing to check" - which is how a coverage
 # gate becomes a tautology.
-set(DRAWGUI_SYSTEM_FONT_DIR "/usr/share/fonts"
+if(WIN32)
+  # Windows keeps its fonts in %WINDIR%\Fonts. The coverage test scans this
+  # through the FreeType custom-directory font manager (the same
+  # SkFontMgr_New_Custom_Directory path libskia2 v0.1.1 exports on Windows),
+  # which reads the TrueType files directly, so the system path is usable.
+  if(DEFINED ENV{WINDIR})
+    set(_dg_default_system_font_dir "$ENV{WINDIR}/Fonts")
+  else()
+    set(_dg_default_system_font_dir "C:/Windows/Fonts")
+  endif()
+else()
+  set(_dg_default_system_font_dir "/usr/share/fonts")
+endif()
+set(DRAWGUI_SYSTEM_FONT_DIR "${_dg_default_system_font_dir}"
   CACHE PATH "Directory the system-font coverage test scans")
 
 target_compile_definitions(drawgui_unit_test PRIVATE
