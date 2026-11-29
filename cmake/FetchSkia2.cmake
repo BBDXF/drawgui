@@ -27,7 +27,7 @@
 #       find_package(skia2 REQUIRED)
 #       target_link_libraries(... PRIVATE skia2::skia2)
 #   - Skia version is chrome/m153, pinned to a commit in upstream's own
-#     config/skia.pin (4f574af2444846ceca4d277a8095c5d4229d175f for v0.1.0),
+#     config/skia.pin (4f574af2444846ceca4d277a8095c5d4229d175f for v0.1.1),
 #     which is a different commit/repo than the old rust-skia/skia fork this
 #     project previously pinned by tag - not a regression, because the header
 #     package now travels inside the SAME tarball as the binaries it matches,
@@ -74,34 +74,38 @@ set(DRAWGUI_FETCH_SKIA2_INCLUDED TRUE)
 
 # --- Pins -------------------------------------------------------------------
 
-set(DRAWGUI_SKIA2_VERSION "0.1.0"
+set(DRAWGUI_SKIA2_VERSION "0.1.1"
     CACHE STRING "libskia2 release tag (without the leading v)")
 set(DRAWGUI_SKIA2_REPO "https://github.com/BBDXF/libskia2"
     CACHE STRING "Repository hosting libskia2 releases")
 
 # --- Target triple -----------------------------------------------------------
 
-# libskia2 v0.1.0 publishes linux-x64 and windows-x64-msvc. Both are
+# libskia2 v0.1.1 publishes linux-x64 and windows-x64-msvc. Both are
 # consumed today: linux-x64 by the host/CI build, and windows-x64-msvc by
 # the MSVC job (design.md section 3.2). The Windows tarball carries the same
 # layout (7 static libs + skia2Config.cmake under its own prefix), so the
 # only platform-specific part of this file is the triple-to-artifact mapping
 # and its pin; the fetch/verify/extract/consume path below is shared.
+# v0.1.1 adds the FreeType custom-directory fontmgr to the Windows tarball
+# (SkFontMgr_New_Custom_Directory) while keeping DirectWrite, which is what
+# drawgui's deterministic font loading depends on; see libskia2
+# feat/windows-custom-directory-fontmgr.
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$")
   set(_dg_skia2_target "linux-x64")
-  set(_dg_skia2_sha256 "f3d698e92deb8b4c6c627a3a3dd132a95f89a6c8d5f5d5c8c27e4d02a55abb07")
+  set(_dg_skia2_sha256 "e1818b88bf6e8381c8a31a49b76b42144854c4e3a2bec459c463ebedb41080a0")
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Windows" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$")
   # CMake reports WIN32 hosts as x86_64 under both MinGW and MSVC; the
   # tarball is MSVC-built, so the pin is MSVC-specific regardless of which
   # generator drives this file. A MinGW consumer is expected to fail at link
   # time (different C runtime/ABI) and is not a supported combination.
   set(_dg_skia2_target "windows-x64-msvc")
-  set(_dg_skia2_sha256 "35fbc99f410b968989a99079b1d387c96e6449110ef4742334f73162159ba48f")
+  set(_dg_skia2_sha256 "2f3b4f9238ffaff52463aea9cbc9488baa716f6e6cfa4974c0270b2f95c8815d")
 else()
   message(FATAL_ERROR
     "FetchSkia2.cmake: no libskia2 mapping for ${CMAKE_SYSTEM_NAME} / "
     "${CMAKE_SYSTEM_PROCESSOR}. linux-x64 and windows-x64-msvc are wired up; "
-    "other triples are not published by libskia2 v0.1.0.")
+    "other triples are not published by libskia2 v0.1.1.")
 endif()
 
 set(DRAWGUI_SKIA2_SHA256 "${_dg_skia2_sha256}"
