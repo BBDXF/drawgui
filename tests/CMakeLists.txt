@@ -169,7 +169,8 @@ if(DRAWGUI_HAVE_SDL3)
     unit/test_runtime_focus_fixes.cpp
     unit/test_runtime_layout_props.cpp
     unit/test_abi_menus.cpp
-    unit/test_abi_image_lifecycle.cpp)
+    unit/test_abi_image_lifecycle.cpp
+    unit/test_abi_wake_stress.cpp)
 endif()
 
 target_include_directories(drawgui_unit_test PRIVATE
