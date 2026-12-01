@@ -1,5 +1,6 @@
 #include "render/paragraph_build.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <string>
 #include <utility>
@@ -8,6 +9,7 @@
 
 #include "include/core/SkColor.h"
 #include "include/core/SkFontMgr.h"
+#include "include/core/SkFontStyle.h"
 #include "include/core/SkString.h"
 #include "modules/skparagraph/include/FontCollection.h"
 #include "modules/skparagraph/include/Paragraph.h"
@@ -55,7 +57,7 @@ std::uint64_t paragraph_build_count() {
 std::unique_ptr<skia::textlayout::Paragraph> build_paragraph(const FontCatalog& fonts,
                                                              const TextStyle& text,
                                                              float width) {
-  if (text.text.empty() || !fonts.holds(text.font) || text.size <= 0.0F) {
+  if (text.text.empty() || !fonts.holds(FontAccess::effective_font(fonts, text)) || text.size <= 0.0F) {
     return nullptr;
   }
 
@@ -73,6 +75,9 @@ std::unique_ptr<skia::textlayout::Paragraph> build_paragraph(const FontCatalog& 
   skia::textlayout::TextStyle base_style;
   base_style.setFontSize(text.size);
   base_style.setColor(to_sk_color(text.color));
+  base_style.setFontStyle(SkFontStyle(std::clamp(text.weight, 100, 900),
+                                      SkFontStyle::kNormal_Width,
+                                      SkFontStyle::kUpright_Slant));
   if (!text.language.empty()) {
     base_style.setLocale(SkString(text.language));
   }

@@ -104,6 +104,9 @@ dg::Expected<Fixture, dg::FontError> fixture() {
     return dg::Unexpected{scanned.error()};
   }
   FontCatalog catalog = std::move(scanned).value();
+  // Hermetic: these cases pin "covered by nothing" against the generated fonts
+  // alone, so the machine's own system fonts must not answer.
+  catalog.set_system_fallback(false);
   catalog.set_fallback_rules(test_rules());
   const dg::Expected<FontId, dg::FontError> latin = catalog.add("DgTest Latin", false);
   if (!latin) {

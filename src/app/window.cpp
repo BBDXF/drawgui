@@ -119,7 +119,8 @@ bool is_container_prop(std::uint16_t prop_id) {
 // The text editors forward these to their composed content node.
 bool is_text_prop(std::uint16_t prop_id) {
   return prop_id == DG_PROP_FONT_SIZE || prop_id == DG_PROP_TEXT_ALIGN ||
-         prop_id == DG_PROP_TEXT_COLOR;
+         prop_id == DG_PROP_TEXT_COLOR || prop_id == DG_PROP_FONT_WEIGHT ||
+         prop_id == DG_PROP_FONT_FAMILY;
 }
 
 // Which node a property write on `record` lands on.
@@ -651,7 +652,8 @@ Status Window::set_text(NodeId node, std::uint16_t prop_id, std::string_view tex
     app_detail::sync_placeholder(window, *record);
     return Status::kOk;
   }
-  const PropWrite result = dg::set_text(window.tree, record->id, prop_id, text);
+  const NodeId target = app_detail::prop_target(*record, window, prop_id);
+  const PropWrite result = dg::set_text(window.tree, target, prop_id, text);
   return app_detail::to_status(result.status);
 }
 

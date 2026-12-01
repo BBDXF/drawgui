@@ -913,6 +913,23 @@ PropWrite apply_placeholder(Target& target, const PropValue& /*value*/) {
                 "string, which does not fit PropValue's tagged union");
 }
 
+PropWrite apply_font_family(Target& target, const PropValue& /*value*/) {
+  return reject(target, PropStatus::kTypeMismatch,
+                "property: font_family IS implemented, through the dedicated "
+                "dg::set_text() / dg_node_set_text() channel - the value names a UTF-8 "
+                "string, which does not fit PropValue's tagged union");
+}
+
+PropWrite apply_font_weight(Target& target, const PropValue& value) {
+  const float weight = value.scalar();
+  if (!std::isfinite(weight) || weight < 1.0F || weight > 1000.0F) {
+    return out_of_range(target, "font_weight needs a finite weight within 1..1000");
+  }
+  target.style.text.weight = static_cast<int>(std::lround(weight));
+  target.style_changed = true;
+  return PropWrite{};
+}
+
 PropWrite apply_wrap_text(Target& target, const PropValue& value) {
   if (value.ordinal() > 1U) {
     return out_of_range(target, "wrap_text needs a bool: 0 (false) or 1 (true)");
@@ -1373,6 +1390,12 @@ PropWrite set_text(LayoutTree& tree, NodeId node, dg_prop_id prop_id, std::strin
       complex_prop_prelude(tree, node, prop_id, PropType::k_text);
   if (rejected.has_value()) {
     return *rejected;
+  }
+  if (prop_id == DG_PROP_FONT_FAMILY) {
+    TextStyle style = tree.render().style(node).text;
+    style.family.assign(text);
+    tree.render().set_text(node, style);
+    return PropWrite{};
   }
   if (prop_id != DG_PROP_TEXT) {
     // placeholder: composed editor state the runtime (dg::Window) owns.

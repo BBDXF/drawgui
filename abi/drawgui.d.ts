@@ -411,6 +411,8 @@ export const prop = {
   checked: 69,
   visible: 70,
   row_height: 71,
+  font_weight: 72,
+  font_family: 73,
 } as const;
 
 // Token ids (7-6) - themes/schema.toml, re-emitted (see gen_abi.py).
