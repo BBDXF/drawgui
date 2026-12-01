@@ -238,6 +238,13 @@ jobs:
           cat > notes.md <<'EOF'
           ## drawgui ${{ github.ref_name }}（预览版 / Preview）
 
+          ### 相对 preview.1 的修复 / Fixes vs v0.3.0-preview.1
+          - Linux 包现在包含 `bin/` 示例程序（preview.1 因 SDL3 安装失败被静默忽略而缺失）；SDL3 为必需依赖，并随包附带 `libSDL3.so`（RPATH `$ORIGIN/../lib`）
+          - 新增共享库：`libdrawgui.so` / `drawgui.dll` + `drawgui.lib`，仅导出 C ABI（`dg_*`），Skia 静态链接于内部
+          - 新增 CMake 包：`find_package(drawgui CONFIG)` -> `drawgui::drawgui_shared`
+          - Windows vcpkg 引导增加重试
+          - *English:* Linux package now ships the example binaries (preview.1 lost them when a failed SDL3 apt download was swallowed); shared C-ABI library (only `dg_*` exported, Skia linked inside); CMake package config; SDL3 runtime bundled; vcpkg bootstrap retried.
+
           ### 主要特性
           - Windows / MSVC 支持（CI 构建并测试）
           - HiDPI 支持
