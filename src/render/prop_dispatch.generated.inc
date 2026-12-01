@@ -269,6 +269,13 @@ switch (prop_id) {
   case DG_PROP_ROW_HEIGHT:
     DG_PROP_ASSIGN(row_height, float);
     break;
+  // -- visual ----------------------------------------------------
+  case DG_PROP_FONT_WEIGHT:
+    DG_PROP_ASSIGN(font_weight, float);
+    break;
+  case DG_PROP_FONT_FAMILY:
+    DG_PROP_ASSIGN_COMPLEX(font_family, text);
+    break;
   // No implicit fall-through: an unhandled id is reported, never dropped.
   case DG_PROP_INVALID:
   default:

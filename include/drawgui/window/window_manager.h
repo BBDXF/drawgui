@@ -419,9 +419,53 @@ struct WindowState {
   bool resizable = false;
 };
 
+// A file/text drop (SDL_EVENT_DROP_*). x/y are DEVICE pixels inside the
+// window (0 for kBegin/kComplete when the platform gives none). `data` is the
+// UTF-8 path (kFile) or dropped text (kText); empty otherwise.
+struct DropEvent {
+  enum class Kind : std::uint8_t { kBegin, kPosition, kFile, kText, kComplete };
+  WindowId window;
+  Kind kind = Kind::kFile;
+  int x = 0;
+  int y = 0;
+  std::string data;
+};
+
+enum class FileDialogKind : std::uint8_t { kOpenFile, kOpenFolder, kSaveFile };
+
+// One filter of a native file dialog: a label and extensions without the
+// "*." (e.g. {"Audio", "mp3;flac"}); "*" means everything.
+struct FileDialogFilter {
+  std::string name;
+  std::string pattern;
+};
+
+struct FileDialogRequest {
+  FileDialogKind kind = FileDialogKind::kOpenFile;
+  std::optional<WindowId> parent;
+  std::vector<FileDialogFilter> filters;
+  bool allow_many = false;
+  std::string default_location;
+};
+
+// The outcome of one show_file_dialog(): chosen UTF-8 paths, or cancelled
+// (no paths), or an error with a message.
+struct FileDialogResult {
+  enum class Status : std::uint8_t { kOk, kCanceled, kError };
+  std::uint64_t request_id = 0;
+  std::optional<WindowId> window;
+  Status status = Status::kOk;
+  std::vector<std::string> paths;
+  std::string error;
+};
+
 // Everything one pump() turned up, split by what the caller has to do about
 // it.
 struct PumpResult {
+  // Drop events and finished native file dialogs, in arrival order.
+  std::vector<DropEvent> drops;
+  std::vector<FileDialogResult> file_dialogs;
+
   // Windows that closed during this call, in the order they closed. A
   // cancellable_close window (WindowSpec) is never in here directly from a
   // user's close request - see close_requested below.
@@ -598,6 +642,17 @@ class WindowManager {
   // events) the call returns false and nothing is posted.
   bool wake();
   bool post_user_event(std::uint64_t payload);
+
+  // -- Native file dialogs -------------------------------------------------
+  //
+  // Shows SDL's async open/save/folder dialog. Returns a request id (> 0), or
+  // 0 when `request` is unusable (unknown parent). The platform calls back on
+  // an arbitrary thread; the result is queued under a mutex and delivered by a
+  // later pump() in PumpResult::file_dialogs (woken like wake()). Main thread.
+  [[nodiscard]] std::uint64_t show_file_dialog(const FileDialogRequest& request);
+  // TEST-ONLY: delivers `result` exactly as the platform callback would
+  // (thread-safe). False when the event queue is full.
+  bool inject_file_dialog_result(FileDialogResult result);
 
   // -- Pointer capture ---------------------------------------------------------
   //
@@ -791,6 +846,17 @@ class WindowManager {
   // manager, the user and the compositor all resize windows, and a cached
   // size is stale from the moment one of them does.
   [[nodiscard]] Expected<PixelSize, WindowError> drawable_size(WindowId id) const;
+
+  // Device pixels per logical pixel for this window (1.0 for an unknown id).
+  // Windows are created with SDL_WINDOW_HIGH_PIXEL_DENSITY, so this is the
+  // real display scale (1.0 / 1.5 / 2.0 ...) and follows monitor moves. The
+  // environment variable DRAWGUI_SCALE (0.5..8) forces it at open() time.
+  [[nodiscard]] float scale(WindowId id) const;
+
+  // Forces the scale (0.5..8), keeping the window's logical size - the window
+  // is resized so its drawable size becomes logical * scale. For tests and
+  // for previewing a layout at another DPI.
+  void set_scale_override(WindowId id, float scale);
 
   // The channel order this window's surface expects. An error means the
   // window is in a format drawgui has never seen, not that the window is

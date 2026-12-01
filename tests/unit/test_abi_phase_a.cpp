@@ -18,6 +18,7 @@
 #include "drawgui/theme/theme_loader.h"
 #include "drawgui/theme/token_ids.generated.h"
 #include "drawgui/ui/ui_context.h"
+#include "dg_test_env.h"
 
 namespace {
 
@@ -52,7 +53,7 @@ struct App {
   dg_node_t* root = nullptr;
 
   explicit App(bool fonts = false) {
-    setenv("SDL_VIDEODRIVER", "dummy", 1);
+    dg::set_dummy_driver();
     app = dg_app_create(nullptr);
     REQUIRE(app != nullptr);
     if (fonts) {
@@ -198,6 +199,24 @@ TEST_SUITE("abi phase a") {
     CHECK(dg_node_set_prop(label, DG_PROP_FONT_SIZE, &zero) == DG_ERR_VALUE_OUT_OF_RANGE);
     const dg_value bad_align = option(3);
     CHECK(dg_node_set_prop(label, DG_PROP_TEXT_ALIGN, &bad_align) == DG_ERR_VALUE_OUT_OF_RANGE);
+    (void)a.pump(1);
+  }
+
+  TEST_CASE("font_weight and font_family on labels, buttons and editors") {
+    App a(true);
+    dg_node_t* label = a.add(a.root, DG_NODE_TYPE_LABEL);
+    dg_node_t* button = a.add(a.root, DG_NODE_TYPE_BUTTON);
+    dg_node_t* field = a.add(a.root, DG_NODE_TYPE_TEXT_FIELD);
+    for (dg_node_t* n : {label, button, field}) {
+      App::set(n, DG_PROP_FONT_WEIGHT, number(700));
+      REQUIRE(dg_node_set_text(n, DG_PROP_FONT_FAMILY, "Some Family, Other", 18) == DG_ERR_OK);
+    }
+    const dg_value zero = number(0);
+    CHECK(dg_node_set_prop(label, DG_PROP_FONT_WEIGHT, &zero) == DG_ERR_VALUE_OUT_OF_RANGE);
+    const dg_value huge = number(1001);
+    CHECK(dg_node_set_prop(label, DG_PROP_FONT_WEIGHT, &huge) == DG_ERR_VALUE_OUT_OF_RANGE);
+    // A family is a string: the scalar door refuses it.
+    CHECK(dg_node_set_prop(label, DG_PROP_FONT_FAMILY, &zero) != DG_ERR_OK);
     (void)a.pump(1);
   }
 

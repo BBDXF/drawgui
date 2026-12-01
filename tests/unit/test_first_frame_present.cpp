@@ -33,6 +33,7 @@
 #include "drawgui/graphics/types.h"
 #include "drawgui/render/render_tree.h"
 #include "drawgui/window/window_manager.h"
+#include "dg_test_env.h"
 
 namespace {
 
@@ -58,7 +59,7 @@ constexpr PixelSize kViewport{64, 48};
 // report ("black window") would actually be seeing, so the fixture matches
 // the reported bug rather than an arbitrary pair of colours.
 WindowManager make_headless_manager() {
-  setenv("SDL_VIDEODRIVER", "dummy", 1);
+  dg::set_dummy_driver();
   Expected<WindowManager, WindowError> made = WindowManager::create();
   REQUIRE(made.has_value());
   return std::move(made.value());

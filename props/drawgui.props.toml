@@ -74,7 +74,7 @@ schema_version = 1
 
 [meta]
 # The id the next new property must take. Bump it when appending.
-next_id = 72
+next_id = 74
 node_kinds = ["box", "flex", "wrap", "stack"]
 
 # ---------------------------------------------------------------------------
@@ -903,3 +903,27 @@ group = "interaction"
 field = "row_height"
 applies_to = ["box"]
 summary = "A table's/tree's row height in logical pixels (an integer, 1..1024); the row pool resizes and the scroll clamps. Widget state: the runtime (dg::Window / dg_node_set_prop()) applies it."
+
+# ---------------------------------------------------------------------------
+# Font weight / family (ABI 0.2, unreleased). Ids 72/73 (may need renumbering if
+# another branch also appended).
+# ---------------------------------------------------------------------------
+
+[[property]]
+name = "font_weight"
+id = 72
+type = "float"
+group = "visual"
+field = "font_weight"
+applies_to = ["box"]
+summary = "TextStyle::weight, CSS-style numeric weight: 100 (thin) .. 900 (black); 400 is normal, 700 bold. Must be finite and within 1..1000 (rounded to an integer, clamped to 100..900 when drawn). A family without that weight draws its nearest face."
+
+[[property]]
+name = "font_family"
+id = 73
+type = "text"
+group = "visual"
+field = "font_family"
+applies_to = ["box"]
+optional = true
+summary = "TextStyle::family: a family name, or a comma-separated list tried in order (any family the app's font directory or the system offers); the first one found wins. An empty string, or no name found, keeps the app's default family. Dedicated setter, not a scalar: dg_node_set_text(DG_PROP_FONT_FAMILY)."

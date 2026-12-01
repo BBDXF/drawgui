@@ -83,12 +83,11 @@ Expected<PopupHandle, WindowError> PopupHost::show(WindowId parent_window,
                                                    const PixelRect& anchor_rect,
                                                    PixelSize content_size,
                                                    PopupPlacement preferred, PopupFlags flags) {
-  const Expected<PixelSize, WindowError> parent_size = windows_->drawable_size(parent_window);
-  if (!parent_size) {
-    return Unexpected{parent_size.error()};
-  }
+  (void)parent_window;
+  // The parent tree's viewport is LOGICAL pixels, like the anchor and the
+  // popup geometry (drawable_size() would be device pixels).
   const PixelRect resolved =
-      resolve_popup_placement(anchor_rect, content_size, preferred, parent_size.value());
+      resolve_popup_placement(anchor_rect, content_size, preferred, parent_tree.viewport());
 
   // One clipping container, appended directly to the parent's RenderTree
   // (never through its LayoutTree - see popup_host.h's own top comment on

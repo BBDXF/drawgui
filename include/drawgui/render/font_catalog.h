@@ -131,6 +131,21 @@ class FontCatalog {
   // codepoints, never for a family the caller asked for by name.
   [[nodiscard]] Expected<FontId, FontError> add(const std::string& family, bool bold);
 
+  // Finds a family by name for TextStyle::family: `families` is one name or a
+  // comma-separated list tried in order, matched case-insensitively against
+  // the families already added, then the scanned directory, then the system
+  // font manager (fontconfig / DirectWrite). The first one found is added to
+  // the catalog if it is not there yet and its id returned; an invalid id
+  // when none is found.
+  [[nodiscard]] FontId lookup_family(std::string_view families) const;
+
+  // Whether a codepoint nothing in the directory covers is asked of the
+  // system font manager (fontconfig on Linux, DirectWrite on Windows) before
+  // it is given up as a missing glyph. On by default; tests that want the
+  // deterministic "directory fonts only" behaviour turn it off.
+  void set_system_fallback(bool enabled);
+  [[nodiscard]] bool system_fallback() const;
+
   [[nodiscard]] std::size_t size() const;
 
   // The families this machine actually offers, for a diagnostic that can say

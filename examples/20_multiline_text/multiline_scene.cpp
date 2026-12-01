@@ -78,7 +78,17 @@ Scene build(dg::TreeSpec spec, const std::string& font_dir, const std::string& p
   dg::Expected<FontCatalog, dg::FontError> scanned = FontCatalog::scan(font_dir);
   FontCatalog fonts =
       scanned.has_value() ? std::move(scanned).value() : FontCatalog::scan(".").value();
+  // The named primary is the platform's (DejaVu Sans on POSIX, Arial on
+  // Windows). If it is absent anyway, fall back to the first family the scan
+  // actually found, so the paragraph panels still have a real face to measure
+  // and shape rather than failing Paragraph::build() with nothing resolved.
   dg::Expected<FontId, dg::FontError> primary = fonts.add(primary_family, false);
+  if (!primary) {
+    const std::vector<std::string> available = fonts.fallback_families();
+    if (!available.empty()) {
+      primary = fonts.add(available.front(), false);
+    }
+  }
   const FontId primary_id = primary.has_value() ? primary.value() : FontId{};
 
   spec.fonts = fonts;

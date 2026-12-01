@@ -39,6 +39,7 @@ std::int32_t window_get_title(dg_window_t* window, char* buf, std::uint32_t cap,
 std::int32_t window_set_size(dg_window_t* window, std::int32_t width, std::int32_t height);
 std::int32_t window_get_size(dg_window_t* window, std::int32_t* width, std::int32_t* height);
 std::int32_t window_set_position(dg_window_t* window, std::int32_t x, std::int32_t y);
+std::int32_t window_get_scale(dg_window_t* window, float* scale);
 std::int32_t window_get_position(dg_window_t* window, std::int32_t* x, std::int32_t* y);
 std::int32_t window_minimize(dg_window_t* window);
 std::int32_t window_maximize(dg_window_t* window);
@@ -97,16 +98,40 @@ std::int32_t window_clear_focus(dg_window_t* window);
 std::int32_t node_get_scroll_offset(dg_node_t* node, std::int32_t* x, std::int32_t* y);
 std::int32_t list_set_items(dg_node_t* node, const char* const* items, std::uint32_t count,
                             std::int32_t item_height);
+std::int32_t list_update_items(dg_node_t* node, std::uint32_t first, const char* const* items,
+                               std::uint32_t count, std::int32_t total);
 std::int32_t list_get_selected(dg_node_t* node);
 std::int32_t list_set_selected(dg_node_t* node, std::int32_t index);
 std::int32_t node_set_image_data(dg_node_t* node, const void* bytes, std::uint32_t len,
                                  std::uint32_t svg_tint_argb);
+std::int32_t node_set_image_data_ex(dg_node_t* node, const void* bytes, std::uint32_t len,
+                                    std::uint32_t svg_tint_argb, std::int32_t max_dimension,
+                                    std::uint32_t flags);
 std::int32_t node_set_image_file(dg_node_t* node, const char* path,
                                  std::uint32_t svg_tint_argb);
 std::uint32_t timer_add(dg_app_t* app, std::int32_t delay_ms, std::int32_t repeat);
 std::int32_t timer_cancel(dg_app_t* app, std::uint32_t timer_id);
 std::int32_t wake(dg_app_t* app);
 std::int32_t post_user_event(dg_app_t* app, std::uint64_t payload);
+std::int32_t window_show_open_file_dialog(dg_window_t* window, const char* const* filters,
+                                          std::uint32_t filter_count, std::int32_t allow_many,
+                                          const char* default_location,
+                                          std::uint32_t* out_request_id);
+std::int32_t window_show_open_folder_dialog(dg_window_t* window, std::int32_t allow_many,
+                                            const char* default_location,
+                                            std::uint32_t* out_request_id);
+std::int32_t window_show_save_file_dialog(dg_window_t* window, const char* const* filters,
+                                          std::uint32_t filter_count,
+                                          const char* default_location,
+                                          std::uint32_t* out_request_id);
+std::int32_t event_get_text(dg_app_t* app, std::uint64_t token, std::uint32_t index, char* buf,
+                            std::uint32_t cap, std::uint32_t* out_len);
+std::int32_t app_set_clipboard_text(dg_app_t* app, const char* utf8);
+std::int32_t app_get_clipboard_text(dg_app_t* app, char* buf, std::uint32_t cap,
+                                    std::uint32_t* out_len);
+std::int32_t debug_post_file_dialog_result(dg_app_t* app, dg_window_t* window,
+                                           std::uint32_t request_id, std::int32_t status,
+                                           const char* const* paths, std::uint32_t count);
 std::int32_t debug_post_wheel(dg_window_t* window, float dx, float dy);
 std::int32_t debug_post_pointer_button_ex(dg_window_t* window, std::int32_t down,
                                           std::int32_t x, std::int32_t y, std::int32_t button,
@@ -164,6 +189,9 @@ std::int32_t app_remove_shortcut(dg_app_t* app, const char* chord);
 const char* chord_label(dg_app_t* app, const char* chord);
 std::int32_t app_load_image(dg_app_t* app, const void* bytes, std::uint32_t len,
                             std::uint32_t svg_tint_argb);
+std::int32_t app_release_image(dg_app_t* app, std::int32_t image_id);
+std::int32_t app_retain_image(dg_app_t* app, std::int32_t image_id);
+std::int32_t app_set_image_cache_limit(dg_app_t* app, std::uint64_t bytes);
 std::int32_t app_load_image_file(dg_app_t* app, const char* path, std::uint32_t svg_tint_argb);
 std::int32_t list_set_rows(dg_node_t* node, const char* const* texts,
                            const char* const* secondaries, const std::uint32_t* icons,

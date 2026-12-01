@@ -206,13 +206,13 @@ Expected<ImageId, AppError> App::load_image(const std::uint8_t* bytes, std::size
 
 Expected<ImageId, AppError> App::load_image_file(const std::string& path,
                                                  std::optional<Color> svg_tint) {
-  std::ifstream file(path, std::ios::binary);
-  if (!file) {
-    return Unexpected(AppError{Status::kInvalidArgument, "load_image_file: cannot read " + path});
+  SvgOptions options;
+  options.tint = svg_tint;
+  auto decoded = state_->images.decode_file(path, options);
+  if (!decoded) {
+    return Unexpected(AppError{Status::kInvalidArgument, decoded.error().message});
   }
-  const std::vector<std::uint8_t> bytes((std::istreambuf_iterator<char>(file)),
-                                        std::istreambuf_iterator<char>());
-  return load_image(bytes.data(), bytes.size(), svg_tint);
+  return decoded.value();
 }
 
 }  // namespace dg

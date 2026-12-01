@@ -16,6 +16,7 @@
 #include "drawgui/graphics/types.h"
 #include "drawgui/widget/interaction.h"
 #include "drawgui/window/window_manager.h"
+#include "dg_test_env.h"
 
 namespace {
 
@@ -34,7 +35,7 @@ AnimTime fake_now() {
 }
 
 WindowManager make_manager() {
-  setenv("SDL_VIDEODRIVER", "dummy", 1);
+  dg::set_dummy_driver();
   auto made = WindowManager::create();
   REQUIRE(made.has_value());
   WindowManager manager = std::move(made.value());

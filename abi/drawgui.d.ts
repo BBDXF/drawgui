@@ -143,6 +143,25 @@ export const event_kind = {
   ROW_PART: 30,
   CLOSE_REQUESTED: 31,
   ANIMATION_FINISHED: 32,
+  IMAGE_LOADED: 33,
+  DROP_BEGIN: 34,
+  DROP_POSITION: 35,
+  DROP_FILE: 36,
+  DROP_TEXT: 37,
+  DROP_COMPLETE: 38,
+  FILE_DIALOG: 39,
+} as const;
+
+// ABI 0.2: DG_EVENT_FILE_DIALOG's `y`.
+export const file_dialog_status = {
+  OK: 0,
+  CANCELED: 1,
+  ERROR: 2,
+} as const;
+
+// ABI 0.2: bits of dg_node_set_image_data_ex()'s `flags`.
+export const image_load_flag = {
+  ASYNC: 1,
 } as const;
 
 // ABI 0.2: the byte order of caller-supplied pixels (dg_window_set_icon()).
@@ -411,6 +430,8 @@ export const prop = {
   checked: 69,
   visible: 70,
   row_height: 71,
+  font_weight: 72,
+  font_family: 73,
 } as const;
 
 // Token ids (7-6) - themes/schema.toml, re-emitted (see gen_abi.py).
@@ -689,6 +710,13 @@ export declare namespace DrawguiAbi {
   // DG_ERR_INVALID_HANDLE for a closed/unknown window. A request the platform
   // refuses is DG_ERR_UNSUPPORTED, with the platform's reason in dg_last_error().
   function dg_window_get_position(window: dg_window_t | null, x: Int32Array | null, y: Int32Array | null): number;
+  // ABI 0.2: device pixels per logical pixel for the window (1.0, 1.5, 2.0 ...),
+  // read-only; it follows the display the window is on. All layout and input are
+  // in logical units; the framebuffer is logical * scale. The environment
+  // variable DRAWGUI_SCALE (0.5..8) forces it for previews and tests. `scale`
+  // must not be null (DG_ERR_INVALID_ARGUMENT). DG_ERR_INVALID_HANDLE for a
+  // closed/unknown window.
+  function dg_window_get_scale(window: dg_window_t | null, scale: Float32Array | null): number;
   // ABI 0.2: requests minimizing; DG_EVENT_WINDOW_MINIMIZED confirms it. The
   // headless dummy driver refuses (DG_ERR_UNSUPPORTED). DG_ERR_INVALID_HANDLE for
   // a closed/unknown window. A request the platform refuses is
@@ -772,6 +800,16 @@ export declare namespace DrawguiAbi {
   // for a null array with count > 0, a negative item_height, or count above 2^24;
   // DG_ERR_UNSUPPORTED for a node that is not a list.
   function dg_list_set_items(node: dg_node_t | null, items: BigUint64Array | null, count: number, item_height: number): number;
+  // ABI 0.2: incrementally edits a LIVE DG_NODE_TYPE_LIST: sets the row count to
+  // `total` (negative keeps it; rows added are empty, rows past it are dropped)
+  // and replaces rows [first, first + count) with `count` NUL-terminated UTF-8
+  // strings (copied; a null entry is an empty row; `items` may be null when count
+  // is 0). Costs O(count) when `total` is unchanged. Selection, scroll offset,
+  // row keys and rich-row data are kept (the selection is cleared if it falls
+  // past `total`; the offset is clamped). DG_ERR_INVALID_ARGUMENT for a null
+  // array with count > 0, first + count above the new total, or total above 2^24;
+  // DG_ERR_UNSUPPORTED for a node that is not a list.
+  function dg_list_update_items(node: dg_node_t | null, first: number, items: BigUint64Array | null, count: number, total: number): number;
   // ABI 0.2: the selected row index of a LIVE DG_NODE_TYPE_LIST (non-negative),
   // -1 when nothing is selected - or a negative DG_ERR_* below -1
   // (DG_ERR_INVALID_HANDLE, DG_ERR_NO_WINDOW, DG_ERR_UNSUPPORTED). Note
@@ -786,11 +824,39 @@ export declare namespace DrawguiAbi {
   // LIVE DG_NODE_TYPE_IMAGE or DG_NODE_TYPE_BOX, keeping its DG_PROP_IMAGE_FIT.
   // `svg_tint_argb`, when its alpha is nonzero, recolours an SVG to that colour
   // keeping the icon's shape (ignored for bitmaps); 0 means no tint. These bytes
-  // are TRUSTED application assets: SVG goes through Skia's SVG parser. Decoded
-  // images live as long as the app. DG_ERR_INVALID_ARGUMENT for null/empty bytes
-  // or data that does not decode (dg_last_error() says why); DG_ERR_UNSUPPORTED
-  // for another node type.
+  // are TRUSTED application assets: SVG goes through Skia's SVG parser. An image
+  // set on a node is freed when the node's picture is replaced or the node is
+  // removed. DG_ERR_INVALID_ARGUMENT for null/empty bytes or data that does not
+  // decode (dg_last_error() says why); DG_ERR_UNSUPPORTED for another node type.
   function dg_node_set_image_data(node: dg_node_t | null, bytes: ArrayBufferView | null, len: number, svg_tint_argb: number): number;
+  // ABI 0.2: dg_node_set_image_data() with two additions. `max_dimension` > 0
+  // downscales a bitmap whose longer side exceeds it (aspect kept) before it is
+  // stored, bounding memory for large album art; 0 keeps full size. `flags`
+  // DG_IMAGE_LOAD_ASYNC decodes off the main thread: the bytes are copied, the
+  // call returns DG_ERR_OK at once (the node keeps its current picture
+  // meanwhile), a worker thread then calls the dg_wake() mechanism, and the next
+  // dg_wait_events()/dg_poll_events() on the main thread applies the picture and
+  // queues DG_EVENT_IMAGE_LOADED. A newer request for the same node supersedes a
+  // pending one. In every mode the node's previous image, if it was set by these
+  // functions, is freed when replaced or when the node is removed, so repeated
+  // replacement does not grow memory. DG_ERR_INVALID_ARGUMENT for null/empty
+  // bytes, negative max_dimension, unknown flags or (synchronous mode)
+  // undecodable data.
+  function dg_node_set_image_data_ex(node: dg_node_t | null, bytes: ArrayBufferView | null, len: number, svg_tint_argb: number, max_dimension: number, flags: number): number;
+  // ABI 0.2: drops the caller reference an image id from
+  // dg_app_load_image()/dg_app_load_image_file() (or dg_app_retain_image())
+  // carries. Images are reference counted: every list/tree/table row or
+  // row-action that was given the id through
+  // dg_list_set_rows()/dg_tree_set_items_ex()/dg_table_set_cells_ex()/dg_list_set_row_actions()
+  // and every node picture holds its own reference, so the image stays valid
+  // while any of them still shows it and is released automatically when the last
+  // reference goes (a zero-reference image first parks in a byte-bounded LRU
+  // cache, see dg_app_set_image_cache_limit(), so reloading the same source does
+  // not decode again). Releasing is therefore never a dangling-pointer hazard;
+  // releasing the same handle more times than it was loaded/retained returns
+  // DG_ERR_INVALID_ARGUMENT. DG_ERR_INVALID_ARGUMENT for an id that holds no
+  // reference.
+  function dg_app_release_image(app: dg_app_t | null, image_id: number): number;
   // ABI 0.2: dg_node_set_image_data() with the bytes read from `path`.
   // DG_ERR_INVALID_ARGUMENT for a null path, an unreadable file or one that does
   // not decode.
@@ -978,7 +1044,11 @@ export declare namespace DrawguiAbi {
   // ABI 0.2: decodes a PNG/JPEG/WebP/SVG (sniffed, as dg_node_set_image_data())
   // once and returns its image id (positive) for the icon arrays of
   // dg_list_set_rows()/dg_tree_set_items_ex()/dg_table_set_cells_ex()/dg_list_set_row_actions(),
-  // or a negative DG_ERR_*. Images live as long as the app.
+  // or a negative DG_ERR_*. Each call returns an id carrying one caller reference
+  // (drop it with dg_app_release_image(); rows/nodes keep it alive on their own).
+  // Loading identical bytes (or the same unchanged file with the same tint) again
+  // returns the same id with one more reference - decoded once - so every load
+  // needs its own release.
   function dg_app_load_image(app: dg_app_t | null, bytes: ArrayBufferView | null, len: number, svg_tint_argb: number): number;
   // ABI 0.2: dg_app_load_image() with the bytes read from `path`.
   function dg_app_load_image_file(app: dg_app_t | null, path: string | null, svg_tint_argb: number): number;
@@ -1068,4 +1138,62 @@ export declare namespace DrawguiAbi {
   // `app` take zero time (the user's reduced-motion preference, read by the
   // host).
   function dg_app_set_reduced_motion(app: dg_app_t | null, enabled: number): number;
+  // ABI 0.2: adds one caller reference to an image id that is still alive (held
+  // by the caller, a row or a node, or parked in the cache), to be dropped with
+  // dg_app_release_image(). DG_ERR_INVALID_ARGUMENT for an id that names no
+  // image.
+  function dg_app_retain_image(app: dg_app_t | null, image_id: number): number;
+  // ABI 0.2: sets the byte budget (decoded bitmap bytes; default 64 MiB) of the
+  // LRU cache that keeps zero-reference images alive so re-showing them does not
+  // decode again; the least recently released are freed at once when over budget.
+  // 0 frees an image the moment its last reference goes. Images still referenced
+  // are never counted or evicted.
+  function dg_app_set_image_cache_limit(app: dg_app_t | null, bytes: bigint): number;
+  // ABI 0.2: shows the platform's native open-file dialog, modal to `window`.
+  // `filters` is `filter_count` entries (null/0 = no filter) of the form
+  // "Name|*.mp3;*.flac" (extensions after '|', separated by ';', '*.' optional;
+  // "*" = everything). `default_location` (may be null) is a UTF-8 start
+  // folder/file. Asynchronous: the result arrives as DG_EVENT_FILE_DIALOG with
+  // the request id written to `out_request_id` (required). Needs the main thread;
+  // the platform's dialog thread is marshalled through the dg_wake() mechanism.
+  // DG_ERR_INVALID_HANDLE for a bad window, DG_ERR_INVALID_ARGUMENT for a null
+  // out_request_id or null filter entry.
+  function dg_window_show_open_file_dialog(window: dg_window_t | null, filters: BigUint64Array | null, filter_count: number, allow_many: number, default_location: string | null, out_request_id: Uint32Array | null): number;
+  // ABI 0.2: shows the platform's native choose-folder dialog. Asynchronous: the
+  // result arrives as DG_EVENT_FILE_DIALOG with the request id written to
+  // `out_request_id` (required). Needs the main thread; the platform's dialog
+  // thread is marshalled through the dg_wake() mechanism. DG_ERR_INVALID_HANDLE
+  // for a bad window, DG_ERR_INVALID_ARGUMENT for a null out_request_id or null
+  // filter entry.
+  function dg_window_show_open_folder_dialog(window: dg_window_t | null, allow_many: number, default_location: string | null, out_request_id: Uint32Array | null): number;
+  // ABI 0.2: shows the platform's native save-file dialog. `filters` is
+  // `filter_count` entries (null/0 = no filter) of the form "Name|*.mp3;*.flac"
+  // (extensions after '|', separated by ';', '*.' optional; "*" = everything).
+  // `default_location` (may be null) is a UTF-8 start folder/file. Asynchronous:
+  // the result arrives as DG_EVENT_FILE_DIALOG with the request id written to
+  // `out_request_id` (required). Needs the main thread; the platform's dialog
+  // thread is marshalled through the dg_wake() mechanism. DG_ERR_INVALID_HANDLE
+  // for a bad window, DG_ERR_INVALID_ARGUMENT for a null out_request_id or null
+  // filter entry.
+  function dg_window_show_save_file_dialog(window: dg_window_t | null, filters: BigUint64Array | null, filter_count: number, default_location: string | null, out_request_id: Uint32Array | null): number;
+  // ABI 0.2: reads string `index` of the text token a dg_event carried in
+  // `item_key` (DG_EVENT_DROP_FILE/_TEXT, DG_EVENT_FILE_DIALOG), with
+  // dg_node_get_text()'s two-trip shape: `out_len` (may be null) receives the
+  // full byte length, `buf` at most `cap` bytes, no NUL. The strings stay valid
+  // until the NEXT dg_poll_events() call. DG_ERR_UNKNOWN_ID for an expired token
+  // or out-of-range index; DG_ERR_INVALID_ARGUMENT if cap > 0 but buf is null.
+  function dg_event_get_text(app: dg_app_t | null, token: bigint, index: number, buf: Uint8Array | null, cap: number, out_len: Uint32Array | null): number;
+  // ABI 0.2: replaces the system clipboard's text (UTF-8, copied).
+  // DG_ERR_INVALID_ARGUMENT for null; DG_ERR_UNSUPPORTED when the platform
+  // refuses (dg_last_error() says why).
+  function dg_app_set_clipboard_text(app: dg_app_t | null, utf8: string | null): number;
+  // ABI 0.2: the system clipboard's text with dg_node_get_text()'s two-trip shape
+  // (empty when there is none): `out_len` (may be null) receives the full byte
+  // length, `buf` at most `cap` bytes, no NUL. DG_ERR_INVALID_ARGUMENT if cap > 0
+  // but buf is null.
+  function dg_app_get_clipboard_text(app: dg_app_t | null, buf: Uint8Array | null, cap: number, out_len: Uint32Array | null): number;
+  // TEST-ONLY. ABI 0.2: delivers a DG_EVENT_FILE_DIALOG exactly as the platform's
+  // dialog callback would (from any thread, via the wake mechanism); `window` may
+  // be null. For ERROR, paths[0] is the message.
+  function dg_debug_post_file_dialog_result(app: dg_app_t | null, window: dg_window_t | null, request_id: number, status: number, paths: BigUint64Array | null, count: number): number;
 }

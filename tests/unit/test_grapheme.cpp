@@ -32,7 +32,7 @@ TEST_CASE("grapheme_boundaries: a ZWJ family emoji is exactly one cluster") {
   // design.md section 5.10.2's own named example: man+ZWJ+woman+ZWJ+girl+
   // ZWJ+boy, 7 codepoints, 25 bytes (4+3+4+3+4+3+4) - one backspace must
   // remove the whole thing.
-  const std::string family_emoji = "\U0001F468\u200D\U0001F469\u200D\U0001F467\u200D\U0001F466";
+  const std::string family_emoji = "\xF0\x9F\x91\xA8\xE2\x80\x8D\xF0\x9F\x91\xA9\xE2\x80\x8D\xF0\x9F\x91\xA7\xE2\x80\x8D\xF0\x9F\x91\xA6";
   REQUIRE(family_emoji.size() == 25);
   CHECK(dg::grapheme_boundaries(family_emoji) == std::vector<int>{0, 25});
 }
@@ -60,7 +60,7 @@ TEST_CASE("grapheme_boundaries: mixed ASCII and multi-cluster text") {
   const std::string mixed =
       "A\xC3\xA9"
       "B"
-      "\U0001F468\u200D\U0001F469\u200D\U0001F467\u200D\U0001F466"
+      "\xF0\x9F\x91\xA8\xE2\x80\x8D\xF0\x9F\x91\xA9\xE2\x80\x8D\xF0\x9F\x91\xA7\xE2\x80\x8D\xF0\x9F\x91\xA6"
       "C";
   REQUIRE(mixed.size() == 30);
   CHECK(dg::grapheme_boundaries(mixed) == std::vector<int>{0, 1, 3, 4, 29, 30});

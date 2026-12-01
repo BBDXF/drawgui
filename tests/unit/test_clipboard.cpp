@@ -37,6 +37,7 @@
 #include "drawgui/shortcuts/clipboard_actions.h"
 #include "drawgui/widget/widget_set.h"
 #include "drawgui/window/window_manager.h"
+#include "dg_test_env.h"
 
 namespace {
 
@@ -134,7 +135,7 @@ void select_prefix(FieldScene& scene, int count) {
 }
 
 WindowManager make_headless_manager() {
-  setenv("SDL_VIDEODRIVER", "dummy", 1);
+  dg::set_dummy_driver();
   Expected<WindowManager, WindowError> made = WindowManager::create();
   REQUIRE(made.has_value());
   return std::move(made.value());

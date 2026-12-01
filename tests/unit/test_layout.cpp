@@ -826,7 +826,7 @@ TEST_CASE("a percentage resolves against the parent's content box, nested") {
   const NodeId plain = tree.add_child(LayoutTree::root(), percent_sized(50, 25), NodeStyle{});
 
   BoxStyle outer;
-  outer.percent.width = 50;
+  outer.percent.width = 50.0f;
   outer.padding = EdgeInsets::all(10);
   const NodeId host = tree.add_child(LayoutTree::root(), outer, NodeStyle{});
   const NodeId inner = tree.add_child(host, percent_sized(50, 50), NodeStyle{});
@@ -847,13 +847,13 @@ TEST_CASE("percentage min and max clamp the size like their pixel counterparts")
   tree.set_box(LayoutTree::root(), stack_of(LayoutKind::kColumn));
 
   BoxStyle floored;
-  floored.percent.width = 10;
-  floored.percent.min_width = 25;
+  floored.percent.width = 10.0f;
+  floored.percent.min_width = 25.0f;
   floored.height = 10;
   const NodeId a = tree.add_child(LayoutTree::root(), floored, NodeStyle{});
 
   BoxStyle capped = sized(300, 10);
-  capped.percent.max_width = 20;
+  capped.percent.max_width = 20.0f;
   const NodeId b = tree.add_child(LayoutTree::root(), capped, NodeStyle{});
 
   BoxStyle rounded;
@@ -875,10 +875,10 @@ TEST_CASE("a percentage under an unbounded reference resolves as auto") {
   const NodeId scroller = tree.add_child(LayoutTree::root(), viewport, NodeStyle{});
 
   BoxStyle content;
-  content.percent.width = 100;
-  content.percent.height = 50;
-  content.percent.max_height = 10;
-  content.percent.min_height = 10;
+  content.percent.width = 100.0f;
+  content.percent.height = 50.0f;
+  content.percent.max_height = 10.0f;
+  content.percent.min_height = 10.0f;
   const NodeId list = tree.add_child(scroller, content, NodeStyle{});
   tree.add_child(list, sized(10, 500), NodeStyle{});
   tree.layout_full();
@@ -893,8 +893,8 @@ void build_percent_scene(LayoutTree& tree) {
   root.cross_align = CrossAlign::kStart;
   tree.set_box(LayoutTree::root(), root);
   BoxStyle row = stack_of(LayoutKind::kRow);
-  row.percent.width = 100;
-  row.percent.height = 40;
+  row.percent.width = 100.0f;
+  row.percent.height = 40.0f;
   row.padding = EdgeInsets::all(7);
   const NodeId host = tree.add_child(LayoutTree::root(), row, NodeStyle{});
   BoxStyle declared = percent_sized(25, 50);
@@ -902,7 +902,7 @@ void build_percent_scene(LayoutTree& tree) {
   tree.add_child(host, declared, NodeStyle{});
   tree.add_child(host, grown(1), NodeStyle{});
   BoxStyle absolute = stack_of(LayoutKind::kAbsolute);
-  absolute.percent.width = 30;
+  absolute.percent.width = 30.0f;
   const NodeId layer = tree.add_child(host, absolute, NodeStyle{});
   BoxStyle pinned = percent_sized(50, 33);
   pinned.left = 3;
@@ -938,7 +938,7 @@ TEST_CASE("a padding change on the parent reaches its percentage children") {
   incremental.set_box(host, padded);
   const NodeId pinned{5};
   BoxStyle grown_pin = incremental.box(pinned);
-  grown_pin.percent.width = 80;
+  grown_pin.percent.width = 80.0f;
   incremental.set_box(pinned, grown_pin);
   incremental.layout();
 

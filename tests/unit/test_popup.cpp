@@ -29,6 +29,7 @@
 #include "drawgui/widget/widget_set.h"
 #include "drawgui/window/popup_host.h"
 #include "drawgui/window/window_manager.h"
+#include "dg_test_env.h"
 
 namespace {
 
@@ -226,7 +227,7 @@ struct HostFixture {
   WindowId window;
 
   static HostFixture make() {
-    setenv("SDL_VIDEODRIVER", "dummy", 1);
+    dg::set_dummy_driver();
     Expected<WindowManager, WindowError> made = WindowManager::create();
     REQUIRE(made.has_value());
     WindowSpec spec;

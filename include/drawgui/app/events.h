@@ -11,8 +11,10 @@
 
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <type_traits>
 #include <variant>
+#include <vector>
 
 #include "drawgui/render/node_id.h"
 #include "drawgui/window/window_id.h"
@@ -209,6 +211,29 @@ struct RowPartEvent {
   std::uint64_t item_key = 0;
 };
 
+// SDL drop gesture. x/y are LOGICAL window coordinates; `node` the nearest
+// created node under that point (none over bare background). `text` is the
+// UTF-8 path (kFile) or dropped text (kText).
+struct DropEvent {
+  enum class Kind : std::uint8_t { kBegin, kPosition, kFile, kText, kComplete };
+  WindowId window;
+  Kind kind = Kind::kFile;
+  std::optional<NodeId> node;
+  int x = 0;
+  int y = 0;
+  std::string text;
+};
+
+// A native file dialog finished (WindowManager::show_file_dialog()).
+struct FileDialogEvent {
+  enum class Status : std::uint8_t { kOk, kCanceled, kError };
+  std::optional<WindowId> window;
+  std::uint64_t request_id = 0;
+  Status status = Status::kOk;
+  std::vector<std::string> paths;
+  std::string error;
+};
+
 }  // namespace events
 
 using Event = std::variant<events::ClickEvent, events::ContextClickEvent, events::ActionEvent,
@@ -218,7 +243,8 @@ using Event = std::variant<events::ClickEvent, events::ContextClickEvent, events
                            events::TreeEvent, events::TableEvent, events::WindowStateEvent,
                            events::WindowClosedEvent, events::TimerEvent, events::UserEvent,
                            events::SliderEvent, events::RowPartEvent,
-                           events::CloseRequestedEvent, events::AnimationFinishedEvent>;
+                           events::CloseRequestedEvent, events::AnimationFinishedEvent,
+                           events::DropEvent, events::FileDialogEvent>;
 
 // std::visit(Overloaded{[](const events::ClickEvent& e) {...}, [](const auto&) {}}, event)
 template <class... F>

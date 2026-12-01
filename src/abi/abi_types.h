@@ -34,6 +34,8 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <string>
+#include <unordered_map>
 #include <vector>
 
 #include "drawgui/abi/drawgui.h"
@@ -94,6 +96,20 @@ struct NodeSlot {
   // equal in content but not in address, and a host is entitled to compare
   // handles by pointer identity.
   dg_node_t* self_handle = nullptr;
+
+  // The image set through dg_node_set_image_data[_ex]() (owned: released when
+  // replaced or when the slot is removed), and the latest async request's
+  // token (0 = none pending). A completion whose token no longer matches was
+  // superseded or the node is gone.
+  dg::ImageId owned_image{};
+  std::uint64_t pending_image_token = 0;
+
+  // One reference per icon id the host last passed to this node's rows/cells/
+  // items (row_refs) and row-action buttons (action_refs), so a host releasing
+  // its dg_app_load_image() handle cannot leave the rows dangling. Replaced on
+  // every set call; dropped when the node is removed.
+  std::vector<dg::ImageId> row_refs;
+  std::vector<dg::ImageId> action_refs;
 };
 
 // One dg_window_t: the runtime window (owned by the app's dg::App) and the
@@ -141,6 +157,28 @@ class AppImpl {
   // any other way (dg_set_event_callback is this ABI's own declined item -
   // see abi/drawgui.def.toml's own header).
   std::vector<dg_event> pending_events;
+
+  // Strings of DROP/FILE_DIALOG events (dg_event::item_key tokens), alive until
+  // the poll_events() call after the one that handed the event out.
+  std::uint64_t next_text_token = 1;
+  std::unordered_map<std::uint64_t, std::vector<std::string>> event_texts;
+  std::vector<std::uint64_t> texts_handed_out;
+
+  // Async image requests: token -> node slot index.
+  std::uint64_t next_image_token = 1;
+  std::unordered_map<std::uint64_t, std::size_t> image_requests;
 };
+
+// Drops the references a node holds for its rows/cells/items/row-action icons.
+inline void drop_row_images(AppImpl& impl, NodeSlot& slot) {
+  for (const dg::ImageId id : slot.row_refs) {
+    (void)impl.app.images().release(id);
+  }
+  slot.row_refs.clear();
+  for (const dg::ImageId id : slot.action_refs) {
+    (void)impl.app.images().release(id);
+  }
+  slot.action_refs.clear();
+}
 
 }  // namespace dg::abi

@@ -7,6 +7,17 @@
 
 include(${CMAKE_CURRENT_LIST_DIR}/../cmake/FetchDoctest.cmake)
 
+# MSVC, unlike libstdc++, leaves operator<<(ostream&, string/string_view)
+# undefined until <ostream> is included, and doctest streams std::string
+# values from CHECK/CAPTURE/INFO on every failed assertion. Almost every test
+# file compares strings, so rather than add the include to each of ~80 files
+# the library's test executables force-include it here. The first MSVC build
+# (feat/windows-build) died in __msvc_string_view.hpp for exactly this.
+add_library(drawgui_test_ostream INTERFACE)
+if(MSVC)
+  target_compile_options(drawgui_test_ostream INTERFACE /FI ostream)
+endif()
+
 # --- Test fonts -------------------------------------------------------------
 
 # The font-fallback tests resolve against FOUR FONTS THIS BUILD GENERATES, not
@@ -54,6 +65,7 @@ add_executable(drawgui_unit_test
   unit/test_utf8.cpp
   unit/test_font_fallback.cpp
   unit/test_font_coverage.cpp
+  unit/test_font_weight_family.cpp
   unit/test_golden_image.cpp
   unit/test_pixel_geometry.cpp
   unit/test_damage.cpp
@@ -82,6 +94,7 @@ add_executable(drawgui_unit_test
   unit/test_complex_props.cpp
   unit/test_image.cpp
   unit/test_image_formats.cpp
+  unit/test_image_lifecycle.cpp
   unit/test_animation.cpp
   unit/test_theme.cpp
   unit/test_theme_package.cpp
@@ -99,7 +112,6 @@ add_executable(drawgui_unit_test
   unit/test_shortcut_routing.cpp
   unit/test_node_removal.cpp
   unit/test_node_move.cpp
-  unit/test_popup.cpp
 
   # One TU per public runtime header, each including only that header: they
   # must compile standalone.
@@ -119,14 +131,17 @@ add_executable(drawgui_unit_test
 
 # 8-4's clipboard tests construct a real dg::WindowManager (the seam is
 # METHODS ON IT, not a free function - window_manager.h's own comment on
-# why), which exists only when SDL3 was found - this test file is added
-# conditionally rather than unconditionally, matching every other place in
-# this build that depends on dg::WindowManager (src/window/popup_host.cpp,
+# why), which exists only when SDL3 was found. test_popup.cpp depends on the
+# same two SDL3-gated types (dg::PopupHost, dg::WindowManager). Both files
+# are added conditionally rather than unconditionally, matching every other
+# place in this build that depends on dg::WindowManager (src/window/popup_host.cpp,
 # src/abi/abi_impl.cpp) rather than assuming SDL3 is always present the way
 # every OTHER file in this list already gets to.
 if(DRAWGUI_HAVE_SDL3)
   target_sources(drawgui_unit_test PRIVATE unit/test_clipboard.cpp
+    unit/test_popup.cpp
     unit/test_first_frame_present.cpp
+  unit/test_hidpi.cpp
     unit/test_expose_repaint.cpp
     unit/test_event_loop.cpp
     unit/test_abi_phase_a.cpp
@@ -147,12 +162,19 @@ if(DRAWGUI_HAVE_SDL3)
     unit/test_runtime_loop.cpp
     unit/test_runtime_rows.cpp
     unit/test_abi_rows.cpp
+    unit/test_abi_list_scale.cpp
     unit/test_runtime_loop2.cpp
     unit/test_abi_runtime_loop2.cpp
     unit/test_runtime_menus.cpp
     unit/test_runtime_focus_fixes.cpp
     unit/test_runtime_layout_props.cpp
-    unit/test_abi_menus.cpp)
+    unit/test_abi_menus.cpp
+    unit/test_abi_image_lifecycle.cpp
+    unit/test_abi_wake_stress.cpp
+    unit/test_image_refcount.cpp
+    unit/test_abi_platform.cpp)
+  # test_abi_platform.cpp pushes synthetic SDL drop events.
+  target_link_libraries(drawgui_unit_test PRIVATE ${DRAWGUI_SDL3_LINK_TARGET})
 endif()
 
 target_include_directories(drawgui_unit_test PRIVATE
@@ -181,7 +203,8 @@ target_link_libraries(drawgui_unit_test PRIVATE
   skia2::skia2
   drawgui::doctest
   drawgui_warnings
-  drawgui_sanitizers)
+  drawgui_sanitizers
+  drawgui_test_ostream)
 
 # The generated font directory, and the system one the coverage test scans.
 #
@@ -189,7 +212,20 @@ target_link_libraries(drawgui_unit_test PRIVATE
 # machine keeping its fonts elsewhere can point the test at them instead of
 # having the test quietly report "nothing to check" - which is how a coverage
 # gate becomes a tautology.
-set(DRAWGUI_SYSTEM_FONT_DIR "/usr/share/fonts"
+if(WIN32)
+  # Windows keeps its fonts in %WINDIR%\Fonts. The coverage test scans this
+  # through the FreeType custom-directory font manager (the same
+  # SkFontMgr_New_Custom_Directory path libskia2 v0.1.1 exports on Windows),
+  # which reads the TrueType files directly, so the system path is usable.
+  if(DEFINED ENV{WINDIR})
+    set(_dg_default_system_font_dir "$ENV{WINDIR}/Fonts")
+  else()
+    set(_dg_default_system_font_dir "C:/Windows/Fonts")
+  endif()
+else()
+  set(_dg_default_system_font_dir "/usr/share/fonts")
+endif()
+set(DRAWGUI_SYSTEM_FONT_DIR "${_dg_default_system_font_dir}"
   CACHE PATH "Directory the system-font coverage test scans")
 
 target_compile_definitions(drawgui_unit_test PRIVATE
@@ -227,7 +263,8 @@ target_include_directories(drawgui_layout_identity PRIVATE
 target_link_libraries(drawgui_layout_identity PRIVATE
   drawgui::drawgui
   drawgui_warnings
-  drawgui_sanitizers)
+  drawgui_sanitizers
+  drawgui_test_ostream)
 
 add_test(NAME layout.incremental_equals_full
   COMMAND drawgui_layout_identity)
@@ -261,7 +298,8 @@ target_include_directories(drawgui_widget_identity PRIVATE
 target_link_libraries(drawgui_widget_identity PRIVATE
   drawgui::drawgui
   drawgui_warnings
-  drawgui_sanitizers)
+  drawgui_sanitizers
+  drawgui_test_ostream)
 
 add_test(NAME widgets.interaction_equals_full
   COMMAND drawgui_widget_identity)
@@ -279,7 +317,8 @@ target_link_libraries(drawgui_golden_test PRIVATE
   drawgui::drawgui
   skia2::skia2
   drawgui_warnings
-  drawgui_sanitizers)
+  drawgui_sanitizers
+  drawgui_test_ostream)
 
 # P6 sub-step a1's fifth golden scene is built through the C ABI
 # (include/drawgui/abi/drawgui.h), which only exists when SDL3 was found -

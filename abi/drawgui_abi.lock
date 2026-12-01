@@ -81,6 +81,17 @@ event_kind.SLIDER_CHANGED=29
 event_kind.ROW_PART=30
 event_kind.CLOSE_REQUESTED=31
 event_kind.ANIMATION_FINISHED=32
+event_kind.IMAGE_LOADED=33
+event_kind.DROP_BEGIN=34
+event_kind.DROP_POSITION=35
+event_kind.DROP_FILE=36
+event_kind.DROP_TEXT=37
+event_kind.DROP_COMPLETE=38
+event_kind.FILE_DIALOG=39
+file_dialog_status.OK=0
+file_dialog_status.CANCELED=1
+file_dialog_status.ERROR=2
+image_load_flag.ASYNC=1
 pixel_format.BGRA8888=1
 pixel_format.RGBA8888=2
 length_unit.PX=0
@@ -173,6 +184,7 @@ dg_window_set_size: int32_t(dg_window_t*,int32_t,int32_t)
 dg_window_get_size: int32_t(dg_window_t*,int32_t*,int32_t*)
 dg_window_set_position: int32_t(dg_window_t*,int32_t,int32_t)
 dg_window_get_position: int32_t(dg_window_t*,int32_t*,int32_t*)
+dg_window_get_scale: int32_t(dg_window_t*,float*)
 dg_window_minimize: int32_t(dg_window_t*)
 dg_window_maximize: int32_t(dg_window_t*)
 dg_window_restore: int32_t(dg_window_t*)
@@ -188,9 +200,12 @@ dg_window_get_focus: dg_node_t*(dg_window_t*)
 dg_window_clear_focus: int32_t(dg_window_t*)
 dg_node_get_scroll_offset: int32_t(dg_node_t*,int32_t*,int32_t*)
 dg_list_set_items: int32_t(dg_node_t*,const char* const*,uint32_t,int32_t)
+dg_list_update_items: int32_t(dg_node_t*,uint32_t,const char* const*,uint32_t,int32_t)
 dg_list_get_selected: int32_t(dg_node_t*)
 dg_list_set_selected: int32_t(dg_node_t*,int32_t)
 dg_node_set_image_data: int32_t(dg_node_t*,const void*,uint32_t,uint32_t)
+dg_node_set_image_data_ex: int32_t(dg_node_t*,const void*,uint32_t,uint32_t,int32_t,uint32_t)
+dg_app_release_image: int32_t(dg_app_t*,int32_t)
 dg_node_set_image_file: int32_t(dg_node_t*,const char*,uint32_t)
 dg_timer_add: uint32_t(dg_app_t*,int32_t,int32_t)
 dg_timer_cancel: int32_t(dg_app_t*,uint32_t)
@@ -251,4 +266,13 @@ dg_node_animate: int32_t(dg_node_t*,uint16_t,const dg_value*,const dg_value*,uin
 dg_node_set_transition: int32_t(dg_node_t*,uint16_t,uint32_t,uint32_t)
 dg_animation_cancel: int32_t(dg_window_t*,int32_t)
 dg_app_set_reduced_motion: int32_t(dg_app_t*,int32_t)
+dg_app_retain_image: int32_t(dg_app_t*,int32_t)
+dg_app_set_image_cache_limit: int32_t(dg_app_t*,uint64_t)
+dg_window_show_open_file_dialog: int32_t(dg_window_t*,const char* const*,uint32_t,int32_t,const char*,uint32_t*)
+dg_window_show_open_folder_dialog: int32_t(dg_window_t*,int32_t,const char*,uint32_t*)
+dg_window_show_save_file_dialog: int32_t(dg_window_t*,const char* const*,uint32_t,const char*,uint32_t*)
+dg_event_get_text: int32_t(dg_app_t*,uint64_t,uint32_t,char*,uint32_t,uint32_t*)
+dg_app_set_clipboard_text: int32_t(dg_app_t*,const char*)
+dg_app_get_clipboard_text: int32_t(dg_app_t*,char*,uint32_t,uint32_t*)
+dg_debug_post_file_dialog_result: int32_t(dg_app_t*,dg_window_t*,uint32_t,int32_t,const char* const*,uint32_t)
 

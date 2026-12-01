@@ -18,6 +18,7 @@
 #include "drawgui/render/prop_ids.generated.h"
 #include "drawgui/render/render_tree.h"
 #include "drawgui/widget/widget_set.h"
+#include "dg_test_env.h"
 
 namespace {
 
@@ -257,7 +258,7 @@ struct AbiArea {
   dg_node_t* area = nullptr;
 
   explicit AbiArea(std::uint16_t type = DG_NODE_TYPE_TEXT_AREA) {
-    setenv("SDL_VIDEODRIVER", "dummy", 1);
+    dg::set_dummy_driver();
     app = dg_app_create(nullptr);
     REQUIRE(app != nullptr);
     REQUIRE(dg_app_add_font(app, DG_TEST_FONT_DIR, "DgTest Latin") == DG_ERR_OK);

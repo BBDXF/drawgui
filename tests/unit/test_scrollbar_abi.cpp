@@ -10,6 +10,7 @@
 #include "drawgui/abi/drawgui.h"
 #include "drawgui/render/prop_ids.generated.h"
 #include "drawgui/theme/token_ids.generated.h"
+#include "dg_test_env.h"
 
 namespace {
 
@@ -31,7 +32,7 @@ TEST_SUITE("abi scrollbar") {
     CHECK(DG_SCROLLBAR_NEVER == 2U);
     CHECK(DG_TOKEN_SIZE_SCROLLBAR == 19);
 
-    setenv("SDL_VIDEODRIVER", "dummy", 1);
+    dg::set_dummy_driver();
     dg_app_t* app = dg_app_create(nullptr);
     REQUIRE(app != nullptr);
     dg_window_opts opts{};

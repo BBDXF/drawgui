@@ -35,9 +35,12 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <deque>
 #include <limits>
+#include <memory>
+#include <mutex>
 #include <optional>
 #include <span>
 #include <string>
@@ -95,6 +98,13 @@ struct OwnedWindow {
   // every no-op resize request; comparing against this is what keeps
   // kResized meaning "the size is now different".
   PixelSize reported_size;
+
+  // HiDPI. forced_scale > 0 wins over everything (DRAWGUI_SCALE or
+  // set_scale_override()). Otherwise the scale is SDL's pixel density, except
+  // when the platform reports density 1 on a scaled display (X11): then
+  // use_display_scale makes it follow SDL_GetWindowDisplayScale().
+  float forced_scale = 0.0F;
+  bool use_display_scale = false;
 
   // WindowManager::set_cursor() / set_cursor_override(). Never kAuto.
   Cursor cursor = Cursor::kDefault;
@@ -455,7 +465,11 @@ auto with_utf8_ctype(Call call) {
 // size. Shared by open() and open_dialog(); a limit the platform rejects
 // fails the open rather than leaving a window without it.
 Expected<SDL_Window*, WindowError> create_sdl_window(const WindowSpec& spec) {
-  const SDL_WindowFlags flags = spec.resizable ? SDL_WINDOW_RESIZABLE : 0;
+  // HIGH_PIXEL_DENSITY: without it SDL (and Windows, via DPI virtualisation)
+  // upscales a 1x framebuffer, which is what makes text blurry on a scaled
+  // display. With it the window surface is in device pixels.
+  const SDL_WindowFlags flags =
+      SDL_WINDOW_HIGH_PIXEL_DENSITY | (spec.resizable ? SDL_WINDOW_RESIZABLE : 0);
   SDL_Window* window = with_utf8_ctype(
       [&] { return SDL_CreateWindow(spec.title.c_str(), spec.width, spec.height, flags); });
   if (window == nullptr) {
@@ -483,12 +497,75 @@ PixelSize pixel_size_of(SDL_Window* window) {
   return PixelSize{width, height};
 }
 
+float density_of(SDL_Window* window) {
+  const float density = SDL_GetWindowPixelDensity(window);
+  return density > 0.0F ? density : 1.0F;
+}
+
+// DRAWGUI_SCALE=1.5 forces a scale (test / demo hook); 0 when unset or junk.
+float env_forced_scale() {
+  const char* text = std::getenv("DRAWGUI_SCALE");
+  if (text == nullptr) {
+    return 0.0F;
+  }
+  char* end = nullptr;
+  const float value = std::strtof(text, &end);
+  return (end != text && value >= 0.5F && value <= 8.0F) ? value : 0.0F;
+}
+
+float scale_of(const OwnedWindow& entry) {
+  if (entry.forced_scale > 0.0F) {
+    return entry.forced_scale;
+  }
+  if (entry.use_display_scale) {
+    const float display = SDL_GetWindowDisplayScale(entry.window);
+    return display > 0.0F ? display : 1.0F;
+  }
+  return density_of(entry.window);
+}
+
+// Decides where a new window's scale comes from and, when the pixel density
+// is not the scale, resizes it so the LOGICAL size the caller asked for holds.
+void apply_initial_scale(OwnedWindow& entry, const WindowSpec& spec) {
+  entry.forced_scale = env_forced_scale();
+  const float density = density_of(entry.window);
+  if (entry.forced_scale <= 0.0F && density <= 1.001F) {
+    const float display = SDL_GetWindowDisplayScale(entry.window);
+    entry.use_display_scale = display > 1.001F;
+  }
+  const float scale = scale_of(entry);
+  if (std::fabs(scale - density) < 0.001F) {
+    return;
+  }
+  const float points = scale / density;
+  SDL_SetWindowSize(entry.window, static_cast<int>(std::ceil(static_cast<float>(spec.width) * points)),
+                    static_cast<int>(std::ceil(static_cast<float>(spec.height) * points)));
+  if (spec.min_width != 0 || spec.min_height != 0) {
+    SDL_SetWindowMinimumSize(entry.window, static_cast<int>(std::ceil(static_cast<float>(spec.min_width) * points)),
+                             static_cast<int>(std::ceil(static_cast<float>(spec.min_height) * points)));
+  }
+  if (spec.max_width != 0 || spec.max_height != 0) {
+    SDL_SetWindowMaximumSize(entry.window, static_cast<int>(std::ceil(static_cast<float>(spec.max_width) * points)),
+                             static_cast<int>(std::ceil(static_cast<float>(spec.max_height) * points)));
+  }
+  entry.reported_size = pixel_size_of(entry.window);
+}
+
 }  // namespace
 
 // The whole of the manager's state. Its destructor is the only place windows
 // and the video subsystem are released, so a moved-from WindowManager - whose
 // unique_ptr is null - releases nothing, and the moved-to one releases
 // everything exactly once.
+namespace {
+// File-dialog results from SDL's callback thread (see WindowManager::Impl).
+struct DialogMailbox {
+  std::mutex mutex;
+  std::vector<FileDialogResult> results;
+  Uint32 event_type = 0;
+};
+}  // namespace
+
 struct WindowManager::Impl {
   Impl() = default;
   Impl(const Impl&) = delete;
@@ -663,6 +740,7 @@ struct WindowManager::Impl {
         break;
       case SDL_EVENT_WINDOW_EXPOSED:
       case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
+      case SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED:
         dispatch_repaint(event, result);
         break;
       case SDL_EVENT_WINDOW_MOVED:
@@ -674,6 +752,13 @@ struct WindowManager::Impl {
       case SDL_EVENT_WINDOW_ENTER_FULLSCREEN:
       case SDL_EVENT_WINDOW_LEAVE_FULLSCREEN:
         dispatch_window_state(event, result);
+        break;
+      case SDL_EVENT_DROP_BEGIN:
+      case SDL_EVENT_DROP_POSITION:
+      case SDL_EVENT_DROP_FILE:
+      case SDL_EVENT_DROP_TEXT:
+      case SDL_EVENT_DROP_COMPLETE:
+        dispatch_drop(event, result);
         break;
       default:
         // SDL_EVENT_QUIT lands here on purpose. SDL raises it when the last
@@ -714,6 +799,10 @@ struct WindowManager::Impl {
     if (event.user.code == kWakeCode) {
       result.woken = true;
       return;
+    }
+    if (event.user.code == kDialogCode) {
+      result.woken = true;
+      return;  // pump() drains the mailbox after the loop
     }
     const auto low = std::bit_cast<std::uintptr_t>(event.user.data1);
     const auto high = std::bit_cast<std::uintptr_t>(event.user.data2);
@@ -866,11 +955,49 @@ struct WindowManager::Impl {
 
   std::vector<OwnedWindow> windows;
 
+  // File-dialog results from SDL's callback thread. Shared with in-flight
+  // callbacks so a late callback never touches a destroyed manager.
+  std::shared_ptr<DialogMailbox> mailbox = std::make_shared<DialogMailbox>();
+  std::uint64_t next_dialog_id = 1;
+
+  void drain_dialogs(PumpResult& result) {
+    const std::scoped_lock lock(mailbox->mutex);
+    for (FileDialogResult& r : mailbox->results) {
+      result.file_dialogs.push_back(std::move(r));
+    }
+    mailbox->results.clear();
+  }
+
+  void dispatch_drop(const SDL_Event& event, PumpResult& result) {
+    DropEvent out;
+    switch (event.type) {
+      case SDL_EVENT_DROP_BEGIN: out.kind = DropEvent::Kind::kBegin; break;
+      case SDL_EVENT_DROP_POSITION: out.kind = DropEvent::Kind::kPosition; break;
+      case SDL_EVENT_DROP_FILE: out.kind = DropEvent::Kind::kFile; break;
+      case SDL_EVENT_DROP_TEXT: out.kind = DropEvent::Kind::kText; break;
+      default: out.kind = DropEvent::Kind::kComplete; break;
+    }
+    const auto entry = find(event.drop.windowID);
+    if (entry == windows.end()) {
+      return;
+    }
+    out.window = WindowId{entry->sdl_id};
+    const PixelPoint at = to_physical(entry->window, event.drop.x, event.drop.y);
+    out.x = at.x;
+    out.y = at.y;
+    if (event.drop.data != nullptr &&
+        (out.kind == DropEvent::Kind::kFile || out.kind == DropEvent::Kind::kText)) {
+      out.data = event.drop.data;
+    }
+    result.drops.push_back(std::move(out));
+  }
+
   // A registered SDL event type for wake()/post_user_event(), 0 if SDL had
   // none left. Written once in create(), read from any thread afterwards.
   Uint32 user_event_type = 0;
   static constexpr Sint32 kWakeCode = 1;
   static constexpr Sint32 kPayloadCode = 2;
+  static constexpr Sint32 kDialogCode = 3;
 
   // Timers (add_timer()). Unordered: there are few, and pump() scans them.
   // period_ms is 0 for a one-shot timer.
@@ -928,6 +1055,7 @@ Expected<WindowManager, WindowError> WindowManager::create() {
   }
   auto impl = std::make_unique<Impl>();
   impl->user_event_type = SDL_RegisterEvents(1);
+  impl->mailbox->event_type = impl->user_event_type;
   return WindowManager{std::move(impl)};
 }
 
@@ -954,6 +1082,7 @@ Expected<WindowId, WindowError> WindowManager::open(const WindowSpec& spec) {
                                        .reported_size = pixel_size_of(window),
                                        .cursor = Cursor::kDefault,
                                        .cursor_override = std::nullopt});
+  apply_initial_scale(impl_->windows.back(), spec);
   paint(impl_->windows.back());
   return WindowId{sdl_id};
 }
@@ -1141,7 +1270,12 @@ void WindowManager::start_text_input(WindowId id, const PixelRect& caret_rect) {
   if (entry == impl_->windows.end()) {
     return;
   }
-  const SDL_Rect area{caret_rect.x, caret_rect.y, caret_rect.width, caret_rect.height};
+  // The caller speaks device pixels; SDL's text-input area is in window points.
+  const float density = density_of(entry->window);
+  const SDL_Rect area{static_cast<int>(static_cast<float>(caret_rect.x) / density),
+                      static_cast<int>(static_cast<float>(caret_rect.y) / density),
+                      static_cast<int>(static_cast<float>(caret_rect.width) / density),
+                      static_cast<int>(static_cast<float>(caret_rect.height) / density)};
   SDL_SetTextInputArea(entry->window, &area, 0);
   SDL_StartTextInput(entry->window);
 }
@@ -1241,6 +1375,7 @@ PumpResult WindowManager::pump(int timeout_ms) {
     have_event = SDL_PollEvent(&event);
   }
 
+  impl_->drain_dialogs(result);
   impl_->fire_timers(result);
   return result;
 }
@@ -1308,6 +1443,100 @@ bool WindowManager::post_user_event(std::uint64_t payload) {
   return push_user_event(impl_->user_event_type, Impl::kPayloadCode, payload);
 }
 
+namespace {
+
+// Heap state handed to SDL for one dialog; freed in the callback.
+struct DialogCall {
+  std::shared_ptr<DialogMailbox> mailbox;
+  std::uint64_t id = 0;
+  std::optional<WindowId> window;
+  std::vector<std::string> names;
+  std::vector<std::string> patterns;
+  std::vector<SDL_DialogFileFilter> filters;
+  std::string location;
+};
+
+bool deliver(const std::shared_ptr<DialogMailbox>& box,
+             FileDialogResult result) {
+  {
+    const std::scoped_lock lock(box->mutex);
+    box->results.push_back(std::move(result));
+  }
+  return push_user_event(box->event_type, 3, 0);
+}
+
+void SDLCALL dialog_callback(void* userdata, const char* const* list, int /*filter*/) {
+  std::unique_ptr<DialogCall> call(static_cast<DialogCall*>(userdata));
+  FileDialogResult result;
+  result.request_id = call->id;
+  result.window = call->window;
+  if (list == nullptr) {
+    result.status = FileDialogResult::Status::kError;
+    const char* message = SDL_GetError();
+    result.error = message != nullptr ? message : "file dialog failed";
+  } else if (list[0] == nullptr) {
+    result.status = FileDialogResult::Status::kCanceled;
+  } else {
+    for (const char* const* it = list; *it != nullptr; ++it) {
+      result.paths.emplace_back(*it);
+    }
+  }
+  (void)deliver(call->mailbox, std::move(result));
+}
+
+}  // namespace
+
+std::uint64_t WindowManager::show_file_dialog(const FileDialogRequest& request) {
+  SDL_Window* parent = nullptr;
+  if (request.parent.has_value()) {
+    const auto entry = impl_->find(request.parent->value);
+    if (entry == impl_->windows.end()) {
+      return 0;
+    }
+    parent = entry->window;
+  }
+  auto call = std::make_unique<DialogCall>();
+  call->mailbox = impl_->mailbox;
+  call->id = impl_->next_dialog_id++;
+  call->window = request.parent;
+  call->location = request.default_location;
+  for (const FileDialogFilter& filter : request.filters) {
+    call->names.push_back(filter.name);
+    call->patterns.push_back(filter.pattern);
+  }
+  for (std::size_t i = 0; i < call->names.size(); ++i) {
+    call->filters.push_back(SDL_DialogFileFilter{call->names[i].c_str(), call->patterns[i].c_str()});
+  }
+  SDL_FileDialogType type = SDL_FILEDIALOG_OPENFILE;
+  if (request.kind == FileDialogKind::kOpenFolder) {
+    type = SDL_FILEDIALOG_OPENFOLDER;
+  } else if (request.kind == FileDialogKind::kSaveFile) {
+    type = SDL_FILEDIALOG_SAVEFILE;
+  }
+  const std::uint64_t id = call->id;
+  const SDL_PropertiesID props = SDL_CreateProperties();
+  if (!call->filters.empty()) {
+    SDL_SetPointerProperty(props, SDL_PROP_FILE_DIALOG_FILTERS_POINTER, call->filters.data());
+    SDL_SetNumberProperty(props, SDL_PROP_FILE_DIALOG_NFILTERS_NUMBER,
+                          static_cast<Sint64>(call->filters.size()));
+  }
+  if (parent != nullptr) {
+    SDL_SetPointerProperty(props, SDL_PROP_FILE_DIALOG_WINDOW_POINTER, parent);
+  }
+  if (!call->location.empty()) {
+    SDL_SetStringProperty(props, SDL_PROP_FILE_DIALOG_LOCATION_STRING, call->location.c_str());
+  }
+  SDL_SetBooleanProperty(props, SDL_PROP_FILE_DIALOG_MANY_BOOLEAN, request.allow_many);
+  // Ownership passes to the callback (SDL always invokes it, even on failure).
+  SDL_ShowFileDialogWithProperties(type, &dialog_callback, call.release(), props);
+  SDL_DestroyProperties(props);
+  return id;
+}
+
+bool WindowManager::inject_file_dialog_result(FileDialogResult result) {
+  return deliver(impl_->mailbox, std::move(result));
+}
+
 bool WindowManager::capture_pointer(WindowId id) {
   if (impl_->find(id.value) == impl_->windows.end()) {
     return false;
@@ -1370,6 +1599,30 @@ Expected<PixelSize, WindowError> WindowManager::drawable_size(WindowId id) const
     return Unexpected{WindowError{sdl_failure("SDL_GetWindowSurface")}};
   }
   return PixelSize{surface->w, surface->h};
+}
+
+float WindowManager::scale(WindowId id) const {
+  const auto entry = impl_->find(id.value);
+  return entry == impl_->windows.end() ? 1.0F : scale_of(*entry);
+}
+
+void WindowManager::set_scale_override(WindowId id, float scale) {
+  const auto entry = impl_->find(id.value);
+  if (entry == impl_->windows.end() || !(scale >= 0.5F && scale <= 8.0F)) {
+    return;
+  }
+  // Keep the logical size: resize the window so device pixels follow.
+  const float old_scale = scale_of(*entry);
+  const float density = density_of(entry->window);
+  int pixel_w = 0;
+  int pixel_h = 0;
+  SDL_GetWindowSizeInPixels(entry->window, &pixel_w, &pixel_h);
+  const float ratio = scale / old_scale / density;
+  entry->forced_scale = scale;
+  SDL_SetWindowSize(entry->window,
+                    static_cast<int>(std::ceil(static_cast<float>(pixel_w) * ratio)),
+                    static_cast<int>(std::ceil(static_cast<float>(pixel_h) * ratio)));
+  SDL_SyncWindow(entry->window);
 }
 
 Expected<PixelFormat, WindowError> WindowManager::surface_format(WindowId id) const {

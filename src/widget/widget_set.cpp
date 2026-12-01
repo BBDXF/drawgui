@@ -14,6 +14,17 @@
 #include "drawgui/render/paragraph.h"
 #include "widget/caret_metrics.h"
 
+// text_field_move() marks a fully-covered switch as unreachable after it.
+// The intrinsic that states "this line is never reached" is compiler-specific:
+// GCC/Clang expose __builtin_unreachable, MSVC exposes __assume(false). Only
+// the first ever existed here because every CI run was gcc - the first MSVC
+// build (feat/windows-build) hit the gap.
+#if defined(_MSC_VER)
+#  define DG_UNREACHABLE() __assume(false)
+#else
+#  define DG_UNREACHABLE() __builtin_unreachable()
+#endif
+
 namespace dg {
 namespace {
 
@@ -1250,7 +1261,7 @@ bool WidgetSet::text_field_move(RenderTree& tree, const FontCatalog& fonts, Node
       case TextFieldMove::kWordRight:
         return text_edit::move_word(*state, false, extend_selection);
     }
-    __builtin_unreachable();
+    DG_UNREACHABLE();
   }();
   return text_field_commit(tree, fonts, id, changed);
 }

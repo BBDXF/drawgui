@@ -17,6 +17,15 @@
 #include "focus_window.h"
 #include "popup_menu.h"
 
+// Selecting SDL's dummy video driver is spelled differently per platform:
+// POSIX has setenv(name, value, overwrite), MSVC has _putenv_s(name, value)
+// and no setenv at all (the first MSVC build, feat/windows-build, hit this).
+#ifdef _WIN32
+#  define DG_SET_ENV(name, value) ::_putenv_s((name), (value))
+#else
+#  define DG_SET_ENV(name, value) ::setenv((name), (value), 1)
+#endif
+
 namespace focus_check {
 namespace {
 
@@ -348,7 +357,7 @@ void check_tab_away_mid_composition(std::ostream& out, bool& ok) {
 }  // namespace
 
 int run(std::ostream& out) {
-  setenv("SDL_VIDEODRIVER", "dummy", 1);
+  DG_SET_ENV("SDL_VIDEODRIVER", "dummy");
 
   out << "FOCUS: Tab order over a mixed-kind scene, wrapping, the tab_index override, focus "
          "scopes across PopupHost's overlay popup, and the mid-composition Tab-away hazard.\n\n";

@@ -24,6 +24,15 @@
 #include "drawgui/render/render_tree.h"
 #include "drawgui/window/window_manager.h"
 
+// Selecting SDL's dummy video driver is spelled differently per platform:
+// POSIX has setenv(name, value, overwrite), MSVC has _putenv_s(name, value)
+// and no setenv at all (the first MSVC build, feat/windows-build, hit this).
+#ifdef _WIN32
+#  define DG_SET_ENV(name, value) ::_putenv_s((name), (value))
+#else
+#  define DG_SET_ENV(name, value) ::setenv((name), (value), 1)
+#endif
+
 namespace example {
 
 // A whole decimal number, or nothing - command-line parsing that never throws.
@@ -38,7 +47,7 @@ inline std::optional<int> parse_int(const std::string& text) {
 }
 
 // Offscreen modes run on SDL's dummy video driver: no display needed.
-inline void use_headless_driver() { setenv("SDL_VIDEODRIVER", "dummy", 1); }
+inline void use_headless_driver() { DG_SET_ENV("SDL_VIDEODRIVER", "dummy"); }
 
 // An App with `family` from `font_dir` as its default font. A missing font
 // directory is not fatal: the scene then draws no text.

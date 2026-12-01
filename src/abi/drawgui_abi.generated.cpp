@@ -603,6 +603,21 @@ extern "C" DG_EXPORT int32_t dg_window_get_position(dg_window_t* window, int32_t
   }
 }
 
+extern "C" DG_EXPORT int32_t dg_window_get_scale(dg_window_t* window, float* scale) {
+  try {
+    return dg::abi::window_get_scale(window, scale);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_window_get_scale: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_window_get_scale: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_window_get_scale: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
 extern "C" DG_EXPORT int32_t dg_window_minimize(dg_window_t* window) {
   try {
     return dg::abi::window_minimize(window);
@@ -834,6 +849,23 @@ extern "C" DG_EXPORT int32_t dg_list_set_items(dg_node_t* node, const char* cons
   }
 }
 
+extern "C" DG_EXPORT int32_t dg_list_update_items(dg_node_t* node, uint32_t first,
+                                                  const char* const* items, uint32_t count,
+                                                  int32_t total) {
+  try {
+    return dg::abi::list_update_items(node, first, items, count, total);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_list_update_items: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_list_update_items: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_list_update_items: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
 extern "C" DG_EXPORT int32_t dg_list_get_selected(dg_node_t* node) {
   try {
     return dg::abi::list_get_selected(node);
@@ -876,6 +908,38 @@ extern "C" DG_EXPORT int32_t dg_node_set_image_data(dg_node_t* node, const void*
     return DG_ERR_INTERNAL;
   } catch (...) {
     dg::abi::set_last_error("dg_node_set_image_data: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_node_set_image_data_ex(dg_node_t* node, const void* bytes,
+                                                       uint32_t len, uint32_t svg_tint_argb,
+                                                       int32_t max_dimension, uint32_t flags) {
+  try {
+    return dg::abi::node_set_image_data_ex(node, bytes, len, svg_tint_argb, max_dimension, flags);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_node_set_image_data_ex: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_node_set_image_data_ex: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_node_set_image_data_ex: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_app_release_image(dg_app_t* app, int32_t image_id) {
+  try {
+    return dg::abi::app_release_image(app, image_id);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_app_release_image: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_app_release_image: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_app_release_image: unknown exception");
     return DG_ERR_INTERNAL;
   }
 }
@@ -1835,6 +1899,160 @@ extern "C" DG_EXPORT int32_t dg_app_set_reduced_motion(dg_app_t* app, int32_t en
     return DG_ERR_INTERNAL;
   } catch (...) {
     dg::abi::set_last_error("dg_app_set_reduced_motion: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_app_retain_image(dg_app_t* app, int32_t image_id) {
+  try {
+    return dg::abi::app_retain_image(app, image_id);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_app_retain_image: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_app_retain_image: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_app_retain_image: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_app_set_image_cache_limit(dg_app_t* app, uint64_t bytes) {
+  try {
+    return dg::abi::app_set_image_cache_limit(app, bytes);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_app_set_image_cache_limit: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_app_set_image_cache_limit: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_app_set_image_cache_limit: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_window_show_open_file_dialog(dg_window_t* window,
+                                                             const char* const* filters,
+                                                             uint32_t filter_count,
+                                                             int32_t allow_many,
+                                                             const char* default_location,
+                                                             uint32_t* out_request_id) {
+  try {
+    return dg::abi::window_show_open_file_dialog(window, filters, filter_count, allow_many, default_location, out_request_id);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_window_show_open_file_dialog: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_window_show_open_file_dialog: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_window_show_open_file_dialog: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_window_show_open_folder_dialog(dg_window_t* window,
+                                                               int32_t allow_many,
+                                                               const char* default_location,
+                                                               uint32_t* out_request_id) {
+  try {
+    return dg::abi::window_show_open_folder_dialog(window, allow_many, default_location, out_request_id);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_window_show_open_folder_dialog: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_window_show_open_folder_dialog: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_window_show_open_folder_dialog: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_window_show_save_file_dialog(dg_window_t* window,
+                                                             const char* const* filters,
+                                                             uint32_t filter_count,
+                                                             const char* default_location,
+                                                             uint32_t* out_request_id) {
+  try {
+    return dg::abi::window_show_save_file_dialog(window, filters, filter_count, default_location, out_request_id);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_window_show_save_file_dialog: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_window_show_save_file_dialog: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_window_show_save_file_dialog: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_event_get_text(dg_app_t* app, uint64_t token, uint32_t index,
+                                               char* buf, uint32_t cap, uint32_t* out_len) {
+  try {
+    return dg::abi::event_get_text(app, token, index, buf, cap, out_len);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_event_get_text: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_event_get_text: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_event_get_text: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_app_set_clipboard_text(dg_app_t* app, const char* utf8) {
+  try {
+    return dg::abi::app_set_clipboard_text(app, utf8);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_app_set_clipboard_text: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_app_set_clipboard_text: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_app_set_clipboard_text: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_app_get_clipboard_text(dg_app_t* app, char* buf, uint32_t cap,
+                                                       uint32_t* out_len) {
+  try {
+    return dg::abi::app_get_clipboard_text(app, buf, cap, out_len);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_app_get_clipboard_text: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_app_get_clipboard_text: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_app_get_clipboard_text: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_debug_post_file_dialog_result(dg_app_t* app,
+                                                              dg_window_t* window,
+                                                              uint32_t request_id,
+                                                              int32_t status,
+                                                              const char* const* paths,
+                                                              uint32_t count) {
+  try {
+    return dg::abi::debug_post_file_dialog_result(app, window, request_id, status, paths, count);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_debug_post_file_dialog_result: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_debug_post_file_dialog_result: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_debug_post_file_dialog_result: unknown exception");
     return DG_ERR_INTERNAL;
   }
 }

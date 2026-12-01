@@ -101,7 +101,7 @@ void pad(dg::Window& w, NodeId node, float px) {
 
 NodeId section(dg::Window& w, NodeId body) {
   const NodeId row = w.create(NodeKind::kBox, body).value();
-  (void)w.set(row, {dg::prop::row(), dg::prop::gap(24), dg::prop::height(60),
+  (void)w.set(row, {dg::prop::row(), dg::prop::gap(24.0f), dg::prop::height(60.0f),
                     dg::prop::background(dg::Color::from_argb(0xFF14171C))});
   (void)w.set_prop(row, DG_PROP_ALIGN, dg::PropValue::option(DG_ALIGN_CENTER));
   pad(w, row, 14);
@@ -128,7 +128,7 @@ NodeId slider(dg::Window& w, NodeId parent, int width, float min_value, float ma
   if (width > 0) {
     (void)w.set(node, dg::prop::width(static_cast<float>(width)));
   } else {
-    (void)w.set(node, dg::prop::grow(1));
+    (void)w.set(node, dg::prop::grow(1.0f));
   }
   dg::SliderRef ref = w.slider(node).value();
   (void)ref.set_range(min_value, max_value, step);
@@ -151,8 +151,8 @@ Scene open(dg::App& app, int width, int height) {
   Scene s;
   s.window = &w;
   s.body = w.create(NodeKind::kBox).value();
-  (void)w.set(s.body, {dg::prop::width_percent(100), dg::prop::height_percent(100),
-                       dg::prop::column(), dg::prop::gap(20),
+  (void)w.set(s.body, {dg::prop::width_percent(100.0f), dg::prop::height_percent(100.0f),
+                       dg::prop::column(), dg::prop::gap(20.0f),
                        dg::prop::background(options.background)});
   (void)w.set_prop(s.body, DG_PROP_ALIGN, dg::PropValue::option(DG_ALIGN_STRETCH));
   pad(w, s.body, 20);
@@ -176,7 +176,7 @@ Scene open(dg::App& app, int width, int height) {
   const NodeId disabled_row = section(w, s.body);
   s.enable_switch = checkbox(w, disabled_row);
   s.disabled_group = w.create(NodeKind::kBox, disabled_row).value();
-  (void)w.set(s.disabled_group, {dg::prop::row(), dg::prop::gap(24), dg::prop::grow(1),
+  (void)w.set(s.disabled_group, {dg::prop::row(), dg::prop::gap(24.0f), dg::prop::grow(1.0f),
                                  dg::prop::background(dg::Color{})});
   (void)w.set_prop(s.disabled_group, DG_PROP_ALIGN, dg::PropValue::option(DG_ALIGN_CENTER));
   s.disabled_checkbox = checkbox(w, s.disabled_group);

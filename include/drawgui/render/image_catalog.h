@@ -30,15 +30,19 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "drawgui/base/expected.h"
 #include "drawgui/base/pixel_geometry.h"
 #include "drawgui/graphics/types.h"
 
 namespace dg {
+
+struct ImageEntry;
 
 // Why a decode failed, as text. The same reasoning as FontError and
 // WindowError: nothing here branches on the reason, and the reason (which
@@ -70,6 +74,11 @@ struct ImageId {
 // twice (cheap: a parsed DOM, not a bitmap).
 struct SvgOptions {
   std::optional<Color> tint;
+  // Bitmaps only: when > 0 and the decoded image's longer side exceeds it, the
+  // image is downscaled (aspect kept, longer side == max_dimension) before it
+  // is stored, bounding memory for e.g. 3000px album art shown in a 200px node.
+  // 0 = keep full size. Ignored for SVG.
+  int max_dimension = 0;
 };
 
 // A shared, append-only table of decoded bitmaps.
@@ -121,6 +130,53 @@ class ImageCatalog {
   [[nodiscard]] Expected<ImageId, ImageError> decode_file(const std::string& path,
                                                           const SvgOptions& options = {});
 
+  // SHARED OWNERSHIP. Every entry is reference counted. decode*()/decode_file()
+  // return an id carrying ONE reference for the caller; an identical source
+  // (same file path + options, or same bytes + options, by content hash)
+  // returns the existing entry with its count raised instead of decoding again.
+  // Each holder (a node's picture, a row icon, the caller's own handle, an
+  // in-flight async request) owns one reference and drops it with release().
+  // When the count reaches zero the entry is not freed at once: it parks in an
+  // LRU cache bounded by set_cache_limit() bytes (default 64 MiB), so scrolling
+  // back or re-showing an image does not decode again; the least recently
+  // released are freed when over budget. A limit of 0 frees at zero.
+  // Ids of freed entries are reused. Main thread.
+  //
+  // Adds a reference. False when `id` names nothing live here.
+  bool retain(ImageId id);
+  // Drops one reference. False when `id` names nothing here or holds none
+  // (double release is refused).
+  bool release(ImageId id);
+
+  // References currently held on `id` (0 = cached or unknown).
+  [[nodiscard]] std::uint32_t ref_count(ImageId id) const;
+
+  // Entries with at least one reference.
+  [[nodiscard]] std::size_t live_count() const;
+  // Zero-reference entries parked in the LRU cache, and their bytes.
+  [[nodiscard]] std::size_t cached_count() const;
+  [[nodiscard]] std::size_t cached_bytes() const;
+  // Budget for zero-reference entries; evicts immediately if now over.
+  void set_cache_limit(std::size_t bytes);
+  [[nodiscard]] std::size_t cache_limit() const;
+
+  // ASYNC DECODE. Copies `encoded` and decodes it (decode_any semantics, with
+  // `options`) on a worker thread; the result is adopted by poll_async() on
+  // the thread that owns the catalog. `on_ready` (may be empty) is called from
+  // the WORKER thread once the result is queued - make it thread-safe, e.g.
+  // Waker::wake().
+  void decode_async(const std::uint8_t* encoded, std::size_t size, const SvgOptions& options,
+                    std::uint64_t token, std::function<void()> on_ready);
+
+  // Adopts every finished async decode, calling `done(token, result)` for each
+  // in completion order. Owner thread only. Each successful id carries one
+  // reference, now the callback's to keep or release(). Returns how many completed.
+  std::size_t poll_async(
+      const std::function<void(std::uint64_t, Expected<ImageId, ImageError>)>& done);
+
+  // Async decodes submitted and not yet delivered by poll_async().
+  [[nodiscard]] std::size_t async_pending() const;
+
   [[nodiscard]] std::size_t size() const;
 
   // True when `id` names an SVG (vector) entry of this table.
@@ -142,6 +198,10 @@ class ImageCatalog {
 
  private:
   struct Impl;
+
+  ImageId adopt(ImageEntry entry, std::uint64_t hash, std::size_t source_size);
+  Expected<ImageId, ImageError> decode_mode(int mode, const std::uint8_t* encoded,
+                                            std::size_t size, const SvgOptions& options);
 
   std::shared_ptr<Impl> impl_;
 

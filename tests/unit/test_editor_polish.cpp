@@ -230,7 +230,7 @@ TEST_SUITE("editor polish") {
 
   TEST_CASE("word moves over CJK, CJK punctuation and emoji") {
     // "中文。" + "ab" + family emoji + thumbs-up
-    const std::string family = "\U0001F468\u200D\U0001F469\u200D\U0001F467";
+    const std::string family = "\xF0\x9F\x91\xA8\xE2\x80\x8D\xF0\x9F\x91\xA9\xE2\x80\x8D\xF0\x9F\x91\xA7";
     const std::string text = "\u4E2D\u6587\u3002ab" + family + "\U0001F44D";
     const int cjk_end = 6;
     const int punct_end = 9;
@@ -282,7 +282,7 @@ TEST_SUITE("editor polish") {
   TEST_CASE("max_graphemes truncates typing and paste at a grapheme boundary") {
     TextEditState state;
     state.max_graphemes = 4;
-    const std::string family = "\U0001F468\u200D\U0001F469\u200D\U0001F467";
+    const std::string family = "\xF0\x9F\x91\xA8\xE2\x80\x8D\xF0\x9F\x91\xA9\xE2\x80\x8D\xF0\x9F\x91\xA7";
     CHECK(te::insert(state, "ab" + family + "cd"));  // 5 clusters, 4 fit
     CHECK(state.text == "ab" + family + "c");
     CHECK_FALSE(te::insert(state, "z"));  // full

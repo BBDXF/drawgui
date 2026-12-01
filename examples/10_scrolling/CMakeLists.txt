@@ -25,5 +25,9 @@ if(DRAWGUI_HAVE_SDL3)
   if(DRAWGUI_BUILD_TESTS)
     add_test(NAME scrolling.verify_demo_scene
       COMMAND drawgui_scrolling --verify-scrolling)
+    # Claim 6 starts a real WindowManager; use SDL's dummy driver so it
+    # works without a display (headless CI).
+    set_tests_properties(scrolling.verify_demo_scene PROPERTIES
+      ENVIRONMENT "SDL_VIDEODRIVER=dummy")
   endif()
 endif()

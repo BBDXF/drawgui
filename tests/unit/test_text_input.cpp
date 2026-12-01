@@ -287,7 +287,7 @@ TEST_CASE(
   const std::string base =
       "A\xE4\xB8\xAD"
       "B"
-      "\U0001F468\u200D\U0001F469\u200D\U0001F467\u200D\U0001F466"
+      "\xF0\x9F\x91\xA8\xE2\x80\x8D\xF0\x9F\x91\xA9\xE2\x80\x8D\xF0\x9F\x91\xA7\xE2\x80\x8D\xF0\x9F\x91\xA6"
       "C";
 
   for (const std::string& hostile : hostile_shapes) {
@@ -375,7 +375,7 @@ TEST_CASE("backspace/delete-forward with a selection delete the whole range") {
 
 TEST_CASE("backspace deletes an entire ZWJ family emoji in one step, not one codepoint") {
   const std::string family_emoji =
-      "\U0001F468\u200D\U0001F469\u200D\U0001F467\u200D\U0001F466";  // 25 bytes, one cluster
+      "\xF0\x9F\x91\xA8\xE2\x80\x8D\xF0\x9F\x91\xA9\xE2\x80\x8D\xF0\x9F\x91\xA7\xE2\x80\x8D\xF0\x9F\x91\xA6";  // 25 bytes, one cluster
   FieldScene scene = build_field(400, 30, "A" + family_emoji + "B");
   REQUIRE(scene.widgets.text_field_cursor(scene.field) ==
           static_cast<int>(2 + family_emoji.size()));

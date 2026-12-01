@@ -295,10 +295,11 @@ typedef struct dg_theme_err {
 /* offset. Writing DG_PROP_PADDING_R/B on it replaces the gutter. */
 #define DG_NODE_TYPE_SCROLL_VIEW 7u
 /* ABI 0.2: a virtualized single-column list of text rows (WidgetKind::kList), */
-/* 240x200 by default: a fixed pool of 32 row nodes is recycled while it */
-/* scrolls, so its item count is unbounded, but at most 30 rows can be visible */
-/* at once (taller lists show empty space). The data is pushed, not pulled: */
-/* dg_list_set_items() copies an array of UTF-8 strings; rows are 28px tall */
+/* 240x200 by default: a pool of row nodes sized from the viewport height is */
+/* recycled while it scrolls, so its item count is bounded only by 2^24 and any */
+/* viewport height shows a full page of rows. The data is pushed, not pulled: */
+/* dg_list_set_items() copies an array of UTF-8 strings (dg_list_update_items() */
+/* edits a range or resizes without re-sending everything); rows are 28px tall */
 /* unless dg_list_set_items() says otherwise. A primary press on a row selects */
 /* it (dg_list_get_selected()/dg_list_set_selected(); the row is filled with */
 /* color.primary at reduced opacity) and queues DG_EVENT_LIST_SELECT. The wheel */
@@ -533,6 +534,52 @@ typedef struct dg_theme_err {
 /* dg_animation_cancel(), a removed node, or a dg_node_set_transition() */
 /* transition. */
 #define DG_EVENT_ANIMATION_FINISHED 32u
+/* ABI 0.2: an asynchronous dg_node_set_image_data_ex(DG_IMAGE_LOAD_ASYNC) */
+/* finished. `node` is the target node, `x` the status (DG_ERR_OK = the image is */
+/* now shown; DG_ERR_INVALID_ARGUMENT = the bytes did not decode, */
+/* dg_last_error() says why). Not queued when a newer image request for the same */
+/* node superseded this one, or the node was removed first. */
+#define DG_EVENT_IMAGE_LOADED 33u
+/* ABI 0.2: a file/text drag entered `window` (SDL_EVENT_DROP_BEGIN); a batch of */
+/* DG_EVENT_DROP_FILE/_TEXT follows, closed by DG_EVENT_DROP_COMPLETE. x/y are */
+/* 0. */
+#define DG_EVENT_DROP_BEGIN 34u
+/* ABI 0.2: a drag hovers over `window` (SDL_EVENT_DROP_POSITION); `x`/`y` are */
+/* LOGICAL window coordinates, `node` the nearest node with a handle under them */
+/* (null over bare background). */
+#define DG_EVENT_DROP_POSITION 35u
+/* ABI 0.2: a file was dropped on `window`. `x`/`y` LOGICAL window coordinates, */
+/* `node` the nearest node with a handle under them (or null). `item_key` is a */
+/* text token: read the UTF-8 path with dg_event_get_text(app, item_key, 0, */
+/* ...). */
+#define DG_EVENT_DROP_FILE 36u
+/* ABI 0.2: text was dropped on `window`; fields as DG_EVENT_DROP_FILE, */
+/* `item_key` names the UTF-8 text. */
+#define DG_EVENT_DROP_TEXT 37u
+/* ABI 0.2: the drop gesture on `window` ended (SDL_EVENT_DROP_COMPLETE) - the */
+/* app can process the batch of DG_EVENT_DROP_FILEs it collected since */
+/* DG_EVENT_DROP_BEGIN. */
+#define DG_EVENT_DROP_COMPLETE 38u
+/* ABI 0.2: a native file dialog (dg_window_show_*_dialog()) finished. `x` is */
+/* the request id it returned (below 2^31), `y` a DG_FILE_DIALOG_* status, */
+/* `window` the parent window (null if it closed meanwhile), `item` the number */
+/* of paths (DG_FILE_DIALOG_ERROR: 1 = a message; -1 on cancel). `item_key` is a */
+/* text token: path i is dg_event_get_text(app, item_key, i, ...). */
+#define DG_EVENT_FILE_DIALOG 39u
+
+/* ABI 0.2: DG_EVENT_FILE_DIALOG's `y`. */
+/* The user chose one or more paths. */
+#define DG_FILE_DIALOG_OK 0
+/* The user dismissed the dialog; no paths. */
+#define DG_FILE_DIALOG_CANCELED 1
+/* The dialog could not be shown or failed (e.g. Linux without */
+/* xdg-desktop-portal or zenity); text 0 is the message. */
+#define DG_FILE_DIALOG_ERROR 2
+
+/* ABI 0.2: bits of dg_node_set_image_data_ex()'s `flags`. */
+/* Decode on a worker thread; the call returns DG_ERR_OK at once and */
+/* DG_EVENT_IMAGE_LOADED reports the outcome. */
+#define DG_IMAGE_LOAD_ASYNC 1u
 
 /* ABI 0.2: the byte order of caller-supplied pixels (dg_window_set_icon()). */
 /* Bytes blue, green, red, alpha - a drawgui-rasterized frame's own order. */
@@ -866,6 +913,10 @@ typedef uint16_t dg_prop_id;
 #define DG_PROP_VISIBLE 70
 /* A table's/tree's row height in logical pixels (an integer, 1..1024); the row pool resizes and the scroll clamps. Widget state: the runtime (dg::Window / dg_node_set_prop()) applies it. */
 #define DG_PROP_ROW_HEIGHT 71
+/* TextStyle::weight, CSS-style numeric weight: 100 (thin) .. 900 (black); 400 is normal, 700 bold. Must be finite and within 1..1000 (rounded to an integer, clamped to 100..900 when drawn). A family without that weight draws its nearest face. */
+#define DG_PROP_FONT_WEIGHT 72
+/* TextStyle::family: a family name, or a comma-separated list tried in order (any family the app's font directory or the system offers); the first one found wins. An empty string, or no name found, keeps the app's default family. Dedicated setter, not a scalar: dg_node_set_text(DG_PROP_FONT_FAMILY). */
+#define DG_PROP_FONT_FAMILY 73
 
 /* Enum property values (ABI 0.2): the ordinal dg_value::bits carries for
  * a DG_VALUE_ENUM write - the same DG_<PROP>_<VALUE> names
@@ -1353,6 +1404,14 @@ DG_EXPORT int32_t dg_window_set_position(dg_window_t* window, int32_t x, int32_t
 /* refuses is DG_ERR_UNSUPPORTED, with the platform's reason in dg_last_error(). */
 DG_EXPORT int32_t dg_window_get_position(dg_window_t* window, int32_t* x, int32_t* y);
 
+/* ABI 0.2: device pixels per logical pixel for the window (1.0, 1.5, 2.0 ...), */
+/* read-only; it follows the display the window is on. All layout and input are */
+/* in logical units; the framebuffer is logical * scale. The environment */
+/* variable DRAWGUI_SCALE (0.5..8) forces it for previews and tests. `scale` */
+/* must not be null (DG_ERR_INVALID_ARGUMENT). DG_ERR_INVALID_HANDLE for a */
+/* closed/unknown window. */
+DG_EXPORT int32_t dg_window_get_scale(dg_window_t* window, float* scale);
+
 /* ABI 0.2: requests minimizing; DG_EVENT_WINDOW_MINIMIZED confirms it. The */
 /* headless dummy driver refuses (DG_ERR_UNSUPPORTED). DG_ERR_INVALID_HANDLE for */
 /* a closed/unknown window. A request the platform refuses is */
@@ -1453,6 +1512,18 @@ DG_EXPORT int32_t dg_node_get_scroll_offset(dg_node_t* node, int32_t* x, int32_t
 DG_EXPORT int32_t dg_list_set_items(dg_node_t* node, const char* const* items, uint32_t count,
                                     int32_t item_height);
 
+/* ABI 0.2: incrementally edits a LIVE DG_NODE_TYPE_LIST: sets the row count to */
+/* `total` (negative keeps it; rows added are empty, rows past it are dropped) */
+/* and replaces rows [first, first + count) with `count` NUL-terminated UTF-8 */
+/* strings (copied; a null entry is an empty row; `items` may be null when count */
+/* is 0). Costs O(count) when `total` is unchanged. Selection, scroll offset, */
+/* row keys and rich-row data are kept (the selection is cleared if it falls */
+/* past `total`; the offset is clamped). DG_ERR_INVALID_ARGUMENT for a null */
+/* array with count > 0, first + count above the new total, or total above 2^24; */
+/* DG_ERR_UNSUPPORTED for a node that is not a list. */
+DG_EXPORT int32_t dg_list_update_items(dg_node_t* node, uint32_t first,
+                                       const char* const* items, uint32_t count, int32_t total);
+
 /* ABI 0.2: the selected row index of a LIVE DG_NODE_TYPE_LIST (non-negative), */
 /* -1 when nothing is selected - or a negative DG_ERR_* below -1 */
 /* (DG_ERR_INVALID_HANDLE, DG_ERR_NO_WINDOW, DG_ERR_UNSUPPORTED). Note */
@@ -1469,12 +1540,44 @@ DG_EXPORT int32_t dg_list_set_selected(dg_node_t* node, int32_t index);
 /* LIVE DG_NODE_TYPE_IMAGE or DG_NODE_TYPE_BOX, keeping its DG_PROP_IMAGE_FIT. */
 /* `svg_tint_argb`, when its alpha is nonzero, recolours an SVG to that colour */
 /* keeping the icon's shape (ignored for bitmaps); 0 means no tint. These bytes */
-/* are TRUSTED application assets: SVG goes through Skia's SVG parser. Decoded */
-/* images live as long as the app. DG_ERR_INVALID_ARGUMENT for null/empty bytes */
-/* or data that does not decode (dg_last_error() says why); DG_ERR_UNSUPPORTED */
-/* for another node type. */
+/* are TRUSTED application assets: SVG goes through Skia's SVG parser. An image */
+/* set on a node is freed when the node's picture is replaced or the node is */
+/* removed. DG_ERR_INVALID_ARGUMENT for null/empty bytes or data that does not */
+/* decode (dg_last_error() says why); DG_ERR_UNSUPPORTED for another node type. */
 DG_EXPORT int32_t dg_node_set_image_data(dg_node_t* node, const void* bytes, uint32_t len,
                                          uint32_t svg_tint_argb);
+
+/* ABI 0.2: dg_node_set_image_data() with two additions. `max_dimension` > 0 */
+/* downscales a bitmap whose longer side exceeds it (aspect kept) before it is */
+/* stored, bounding memory for large album art; 0 keeps full size. `flags` */
+/* DG_IMAGE_LOAD_ASYNC decodes off the main thread: the bytes are copied, the */
+/* call returns DG_ERR_OK at once (the node keeps its current picture */
+/* meanwhile), a worker thread then calls the dg_wake() mechanism, and the next */
+/* dg_wait_events()/dg_poll_events() on the main thread applies the picture and */
+/* queues DG_EVENT_IMAGE_LOADED. A newer request for the same node supersedes a */
+/* pending one. In every mode the node's previous image, if it was set by these */
+/* functions, is freed when replaced or when the node is removed, so repeated */
+/* replacement does not grow memory. DG_ERR_INVALID_ARGUMENT for null/empty */
+/* bytes, negative max_dimension, unknown flags or (synchronous mode) */
+/* undecodable data. */
+DG_EXPORT int32_t dg_node_set_image_data_ex(dg_node_t* node, const void* bytes, uint32_t len,
+                                            uint32_t svg_tint_argb, int32_t max_dimension,
+                                            uint32_t flags);
+
+/* ABI 0.2: drops the caller reference an image id from */
+/* dg_app_load_image()/dg_app_load_image_file() (or dg_app_retain_image()) */
+/* carries. Images are reference counted: every list/tree/table row or */
+/* row-action that was given the id through */
+/* dg_list_set_rows()/dg_tree_set_items_ex()/dg_table_set_cells_ex()/dg_list_set_row_actions() */
+/* and every node picture holds its own reference, so the image stays valid */
+/* while any of them still shows it and is released automatically when the last */
+/* reference goes (a zero-reference image first parks in a byte-bounded LRU */
+/* cache, see dg_app_set_image_cache_limit(), so reloading the same source does */
+/* not decode again). Releasing is therefore never a dangling-pointer hazard; */
+/* releasing the same handle more times than it was loaded/retained returns */
+/* DG_ERR_INVALID_ARGUMENT. DG_ERR_INVALID_ARGUMENT for an id that holds no */
+/* reference. */
+DG_EXPORT int32_t dg_app_release_image(dg_app_t* app, int32_t image_id);
 
 /* ABI 0.2: dg_node_set_image_data() with the bytes read from `path`. */
 /* DG_ERR_INVALID_ARGUMENT for a null path, an unreadable file or one that does */
@@ -1713,7 +1816,11 @@ DG_EXPORT const char* dg_chord_label(dg_app_t* app, const char* chord);
 /* ABI 0.2: decodes a PNG/JPEG/WebP/SVG (sniffed, as dg_node_set_image_data()) */
 /* once and returns its image id (positive) for the icon arrays of */
 /* dg_list_set_rows()/dg_tree_set_items_ex()/dg_table_set_cells_ex()/dg_list_set_row_actions(), */
-/* or a negative DG_ERR_*. Images live as long as the app. */
+/* or a negative DG_ERR_*. Each call returns an id carrying one caller reference */
+/* (drop it with dg_app_release_image(); rows/nodes keep it alive on their own). */
+/* Loading identical bytes (or the same unchanged file with the same tint) again */
+/* returns the same id with one more reference - decoded once - so every load */
+/* needs its own release. */
 DG_EXPORT int32_t dg_app_load_image(dg_app_t* app, const void* bytes, uint32_t len,
                                     uint32_t svg_tint_argb);
 
@@ -1852,6 +1959,87 @@ DG_EXPORT int32_t dg_animation_cancel(dg_window_t* window, int32_t animation);
 /* `app` take zero time (the user's reduced-motion preference, read by the */
 /* host). */
 DG_EXPORT int32_t dg_app_set_reduced_motion(dg_app_t* app, int32_t enabled);
+
+/* ABI 0.2: adds one caller reference to an image id that is still alive (held */
+/* by the caller, a row or a node, or parked in the cache), to be dropped with */
+/* dg_app_release_image(). DG_ERR_INVALID_ARGUMENT for an id that names no */
+/* image. */
+DG_EXPORT int32_t dg_app_retain_image(dg_app_t* app, int32_t image_id);
+
+/* ABI 0.2: sets the byte budget (decoded bitmap bytes; default 64 MiB) of the */
+/* LRU cache that keeps zero-reference images alive so re-showing them does not */
+/* decode again; the least recently released are freed at once when over budget. */
+/* 0 frees an image the moment its last reference goes. Images still referenced */
+/* are never counted or evicted. */
+DG_EXPORT int32_t dg_app_set_image_cache_limit(dg_app_t* app, uint64_t bytes);
+
+/* ABI 0.2: shows the platform's native open-file dialog, modal to `window`. */
+/* `filters` is `filter_count` entries (null/0 = no filter) of the form */
+/* "Name|*.mp3;*.flac" (extensions after '|', separated by ';', '*.' optional; */
+/* "*" = everything). `default_location` (may be null) is a UTF-8 start */
+/* folder/file. Asynchronous: the result arrives as DG_EVENT_FILE_DIALOG with */
+/* the request id written to `out_request_id` (required). Needs the main thread; */
+/* the platform's dialog thread is marshalled through the dg_wake() mechanism. */
+/* DG_ERR_INVALID_HANDLE for a bad window, DG_ERR_INVALID_ARGUMENT for a null */
+/* out_request_id or null filter entry. */
+DG_EXPORT int32_t dg_window_show_open_file_dialog(dg_window_t* window,
+                                                  const char* const* filters,
+                                                  uint32_t filter_count, int32_t allow_many,
+                                                  const char* default_location,
+                                                  uint32_t* out_request_id);
+
+/* ABI 0.2: shows the platform's native choose-folder dialog. Asynchronous: the */
+/* result arrives as DG_EVENT_FILE_DIALOG with the request id written to */
+/* `out_request_id` (required). Needs the main thread; the platform's dialog */
+/* thread is marshalled through the dg_wake() mechanism. DG_ERR_INVALID_HANDLE */
+/* for a bad window, DG_ERR_INVALID_ARGUMENT for a null out_request_id or null */
+/* filter entry. */
+DG_EXPORT int32_t dg_window_show_open_folder_dialog(dg_window_t* window, int32_t allow_many,
+                                                    const char* default_location,
+                                                    uint32_t* out_request_id);
+
+/* ABI 0.2: shows the platform's native save-file dialog. `filters` is */
+/* `filter_count` entries (null/0 = no filter) of the form "Name|*.mp3;*.flac" */
+/* (extensions after '|', separated by ';', '*.' optional; "*" = everything). */
+/* `default_location` (may be null) is a UTF-8 start folder/file. Asynchronous: */
+/* the result arrives as DG_EVENT_FILE_DIALOG with the request id written to */
+/* `out_request_id` (required). Needs the main thread; the platform's dialog */
+/* thread is marshalled through the dg_wake() mechanism. DG_ERR_INVALID_HANDLE */
+/* for a bad window, DG_ERR_INVALID_ARGUMENT for a null out_request_id or null */
+/* filter entry. */
+DG_EXPORT int32_t dg_window_show_save_file_dialog(dg_window_t* window,
+                                                  const char* const* filters,
+                                                  uint32_t filter_count,
+                                                  const char* default_location,
+                                                  uint32_t* out_request_id);
+
+/* ABI 0.2: reads string `index` of the text token a dg_event carried in */
+/* `item_key` (DG_EVENT_DROP_FILE/_TEXT, DG_EVENT_FILE_DIALOG), with */
+/* dg_node_get_text()'s two-trip shape: `out_len` (may be null) receives the */
+/* full byte length, `buf` at most `cap` bytes, no NUL. The strings stay valid */
+/* until the NEXT dg_poll_events() call. DG_ERR_UNKNOWN_ID for an expired token */
+/* or out-of-range index; DG_ERR_INVALID_ARGUMENT if cap > 0 but buf is null. */
+DG_EXPORT int32_t dg_event_get_text(dg_app_t* app, uint64_t token, uint32_t index, char* buf,
+                                    uint32_t cap, uint32_t* out_len);
+
+/* ABI 0.2: replaces the system clipboard's text (UTF-8, copied). */
+/* DG_ERR_INVALID_ARGUMENT for null; DG_ERR_UNSUPPORTED when the platform */
+/* refuses (dg_last_error() says why). */
+DG_EXPORT int32_t dg_app_set_clipboard_text(dg_app_t* app, const char* utf8);
+
+/* ABI 0.2: the system clipboard's text with dg_node_get_text()'s two-trip shape */
+/* (empty when there is none): `out_len` (may be null) receives the full byte */
+/* length, `buf` at most `cap` bytes, no NUL. DG_ERR_INVALID_ARGUMENT if cap > 0 */
+/* but buf is null. */
+DG_EXPORT int32_t dg_app_get_clipboard_text(dg_app_t* app, char* buf, uint32_t cap,
+                                            uint32_t* out_len);
+
+/* TEST-ONLY. ABI 0.2: delivers a DG_EVENT_FILE_DIALOG exactly as the platform's */
+/* dialog callback would (from any thread, via the wake mechanism); `window` may */
+/* be null. For ERROR, paths[0] is the message. */
+DG_EXPORT int32_t dg_debug_post_file_dialog_result(dg_app_t* app, dg_window_t* window,
+                                                   uint32_t request_id, int32_t status,
+                                                   const char* const* paths, uint32_t count);
 
 #ifdef __cplusplus
 } /* extern "C" */

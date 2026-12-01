@@ -323,7 +323,7 @@ NodeId Inventory::label(NodeId parent, const std::string& text, float size, bool
   if (width > 0) {
     (void)w_.set(node, dg::prop::width(width));
   } else {
-    (void)w_.set(node, dg::prop::grow(1));
+    (void)w_.set(node, dg::prop::grow(1.0f));
   }
   (void)w_.set_text(node, DG_PROP_TEXT, text);
   (void)w_.set_prop(node, DG_PROP_TEXT_ALIGN, dg::PropValue::option(DG_TEXT_ALIGN_LEFT));
@@ -338,7 +338,7 @@ NodeId Inventory::label(NodeId parent, const std::string& text, float size, bool
 NodeId Inventory::button(NodeId parent, const std::string& text, bool primary, float width) {
   const NodeId node = w_.create(NodeKind::kButton, parent).value();
   (void)w_.set(node,
-               {dg::prop::width(width), dg::prop::height(32), dg::prop::font_size(13.5F)});
+               {dg::prop::width(width), dg::prop::height(32.0f), dg::prop::font_size(13.5F)});
   (void)w_.set_text(node, DG_PROP_TEXT, text);
   (void)w_.set_prop(node, DG_PROP_CURSOR, dg::PropValue::option(DG_CURSOR_POINTER));
   radius(node, 6);
@@ -357,13 +357,13 @@ NodeId Inventory::button(NodeId parent, const std::string& text, bool primary, f
 NodeId Inventory::icon_button(NodeId parent, const char* svg, const std::string& tip,
                               NodeId& image) {
   const NodeId node = w_.create(NodeKind::kButton, parent).value();
-  (void)w_.set(node, {dg::prop::width(34), dg::prop::height(32), dg::prop::row()});
+  (void)w_.set(node, {dg::prop::width(34.0f), dg::prop::height(32.0f), dg::prop::row()});
   (void)w_.set_prop(node, DG_PROP_CURSOR, dg::PropValue::option(DG_CURSOR_POINTER));
   paint(node, DG_PROP_BACKGROUND_COLOR, Role::kChrome);
   radius(node, 6);
   (void)w_.set_tooltip(node, tip);
   image = w_.create(NodeKind::kImage, node).value();
-  (void)w_.set(image, {dg::prop::width(18), dg::prop::height(18)});
+  (void)w_.set(image, {dg::prop::width(18.0f), dg::prop::height(18.0f)});
   (void)w_.set_image(image, load_svg(app_, svg, argb(0xFF000000)));
   (void)w_.bind_token(image, DG_PROP_IMAGE_TINT, DG_TOKEN_COLOR_ON_SURFACE);
   return node;
@@ -371,7 +371,7 @@ NodeId Inventory::icon_button(NodeId parent, const char* svg, const std::string&
 
 NodeId Inventory::field(NodeId parent, const std::string& placeholder) {
   const NodeId node = w_.create(NodeKind::kTextField, parent).value();
-  (void)w_.set(node, {dg::prop::height(32), dg::prop::font_size(13.5F)});
+  (void)w_.set(node, {dg::prop::height(32.0f), dg::prop::font_size(13.5F)});
   (void)w_.set_prop(node, DG_PROP_CURSOR, dg::PropValue::option(DG_CURSOR_TEXT));
   (void)w_.set_text(node, DG_PROP_PLACEHOLDER, placeholder);
   return node;
@@ -381,15 +381,15 @@ NodeId Inventory::field(NodeId parent, const std::string& placeholder) {
 
 void Inventory::build() {
   n_.root = w_.create(NodeKind::kBox).value();
-  (void)w_.set(n_.root, {dg::prop::width_percent(100), dg::prop::height_percent(100),
-                         dg::prop::column(), dg::prop::gap(0)});
+  (void)w_.set(n_.root, {dg::prop::width_percent(100.0f), dg::prop::height_percent(100.0f),
+                         dg::prop::column(), dg::prop::gap(0.0f)});
   (void)w_.set_prop(n_.root, DG_PROP_ALIGN, dg::PropValue::option(DG_ALIGN_STRETCH));
   paint(n_.root, DG_PROP_BACKGROUND_COLOR, Role::kPage);
 
   build_menu_bar();
   build_toolbar();
   const NodeId body = box(n_.root, true, 0);
-  (void)w_.set(body, {dg::prop::grow(1), dg::prop::width_percent(100)});
+  (void)w_.set(body, {dg::prop::grow(1.0f), dg::prop::width_percent(100.0f)});
   (void)w_.set_prop(body, DG_PROP_ALIGN, dg::PropValue::option(DG_ALIGN_STRETCH));
   build_left(body);
   build_centre(body);
@@ -407,13 +407,13 @@ void Inventory::build() {
   (void)app_.add_shortcut("Ctrl+Q", dg::kUserActionBase + kCmdQuit);
   (void)app_.add_shortcut("Ctrl+F", dg::kUserActionBase + kCmdFind);
   w_.set_close_confirmation(true);
-  (void)w_.set(n_.table, dg::prop::row_height(28));
-  (void)w_.set(n_.tree, dg::prop::row_height(28));
+  (void)w_.set(n_.table, dg::prop::row_height(28.0f));
+  (void)w_.set(n_.tree, dg::prop::row_height(28.0f));
 }
 
 void Inventory::build_menu_bar() {
   n_.menu_bar = w_.create(NodeKind::kMenuBar, n_.root).value();
-  (void)w_.set(n_.menu_bar, dg::prop::width_percent(100));
+  (void)w_.set(n_.menu_bar, dg::prop::width_percent(100.0f));
   const auto key = [&](const char* chord) { return app_.chord_label(chord).value_or(""); };
   std::vector<dg::MenuBarMenu> menus(4);
   menus[0].title = "文件";
@@ -443,7 +443,7 @@ void Inventory::set_view_entry(int item, const std::string& text, bool on, Cmd c
 
 void Inventory::build_toolbar() {
   n_.toolbar = box(n_.root, true, 4);
-  (void)w_.set(n_.toolbar, {dg::prop::height(48), dg::prop::width_percent(100)});
+  (void)w_.set(n_.toolbar, {dg::prop::height(48.0f), dg::prop::width_percent(100.0f)});
   (void)w_.set_prop(n_.toolbar, DG_PROP_ALIGN, dg::PropValue::option(DG_ALIGN_CENTER));
   pad(n_.toolbar, 12, 0);
   paint(n_.toolbar, DG_PROP_BACKGROUND_COLOR, Role::kChrome);
@@ -458,13 +458,13 @@ void Inventory::build_toolbar() {
   n_.btn_delete = icon_button(n_.toolbar, kSvgTrash, "删除所选资产（" + chord("Delete") + "）",
                               n_.icon_delete);
   const NodeId rule = box(n_.toolbar, false, 0);
-  (void)w_.set(rule, {dg::prop::width(1), dg::prop::height(22)});
+  (void)w_.set(rule, {dg::prop::width(1.0f), dg::prop::height(22.0f)});
   (void)w_.bind_token(rule, DG_PROP_BACKGROUND_COLOR, DG_TOKEN_COLOR_BORDER);
   (void)w_.set_prop(rule, DG_PROP_MARGIN_L, dg::PropValue::number(6));
   (void)w_.set_prop(rule, DG_PROP_MARGIN_R, dg::PropValue::number(6));
 
   n_.btn_filter = w_.create(NodeKind::kButton, n_.toolbar).value();
-  (void)w_.set(n_.btn_filter, {dg::prop::width(92), dg::prop::height(30),
+  (void)w_.set(n_.btn_filter, {dg::prop::width(92.0f), dg::prop::height(30.0f),
                                dg::prop::font_size(13.5F), dg::prop::checked(false)});
   (void)w_.set_text(n_.btn_filter, DG_PROP_TEXT, "只看在用");
   (void)w_.set_tooltip(n_.btn_filter, "筛选：只显示在用的资产");
@@ -472,22 +472,22 @@ void Inventory::build_toolbar() {
   radius(n_.btn_filter, 6);
 
   const NodeId spacer = box(n_.toolbar, true, 0);
-  (void)w_.set(spacer, {dg::prop::grow(1), dg::prop::height(1)});
+  (void)w_.set(spacer, {dg::prop::grow(1.0f), dg::prop::height(1.0f)});
 
   const NodeId search = box(n_.toolbar, true, 6);
-  (void)w_.set(search, {dg::prop::width(280), dg::prop::height(32)});
+  (void)w_.set(search, {dg::prop::width(280.0f), dg::prop::height(32.0f)});
   (void)w_.set_prop(search, DG_PROP_ALIGN, dg::PropValue::option(DG_ALIGN_CENTER));
   const NodeId glass = w_.create(NodeKind::kImage, search).value();
-  (void)w_.set(glass, {dg::prop::width(18), dg::prop::height(18)});
+  (void)w_.set(glass, {dg::prop::width(18.0f), dg::prop::height(18.0f)});
   (void)w_.set_image(glass, load_svg(app_, kSvgSearch, argb(0xFF000000)));
   paint(glass, DG_PROP_IMAGE_TINT, Role::kMuted);
   n_.search = field(search, "查找名称或负责人（" + chord("Ctrl+F") + "）");
-  (void)w_.set(n_.search, dg::prop::grow(1));
+  (void)w_.set(n_.search, dg::prop::grow(1.0f));
 }
 
 void Inventory::build_left(NodeId body) {
   n_.left = box(body, false, 0);
-  (void)w_.set(n_.left, dg::prop::width(236));
+  (void)w_.set(n_.left, dg::prop::width(236.0f));
   (void)w_.set_prop(n_.left, DG_PROP_ALIGN, dg::PropValue::option(DG_ALIGN_STRETCH));
   paint(n_.left, DG_PROP_BACKGROUND_COLOR, Role::kPanel);
   edge(n_.left, DG_PROP_BORDER_WIDTH_R);
@@ -495,7 +495,7 @@ void Inventory::build_left(NodeId body) {
   pad(head, 14, 8);
   label(head, "位置与部门", 12.5F, true);
   n_.tree = w_.create(NodeKind::kTree, n_.left).value();
-  (void)w_.set(n_.tree, {dg::prop::grow(1), dg::prop::height_auto()});
+  (void)w_.set(n_.tree, {dg::prop::grow(1.0f), dg::prop::height_auto()});
   (void)w_.set_prop(n_.tree, DG_PROP_MARGIN_L, dg::PropValue::number(8));
   (void)w_.set_prop(n_.tree, DG_PROP_MARGIN_R, dg::PropValue::number(8));
   (void)w_.set_prop(n_.tree, DG_PROP_MARGIN_B, dg::PropValue::number(8));
@@ -503,7 +503,7 @@ void Inventory::build_left(NodeId body) {
 
 void Inventory::build_centre(NodeId body) {
   n_.centre = box(body, false, 8);
-  (void)w_.set(n_.centre, {dg::prop::grow(1)});
+  (void)w_.set(n_.centre, {dg::prop::grow(1.0f)});
   (void)w_.set_prop(n_.centre, DG_PROP_ALIGN, dg::PropValue::option(DG_ALIGN_STRETCH));
   pad(n_.centre, 16, 12);
   const NodeId head = box(n_.centre, true, 10);
@@ -512,7 +512,7 @@ void Inventory::build_centre(NodeId body) {
   n_.table_count = label(head, "", 13, true);
   label(head, "右键行可编辑、复制或删除；双击打开", 12, true, 230);
   n_.table = w_.create(NodeKind::kTable, n_.centre).value();
-  (void)w_.set(n_.table, {dg::prop::grow(1), dg::prop::height_auto()});
+  (void)w_.set(n_.table, {dg::prop::grow(1.0f), dg::prop::height_auto()});
   (void)w_.table(n_.table).value().set_columns({{"名称", std::nullopt, 33.0F, true},
                                                 {"类型", std::nullopt, 15.0F, true},
                                                 {"在用", std::nullopt, 10.0F, true},
@@ -522,25 +522,25 @@ void Inventory::build_centre(NodeId body) {
 
 void Inventory::build_right(NodeId body) {
   n_.right = box(body, false, 6);
-  (void)w_.set(n_.right, dg::prop::width(330));
+  (void)w_.set(n_.right, dg::prop::width(330.0f));
   (void)w_.set_prop(n_.right, DG_PROP_ALIGN, dg::PropValue::option(DG_ALIGN_STRETCH));
   (void)w_.set_prop(n_.right, DG_PROP_OVERFLOW, dg::PropValue::option(DG_OVERFLOW_CLIP));
   paint(n_.right, DG_PROP_BACKGROUND_COLOR, Role::kPanel);
   edge(n_.right, DG_PROP_BORDER_WIDTH_L);
   pad(n_.right, 14, 10);
-  (void)w_.set(label(n_.right, "详情", 12.5F, true), dg::prop::grow(0));
+  (void)w_.set(label(n_.right, "详情", 12.5F, true), dg::prop::grow(0.0f));
   n_.detail_title = label(n_.right, "", 17, false);
-  (void)w_.set(n_.detail_title, dg::prop::grow(0));
+  (void)w_.set(n_.detail_title, dg::prop::grow(0.0f));
 
   n_.tabs = w_.create(NodeKind::kTabs, n_.right).value();
-  (void)w_.set(n_.tabs, {dg::prop::grow(1)});
+  (void)w_.set(n_.tabs, {dg::prop::grow(1.0f)});
   dg::TabsRef tabs = w_.tabs(n_.tabs).value();
   const NodeId general = tabs.add("常规").value();
   const NodeId hist = tabs.add("历史").value();
   const NodeId tags = tabs.add("标签").value();
   for (const NodeId page : {general, hist, tags}) {
-    (void)w_.set(page, {dg::prop::column(), dg::prop::gap(8), dg::prop::width_percent(100),
-                        dg::prop::height_percent(100)});
+    (void)w_.set(page, {dg::prop::column(), dg::prop::gap(8.0f), dg::prop::width_percent(100.0f),
+                        dg::prop::height_percent(100.0f)});
     (void)w_.set_prop(page, DG_PROP_ALIGN, dg::PropValue::option(DG_ALIGN_STRETCH));
     paint(page, DG_PROP_BACKGROUND_COLOR, Role::kPanel);
     pad(page, 2, 12);
@@ -554,17 +554,17 @@ void Inventory::build_right(NodeId body) {
     return r;
   };
   n_.f_name = field(row("名称"), "资产名称");
-  (void)w_.set(n_.f_name, dg::prop::grow(1));
+  (void)w_.set(n_.f_name, dg::prop::grow(1.0f));
   n_.f_owner = field(row("负责人"), "姓名或小组");
-  (void)w_.set(n_.f_owner, dg::prop::grow(1));
+  (void)w_.set(n_.f_owner, dg::prop::grow(1.0f));
   n_.f_type = w_.create(NodeKind::kDropdown, row("类型")).value();
   (void)w_.set(n_.f_type,
-               {dg::prop::grow(1), dg::prop::height(32), dg::prop::font_size(13.5F)});
+               {dg::prop::grow(1.0f), dg::prop::height(32.0f), dg::prop::font_size(13.5F)});
   (void)w_.dropdown(n_.f_type).value().set_items(
       std::vector<std::string>(kTypeNames, kTypeNames + kTypeCount));
   const NodeId check_row = row("状态");
   n_.f_in_use = w_.create(NodeKind::kCheckbox, check_row).value();
-  (void)w_.set(n_.f_in_use, {dg::prop::width(22), dg::prop::height(22)});
+  (void)w_.set(n_.f_in_use, {dg::prop::width(22.0f), dg::prop::height(22.0f)});
   pad(n_.f_in_use, 4, 4);
   label(check_row, "在用", 13, false);
   const NodeId actions = box(general, true, 8);
@@ -576,25 +576,25 @@ void Inventory::build_right(NodeId body) {
 
   // 历史: a rich list with an undo button per row.
   n_.history = w_.create(NodeKind::kList, hist).value();
-  (void)w_.set(n_.history, {dg::prop::grow(1), dg::prop::height_auto()});
+  (void)w_.set(n_.history, {dg::prop::grow(1.0f), dg::prop::height_auto()});
 
   // 标签: add box + a scroll view of checkbox / name / remove rows.
   const NodeId add = box(tags, true, 8);
   n_.tag_field = field(add, "新标签");
-  (void)w_.set(n_.tag_field, dg::prop::grow(1));
+  (void)w_.set(n_.tag_field, dg::prop::grow(1.0f));
   n_.tag_add = button(add, "添加", false, 64);
   n_.tag_scroll = w_.create(NodeKind::kScrollView, tags).value();
-  (void)w_.set(n_.tag_scroll, {dg::prop::grow(1), dg::prop::column(), dg::prop::gap(2)});
+  (void)w_.set(n_.tag_scroll, {dg::prop::grow(1.0f), dg::prop::column(), dg::prop::gap(2.0f)});
   (void)w_.set_prop(n_.tag_scroll, DG_PROP_SCROLL_AXIS,
                     dg::PropValue::option(DG_SCROLL_AXIS_VERTICAL));
   (void)w_.set_prop(n_.tag_scroll, DG_PROP_ALIGN, dg::PropValue::option(DG_ALIGN_STRETCH));
   n_.tag_empty = label(tags, "", 12.5F, true);
-  (void)w_.set(n_.tag_empty, dg::prop::grow(0));
+  (void)w_.set(n_.tag_empty, dg::prop::grow(0.0f));
 }
 
 void Inventory::build_status() {
   const NodeId bar = box(n_.root, true, 12);
-  (void)w_.set(bar, {dg::prop::height(28), dg::prop::width_percent(100)});
+  (void)w_.set(bar, {dg::prop::height(28.0f), dg::prop::width_percent(100.0f)});
   (void)w_.set_prop(bar, DG_PROP_ALIGN, dg::PropValue::option(DG_ALIGN_CENTER));
   pad(bar, 14, 0);
   paint(bar, DG_PROP_BACKGROUND_COLOR, Role::kChrome);
@@ -818,20 +818,20 @@ void Inventory::refresh_tags() {
       radius(row, 6);
       paint(row, DG_PROP_BACKGROUND_COLOR, Role::kChrome);
       const NodeId check = w_.create(NodeKind::kCheckbox, row).value();
-      (void)w_.set(check, {dg::prop::width(20), dg::prop::height(20), dg::prop::checked(t.on)});
+      (void)w_.set(check, {dg::prop::width(20.0f), dg::prop::height(20.0f), dg::prop::checked(t.on)});
       pad(check, 3, 3);
       (void)w_.set_user_data(check, t.id);
       (void)w_.set_tooltip(check, "启用或停用这个标签");
       const NodeId name = label(row, t.name, 13, !t.on);
       (void)name;
       const NodeId remove = w_.create(NodeKind::kButton, row).value();
-      (void)w_.set(remove, {dg::prop::width(26), dg::prop::height(26), dg::prop::row()});
+      (void)w_.set(remove, {dg::prop::width(26.0f), dg::prop::height(26.0f), dg::prop::row()});
       paint(remove, DG_PROP_BACKGROUND_COLOR, Role::kChrome);
       radius(remove, 13);
       (void)w_.set_user_data(remove, t.id);
       (void)w_.set_tooltip(remove, "移除标签「" + t.name + "」");
       const NodeId x = w_.create(NodeKind::kImage, remove).value();
-      (void)w_.set(x, {dg::prop::width(14), dg::prop::height(14)});
+      (void)w_.set(x, {dg::prop::width(14.0f), dg::prop::height(14.0f)});
       (void)w_.set_image(x, icons().plain_close);
       paint(x, DG_PROP_IMAGE_TINT, Role::kMuted);
       n_.tag_rows.push_back(row);
@@ -1136,14 +1136,14 @@ void Inventory::open_asset_dialog(DialogKind kind, std::uint64_t key, int dept) 
   };
   n_.dlg_form = form;
   n_.dlg_name = field(row("名称"), "必填");
-  (void)w_.set(*n_.dlg_name, dg::prop::grow(1));
+  (void)w_.set(*n_.dlg_name, dg::prop::grow(1.0f));
   n_.dlg_owner = field(row("负责人"), "姓名或小组");
-  (void)w_.set(*n_.dlg_owner, dg::prop::grow(1));
+  (void)w_.set(*n_.dlg_owner, dg::prop::grow(1.0f));
   n_.dlg_value = field(row("价值（元）"), "0");
-  (void)w_.set(*n_.dlg_value, dg::prop::grow(1));
+  (void)w_.set(*n_.dlg_value, dg::prop::grow(1.0f));
   n_.dlg_type = w_.create(NodeKind::kDropdown, row("类型")).value();
   (void)w_.set(*n_.dlg_type,
-               {dg::prop::grow(1), dg::prop::height(32), dg::prop::font_size(13.5F)});
+               {dg::prop::grow(1.0f), dg::prop::height(32.0f), dg::prop::font_size(13.5F)});
   dg::DropdownRef types = w_.dropdown(*n_.dlg_type).value();
   (void)types.set_items(std::vector<std::string>(kTypeNames, kTypeNames + kTypeCount));
   (void)types.select(a != nullptr ? a->type : 0);

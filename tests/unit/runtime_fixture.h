@@ -22,11 +22,12 @@
 #include "drawgui/shortcuts/logical_key.generated.h"
 #include "drawgui/widget/widget_set.h"
 #include "drawgui/window/window_manager.h"
+#include "dg_test_env.h"
 
 namespace runtime_test {
 
 inline dg::App make_app() {
-  setenv("SDL_VIDEODRIVER", "dummy", 1);
+  dg::set_dummy_driver();
   dg::Expected<dg::App, dg::AppError> created = dg::App::create();
   REQUIRE(created.has_value());
   return std::move(created).value();

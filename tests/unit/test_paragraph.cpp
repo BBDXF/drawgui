@@ -278,7 +278,7 @@ TEST_CASE("caret_x lands at the true start of a grapheme cluster even without fo
   REQUIRE(latin.has_value());
 
   const std::string text =
-      "X\U0001F468\u200D\U0001F469\u200D\U0001F467\u200D\U0001F466"
+      "X\xF0\x9F\x91\xA8\xE2\x80\x8D\xF0\x9F\x91\xA9\xE2\x80\x8D\xF0\x9F\x91\xA7\xE2\x80\x8D\xF0\x9F\x91\xA6"
       "Y";
   TextStyle style = make_style(latin.value(), text, 20.0F);
   style.wrap = false;

@@ -1,10 +1,9 @@
 #include "theme_package_window.h"
 
-#include <sys/resource.h>
-
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <ctime>
 #include <fstream>
 #include <optional>
 #include <string>
@@ -243,15 +242,16 @@ int idle_probe(const Settings& settings, int idle_probe_ms, std::ostream& out) {
     return 1;
   }
 
-  const auto to_ms = [](const timeval& tv) {
-    return (static_cast<double>(tv.tv_sec) * 1000.0) +
-           (static_cast<double>(tv.tv_usec) / 1000.0);
+  // Process CPU time in ms, portable across POSIX and MSVC (which has no
+  // getrusage / <sys/resource.h>): std::clock() is the standard portable
+  // process-CPU clock, and CLOCKS_PER_SEC scales it to seconds.
+  const auto cpu_ms_at = []() {
+    return (static_cast<double>(std::clock()) / CLOCKS_PER_SEC) * 1000.0;
   };
 
   (void)manager.pump(200);
 
-  struct rusage before {};
-  getrusage(RUSAGE_SELF, &before);
+  const double cpu_before_ms = cpu_ms_at();
   const Clock::time_point wall_start = Clock::now();
 
   int wakeups = 0;
@@ -263,10 +263,8 @@ int idle_probe(const Settings& settings, int idle_probe_ms, std::ostream& out) {
   }
 
   const double wall_ms = ms_since(wall_start);
-  struct rusage after {};
-  getrusage(RUSAGE_SELF, &after);
-  const double cpu_ms = (to_ms(after.ru_utime) - to_ms(before.ru_utime)) +
-                        (to_ms(after.ru_stime) - to_ms(before.ru_stime));
+  const double cpu_after_ms = cpu_ms_at();
+  const double cpu_ms = cpu_after_ms - cpu_before_ms;
 
   out << "idle probe (theme package present, no reload happening):\n"
       << "  requested block:  " << idle_probe_ms << " ms\n"

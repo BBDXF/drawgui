@@ -11,6 +11,7 @@
 
 #include "drawgui/abi/drawgui.h"
 #include "drawgui/render/prop_ids.generated.h"
+#include "dg_test_env.h"
 
 namespace {
 
@@ -21,7 +22,7 @@ struct Fixture {
   dg_node_t* box = nullptr;
 
   Fixture() {
-    setenv("SDL_VIDEODRIVER", "dummy", 1);
+    dg::set_dummy_driver();
     app = dg_app_create(nullptr);
     REQUIRE(app != nullptr);
     dg_window_opts opts{};

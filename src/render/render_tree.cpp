@@ -266,6 +266,41 @@ std::size_t RenderTree::node_count() const {
   return impl_->nodes.size();
 }
 
+float RenderTree::scale() const {
+  return impl_->scale;
+}
+
+void RenderTree::set_scale(float scale) {
+  if (!(scale > 0.0F) || scale == impl_->scale) {
+    return;
+  }
+  impl_->scale = scale;
+  impl_->picture_stale = true;
+  damage_all();
+}
+
+PixelRect to_device_rect(const PixelRect& logical, float scale) {
+  if (scale == 1.0F) {
+    return logical;
+  }
+  const int left = static_cast<int>(std::floor(static_cast<float>(logical.x) * scale));
+  const int top = static_cast<int>(std::floor(static_cast<float>(logical.y) * scale));
+  const int right = static_cast<int>(std::ceil(static_cast<float>(logical.x + logical.width) * scale));
+  const int bottom = static_cast<int>(std::ceil(static_cast<float>(logical.y + logical.height) * scale));
+  return PixelRect{left, top, right - left, bottom - top};
+}
+
+PixelRect to_logical_rect(const PixelRect& device, float scale) {
+  if (scale == 1.0F) {
+    return device;
+  }
+  const int left = static_cast<int>(std::floor(static_cast<float>(device.x) / scale));
+  const int top = static_cast<int>(std::floor(static_cast<float>(device.y) / scale));
+  const int right = static_cast<int>(std::ceil(static_cast<float>(device.x + device.width) / scale));
+  const int bottom = static_cast<int>(std::ceil(static_cast<float>(device.y + device.height) / scale));
+  return PixelRect{left, top, right - left, bottom - top};
+}
+
 PixelSize RenderTree::viewport() const {
   return impl_->viewport;
 }

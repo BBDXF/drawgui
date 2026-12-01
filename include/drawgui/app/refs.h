@@ -46,6 +46,12 @@ class ListRef : public ComponentRef {
   // Replaces every row and clears the selection. `item_height` > 0 changes
   // the row height; 0 keeps it. At most limits::kListMaxItems rows.
   Status set_items(std::vector<std::string> items, int item_height = 0);
+  // Incremental update: sets the row count to `total` (-1 keeps it; new rows
+  // are empty, extra rows dropped) and replaces rows [first, first +
+  // items.size()). Costs O(items.size()), not O(total), when the count is
+  // unchanged. Keeps the selection (cleared if it falls past `total`), keys
+  // and rich-row data. kInvalidArgument for a range outside `total`.
+  Status update_items(int first, std::vector<std::string> items, int total = -1);
   // -1 = none.
   [[nodiscard]] Expected<int, Status> selected() const;
   // -1 deselects. Reports no event.

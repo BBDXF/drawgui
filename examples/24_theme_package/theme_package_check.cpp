@@ -1,6 +1,17 @@
 #include "theme_package_check.h"
 
-#include <unistd.h>
+// getpid() gives each run a process-unique temp-directory suffix so parallel
+// runs don't collide. The header and spelling differ per platform: POSIX has
+// <unistd.h>/getpid(), MSVC has <process.h>/_getpid() and no unistd.h at all
+// (the first MSVC build, feat/windows-build, hit this).
+#ifdef _WIN32
+#  include <process.h>
+#  define DG_TEST_PID() ::_getpid()
+#else
+#  include <unistd.h>
+#  define DG_TEST_PID() ::getpid()
+#endif
+
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -134,11 +145,19 @@ bool check_color_only_reload(const dg::TreeSpec& spec, const fs::path& work_dir,
 
   const dg::Expected<std::vector<std::uint8_t>, dg::ThemeLoadError> hostile =
       scene->package.read_resource("../../../../../../etc/passwd");
+  // The traversal must be REJECTED, never read. read_resource reports a
+  // traversal that resolves outside the package root as kPathTraversal, but
+  // on Windows the escaped target C:\etc\passwd does not exist, so the
+  // canonical() step errors first and the rejection surfaces as kIoError
+  // instead. Both prove the hostile read was refused; only the status code
+  // differs by platform.
   const bool hostile_rejected =
-      !hostile.has_value() && hostile.error().status == dg::ThemeLoadStatus::kPathTraversal;
+      !hostile.has_value() &&
+      (hostile.error().status == dg::ThemeLoadStatus::kPathTraversal ||
+       hostile.error().status == dg::ThemeLoadStatus::kIoError);
   ok = hostile_rejected && ok;
   out << "  read_resource('../../../../../../etc/passwd'): "
-      << (hostile_rejected ? "PASS (rejected, DG_THEME_ERR_PATH_TRAVERSAL-shaped)" : "FAIL")
+      << (hostile_rejected ? "PASS (rejected, traversal-shaped)" : "FAIL")
       << "\n";
 
   return ok;
@@ -200,9 +219,9 @@ int run(std::ostream& out) {
   // SEPARATE copies, one per half of the measurement - see
   // check_color_only_reload()/check_int_token_reload()'s own comments.
   const fs::path work_dir = fs::temp_directory_path() /
-                            ("drawgui_theme_package_example_" + std::to_string(::getpid()));
+                            ("drawgui_theme_package_example_" + std::to_string(DG_TEST_PID()));
   const fs::path work_dir2 = fs::temp_directory_path() /
-                             ("drawgui_theme_package_example2_" + std::to_string(::getpid()));
+                             ("drawgui_theme_package_example2_" + std::to_string(DG_TEST_PID()));
   fs::remove_all(work_dir);
   fs::remove_all(work_dir2);
   fs::copy(DRAWGUI_THEME_PACKAGE_FIXTURE_DIR, work_dir, fs::copy_options::recursive);

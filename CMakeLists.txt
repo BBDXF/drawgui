@@ -12,7 +12,7 @@ cmake_minimum_required(VERSION 3.24)
 # compiler, not a C++ one told to accept .c files - that distinction is the
 # whole of what proves drawgui.h is C-compilable rather than merely C-shaped.
 project(drawgui
-  VERSION 0.1.0
+  VERSION 0.3.0
   DESCRIPTION "A self-drawn GUI kernel embeddable through a C ABI"
   LANGUAGES CXX C)
 
@@ -32,6 +32,17 @@ endif()
 option(DRAWGUI_BUILD_TESTS "Build the drawgui test suite" ${DRAWGUI_IS_TOP_LEVEL})
 option(DRAWGUI_BUILD_EXAMPLES "Build the drawgui examples" ${DRAWGUI_IS_TOP_LEVEL})
 option(DRAWGUI_WERROR "Treat compiler warnings as errors" ON)
+
+# libskia2's windows-x64-msvc tarball is a Release build that links the
+# dynamic CRT (/MD). MSVC's default for a Debug config is /MDd, which
+# mismatches Skia's /MD and fails every target at link time with LNK2038
+# ("RuntimeLibrary 'MD_DynamicRelease' doesn't match 'MDd_DynamicDebug'").
+# Skia publishes no Debug tarball, so force the whole tree onto /MD in every
+# config rather than have the Debug job rebuild against a runtime that the one
+# third-party static archive cannot be relinked against.
+if(MSVC)
+  set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreadedDLL")
+endif()
 
 # design.md section 7 (constraint C4): ASan + UBSan run the test suite. OFF by
 # default - the instrumented build is roughly 2x slower and its binaries are
@@ -58,7 +69,7 @@ include(${CMAKE_CURRENT_LIST_DIR}/cmake/FetchSkia2.cmake)
 # SkTemplates.h, which is not something this project can fix.
 add_library(drawgui_warnings INTERFACE)
 if(MSVC)
-  target_compile_options(drawgui_warnings INTERFACE /W4 /permissive-)
+  target_compile_options(drawgui_warnings INTERFACE /W4 /permissive- /utf-8)
   if(DRAWGUI_WERROR)
     target_compile_options(drawgui_warnings INTERFACE /WX)
   endif()
@@ -144,29 +155,49 @@ endif()
 # --- SDL3 -------------------------------------------------------------------
 
 # Discovered rather than required. src/platform/sdl3/ and examples/01_sdl3_multi_window
-# are its only consumers, and a host without libsdl3-dev should still be able
+# are its only consumers, and a host without SDL3 should still be able
 # to build and test the CPU raster path and the golden images.
+#
+# Discovery is two-pronged. On Linux SDL3 ships a pkg-config file (sdl3.pc)
+# and that is the canonical way to find it. On Windows pkg-config is not the
+# convention: SDL3 installs a CMake package (SDL3Config.cmake, exporting
+# SDL3::SDL3), typically via vcpkg. Either path sets DRAWGUI_HAVE_SDL3; the
+# link target below is whichever was found.
 #
 # This is not the "a check that passes by having nothing to check" trap: a
 # target either builds or does not, and there is no test entry whose verdict
 # could be faked by its absence. The status line below says which way it went,
 # on every configure, so a missing SDL3 is visible rather than inferred.
-find_package(PkgConfig QUIET)
-
 set(DRAWGUI_HAVE_SDL3 OFF)
+set(DRAWGUI_SDL3_LINK_TARGET "")
+
+find_package(PkgConfig QUIET)
 if(PkgConfig_FOUND)
   pkg_check_modules(DRAWGUI_SDL3 QUIET IMPORTED_TARGET sdl3)
   if(DRAWGUI_SDL3_FOUND)
     set(DRAWGUI_HAVE_SDL3 ON)
+    set(DRAWGUI_SDL3_LINK_TARGET PkgConfig::DRAWGUI_SDL3)
+  endif()
+endif()
+
+# Windows/other pkg-config-less hosts: fall back to the official CMake
+# package (SDL3::SDL3). find_package(SDL3) is harmless on Linux where the
+# pkg-config path already won - this branch only runs if the one above did
+# not. A host with neither SDL3 source is skipped, not failed.
+if(NOT DRAWGUI_HAVE_SDL3)
+  find_package(SDL3 QUIET)
+  if(SDL3_FOUND AND TARGET SDL3::SDL3)
+    set(DRAWGUI_HAVE_SDL3 ON)
+    set(DRAWGUI_SDL3_LINK_TARGET SDL3::SDL3)
   endif()
 endif()
 
 if(DRAWGUI_HAVE_SDL3)
   message(STATUS
-    "SDL3 ${DRAWGUI_SDL3_VERSION}: building the multi-window backend and examples/01_sdl3_multi_window")
+    "SDL3 found (${DRAWGUI_SDL3_LINK_TARGET}): building the multi-window backend and examples/01_sdl3_multi_window")
 else()
   message(STATUS
-    "SDL3 not found (pkg-config sdl3): skipping the multi-window backend and "
+    "SDL3 not found (pkg-config sdl3 / find_package(SDL3)): skipping the multi-window backend and "
     "examples/01_sdl3_multi_window")
 endif()
 
@@ -278,7 +309,7 @@ if(DRAWGUI_HAVE_SDL3)
   # names no SDL type, and linking SDL3 PUBLIC would let every consumer include
   # SDL headers, which is exactly what that header exists to prevent. A static
   # library still forwards the link requirement itself, so the demo links.
-  target_link_libraries(drawgui PRIVATE PkgConfig::DRAWGUI_SDL3)
+  target_link_libraries(drawgui PRIVATE ${DRAWGUI_SDL3_LINK_TARGET})
 endif()
 
 add_library(drawgui::drawgui ALIAS drawgui)

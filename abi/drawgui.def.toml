@@ -370,7 +370,7 @@ values = [
   { name = "TEXT_FIELD", id = 5, summary = "P6 sub-step a2 (second half): a single-line editable text field (WidgetKind::kTextField), examples/12_text_input's own recipe copied unchanged. A click focuses it (this ABI's existing dg::Focus, driven by process_pointer_event() exactly like every other focusable widget already is) and starts real text input on its window (WindowManager::start_text_input()); a committed SDL_EVENT_TEXT_INPUT then reaches it through dg_wait_events()/dg_poll_events()'s internal pump, which now also drains dg::PumpResult::text_input and calls dg::WidgetSet::text_field_insert(), queuing one DG_EVENT_TEXT_CHANGED per commit. Left/Right/Home/End/Backspace/Delete are dispatched directly by key, exactly like examples/12_text_input/text_field_window.cpp's own Runner::handle_key() - NOT through design.md section 5.5.2's four-level router: the router's ActionScope::kTextField only ever carries the four clipboard actions (copy/cut/paste/select_all, dg::clipboard_actions.h), never text_field_move/backspace/delete_forward, so there is no ActionId to resolve a caret move through and this ABI does not invent one. FOUR caller-invisible children are composed at attach time exactly like DG_NODE_TYPE_CHECKBOX's indicator (Widget::content/caret/selection_highlight/composition_underline) - none has a dg_node_t handle. `composition_underline` is built but never driven: this ABI exports no IME/composition surface at all (see this file's own \"明确不做\" entry below) - a field can never enter `composing`, so the underline stays zero-size forever, the same 'built but permanently dormant' shape as an ungrouped checkbox's unused Widget::group field. Read the field's current text with dg_node_get_text(); dg_node_set_text(DG_PROP_TEXT) sets its initial/replacement content the same way it already does for DG_NODE_TYPE_LABEL. ABI 0.2: Mod+Z undoes and Mod+Shift+Z/Mod+Y redo (the pump applies them to the focused editor before the router - typing within a second merges into one step, a paste/cut/IME commit is its own; DG_EVENT_TEXT_CHANGED when the text changed), Ctrl+Left/Right move by word (Shift extends), Ctrl+Backspace/Delete delete a word, a double-click selects a word and a triple-click the whole text (a text area: the logical line)." },
   { name = "TEXT_AREA", id = 6, summary = "ABI 0.2: a multi-line, soft-wrapping editable text area (WidgetKind::kTextArea), 320x160 by default, styled with DG_NODE_TYPE_TEXT_FIELD's own palette. Everything DG_NODE_TYPE_TEXT_FIELD does (click to focus and place the caret, committed text input, DG_EVENT_TEXT_CHANGED, dg_node_get_text(), the clipboard actions, undo/redo, word moves/deletes and double/triple-click selection - see DG_NODE_TYPE_TEXT_FIELD) plus: Enter (bare or with Shift) inserts a newline - Ctrl/Alt+Enter still reach the shortcut router; Up/Down keep the caret's column across lines; Home/End go to the visual (wrapped) line's ends, Ctrl+Home/End to the text's; PageUp/PageDown move by the viewport; a press-drag selects; the wheel and the area's own scrollbar (theme tokens color.scrollbar-track/thumb and size.scrollbar) scroll without moving the caret, and the caret is scrolled into view after every edit or move. Tab stays focus traversal. Its composed children (selection highlights, IME underlines, content, caret, scrollbar track and thumb) have no dg_node_t handle. dg_node_set_text(DG_PROP_TEXT) on a text area or text field replaces the EDITOR'S text (caret to the end) and queues no DG_EVENT_TEXT_CHANGED." },
   { name = "SCROLL_VIEW", id = 7, summary = "ABI 0.2: a clipping viewport (WidgetKind::kScrollView), 240x160 by default, that scrolls ONE caller-invisible content child. dg_node_insert_before(scroll_view, child, ref) puts `child` into that content node, so a scroll view takes any number of children; the content is a column (vertical scrolling, the default) or a row (DG_PROP_SCROLL_AXIS = DG_SCROLL_AXIS_HORIZONTAL), sized to its children. DG_PROP_DIRECTION/JUSTIFY/ALIGN/GAP/MAIN_SIZE/WRAP/RUN_GAP/ALIGN_CONTENT written to the scroll view apply to the content node; every other property applies to the viewport. The wheel over it scrolls it, its scrollbar (DG_PROP_SCROLLBAR, theme tokens color.scrollbar-* and size.scrollbar, a reserved gutter on the trailing edge set through the viewport's padding) can be dragged or paged, and PageUp/PageDown/Home/End scroll it while a node inside it has focus (the bound DG_ACTION_SCROLL_* action is applied, then still reported as DG_EVENT_ACTION). dg_node_get_scroll_offset() reads the offset. Writing DG_PROP_PADDING_R/B on it replaces the gutter." },
-  { name = "LIST", id = 8, summary = "ABI 0.2: a virtualized single-column list of text rows (WidgetKind::kList), 240x200 by default: a fixed pool of 32 row nodes is recycled while it scrolls, so its item count is unbounded, but at most 30 rows can be visible at once (taller lists show empty space). The data is pushed, not pulled: dg_list_set_items() copies an array of UTF-8 strings; rows are 28px tall unless dg_list_set_items() says otherwise. A primary press on a row selects it (dg_list_get_selected()/dg_list_set_selected(); the row is filled with color.primary at reduced opacity) and queues DG_EVENT_LIST_SELECT. The wheel and its scrollbar scroll it, as for DG_NODE_TYPE_SCROLL_VIEW. Rows draw with the default font in color.on-surface; DG_PROP_FONT_SIZE on the list sets their size. Focusable (a press, Tab, dg_node_focus()): while focused, Up/Down/Home/End/PageUp/PageDown move the selection, scroll it into view and queue DG_EVENT_LIST_SELECT with `clicks` 0; Space toggles the selected row's check box (DG_EVENT_ROW_PART)." },
+  { name = "LIST", id = 8, summary = "ABI 0.2: a virtualized single-column list of text rows (WidgetKind::kList), 240x200 by default: a pool of row nodes sized from the viewport height is recycled while it scrolls, so its item count is bounded only by 2^24 and any viewport height shows a full page of rows. The data is pushed, not pulled: dg_list_set_items() copies an array of UTF-8 strings (dg_list_update_items() edits a range or resizes without re-sending everything); rows are 28px tall unless dg_list_set_items() says otherwise. A primary press on a row selects it (dg_list_get_selected()/dg_list_set_selected(); the row is filled with color.primary at reduced opacity) and queues DG_EVENT_LIST_SELECT. The wheel and its scrollbar scroll it, as for DG_NODE_TYPE_SCROLL_VIEW. Rows draw with the default font in color.on-surface; DG_PROP_FONT_SIZE on the list sets their size. Focusable (a press, Tab, dg_node_focus()): while focused, Up/Down/Home/End/PageUp/PageDown move the selection, scroll it into view and queue DG_EVENT_LIST_SELECT with `clicks` 0; Space toggles the selected row's check box (DG_EVENT_ROW_PART)." },
   { name = "IMAGE", id = 9, summary = "ABI 0.2: a box that paints a decoded image (no fill of its own), 64x64 by default. dg_node_set_image_data()/dg_node_set_image_file() set its picture (PNG, JPEG, WebP or SVG); DG_PROP_IMAGE_FIT (default DG_IMAGE_FIT_CONTAIN) and DG_PROP_IMAGE_PLACEHOLDER_COLOR apply. The image setters also work on a DG_NODE_TYPE_BOX." },
   { name = "DROPDOWN", id = 10, summary = "ABI 0.2 phase B: a dropdown (WidgetKind::kDropdown, dg::Dropdown), 200x32 by default: a bordered button showing the selected option's text. A primary press (or Down/Enter while focused) opens the option menu as an overlay popup; choosing a different option queues DG_EVENT_VALUE_CHANGED. dg_dropdown_set_items() sets the options, dg_dropdown_get_selected()/dg_dropdown_set_selected() read/write the selection; dg_node_set_text(DG_PROP_TEXT) sets the placeholder shown while nothing is selected. Focusable. Colours come from the theme (color.surface/on-surface/border)." },
   { name = "PROGRESS", id = 11, summary = "ABI 0.2 phase B: a progress bar (dg::ProgressBar), 200x8 by default; the track and fill fill the node. DG_PROP_VALUE (DG_VALUE_FLOAT, 0..1) sets the fraction; DG_PROP_INDETERMINATE (DG_VALUE_BOOL) switches to an endless sweep animated by dg_wait_events() (it wakes about every 16 ms while one is visible). Not focusable." },
@@ -434,6 +434,33 @@ values = [
   { name = "ROW_PART", id = 30, summary = "ABI 0.2: a press on a row's check box or trailing action button of a LIST (dg_list_set_rows()), TREE (dg_tree_set_items_ex()) or TABLE (dg_table_set_cells_ex()). `node` the component, `item` the row/item, `column` the table column (-1 elsewhere), `x` DG_ROW_PART_*, `y` the action index (-1 for a check box). A check box has already flipped - read it with dg_list_row_checked()/dg_tree_row_checked()/dg_table_cell_checked()." },
   { name = "CLOSE_REQUESTED", id = 31, summary = "ABI 0.2: the user asked to close a window with close confirmation on (dg_window_set_close_confirmation()); it is still open. dg_window_close() accepts; doing nothing refuses." },
   { name = "ANIMATION_FINISHED", id = 32, summary = "ABI 0.2: a dg_node_animate() animation reached its end. `node` is the animated node, `x` the id dg_node_animate() returned. Not queued for dg_animation_cancel(), a removed node, or a dg_node_set_transition() transition." },
+  { name = "IMAGE_LOADED", id = 33, summary = "ABI 0.2: an asynchronous dg_node_set_image_data_ex(DG_IMAGE_LOAD_ASYNC) finished. `node` is the target node, `x` the status (DG_ERR_OK = the image is now shown; DG_ERR_INVALID_ARGUMENT = the bytes did not decode, dg_last_error() says why). Not queued when a newer image request for the same node superseded this one, or the node was removed first." },
+  { name = "DROP_BEGIN", id = 34, summary = "ABI 0.2: a file/text drag entered `window` (SDL_EVENT_DROP_BEGIN); a batch of DG_EVENT_DROP_FILE/_TEXT follows, closed by DG_EVENT_DROP_COMPLETE. x/y are 0." },
+  { name = "DROP_POSITION", id = 35, summary = "ABI 0.2: a drag hovers over `window` (SDL_EVENT_DROP_POSITION); `x`/`y` are LOGICAL window coordinates, `node` the nearest node with a handle under them (null over bare background)." },
+  { name = "DROP_FILE", id = 36, summary = "ABI 0.2: a file was dropped on `window`. `x`/`y` LOGICAL window coordinates, `node` the nearest node with a handle under them (or null). `item_key` is a text token: read the UTF-8 path with dg_event_get_text(app, item_key, 0, ...)." },
+  { name = "DROP_TEXT", id = 37, summary = "ABI 0.2: text was dropped on `window`; fields as DG_EVENT_DROP_FILE, `item_key` names the UTF-8 text." },
+  { name = "DROP_COMPLETE", id = 38, summary = "ABI 0.2: the drop gesture on `window` ended (SDL_EVENT_DROP_COMPLETE) - the app can process the batch of DG_EVENT_DROP_FILEs it collected since DG_EVENT_DROP_BEGIN." },
+  { name = "FILE_DIALOG", id = 39, summary = "ABI 0.2: a native file dialog (dg_window_show_*_dialog()) finished. `x` is the request id it returned (below 2^31), `y` a DG_FILE_DIALOG_* status, `window` the parent window (null if it closed meanwhile), `item` the number of paths (DG_FILE_DIALOG_ERROR: 1 = a message; -1 on cancel). `item_key` is a text token: path i is dg_event_get_text(app, item_key, i, ...)." },
+]
+
+[[constant_group]]
+name = "file_dialog_status"
+prefix = "DG_FILE_DIALOG_"
+c_type = "int32_t"
+summary = "ABI 0.2: DG_EVENT_FILE_DIALOG's `y`."
+values = [
+  { name = "OK", id = 0, summary = "The user chose one or more paths." },
+  { name = "CANCELED", id = 1, summary = "The user dismissed the dialog; no paths." },
+  { name = "ERROR", id = 2, summary = "The dialog could not be shown or failed (e.g. Linux without xdg-desktop-portal or zenity); text 0 is the message." },
+]
+
+[[constant_group]]
+name = "image_load_flag"
+prefix = "DG_IMAGE_LOAD_"
+c_type = "uint32_t"
+summary = "ABI 0.2: bits of dg_node_set_image_data_ex()'s `flags`."
+values = [
+  { name = "ASYNC", id = 1, summary = "Decode on a worker thread; the call returns DG_ERR_OK at once and DG_EVENT_IMAGE_LOADED reports the outcome." },
 ]
 
 [[constant_group]]
@@ -871,6 +898,13 @@ params = [{ name = "window", type = "dg_window_t*" }, { name = "x", type = "int3
 summary = "ABI 0.2: the window's top-left corner as the platform reports it (often 0,0 where the window system hides it). Either out-param may be null. DG_ERR_INVALID_HANDLE for a closed/unknown window. A request the platform refuses is DG_ERR_UNSUPPORTED, with the platform's reason in dg_last_error()."
 
 [[function]]
+name = "dg_window_get_scale"
+ret = "int32_t"
+impl = "window_get_scale"
+params = [{ name = "window", type = "dg_window_t*" }, { name = "scale", type = "float*" }]
+summary = "ABI 0.2: device pixels per logical pixel for the window (1.0, 1.5, 2.0 ...), read-only; it follows the display the window is on. All layout and input are in logical units; the framebuffer is logical * scale. The environment variable DRAWGUI_SCALE (0.5..8) forces it for previews and tests. `scale` must not be null (DG_ERR_INVALID_ARGUMENT). DG_ERR_INVALID_HANDLE for a closed/unknown window."
+
+[[function]]
 name = "dg_window_minimize"
 ret = "int32_t"
 impl = "window_minimize"
@@ -977,6 +1011,13 @@ params = [{ name = "node", type = "dg_node_t*" }, { name = "items", type = "cons
 summary = "ABI 0.2: replaces a LIVE DG_NODE_TYPE_LIST's rows with `count` NUL-terminated UTF-8 strings, copied before returning (`items` may be null when count is 0; a null entry is an empty row). `item_height` is every row's height in device pixels; 0 keeps the current height (28 by default). The scroll offset is clamped to the new content and the selection cleared. DG_ERR_INVALID_ARGUMENT for a null array with count > 0, a negative item_height, or count above 2^24; DG_ERR_UNSUPPORTED for a node that is not a list."
 
 [[function]]
+name = "dg_list_update_items"
+ret = "int32_t"
+impl = "list_update_items"
+params = [{ name = "node", type = "dg_node_t*" }, { name = "first", type = "uint32_t" }, { name = "items", type = "const char* const*" }, { name = "count", type = "uint32_t" }, { name = "total", type = "int32_t" }]
+summary = "ABI 0.2: incrementally edits a LIVE DG_NODE_TYPE_LIST: sets the row count to `total` (negative keeps it; rows added are empty, rows past it are dropped) and replaces rows [first, first + count) with `count` NUL-terminated UTF-8 strings (copied; a null entry is an empty row; `items` may be null when count is 0). Costs O(count) when `total` is unchanged. Selection, scroll offset, row keys and rich-row data are kept (the selection is cleared if it falls past `total`; the offset is clamped). DG_ERR_INVALID_ARGUMENT for a null array with count > 0, first + count above the new total, or total above 2^24; DG_ERR_UNSUPPORTED for a node that is not a list."
+
+[[function]]
 name = "dg_list_get_selected"
 ret = "int32_t"
 impl = "list_get_selected"
@@ -995,7 +1036,21 @@ name = "dg_node_set_image_data"
 ret = "int32_t"
 impl = "node_set_image_data"
 params = [{ name = "node", type = "dg_node_t*" }, { name = "bytes", type = "const void*" }, { name = "len", type = "uint32_t" }, { name = "svg_tint_argb", type = "uint32_t" }]
-summary = "ABI 0.2: decodes a complete PNG, JPEG, WebP or SVG file's bytes (sniffed - SVG is anything starting with '<'; copied, not retained) and shows it in a LIVE DG_NODE_TYPE_IMAGE or DG_NODE_TYPE_BOX, keeping its DG_PROP_IMAGE_FIT. `svg_tint_argb`, when its alpha is nonzero, recolours an SVG to that colour keeping the icon's shape (ignored for bitmaps); 0 means no tint. These bytes are TRUSTED application assets: SVG goes through Skia's SVG parser. Decoded images live as long as the app. DG_ERR_INVALID_ARGUMENT for null/empty bytes or data that does not decode (dg_last_error() says why); DG_ERR_UNSUPPORTED for another node type."
+summary = "ABI 0.2: decodes a complete PNG, JPEG, WebP or SVG file's bytes (sniffed - SVG is anything starting with '<'; copied, not retained) and shows it in a LIVE DG_NODE_TYPE_IMAGE or DG_NODE_TYPE_BOX, keeping its DG_PROP_IMAGE_FIT. `svg_tint_argb`, when its alpha is nonzero, recolours an SVG to that colour keeping the icon's shape (ignored for bitmaps); 0 means no tint. These bytes are TRUSTED application assets: SVG goes through Skia's SVG parser. An image set on a node is freed when the node's picture is replaced or the node is removed. DG_ERR_INVALID_ARGUMENT for null/empty bytes or data that does not decode (dg_last_error() says why); DG_ERR_UNSUPPORTED for another node type."
+
+[[function]]
+name = "dg_node_set_image_data_ex"
+ret = "int32_t"
+impl = "node_set_image_data_ex"
+params = [{ name = "node", type = "dg_node_t*" }, { name = "bytes", type = "const void*" }, { name = "len", type = "uint32_t" }, { name = "svg_tint_argb", type = "uint32_t" }, { name = "max_dimension", type = "int32_t" }, { name = "flags", type = "uint32_t" }]
+summary = "ABI 0.2: dg_node_set_image_data() with two additions. `max_dimension` > 0 downscales a bitmap whose longer side exceeds it (aspect kept) before it is stored, bounding memory for large album art; 0 keeps full size. `flags` DG_IMAGE_LOAD_ASYNC decodes off the main thread: the bytes are copied, the call returns DG_ERR_OK at once (the node keeps its current picture meanwhile), a worker thread then calls the dg_wake() mechanism, and the next dg_wait_events()/dg_poll_events() on the main thread applies the picture and queues DG_EVENT_IMAGE_LOADED. A newer request for the same node supersedes a pending one. In every mode the node's previous image, if it was set by these functions, is freed when replaced or when the node is removed, so repeated replacement does not grow memory. DG_ERR_INVALID_ARGUMENT for null/empty bytes, negative max_dimension, unknown flags or (synchronous mode) undecodable data."
+
+[[function]]
+name = "dg_app_release_image"
+ret = "int32_t"
+impl = "app_release_image"
+params = [{ name = "app", type = "dg_app_t*" }, { name = "image_id", type = "int32_t" }]
+summary = "ABI 0.2: drops the caller reference an image id from dg_app_load_image()/dg_app_load_image_file() (or dg_app_retain_image()) carries. Images are reference counted: every list/tree/table row or row-action that was given the id through dg_list_set_rows()/dg_tree_set_items_ex()/dg_table_set_cells_ex()/dg_list_set_row_actions() and every node picture holds its own reference, so the image stays valid while any of them still shows it and is released automatically when the last reference goes (a zero-reference image first parks in a byte-bounded LRU cache, see dg_app_set_image_cache_limit(), so reloading the same source does not decode again). Releasing is therefore never a dangling-pointer hazard; releasing the same handle more times than it was loaded/retained returns DG_ERR_INVALID_ARGUMENT. DG_ERR_INVALID_ARGUMENT for an id that holds no reference."
 
 [[function]]
 name = "dg_node_set_image_file"
@@ -1261,7 +1316,7 @@ name = "dg_app_load_image"
 ret = "int32_t"
 impl = "app_load_image"
 params = [{ name = "app", type = "dg_app_t*" }, { name = "bytes", type = "const void*" }, { name = "len", type = "uint32_t" }, { name = "svg_tint_argb", type = "uint32_t" }]
-summary = "ABI 0.2: decodes a PNG/JPEG/WebP/SVG (sniffed, as dg_node_set_image_data()) once and returns its image id (positive) for the icon arrays of dg_list_set_rows()/dg_tree_set_items_ex()/dg_table_set_cells_ex()/dg_list_set_row_actions(), or a negative DG_ERR_*. Images live as long as the app."
+summary = "ABI 0.2: decodes a PNG/JPEG/WebP/SVG (sniffed, as dg_node_set_image_data()) once and returns its image id (positive) for the icon arrays of dg_list_set_rows()/dg_tree_set_items_ex()/dg_table_set_cells_ex()/dg_list_set_row_actions(), or a negative DG_ERR_*. Each call returns an id carrying one caller reference (drop it with dg_app_release_image(); rows/nodes keep it alive on their own). Loading identical bytes (or the same unchanged file with the same tint) again returns the same id with one more reference - decoded once - so every load needs its own release."
 
 [[function]]
 name = "dg_app_load_image_file"
@@ -1416,3 +1471,66 @@ ret = "int32_t"
 impl = "app_set_reduced_motion"
 params = [{ name = "app", type = "dg_app_t*" }, { name = "enabled", type = "int32_t" }]
 summary = "ABI 0.2: nonzero makes every animation and transition of every window of `app` take zero time (the user's reduced-motion preference, read by the host)."
+
+[[function]]
+name = "dg_app_retain_image"
+ret = "int32_t"
+impl = "app_retain_image"
+params = [{ name = "app", type = "dg_app_t*" }, { name = "image_id", type = "int32_t" }]
+summary = "ABI 0.2: adds one caller reference to an image id that is still alive (held by the caller, a row or a node, or parked in the cache), to be dropped with dg_app_release_image(). DG_ERR_INVALID_ARGUMENT for an id that names no image."
+
+[[function]]
+name = "dg_app_set_image_cache_limit"
+ret = "int32_t"
+impl = "app_set_image_cache_limit"
+params = [{ name = "app", type = "dg_app_t*" }, { name = "bytes", type = "uint64_t" }]
+summary = "ABI 0.2: sets the byte budget (decoded bitmap bytes; default 64 MiB) of the LRU cache that keeps zero-reference images alive so re-showing them does not decode again; the least recently released are freed at once when over budget. 0 frees an image the moment its last reference goes. Images still referenced are never counted or evicted."
+
+[[function]]
+name = "dg_window_show_open_file_dialog"
+ret = "int32_t"
+impl = "window_show_open_file_dialog"
+params = [{ name = "window", type = "dg_window_t*" }, { name = "filters", type = "const char* const*" }, { name = "filter_count", type = "uint32_t" }, { name = "allow_many", type = "int32_t" }, { name = "default_location", type = "const char*" }, { name = "out_request_id", type = "uint32_t*" }]
+summary = "ABI 0.2: shows the platform's native open-file dialog, modal to `window`. `filters` is `filter_count` entries (null/0 = no filter) of the form \"Name|*.mp3;*.flac\" (extensions after '|', separated by ';', '*.' optional; \"*\" = everything). `default_location` (may be null) is a UTF-8 start folder/file. Asynchronous: the result arrives as DG_EVENT_FILE_DIALOG with the request id written to `out_request_id` (required). Needs the main thread; the platform's dialog thread is marshalled through the dg_wake() mechanism. DG_ERR_INVALID_HANDLE for a bad window, DG_ERR_INVALID_ARGUMENT for a null out_request_id or null filter entry."
+
+[[function]]
+name = "dg_window_show_open_folder_dialog"
+ret = "int32_t"
+impl = "window_show_open_folder_dialog"
+params = [{ name = "window", type = "dg_window_t*" }, { name = "allow_many", type = "int32_t" }, { name = "default_location", type = "const char*" }, { name = "out_request_id", type = "uint32_t*" }]
+summary = "ABI 0.2: shows the platform's native choose-folder dialog. Asynchronous: the result arrives as DG_EVENT_FILE_DIALOG with the request id written to `out_request_id` (required). Needs the main thread; the platform's dialog thread is marshalled through the dg_wake() mechanism. DG_ERR_INVALID_HANDLE for a bad window, DG_ERR_INVALID_ARGUMENT for a null out_request_id or null filter entry."
+
+[[function]]
+name = "dg_window_show_save_file_dialog"
+ret = "int32_t"
+impl = "window_show_save_file_dialog"
+params = [{ name = "window", type = "dg_window_t*" }, { name = "filters", type = "const char* const*" }, { name = "filter_count", type = "uint32_t" }, { name = "default_location", type = "const char*" }, { name = "out_request_id", type = "uint32_t*" }]
+summary = "ABI 0.2: shows the platform's native save-file dialog. `filters` is `filter_count` entries (null/0 = no filter) of the form \"Name|*.mp3;*.flac\" (extensions after '|', separated by ';', '*.' optional; \"*\" = everything). `default_location` (may be null) is a UTF-8 start folder/file. Asynchronous: the result arrives as DG_EVENT_FILE_DIALOG with the request id written to `out_request_id` (required). Needs the main thread; the platform's dialog thread is marshalled through the dg_wake() mechanism. DG_ERR_INVALID_HANDLE for a bad window, DG_ERR_INVALID_ARGUMENT for a null out_request_id or null filter entry."
+
+[[function]]
+name = "dg_event_get_text"
+ret = "int32_t"
+impl = "event_get_text"
+params = [{ name = "app", type = "dg_app_t*" }, { name = "token", type = "uint64_t" }, { name = "index", type = "uint32_t" }, { name = "buf", type = "char*" }, { name = "cap", type = "uint32_t" }, { name = "out_len", type = "uint32_t*" }]
+summary = "ABI 0.2: reads string `index` of the text token a dg_event carried in `item_key` (DG_EVENT_DROP_FILE/_TEXT, DG_EVENT_FILE_DIALOG), with dg_node_get_text()'s two-trip shape: `out_len` (may be null) receives the full byte length, `buf` at most `cap` bytes, no NUL. The strings stay valid until the NEXT dg_poll_events() call. DG_ERR_UNKNOWN_ID for an expired token or out-of-range index; DG_ERR_INVALID_ARGUMENT if cap > 0 but buf is null."
+
+[[function]]
+name = "dg_app_set_clipboard_text"
+ret = "int32_t"
+impl = "app_set_clipboard_text"
+params = [{ name = "app", type = "dg_app_t*" }, { name = "utf8", type = "const char*" }]
+summary = "ABI 0.2: replaces the system clipboard's text (UTF-8, copied). DG_ERR_INVALID_ARGUMENT for null; DG_ERR_UNSUPPORTED when the platform refuses (dg_last_error() says why)."
+
+[[function]]
+name = "dg_app_get_clipboard_text"
+ret = "int32_t"
+impl = "app_get_clipboard_text"
+params = [{ name = "app", type = "dg_app_t*" }, { name = "buf", type = "char*" }, { name = "cap", type = "uint32_t" }, { name = "out_len", type = "uint32_t*" }]
+summary = "ABI 0.2: the system clipboard's text with dg_node_get_text()'s two-trip shape (empty when there is none): `out_len` (may be null) receives the full byte length, `buf` at most `cap` bytes, no NUL. DG_ERR_INVALID_ARGUMENT if cap > 0 but buf is null."
+
+[[function]]
+name = "dg_debug_post_file_dialog_result"
+ret = "int32_t"
+impl = "debug_post_file_dialog_result"
+params = [{ name = "app", type = "dg_app_t*" }, { name = "window", type = "dg_window_t*" }, { name = "request_id", type = "uint32_t" }, { name = "status", type = "int32_t" }, { name = "paths", type = "const char* const*" }, { name = "count", type = "uint32_t" }]
+summary = "TEST-ONLY. ABI 0.2: delivers a DG_EVENT_FILE_DIALOG exactly as the platform's dialog callback would (from any thread, via the wake mechanism); `window` may be null. For ERROR, paths[0] is the message."

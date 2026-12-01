@@ -13,6 +13,12 @@
 #include "include/core/SkString.h"
 #include "include/core/SkTypeface.h"
 #include "include/ports/SkFontMgr_directory.h"
+#if defined(_WIN32)
+#include "include/ports/SkTypeface_win.h"
+#elif defined(__linux__)
+#include "include/ports/SkFontMgr_fontconfig.h"
+#include "include/ports/SkFontScanner_FreeType.h"
+#endif
 
 #include "render/font_access.h"
 #include "render/font_catalog_impl.h"
@@ -64,7 +70,52 @@ void order_by_specificity(std::vector<FontFallbackRule>& rules) {
                    });
 }
 
+bool iequals(std::string_view a, std::string_view b) {
+  if (a.size() != b.size()) {
+    return false;
+  }
+  for (std::size_t i = 0; i < a.size(); ++i) {
+    if (lower(a[i]) != lower(b[i])) {
+      return false;
+    }
+  }
+  return true;
+}
+
+std::string_view trim(std::string_view s) {
+  while (!s.empty() && (s.front() == ' ' || s.front() == '\t' || s.front() == '"' ||
+                        s.front() == '\'')) {
+    s.remove_prefix(1);
+  }
+  while (!s.empty() && (s.back() == ' ' || s.back() == '\t' || s.back() == '"' ||
+                        s.back() == '\'')) {
+    s.remove_suffix(1);
+  }
+  return s;
+}
+
+sk_sp<SkFontMgr> make_system_manager() {
+#if defined(_WIN32)
+  return SkFontMgr_New_DirectWrite();
+#elif defined(__linux__)
+  return SkFontMgr_New_FontConfig(nullptr, SkFontScanner_Make_FreeType());
+#else
+  return nullptr;
+#endif
+}
+
 }  // namespace
+
+const sk_sp<SkFontMgr>& FontChain::system_manager() const {
+  if (!system_tried) {
+    system_tried = true;
+    system = make_system_manager();
+    if (system && on_system_created) {
+      on_system_created(system);
+    }
+  }
+  return system;
+}
 
 bool has_colour_glyphs(const SkTypeface& face) {
   return face.getTableSize(kCbdt) > 0 || face.getTableSize(kSbix) > 0 ||
@@ -104,6 +155,14 @@ Expected<FontCatalog, FontError> FontCatalog::scan(const std::string& directory)
   impl->chain.pool = build_pool(*impl->manager);
   impl->chain.rules = default_fallback_rules();
   order_by_specificity(impl->chain.rules);
+  // Impl lives in a shared_ptr and is never copied, so the raw pointer the
+  // callback holds cannot dangle while the chain (a member) can call it.
+  Impl* raw = impl.get();
+  impl->chain.on_system_created = [raw](const sk_sp<SkFontMgr>& system) {
+    if (raw->paragraph_collection) {
+      raw->paragraph_collection->setAssetFontManager(system);
+    }
+  };
   return FontCatalog{std::move(impl)};
 }
 
@@ -120,6 +179,67 @@ Expected<FontId, FontError> FontCatalog::add(const std::string& family, bool bol
   // reserved for "no font".
   impl_->typefaces.push_back(std::move(typeface));
   return FontId{static_cast<std::uint16_t>(impl_->typefaces.size())};
+}
+
+void FontCatalog::set_system_fallback(bool enabled) {
+  impl_->chain.system_enabled = enabled;
+}
+
+bool FontCatalog::system_fallback() const {
+  return impl_->chain.system_enabled;
+}
+
+FontId FontCatalog::lookup_family(std::string_view families) const {
+  Impl& impl = *impl_;
+  while (!families.empty()) {
+    const std::size_t comma = families.find(',');
+    const std::string_view name = trim(families.substr(0, comma));
+    families = comma == std::string_view::npos ? std::string_view{} : families.substr(comma + 1);
+    if (name.empty()) {
+      continue;
+    }
+
+    // Already added (by add(), or by an earlier lookup).
+    for (std::size_t i = 0; i < impl.typefaces.size(); ++i) {
+      SkString family;
+      impl.typefaces[i]->getFamilyName(&family);
+      if (iequals(family.c_str(), name)) {
+        return FontId{static_cast<std::uint16_t>(i + 1)};
+      }
+    }
+    if (impl.typefaces.size() >= 0xFFFFU) {
+      return FontId{};
+    }
+
+    sk_sp<SkTypeface> found;
+    for (const FaceEntry& entry : impl.chain.pool) {
+      if (iequals(entry.family, name)) {
+        found = entry.face;
+        break;
+      }
+    }
+    if (!found && impl.chain.system_enabled) {
+      const std::string owned{name};
+      const sk_sp<SkFontMgr>& system = impl.chain.system_manager();
+      if (system) {
+        sk_sp<SkTypeface> candidate = system->matchFamilyStyle(owned.c_str(), SkFontStyle::Normal());
+        if (candidate) {
+          SkString family;
+          candidate->getFamilyName(&family);
+          // fontconfig/DirectWrite may answer an unknown name with a
+          // substitute; only an actual match counts as "found".
+          if (iequals(family.c_str(), name)) {
+            found = std::move(candidate);
+          }
+        }
+      }
+    }
+    if (found) {
+      impl.typefaces.push_back(std::move(found));
+      return FontId{static_cast<std::uint16_t>(impl.typefaces.size())};
+    }
+  }
+  return FontId{};
 }
 
 std::size_t FontCatalog::size() const {
@@ -229,6 +349,49 @@ sk_sp<SkTypeface> FontAccess::typeface(const FontCatalog& catalog, FontId id) {
   return catalog.impl_->typefaces[id.value - 1];
 }
 
+FontId FontAccess::effective_font(const FontCatalog& catalog, const TextStyle& text) {
+  if (!text.family.empty()) {
+    const FontId id = catalog.lookup_family(text.family);
+    if (id.is_valid()) {
+      return id;
+    }
+  }
+  return text.font;
+}
+
+sk_sp<SkTypeface> FontAccess::styled(const FontCatalog& catalog, const sk_sp<SkTypeface>& base,
+                                     int weight) {
+  weight = std::clamp(weight, 100, 900);
+  if (!base || weight == 400) {
+    return base;
+  }
+  SkString family;
+  base->getFamilyName(&family);
+  FontCatalog::Impl& impl = *catalog.impl_;
+  const auto key = std::make_pair(std::string{family.c_str()}, weight);
+  const auto cached = impl.styled.find(key);
+  if (cached != impl.styled.end()) {
+    return cached->second ? cached->second : base;
+  }
+
+  const SkFontStyle style{weight, SkFontStyle::kNormal_Width, SkFontStyle::kUpright_Slant};
+  sk_sp<SkTypeface> face = impl.manager->matchFamilyStyle(family.c_str(), style);
+  if (!face && impl.chain.system_enabled) {
+    if (const sk_sp<SkFontMgr>& system = impl.chain.system_manager()) {
+      face = system->matchFamilyStyle(family.c_str(), style);
+    }
+  }
+  if (face) {
+    SkString got;
+    face->getFamilyName(&got);
+    if (!iequals(got.c_str(), family.c_str())) {
+      face = nullptr;
+    }
+  }
+  impl.styled.emplace(key, face);
+  return face ? face : base;
+}
+
 sk_sp<SkFontMgr> FontAccess::font_manager(const FontCatalog& catalog) {
   return catalog.impl_->manager;
 }
@@ -246,7 +409,12 @@ sk_sp<skia::textlayout::FontCollection> FontAccess::paragraph_collection(
   // dynamic and test managers instead. Every paragraph run names an explicit
   // family (paragraph_runs.h), so this is the manager that has to be
   // registered here, not the other one.
-  collection->setAssetFontManager(catalog.impl_->manager);
+  // FontCollection asks its dynamic manager, then its asset manager. The
+  // scanned directory goes first so a family both have resolves to the
+  // directory's face; the system manager (when something already created it,
+  // else attached later by FontChain::on_system_created) comes second.
+  collection->setDynamicFontManager(catalog.impl_->manager);
+  collection->setAssetFontManager(catalog.impl_->chain.system);
 
   // No FontCollection-driven fallback search: every run already names its
   // own family, resolved by FontCatalog::resolve() the same way the plain

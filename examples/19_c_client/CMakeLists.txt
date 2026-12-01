@@ -48,10 +48,22 @@ if(DRAWGUI_HAVE_SDL3)
   # target rather than an addition to drawgui_warnings, for the identical
   # reason drawgui_sanitizers is separate from drawgui_warnings one level up.
   add_library(drawgui_c_warnings INTERFACE)
-  target_compile_options(drawgui_c_warnings INTERFACE
-    -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
+  # GCC and MSVC spell warning flags differently; the C compiler (cl.exe) is
+  # even stricter than the C++ one about which flags it accepts - it rejects
+  # -Wextra/-Wpedantic/-Wconversion outright (D8021), so MSVC gets its own
+  # flag set (/W4, /WX) the same way drawgui_warnings branches at the root.
+  if(MSVC)
+    target_compile_options(drawgui_c_warnings INTERFACE /W4 /utf-8)
+  else()
+    target_compile_options(drawgui_c_warnings INTERFACE
+      -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
+  endif()
   if(DRAWGUI_WERROR)
-    target_compile_options(drawgui_c_warnings INTERFACE -Werror)
+    if(MSVC)
+      target_compile_options(drawgui_c_warnings INTERFACE /WX)
+    else()
+      target_compile_options(drawgui_c_warnings INTERFACE -Werror)
+    endif()
   endif()
 
   target_link_libraries(drawgui_c_client PRIVATE

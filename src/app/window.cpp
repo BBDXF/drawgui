@@ -119,7 +119,8 @@ bool is_container_prop(std::uint16_t prop_id) {
 // The text editors forward these to their composed content node.
 bool is_text_prop(std::uint16_t prop_id) {
   return prop_id == DG_PROP_FONT_SIZE || prop_id == DG_PROP_TEXT_ALIGN ||
-         prop_id == DG_PROP_TEXT_COLOR;
+         prop_id == DG_PROP_TEXT_COLOR || prop_id == DG_PROP_FONT_WEIGHT ||
+         prop_id == DG_PROP_FONT_FAMILY;
 }
 
 // Which node a property write on `record` lands on.
@@ -651,7 +652,8 @@ Status Window::set_text(NodeId node, std::uint16_t prop_id, std::string_view tex
     app_detail::sync_placeholder(window, *record);
     return Status::kOk;
   }
-  const PropWrite result = dg::set_text(window.tree, record->id, prop_id, text);
+  const NodeId target = app_detail::prop_target(*record, window, prop_id);
+  const PropWrite result = dg::set_text(window.tree, target, prop_id, text);
   return app_detail::to_status(result.status);
 }
 
@@ -750,11 +752,47 @@ Expected<std::string, WindowError> Window::title() const {
 }
 
 Expected<void, WindowError> Window::set_size(int width, int height) {
+  // Logical -> SDL points: points = logical * scale / density, where density
+  // is device pixels per SDL point (differs from scale only when forced).
+  const auto points = state_->app.wm.size(state_->sdl_window);
+  const auto device = state_->app.wm.drawable_size(state_->sdl_window);
+  if (points && device && points.value().width > 0) {
+    const float density =
+        static_cast<float>(device.value().width) / static_cast<float>(points.value().width);
+    const float ratio = scale() / density;
+    if (ratio != 1.0F) {
+      return state_->app.wm.set_size(state_->sdl_window,
+                                     static_cast<int>(std::ceil(static_cast<float>(width) * ratio)),
+                                     static_cast<int>(std::ceil(static_cast<float>(height) * ratio)));
+    }
+  }
   return state_->app.wm.set_size(state_->sdl_window, width, height);
 }
 
 Expected<PixelSize, WindowError> Window::size() const {
-  return state_->app.wm.size(state_->sdl_window);
+  // Logical units: the framebuffer divided by the scale.
+  const auto device = state_->app.wm.drawable_size(state_->sdl_window);
+  if (!device) {
+    return state_->app.wm.size(state_->sdl_window);
+  }
+  const float s = scale();
+  if (s == 1.0F) {
+    return state_->app.wm.size(state_->sdl_window);
+  }
+  return PixelSize{static_cast<int>(std::lround(static_cast<float>(device.value().width) / s)),
+                   static_cast<int>(std::lround(static_cast<float>(device.value().height) / s))};
+}
+
+float Window::scale() const {
+  return state_->app.wm.scale(state_->sdl_window);
+}
+
+void Window::set_scale_override(float scale) {
+  state_->app.wm.set_scale_override(state_->sdl_window, scale);
+}
+
+Expected<PixelSize, WindowError> Window::drawable_size() const {
+  return state_->app.wm.drawable_size(state_->sdl_window);
 }
 
 Expected<void, WindowError> Window::set_position(int x, int y) {

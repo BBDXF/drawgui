@@ -87,7 +87,7 @@ Scene open(dg::App& app, dg::PixelSize size, int item_count) {
   }
   dg::Window& w = *made.value();
   const NodeId root = w.create(dg::NodeKind::kBox).value();
-  (void)w.set(root, {dg::prop::width_percent(100), dg::prop::height_percent(100),
+  (void)w.set(root, {dg::prop::width_percent(100.0f), dg::prop::height_percent(100.0f),
                      dg::prop::column()});
   for (const std::uint16_t id : {DG_PROP_PADDING_L, DG_PROP_PADDING_T}) {
     (void)w.set_prop(root, id, dg::PropValue::number(40));

@@ -44,6 +44,13 @@ constexpr int kFieldWidth = 260;
 constexpr int kFieldHeight = 36;
 constexpr const char* kFieldAInitial = "The quick brown fox jumps over the lazy dog";
 
+// The demo scene's UI family. Windows ships Arial, not DejaVu Sans.
+#ifdef _WIN32
+constexpr const char* kUiFamily = "Arial";
+#else
+constexpr const char* kUiFamily = "DejaVu Sans";
+#endif
+
 enum class Mode : std::uint8_t { kWindow, kVerify, kDumpPng };
 
 struct Options {
@@ -54,7 +61,11 @@ struct Options {
   bool preset_focus_a = false;
   bool preset_select_a = false;
   bool preset_compose_b = false;
+#ifdef _WIN32
+  std::string font_dir = "C:/Windows/Fonts";
+#else
   std::string font_dir = "/usr/share/fonts";
+#endif
   std::string png_path;
 };
 
@@ -67,7 +78,7 @@ struct Scene {
 NodeId field(dg::Window& w, NodeId parent, const std::string& text) {
   const NodeId node = w.create(dg::NodeKind::kTextField, parent).value();
   (void)w.set(node, {dg::prop::width(kFieldWidth), dg::prop::height(kFieldHeight),
-                     dg::prop::font_size(16)});
+                     dg::prop::font_size(16.0f)});
   (void)w.set_text(node, DG_PROP_TEXT, text);
   return node;
 }
@@ -84,8 +95,8 @@ Scene open(dg::App& app, dg::PixelSize size) {
   }
   dg::Window& w = *made.value();
   const NodeId body = w.create(dg::NodeKind::kBox).value();
-  (void)w.set(body, {dg::prop::width_percent(100), dg::prop::height_percent(100),
-                     dg::prop::column(), dg::prop::gap(20)});
+  (void)w.set(body, {dg::prop::width_percent(100.0f), dg::prop::height_percent(100.0f),
+                     dg::prop::column(), dg::prop::gap(20.0f)});
   for (const std::uint16_t id :
        {DG_PROP_PADDING_L, DG_PROP_PADDING_T, DG_PROP_PADDING_R, DG_PROP_PADDING_B}) {
     (void)w.set_prop(body, id, dg::PropValue::number(24));
@@ -183,7 +194,7 @@ int verify(dg::App& app, std::ostream& out) {
   check(text_b() == "\xE4\xB8\xAD", "one Backspace removes exactly one CJK character");
   drive.key(dg::Key::kBackspace);
   check(text_b().empty(), "a second Backspace clears the field");
-  const std::string family = "\U0001F468\u200D\U0001F469\u200D\U0001F467\u200D\U0001F466";
+  const std::string family = "\xF0\x9F\x91\xA8\xE2\x80\x8D\xF0\x9F\x91\xA9\xE2\x80\x8D\xF0\x9F\x91\xA7\xE2\x80\x8D\xF0\x9F\x91\xA6";
   wm.post_text_input(w.id(), "X" + family);
   drive.pump();
   check(text_b() == "X" + family, "typing \"X\" + the ZWJ family emoji produces it");
@@ -370,8 +381,8 @@ int main(int argc, char** argv) {
   if (options->mode != Mode::kWindow) {
     example::use_headless_driver();
   }
-  dg::Expected<dg::App, dg::AppError> app =
-      example::make_app(options->font_dir, "DejaVu Sans", std::cout);
+  dg::Expected<dg::App, dg::AppError> app = example::make_app(
+      options->font_dir, kUiFamily, std::cout);
   if (!app) {
     return 1;
   }

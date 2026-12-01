@@ -1,0 +1,234 @@
+# Release packaging. Tag push v* -> build, package, publish a GitHub Release.
+# workflow_dispatch / pull_request (touching this file) -> build + package +
+# upload artifacts only, no release (dispatch needs the file on the default
+# branch, so the PR trigger is how this is validated before merge).
+#
+# drawgui builds only a STATIC library (libdrawgui.a / drawgui.lib) and has no
+# cmake install rules, so packages are assembled by hand. Skia is linked
+# PRIVATE into the static lib; its archives are shipped under lib/ too so a
+# consumer can link. Only SDL3.dll is a runtime DLL (Windows).
+
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Package version string'
+        default: '0.3.0-dev'
+  pull_request:
+    paths: ['.github/workflows/release.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  linux-x64:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compute version
+        id: v
+        shell: bash
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = tag ]; then v="${GITHUB_REF_NAME#v}";
+          elif [ -n "${{ inputs.version }}" ]; then v="${{ inputs.version }}";
+          else v="0.3.0-pr"; fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            ninja-build libfreetype-dev libfontconfig1-dev \
+            fontconfig fonts-noto-cjk
+          sudo apt-get install -y --no-install-recommends libsdl3-dev || true
+
+      - name: Cache Skia
+        uses: actions/cache@v4
+        with:
+          path: third_party/skia-prebuilt
+          key: skia-${{ runner.os }}-${{ hashFiles('cmake/FetchSkia2.cmake') }}
+
+      - name: Refresh font cache
+        run: fc-cache -f
+
+      - name: Configure
+        env:
+          CC: gcc
+          CXX: g++
+        run: cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DDRAWGUI_WERROR=OFF
+
+      - name: Build
+        run: cmake --build build
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Package
+        shell: bash
+        run: |
+          set -eu
+          name="drawgui-${{ steps.v.outputs.version }}-linux-x64"
+          d="dist/$name"
+          mkdir -p "$d"/{include,abi,lib,bin,doc}
+          cp -r include/drawgui "$d/include/"
+          cp abi/drawgui.d.ts "$d/abi/"
+          cp build/libdrawgui*.a "$d/lib/"
+          find third_party/skia-prebuilt -path '*linux-x64/lib/*.a' -exec cp -n {} "$d/lib/" \;
+          for e in drawgui_win_check drawgui_platform drawgui_hidpi drawgui_showcase; do
+            [ -f "build/examples/$e" ] && cp "build/examples/$e" "$d/bin/" || echo "skip $e (not built)"
+          done
+          cp doc/windows-manual-check.md "$d/doc/"
+          cp LICENSE README.md README.zh-CN.md "$d/"
+          find third_party/skia-prebuilt -name 'LICENSE_SKIA' -print -quit | xargs -I{} cp {} "$d/LICENSE_SKIA" || true
+          cat > "$d/PACKAGE.md" <<'EON'
+          Static library only (lib/libdrawgui.a + Skia archives, link all of lib/*.a
+          plus freetype, fontconfig, SDL3). C ABI header: include/drawgui/abi/drawgui.h.
+          Preview: ABI not frozen.
+          EON
+          tar -C dist -czf "$name.tar.gz" "$name"
+          echo "--- package contents ---"; tar -tzvf "$name.tar.gz"
+          sha256sum "$name.tar.gz" > "$name.tar.gz.sha256"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-x64
+          path: |
+            drawgui-*-linux-x64.tar.gz
+            drawgui-*-linux-x64.tar.gz.sha256
+          if-no-files-found: error
+
+  windows-x64:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compute version
+        id: v
+        shell: bash
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = tag ]; then v="${GITHUB_REF_NAME#v}";
+          elif [ -n "${{ inputs.version }}" ]; then v="${{ inputs.version }}";
+          else v="0.3.0-pr"; fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
+      - name: Install SDL3 via vcpkg
+        run: |
+          git clone https://github.com/microsoft/vcpkg.git "$env:RUNNER_TEMP\vcpkg"
+          & "$env:RUNNER_TEMP\vcpkg\bootstrap-vcpkg.bat" -disableMetrics
+          & "$env:RUNNER_TEMP\vcpkg\vcpkg.exe" install "sdl3:x64-windows"
+
+      - name: Cache Skia
+        uses: actions/cache@v4
+        with:
+          path: third_party/skia-prebuilt
+          key: skia-${{ runner.os }}-${{ hashFiles('cmake/FetchSkia2.cmake') }}
+
+      - uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Configure
+        run: |
+          cmake -B build -G Ninja `
+            -DCMAKE_TOOLCHAIN_FILE="$env:RUNNER_TEMP\vcpkg\scripts\buildsystems\vcpkg.cmake" `
+            -DCMAKE_BUILD_TYPE=Release `
+            -DDRAWGUI_WERROR=OFF
+
+      - name: Build
+        run: cmake --build build
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Package
+        shell: pwsh
+        run: |
+          $name = "drawgui-${{ steps.v.outputs.version }}-windows-x64"
+          $d = "dist\$name"
+          foreach ($s in 'include','abi','lib','bin','doc') { New-Item -ItemType Directory -Force "$d\$s" | Out-Null }
+          Copy-Item -Recurse include\drawgui "$d\include\"
+          Copy-Item abi\drawgui.d.ts "$d\abi\"
+          Get-ChildItem build -Filter drawgui*.lib -Recurse -File | Copy-Item -Destination "$d\lib"
+          Get-ChildItem third_party\skia-prebuilt -Recurse -Include *.lib -File |
+            Where-Object { $_.FullName -match 'windows' } | Copy-Item -Destination "$d\lib" -ErrorAction SilentlyContinue
+          foreach ($e in 'drawgui_win_check','drawgui_platform','drawgui_hidpi','drawgui_showcase') {
+            $p = "build\examples\$e.exe"
+            if (Test-Path $p) { Copy-Item $p "$d\bin" } else { Write-Host "skip $e (not built)" }
+          }
+          Get-ChildItem build\examples\*.dll -ErrorAction SilentlyContinue | Copy-Item -Destination "$d\bin"
+          if (-not (Test-Path "$d\bin\SDL3.dll")) {
+            Copy-Item "$env:RUNNER_TEMP\vcpkg\installed\x64-windows\bin\SDL3.dll" "$d\bin"
+          }
+          Copy-Item "$env:RUNNER_TEMP\vcpkg\installed\x64-windows\bin\SDL3.dll" "$d\lib" -ErrorAction SilentlyContinue
+          Copy-Item "$env:RUNNER_TEMP\vcpkg\installed\x64-windows\lib\SDL3.lib" "$d\lib" -ErrorAction SilentlyContinue
+          Copy-Item doc\windows-manual-check.md "$d\doc"
+          Copy-Item LICENSE, README.md, README.zh-CN.md $d
+          Set-Content "$d\PACKAGE.md" "Static library only (lib\drawgui.lib + Skia .lib, SDL3.lib/SDL3.dll). C ABI header: include\drawgui\abi\drawgui.h. Preview: ABI not frozen. Windows not yet verified on real hardware."
+          Compress-Archive -Path $d -DestinationPath "$name.zip" -Force
+          Write-Host "--- package contents ---"
+          Get-ChildItem $d -Recurse -File | Where-Object { $_.FullName -notmatch '\\include\\' } | ForEach-Object { "{0,12}  {1}" -f $_.Length, $_.FullName.Substring((Get-Location).Path.Length) }
+          $h = (Get-FileHash "$name.zip" -Algorithm SHA256).Hash.ToLower()
+          "$h  $name.zip" | Set-Content "$name.zip.sha256" -Encoding ascii
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64
+          path: |
+            drawgui-*-windows-x64.zip
+            drawgui-*-windows-x64.zip.sha256
+          if-no-files-found: error
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: [linux-x64, windows-x64]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: pkgs
+          merge-multiple: true
+
+      - name: Checksums
+        run: |
+          cd pkgs
+          cat *.sha256 | sort -k2 > SHA256SUMS
+          rm -f *.sha256
+          ls -l; cat SHA256SUMS; sha256sum -c SHA256SUMS
+
+      - name: Notes
+        run: |
+          cat > notes.md <<'EOF'
+          ## drawgui ${{ github.ref_name }}（预览版 / Preview）
+
+          ### 主要特性
+          - Windows / MSVC 支持（CI 构建并测试）
+          - HiDPI 支持
+          - LIST 虚拟化与 `dg_list_update_items`
+          - 图片引用计数 / 去重 / LRU 缓存 + 异步解码
+          - 字体 weight / family 与系统字体回退
+          - 拖放、文件对话框、剪贴板
+          - 唤醒（wake）压力测试
+
+          ### ⚠️ 注意事项（Caveats）
+          - **预览版**：ABI **尚未冻结**，后续版本可能变更。
+          - **Windows 尚未在真机上验证**：IME、HiDPI 待验证，见 `doc/windows-manual-check.md`。
+          - 代码质量类 CI 检查（格式、sanitizer、Debug、Werror）暂时移除。
+          - 发布包仅含静态库（含 Skia 归档），无共享库。
+
+          *English:* Preview release. ABI is not frozen and may change. Windows is not yet verified on real hardware (IME/HiDPI pending, see doc/windows-manual-check.md). Quality CI checks (format, sanitizers, Debug, Werror) are temporarily removed. Packages ship static libraries only.
+          EOF
+          sed -i 's/^          //' notes.md
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          flag=""
+          case "$GITHUB_REF_NAME" in *-*) flag="--prerelease";; esac
+          gh release create "$GITHUB_REF_NAME" pkgs/* --repo "$GITHUB_REPOSITORY" \
+            --title "drawgui $GITHUB_REF_NAME" --notes-file notes.md $flag
