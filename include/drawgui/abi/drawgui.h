@@ -540,6 +540,41 @@ typedef struct dg_theme_err {
 /* dg_last_error() says why). Not queued when a newer image request for the same */
 /* node superseded this one, or the node was removed first. */
 #define DG_EVENT_IMAGE_LOADED 33u
+/* ABI 0.2: a file/text drag entered `window` (SDL_EVENT_DROP_BEGIN); a batch of */
+/* DG_EVENT_DROP_FILE/_TEXT follows, closed by DG_EVENT_DROP_COMPLETE. x/y are */
+/* 0. */
+#define DG_EVENT_DROP_BEGIN 34u
+/* ABI 0.2: a drag hovers over `window` (SDL_EVENT_DROP_POSITION); `x`/`y` are */
+/* LOGICAL window coordinates, `node` the nearest node with a handle under them */
+/* (null over bare background). */
+#define DG_EVENT_DROP_POSITION 35u
+/* ABI 0.2: a file was dropped on `window`. `x`/`y` LOGICAL window coordinates, */
+/* `node` the nearest node with a handle under them (or null). `item_key` is a */
+/* text token: read the UTF-8 path with dg_event_get_text(app, item_key, 0, */
+/* ...). */
+#define DG_EVENT_DROP_FILE 36u
+/* ABI 0.2: text was dropped on `window`; fields as DG_EVENT_DROP_FILE, */
+/* `item_key` names the UTF-8 text. */
+#define DG_EVENT_DROP_TEXT 37u
+/* ABI 0.2: the drop gesture on `window` ended (SDL_EVENT_DROP_COMPLETE) - the */
+/* app can process the batch of DG_EVENT_DROP_FILEs it collected since */
+/* DG_EVENT_DROP_BEGIN. */
+#define DG_EVENT_DROP_COMPLETE 38u
+/* ABI 0.2: a native file dialog (dg_window_show_*_dialog()) finished. `x` is */
+/* the request id it returned (below 2^31), `y` a DG_FILE_DIALOG_* status, */
+/* `window` the parent window (null if it closed meanwhile), `item` the number */
+/* of paths (DG_FILE_DIALOG_ERROR: 1 = a message; -1 on cancel). `item_key` is a */
+/* text token: path i is dg_event_get_text(app, item_key, i, ...). */
+#define DG_EVENT_FILE_DIALOG 39u
+
+/* ABI 0.2: DG_EVENT_FILE_DIALOG's `y`. */
+/* The user chose one or more paths. */
+#define DG_FILE_DIALOG_OK 0
+/* The user dismissed the dialog; no paths. */
+#define DG_FILE_DIALOG_CANCELED 1
+/* The dialog could not be shown or failed (e.g. Linux without */
+/* xdg-desktop-portal or zenity); text 0 is the message. */
+#define DG_FILE_DIALOG_ERROR 2
 
 /* ABI 0.2: bits of dg_node_set_image_data_ex()'s `flags`. */
 /* Decode on a worker thread; the call returns DG_ERR_OK at once and */
@@ -1937,6 +1972,74 @@ DG_EXPORT int32_t dg_app_retain_image(dg_app_t* app, int32_t image_id);
 /* 0 frees an image the moment its last reference goes. Images still referenced */
 /* are never counted or evicted. */
 DG_EXPORT int32_t dg_app_set_image_cache_limit(dg_app_t* app, uint64_t bytes);
+
+/* ABI 0.2: shows the platform's native open-file dialog, modal to `window`. */
+/* `filters` is `filter_count` entries (null/0 = no filter) of the form */
+/* "Name|*.mp3;*.flac" (extensions after '|', separated by ';', '*.' optional; */
+/* "*" = everything). `default_location` (may be null) is a UTF-8 start */
+/* folder/file. Asynchronous: the result arrives as DG_EVENT_FILE_DIALOG with */
+/* the request id written to `out_request_id` (required). Needs the main thread; */
+/* the platform's dialog thread is marshalled through the dg_wake() mechanism. */
+/* DG_ERR_INVALID_HANDLE for a bad window, DG_ERR_INVALID_ARGUMENT for a null */
+/* out_request_id or null filter entry. */
+DG_EXPORT int32_t dg_window_show_open_file_dialog(dg_window_t* window,
+                                                  const char* const* filters,
+                                                  uint32_t filter_count, int32_t allow_many,
+                                                  const char* default_location,
+                                                  uint32_t* out_request_id);
+
+/* ABI 0.2: shows the platform's native choose-folder dialog. Asynchronous: the */
+/* result arrives as DG_EVENT_FILE_DIALOG with the request id written to */
+/* `out_request_id` (required). Needs the main thread; the platform's dialog */
+/* thread is marshalled through the dg_wake() mechanism. DG_ERR_INVALID_HANDLE */
+/* for a bad window, DG_ERR_INVALID_ARGUMENT for a null out_request_id or null */
+/* filter entry. */
+DG_EXPORT int32_t dg_window_show_open_folder_dialog(dg_window_t* window, int32_t allow_many,
+                                                    const char* default_location,
+                                                    uint32_t* out_request_id);
+
+/* ABI 0.2: shows the platform's native save-file dialog. `filters` is */
+/* `filter_count` entries (null/0 = no filter) of the form "Name|*.mp3;*.flac" */
+/* (extensions after '|', separated by ';', '*.' optional; "*" = everything). */
+/* `default_location` (may be null) is a UTF-8 start folder/file. Asynchronous: */
+/* the result arrives as DG_EVENT_FILE_DIALOG with the request id written to */
+/* `out_request_id` (required). Needs the main thread; the platform's dialog */
+/* thread is marshalled through the dg_wake() mechanism. DG_ERR_INVALID_HANDLE */
+/* for a bad window, DG_ERR_INVALID_ARGUMENT for a null out_request_id or null */
+/* filter entry. */
+DG_EXPORT int32_t dg_window_show_save_file_dialog(dg_window_t* window,
+                                                  const char* const* filters,
+                                                  uint32_t filter_count,
+                                                  const char* default_location,
+                                                  uint32_t* out_request_id);
+
+/* ABI 0.2: reads string `index` of the text token a dg_event carried in */
+/* `item_key` (DG_EVENT_DROP_FILE/_TEXT, DG_EVENT_FILE_DIALOG), with */
+/* dg_node_get_text()'s two-trip shape: `out_len` (may be null) receives the */
+/* full byte length, `buf` at most `cap` bytes, no NUL. The strings stay valid */
+/* until the NEXT dg_poll_events() call. DG_ERR_UNKNOWN_ID for an expired token */
+/* or out-of-range index; DG_ERR_INVALID_ARGUMENT if cap > 0 but buf is null. */
+DG_EXPORT int32_t dg_event_get_text(dg_app_t* app, uint64_t token, uint32_t index, char* buf,
+                                    uint32_t cap, uint32_t* out_len);
+
+/* ABI 0.2: replaces the system clipboard's text (UTF-8, copied). */
+/* DG_ERR_INVALID_ARGUMENT for null; DG_ERR_UNSUPPORTED when the platform */
+/* refuses (dg_last_error() says why). */
+DG_EXPORT int32_t dg_app_set_clipboard_text(dg_app_t* app, const char* utf8);
+
+/* ABI 0.2: the system clipboard's text with dg_node_get_text()'s two-trip shape */
+/* (empty when there is none): `out_len` (may be null) receives the full byte */
+/* length, `buf` at most `cap` bytes, no NUL. DG_ERR_INVALID_ARGUMENT if cap > 0 */
+/* but buf is null. */
+DG_EXPORT int32_t dg_app_get_clipboard_text(dg_app_t* app, char* buf, uint32_t cap,
+                                            uint32_t* out_len);
+
+/* TEST-ONLY. ABI 0.2: delivers a DG_EVENT_FILE_DIALOG exactly as the platform's */
+/* dialog callback would (from any thread, via the wake mechanism); `window` may */
+/* be null. For ERROR, paths[0] is the message. */
+DG_EXPORT int32_t dg_debug_post_file_dialog_result(dg_app_t* app, dg_window_t* window,
+                                                   uint32_t request_id, int32_t status,
+                                                   const char* const* paths, uint32_t count);
 
 #ifdef __cplusplus
 } /* extern "C" */

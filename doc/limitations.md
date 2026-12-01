@@ -234,3 +234,9 @@ phase B 组件（菜单、下拉框、tooltip、对话框、ProgressBar、Tabs�
 ### 明确不做（scope boundary，不是遗漏）
 
 - **无障碍（accessibility）实现**：`doc/design.md` §11 明确写了"不做"，只留了架构挂点（一棵与渲染树平行但更稀疏的 a11y 节点树），不对接 UIA/NSAccessibility/AT-SPI 等平台无障碍框架。这是这个项目当前定位下的范围边界，不是"还没写"的缺口——如果需要无障碍支持，需要在这个挂点上自己接平台层，库本身不提供。
+
+## Platform integration (drop, file dialogs, clipboard)
+
+- Drops: DG_EVENT_DROP_BEGIN/POSITION/FILE/TEXT/COMPLETE carry LOGICAL x/y and the node under the point. Paths/text are read with `dg_event_get_text()` and expire at the next `dg_poll_events()` call that returns events; copy them if needed. DROP_POSITION/BEGIN support depends on the window system (Wayland/X11/Windows OLE; no drops on the dummy driver except synthetic ones).
+- Native file dialogs (`dg_window_show_open_file_dialog/_folder/_save`) are SDL3's. On Linux they need xdg-desktop-portal or zenity; otherwise DG_EVENT_FILE_DIALOG reports DG_FILE_DIALOG_ERROR with a message. They cannot run headless (tests inject results via `dg_debug_post_file_dialog_result`). Filters are `"Name|*.mp3;*.flac"`; folder dialogs ignore filters; `allow_many` is ignored for save. Not tested manually on Windows. Dialog results are not cancelled when the parent window closes (event arrives with a null window).
+- Clipboard: text only (`dg_app_set/get_clipboard_text`), main thread.

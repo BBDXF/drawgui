@@ -39,6 +39,8 @@
 #include <cstring>
 #include <deque>
 #include <limits>
+#include <memory>
+#include <mutex>
 #include <optional>
 #include <span>
 #include <string>
@@ -555,6 +557,15 @@ void apply_initial_scale(OwnedWindow& entry, const WindowSpec& spec) {
 // and the video subsystem are released, so a moved-from WindowManager - whose
 // unique_ptr is null - releases nothing, and the moved-to one releases
 // everything exactly once.
+namespace {
+// File-dialog results from SDL's callback thread (see WindowManager::Impl).
+struct DialogMailbox {
+  std::mutex mutex;
+  std::vector<FileDialogResult> results;
+  Uint32 event_type = 0;
+};
+}  // namespace
+
 struct WindowManager::Impl {
   Impl() = default;
   Impl(const Impl&) = delete;
@@ -742,6 +753,13 @@ struct WindowManager::Impl {
       case SDL_EVENT_WINDOW_LEAVE_FULLSCREEN:
         dispatch_window_state(event, result);
         break;
+      case SDL_EVENT_DROP_BEGIN:
+      case SDL_EVENT_DROP_POSITION:
+      case SDL_EVENT_DROP_FILE:
+      case SDL_EVENT_DROP_TEXT:
+      case SDL_EVENT_DROP_COMPLETE:
+        dispatch_drop(event, result);
+        break;
       default:
         // SDL_EVENT_QUIT lands here on purpose. SDL raises it when the last
         // window goes away, which the caller already knows from
@@ -781,6 +799,10 @@ struct WindowManager::Impl {
     if (event.user.code == kWakeCode) {
       result.woken = true;
       return;
+    }
+    if (event.user.code == kDialogCode) {
+      result.woken = true;
+      return;  // pump() drains the mailbox after the loop
     }
     const auto low = std::bit_cast<std::uintptr_t>(event.user.data1);
     const auto high = std::bit_cast<std::uintptr_t>(event.user.data2);
@@ -933,11 +955,49 @@ struct WindowManager::Impl {
 
   std::vector<OwnedWindow> windows;
 
+  // File-dialog results from SDL's callback thread. Shared with in-flight
+  // callbacks so a late callback never touches a destroyed manager.
+  std::shared_ptr<DialogMailbox> mailbox = std::make_shared<DialogMailbox>();
+  std::uint64_t next_dialog_id = 1;
+
+  void drain_dialogs(PumpResult& result) {
+    const std::scoped_lock lock(mailbox->mutex);
+    for (FileDialogResult& r : mailbox->results) {
+      result.file_dialogs.push_back(std::move(r));
+    }
+    mailbox->results.clear();
+  }
+
+  void dispatch_drop(const SDL_Event& event, PumpResult& result) {
+    DropEvent out;
+    switch (event.type) {
+      case SDL_EVENT_DROP_BEGIN: out.kind = DropEvent::Kind::kBegin; break;
+      case SDL_EVENT_DROP_POSITION: out.kind = DropEvent::Kind::kPosition; break;
+      case SDL_EVENT_DROP_FILE: out.kind = DropEvent::Kind::kFile; break;
+      case SDL_EVENT_DROP_TEXT: out.kind = DropEvent::Kind::kText; break;
+      default: out.kind = DropEvent::Kind::kComplete; break;
+    }
+    const auto entry = find(event.drop.windowID);
+    if (entry == windows.end()) {
+      return;
+    }
+    out.window = WindowId{entry->sdl_id};
+    const PixelPoint at = to_physical(entry->window, event.drop.x, event.drop.y);
+    out.x = at.x;
+    out.y = at.y;
+    if (event.drop.data != nullptr &&
+        (out.kind == DropEvent::Kind::kFile || out.kind == DropEvent::Kind::kText)) {
+      out.data = event.drop.data;
+    }
+    result.drops.push_back(std::move(out));
+  }
+
   // A registered SDL event type for wake()/post_user_event(), 0 if SDL had
   // none left. Written once in create(), read from any thread afterwards.
   Uint32 user_event_type = 0;
   static constexpr Sint32 kWakeCode = 1;
   static constexpr Sint32 kPayloadCode = 2;
+  static constexpr Sint32 kDialogCode = 3;
 
   // Timers (add_timer()). Unordered: there are few, and pump() scans them.
   // period_ms is 0 for a one-shot timer.
@@ -995,6 +1055,7 @@ Expected<WindowManager, WindowError> WindowManager::create() {
   }
   auto impl = std::make_unique<Impl>();
   impl->user_event_type = SDL_RegisterEvents(1);
+  impl->mailbox->event_type = impl->user_event_type;
   return WindowManager{std::move(impl)};
 }
 
@@ -1314,6 +1375,7 @@ PumpResult WindowManager::pump(int timeout_ms) {
     have_event = SDL_PollEvent(&event);
   }
 
+  impl_->drain_dialogs(result);
   impl_->fire_timers(result);
   return result;
 }
@@ -1379,6 +1441,100 @@ bool WindowManager::wake() {
 
 bool WindowManager::post_user_event(std::uint64_t payload) {
   return push_user_event(impl_->user_event_type, Impl::kPayloadCode, payload);
+}
+
+namespace {
+
+// Heap state handed to SDL for one dialog; freed in the callback.
+struct DialogCall {
+  std::shared_ptr<DialogMailbox> mailbox;
+  std::uint64_t id = 0;
+  std::optional<WindowId> window;
+  std::vector<std::string> names;
+  std::vector<std::string> patterns;
+  std::vector<SDL_DialogFileFilter> filters;
+  std::string location;
+};
+
+bool deliver(const std::shared_ptr<DialogMailbox>& box,
+             FileDialogResult result) {
+  {
+    const std::scoped_lock lock(box->mutex);
+    box->results.push_back(std::move(result));
+  }
+  return push_user_event(box->event_type, 3, 0);
+}
+
+void SDLCALL dialog_callback(void* userdata, const char* const* list, int /*filter*/) {
+  std::unique_ptr<DialogCall> call(static_cast<DialogCall*>(userdata));
+  FileDialogResult result;
+  result.request_id = call->id;
+  result.window = call->window;
+  if (list == nullptr) {
+    result.status = FileDialogResult::Status::kError;
+    const char* message = SDL_GetError();
+    result.error = message != nullptr ? message : "file dialog failed";
+  } else if (list[0] == nullptr) {
+    result.status = FileDialogResult::Status::kCanceled;
+  } else {
+    for (const char* const* it = list; *it != nullptr; ++it) {
+      result.paths.emplace_back(*it);
+    }
+  }
+  (void)deliver(call->mailbox, std::move(result));
+}
+
+}  // namespace
+
+std::uint64_t WindowManager::show_file_dialog(const FileDialogRequest& request) {
+  SDL_Window* parent = nullptr;
+  if (request.parent.has_value()) {
+    const auto entry = impl_->find(request.parent->value);
+    if (entry == impl_->windows.end()) {
+      return 0;
+    }
+    parent = entry->window;
+  }
+  auto call = std::make_unique<DialogCall>();
+  call->mailbox = impl_->mailbox;
+  call->id = impl_->next_dialog_id++;
+  call->window = request.parent;
+  call->location = request.default_location;
+  for (const FileDialogFilter& filter : request.filters) {
+    call->names.push_back(filter.name);
+    call->patterns.push_back(filter.pattern);
+  }
+  for (std::size_t i = 0; i < call->names.size(); ++i) {
+    call->filters.push_back(SDL_DialogFileFilter{call->names[i].c_str(), call->patterns[i].c_str()});
+  }
+  SDL_FileDialogType type = SDL_FILEDIALOG_OPENFILE;
+  if (request.kind == FileDialogKind::kOpenFolder) {
+    type = SDL_FILEDIALOG_OPENFOLDER;
+  } else if (request.kind == FileDialogKind::kSaveFile) {
+    type = SDL_FILEDIALOG_SAVEFILE;
+  }
+  const std::uint64_t id = call->id;
+  const SDL_PropertiesID props = SDL_CreateProperties();
+  if (!call->filters.empty()) {
+    SDL_SetPointerProperty(props, SDL_PROP_FILE_DIALOG_FILTERS_POINTER, call->filters.data());
+    SDL_SetNumberProperty(props, SDL_PROP_FILE_DIALOG_NFILTERS_NUMBER,
+                          static_cast<Sint64>(call->filters.size()));
+  }
+  if (parent != nullptr) {
+    SDL_SetPointerProperty(props, SDL_PROP_FILE_DIALOG_WINDOW_POINTER, parent);
+  }
+  if (!call->location.empty()) {
+    SDL_SetStringProperty(props, SDL_PROP_FILE_DIALOG_LOCATION_STRING, call->location.c_str());
+  }
+  SDL_SetBooleanProperty(props, SDL_PROP_FILE_DIALOG_MANY_BOOLEAN, request.allow_many);
+  // Ownership passes to the callback (SDL always invokes it, even on failure).
+  SDL_ShowFileDialogWithProperties(type, &dialog_callback, call.release(), props);
+  SDL_DestroyProperties(props);
+  return id;
+}
+
+bool WindowManager::inject_file_dialog_result(FileDialogResult result) {
+  return deliver(impl_->mailbox, std::move(result));
 }
 
 bool WindowManager::capture_pointer(WindowId id) {

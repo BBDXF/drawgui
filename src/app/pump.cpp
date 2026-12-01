@@ -121,6 +121,46 @@ void queue_timer_and_user_events(AppState& app, const dg::PumpResult& pumped) {
   }
 }
 
+// Drops (device -> logical, with the node under the point) and finished
+// native file dialogs.
+void queue_drop_and_dialog_events(AppState& app, const dg::PumpResult& pumped) {
+  for (const dg::DropEvent& event : pumped.drops) {
+    WinState* window = find_window_by_sdl_id(app, event.window);
+    if (window == nullptr) {
+      continue;
+    }
+    const float scale = window->tree.render().scale();
+    dg::events::DropEvent out;
+    out.window = window->sdl_window;
+    out.kind = static_cast<dg::events::DropEvent::Kind>(event.kind);
+    out.x = scale != 1.0F ? static_cast<int>(std::floor(static_cast<float>(event.x) / scale))
+                          : event.x;
+    out.y = scale != 1.0F ? static_cast<int>(std::floor(static_cast<float>(event.y) / scale))
+                          : event.y;
+    out.text = event.data;
+    if (event.kind != dg::DropEvent::Kind::kBegin &&
+        event.kind != dg::DropEvent::Kind::kComplete) {
+      const std::optional<dg::NodeId> hit =
+          window->tree.render().hit_test(dg::PixelPoint{out.x, out.y});
+      if (hit.has_value()) {
+        out.node = nearest_node(*window, *hit);
+      }
+    }
+    emit(app, out);
+  }
+  for (const dg::FileDialogResult& result : pumped.file_dialogs) {
+    dg::events::FileDialogEvent out;
+    out.request_id = result.request_id;
+    out.status = static_cast<dg::events::FileDialogEvent::Status>(result.status);
+    out.paths = result.paths;
+    out.error = result.error;
+    if (result.window.has_value() && find_window_by_sdl_id(app, *result.window) != nullptr) {
+      out.window = result.window;
+    }
+    emit(app, out);
+  }
+}
+
 // After layout: text areas re-place their composed children every pump (as
 // before); scroll views and lists re-derive their scrollbars, and lists
 // their rows, after a pass that actually re-placed nodes.
@@ -267,6 +307,8 @@ void process_pump(AppState& app, int timeout_ms) {
   queue_window_events(app, pumped.window_events);
 
   queue_timer_and_user_events(app, pumped);
+
+  queue_drop_and_dialog_events(app, pumped);
 
   for (const dg::PointerEvent& event : pumped.pointer) {
     WinState* window = find_window_by_sdl_id(app, event.window);

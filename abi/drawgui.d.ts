@@ -144,6 +144,19 @@ export const event_kind = {
   CLOSE_REQUESTED: 31,
   ANIMATION_FINISHED: 32,
   IMAGE_LOADED: 33,
+  DROP_BEGIN: 34,
+  DROP_POSITION: 35,
+  DROP_FILE: 36,
+  DROP_TEXT: 37,
+  DROP_COMPLETE: 38,
+  FILE_DIALOG: 39,
+} as const;
+
+// ABI 0.2: DG_EVENT_FILE_DIALOG's `y`.
+export const file_dialog_status = {
+  OK: 0,
+  CANCELED: 1,
+  ERROR: 2,
 } as const;
 
 // ABI 0.2: bits of dg_node_set_image_data_ex()'s `flags`.
@@ -1136,4 +1149,51 @@ export declare namespace DrawguiAbi {
   // 0 frees an image the moment its last reference goes. Images still referenced
   // are never counted or evicted.
   function dg_app_set_image_cache_limit(app: dg_app_t | null, bytes: bigint): number;
+  // ABI 0.2: shows the platform's native open-file dialog, modal to `window`.
+  // `filters` is `filter_count` entries (null/0 = no filter) of the form
+  // "Name|*.mp3;*.flac" (extensions after '|', separated by ';', '*.' optional;
+  // "*" = everything). `default_location` (may be null) is a UTF-8 start
+  // folder/file. Asynchronous: the result arrives as DG_EVENT_FILE_DIALOG with
+  // the request id written to `out_request_id` (required). Needs the main thread;
+  // the platform's dialog thread is marshalled through the dg_wake() mechanism.
+  // DG_ERR_INVALID_HANDLE for a bad window, DG_ERR_INVALID_ARGUMENT for a null
+  // out_request_id or null filter entry.
+  function dg_window_show_open_file_dialog(window: dg_window_t | null, filters: BigUint64Array | null, filter_count: number, allow_many: number, default_location: string | null, out_request_id: Uint32Array | null): number;
+  // ABI 0.2: shows the platform's native choose-folder dialog. Asynchronous: the
+  // result arrives as DG_EVENT_FILE_DIALOG with the request id written to
+  // `out_request_id` (required). Needs the main thread; the platform's dialog
+  // thread is marshalled through the dg_wake() mechanism. DG_ERR_INVALID_HANDLE
+  // for a bad window, DG_ERR_INVALID_ARGUMENT for a null out_request_id or null
+  // filter entry.
+  function dg_window_show_open_folder_dialog(window: dg_window_t | null, allow_many: number, default_location: string | null, out_request_id: Uint32Array | null): number;
+  // ABI 0.2: shows the platform's native save-file dialog. `filters` is
+  // `filter_count` entries (null/0 = no filter) of the form "Name|*.mp3;*.flac"
+  // (extensions after '|', separated by ';', '*.' optional; "*" = everything).
+  // `default_location` (may be null) is a UTF-8 start folder/file. Asynchronous:
+  // the result arrives as DG_EVENT_FILE_DIALOG with the request id written to
+  // `out_request_id` (required). Needs the main thread; the platform's dialog
+  // thread is marshalled through the dg_wake() mechanism. DG_ERR_INVALID_HANDLE
+  // for a bad window, DG_ERR_INVALID_ARGUMENT for a null out_request_id or null
+  // filter entry.
+  function dg_window_show_save_file_dialog(window: dg_window_t | null, filters: BigUint64Array | null, filter_count: number, default_location: string | null, out_request_id: Uint32Array | null): number;
+  // ABI 0.2: reads string `index` of the text token a dg_event carried in
+  // `item_key` (DG_EVENT_DROP_FILE/_TEXT, DG_EVENT_FILE_DIALOG), with
+  // dg_node_get_text()'s two-trip shape: `out_len` (may be null) receives the
+  // full byte length, `buf` at most `cap` bytes, no NUL. The strings stay valid
+  // until the NEXT dg_poll_events() call. DG_ERR_UNKNOWN_ID for an expired token
+  // or out-of-range index; DG_ERR_INVALID_ARGUMENT if cap > 0 but buf is null.
+  function dg_event_get_text(app: dg_app_t | null, token: bigint, index: number, buf: Uint8Array | null, cap: number, out_len: Uint32Array | null): number;
+  // ABI 0.2: replaces the system clipboard's text (UTF-8, copied).
+  // DG_ERR_INVALID_ARGUMENT for null; DG_ERR_UNSUPPORTED when the platform
+  // refuses (dg_last_error() says why).
+  function dg_app_set_clipboard_text(app: dg_app_t | null, utf8: string | null): number;
+  // ABI 0.2: the system clipboard's text with dg_node_get_text()'s two-trip shape
+  // (empty when there is none): `out_len` (may be null) receives the full byte
+  // length, `buf` at most `cap` bytes, no NUL. DG_ERR_INVALID_ARGUMENT if cap > 0
+  // but buf is null.
+  function dg_app_get_clipboard_text(app: dg_app_t | null, buf: Uint8Array | null, cap: number, out_len: Uint32Array | null): number;
+  // TEST-ONLY. ABI 0.2: delivers a DG_EVENT_FILE_DIALOG exactly as the platform's
+  // dialog callback would (from any thread, via the wake mechanism); `window` may
+  // be null. For ERROR, paths[0] is the message.
+  function dg_debug_post_file_dialog_result(app: dg_app_t | null, window: dg_window_t | null, request_id: number, status: number, paths: BigUint64Array | null, count: number): number;
 }

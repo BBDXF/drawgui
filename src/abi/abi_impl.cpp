@@ -443,6 +443,13 @@ std::uint16_t clicks_of(int clicks, int lo) {
   return static_cast<std::uint16_t>(std::clamp(clicks, lo, 0xFFFF));
 }
 
+// Parks `strings` for dg_event_get_text(); returns the token (never 0).
+std::uint64_t store_event_text(AppImpl& impl, std::vector<std::string> strings) {
+  const std::uint64_t token = impl.next_text_token++;
+  impl.event_texts.emplace(token, std::move(strings));
+  return token;
+}
+
 dg_event to_dg_event(AppImpl& impl, const dg::Event& event) {
   dg_event out{};
   out.size = sizeof(dg_event);
@@ -570,6 +577,31 @@ dg_event to_dg_event(AppImpl& impl, const dg::Event& event) {
             on_window(e.window);
             out.node = node(e.node);
             out.x = static_cast<std::int32_t>(e.animation);
+          },
+          [&](const dg::events::DropEvent& e) {
+            on_window(e.window);
+            out.node = node(e.node);
+            out.x = e.x;
+            out.y = e.y;
+            if (e.kind == dg::events::DropEvent::Kind::kFile ||
+                e.kind == dg::events::DropEvent::Kind::kText) {
+              out.item_key = store_event_text(impl, {e.text});
+              out.item = 1;
+            }
+          },
+          [&](const dg::events::FileDialogEvent& e) {
+            if (e.window.has_value()) {
+              on_window(*e.window);
+            }
+            out.x = static_cast<std::int32_t>(e.request_id);
+            out.y = static_cast<std::int32_t>(e.status);
+            if (e.status == dg::events::FileDialogEvent::Status::kError) {
+              out.item_key = store_event_text(impl, {e.error});
+              out.item = 1;
+            } else if (!e.paths.empty()) {
+              out.item_key = store_event_text(impl, e.paths);
+              out.item = static_cast<std::int32_t>(e.paths.size());
+            }
           },
       },
       event);
@@ -820,6 +852,24 @@ std::uint32_t dg_event_kind(const dg::Event& event) {
           },
           [](const dg::events::AnimationFinishedEvent&) -> std::uint32_t {
             return DG_EVENT_ANIMATION_FINISHED;
+          },
+          [](const dg::events::DropEvent& e) -> std::uint32_t {
+            switch (e.kind) {
+              case dg::events::DropEvent::Kind::kBegin:
+                return DG_EVENT_DROP_BEGIN;
+              case dg::events::DropEvent::Kind::kPosition:
+                return DG_EVENT_DROP_POSITION;
+              case dg::events::DropEvent::Kind::kFile:
+                return DG_EVENT_DROP_FILE;
+              case dg::events::DropEvent::Kind::kText:
+                return DG_EVENT_DROP_TEXT;
+              case dg::events::DropEvent::Kind::kComplete:
+                break;
+            }
+            return DG_EVENT_DROP_COMPLETE;
+          },
+          [](const dg::events::FileDialogEvent&) -> std::uint32_t {
+            return DG_EVENT_FILE_DIALOG;
           },
       },
       event);
@@ -1305,6 +1355,19 @@ std::int32_t poll_events(dg_app_t* app, dg_event* out, std::int32_t max) {
     dg_event entry = impl->pending_events[i];
     entry.size = static_cast<std::uint32_t>(sizeof(dg_event));
     std::memcpy(bytes + (i * sizeof(dg_event)), &entry, sizeof(dg_event));
+  }
+  if (count > 0) {
+    // Strings handed out by the PREVIOUS poll expire now; this poll's live on.
+    for (const std::uint64_t token : impl->texts_handed_out) {
+      impl->event_texts.erase(token);
+    }
+    impl->texts_handed_out.clear();
+    for (std::size_t i = 0; i < count; ++i) {
+      if (impl->pending_events[i].item_key != 0 &&
+          impl->event_texts.contains(impl->pending_events[i].item_key)) {
+        impl->texts_handed_out.push_back(impl->pending_events[i].item_key);
+      }
+    }
   }
   impl->pending_events.erase(impl->pending_events.begin(),
                              impl->pending_events.begin() + static_cast<std::ptrdiff_t>(count));
@@ -2169,6 +2232,209 @@ std::int32_t post_user_event(dg_app_t* app, std::uint64_t payload) {
     return DG_ERR_INVALID_HANDLE;
   }
   return impl->app.waker().post_user_event(payload) ? DG_ERR_OK : DG_ERR_UNSUPPORTED;
+}
+
+namespace {
+
+bool copy_out_text(const std::string& text, char* buf, std::uint32_t cap, std::uint32_t* out_len) {
+  if (out_len != nullptr) {
+    *out_len = static_cast<std::uint32_t>(text.size());
+  }
+  if (cap > 0) {
+    std::copy_n(text.data(), std::min<std::size_t>(cap, text.size()), buf);
+  }
+  return true;
+}
+
+// Parses "Name|*.mp3;*.flac" into an SDL-style filter ("mp3;flac").
+bool parse_filters(const char* function, const char* const* filters, std::uint32_t count,
+                   std::vector<dg::FileDialogFilter>& out) {
+  if (count > 0 && filters == nullptr) {
+    set_last_error(std::string(function) + ": filters must not be null when filter_count > 0");
+    return false;
+  }
+  for (std::uint32_t i = 0; i < count; ++i) {
+    if (filters[i] == nullptr) {
+      set_last_error(std::string(function) + ": null filter entry");
+      return false;
+    }
+    const std::string spec = filters[i];
+    const std::size_t bar = spec.find('|');
+    dg::FileDialogFilter filter;
+    filter.name = bar == std::string::npos ? spec : spec.substr(0, bar);
+    const std::string exts = bar == std::string::npos ? "*" : spec.substr(bar + 1);
+    std::string pattern;
+    std::size_t start = 0;
+    while (start <= exts.size()) {
+      std::size_t end = exts.find(';', start);
+      if (end == std::string::npos) {
+        end = exts.size();
+      }
+      std::string ext = exts.substr(start, end - start);
+      if (ext.rfind("*.", 0) == 0) {
+        ext.erase(0, 2);
+      } else if (ext.rfind('.', 0) == 0) {
+        ext.erase(0, 1);
+      }
+      if (ext == "*.*") {
+        ext = "*";
+      }
+      if (!ext.empty()) {
+        pattern += pattern.empty() ? ext : ";" + ext;
+      }
+      start = end + 1;
+    }
+    if (pattern.empty()) {
+      pattern = "*";
+    }
+    filter.pattern = pattern;
+    out.push_back(std::move(filter));
+  }
+  return true;
+}
+
+std::int32_t show_dialog(const char* function, dg_window_t* window_h, dg::FileDialogKind kind,
+                         const char* const* filters, std::uint32_t filter_count,
+                         std::int32_t allow_many, const char* default_location,
+                         std::uint32_t* out_request_id) {
+  WindowImpl* window = resolve_window(window_h);
+  if (window == nullptr) {
+    set_last_error(std::string(function) + ": invalid window handle");
+    return DG_ERR_INVALID_HANDLE;
+  }
+  if (out_request_id == nullptr) {
+    set_last_error(std::string(function) + ": out_request_id must not be null");
+    return DG_ERR_INVALID_ARGUMENT;
+  }
+  dg::FileDialogRequest request;
+  request.kind = kind;
+  request.parent = window->window->id();
+  request.allow_many = allow_many != 0;
+  if (default_location != nullptr) {
+    request.default_location = default_location;
+  }
+  if (!parse_filters(function, filters, filter_count, request.filters)) {
+    return DG_ERR_INVALID_ARGUMENT;
+  }
+  const std::uint64_t id = manager_of(window_h).show_file_dialog(request);
+  if (id == 0) {
+    set_last_error(std::string(function) + ": the platform refused the dialog");
+    return DG_ERR_UNSUPPORTED;
+  }
+  *out_request_id = static_cast<std::uint32_t>(id);
+  return DG_ERR_OK;
+}
+
+}  // namespace
+
+std::int32_t window_show_open_file_dialog(dg_window_t* window, const char* const* filters,
+                                          std::uint32_t filter_count, std::int32_t allow_many,
+                                          const char* default_location,
+                                          std::uint32_t* out_request_id) {
+  return show_dialog("dg_window_show_open_file_dialog", window, dg::FileDialogKind::kOpenFile,
+                     filters, filter_count, allow_many, default_location, out_request_id);
+}
+
+std::int32_t window_show_open_folder_dialog(dg_window_t* window, std::int32_t allow_many,
+                                            const char* default_location,
+                                            std::uint32_t* out_request_id) {
+  return show_dialog("dg_window_show_open_folder_dialog", window, dg::FileDialogKind::kOpenFolder,
+                     nullptr, 0, allow_many, default_location, out_request_id);
+}
+
+std::int32_t window_show_save_file_dialog(dg_window_t* window, const char* const* filters,
+                                          std::uint32_t filter_count,
+                                          const char* default_location,
+                                          std::uint32_t* out_request_id) {
+  return show_dialog("dg_window_show_save_file_dialog", window, dg::FileDialogKind::kSaveFile,
+                     filters, filter_count, 0, default_location, out_request_id);
+}
+
+std::int32_t event_get_text(dg_app_t* app, std::uint64_t token, std::uint32_t index, char* buf,
+                            std::uint32_t cap, std::uint32_t* out_len) {
+  AppImpl* impl = resolve_app(app);
+  if (impl == nullptr) {
+    set_last_error("dg_event_get_text: invalid app handle");
+    return DG_ERR_INVALID_HANDLE;
+  }
+  if (cap > 0 && buf == nullptr) {
+    set_last_error("dg_event_get_text: buf must not be null when cap > 0");
+    return DG_ERR_INVALID_ARGUMENT;
+  }
+  const auto it = impl->event_texts.find(token);
+  if (it == impl->event_texts.end() || index >= it->second.size()) {
+    set_last_error("dg_event_get_text: unknown or expired token / index out of range");
+    return DG_ERR_UNKNOWN_ID;
+  }
+  (void)copy_out_text(it->second[index], buf, cap, out_len);
+  return DG_ERR_OK;
+}
+
+std::int32_t app_set_clipboard_text(dg_app_t* app, const char* utf8) {
+  AppImpl* impl = resolve_app(app);
+  if (impl == nullptr) {
+    set_last_error("dg_app_set_clipboard_text: invalid app handle");
+    return DG_ERR_INVALID_HANDLE;
+  }
+  if (utf8 == nullptr) {
+    set_last_error("dg_app_set_clipboard_text: utf8 must not be null");
+    return DG_ERR_INVALID_ARGUMENT;
+  }
+  if (!impl->app.window_manager().set_clipboard_text(utf8)) {
+    set_last_error("dg_app_set_clipboard_text: the platform refused the clipboard write");
+    return DG_ERR_UNSUPPORTED;
+  }
+  return DG_ERR_OK;
+}
+
+std::int32_t app_get_clipboard_text(dg_app_t* app, char* buf, std::uint32_t cap,
+                                    std::uint32_t* out_len) {
+  AppImpl* impl = resolve_app(app);
+  if (impl == nullptr) {
+    set_last_error("dg_app_get_clipboard_text: invalid app handle");
+    return DG_ERR_INVALID_HANDLE;
+  }
+  if (cap > 0 && buf == nullptr) {
+    set_last_error("dg_app_get_clipboard_text: buf must not be null when cap > 0");
+    return DG_ERR_INVALID_ARGUMENT;
+  }
+  (void)copy_out_text(impl->app.window_manager().get_clipboard_text(), buf, cap, out_len);
+  return DG_ERR_OK;
+}
+
+std::int32_t debug_post_file_dialog_result(dg_app_t* app, dg_window_t* window_h,
+                                           std::uint32_t request_id, std::int32_t status,
+                                           const char* const* paths, std::uint32_t count) {
+  AppImpl* impl = resolve_app(app);
+  if (impl == nullptr) {
+    return DG_ERR_INVALID_HANDLE;
+  }
+  if (status < DG_FILE_DIALOG_OK || status > DG_FILE_DIALOG_ERROR ||
+      (count > 0 && paths == nullptr)) {
+    set_last_error("dg_debug_post_file_dialog_result: invalid argument");
+    return DG_ERR_INVALID_ARGUMENT;
+  }
+  dg::FileDialogResult result;
+  result.request_id = request_id;
+  result.status = static_cast<dg::FileDialogResult::Status>(status);
+  if (window_h != nullptr) {
+    WindowImpl* window = resolve_window(window_h);
+    if (window == nullptr) {
+      return DG_ERR_INVALID_HANDLE;
+    }
+    result.window = window->window->id();
+  }
+  for (std::uint32_t i = 0; i < count; ++i) {
+    if (paths[i] == nullptr) {
+      return DG_ERR_INVALID_ARGUMENT;
+    }
+    (result.status == dg::FileDialogResult::Status::kError ? result.error
+                                                           : result.paths.emplace_back())
+        .assign(paths[i]);
+  }
+  return impl->app.window_manager().inject_file_dialog_result(std::move(result))
+             ? DG_ERR_OK
+             : DG_ERR_UNSUPPORTED;
 }
 
 std::int32_t debug_post_wheel(dg_window_t* window_h, float dx, float dy) {
