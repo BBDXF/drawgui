@@ -9,6 +9,9 @@
 
 #include <cstdint>
 #include <deque>
+#include <list>
+#include <string>
+#include <unordered_map>
 #include <functional>
 #include <mutex>
 #include <optional>
@@ -39,6 +42,22 @@ struct ImageEntry {
 struct ImageCompletion {
   std::uint64_t token = 0;
   Expected<ImageEntry, ImageError> result;
+  std::uint64_t hash = 0;
+  std::size_t source_size = 0;
+  // Set when the content was already cached at submit time: this reference was
+  // taken then (the in-flight request's own) and no decode ran.
+  ImageId existing{};
+};
+
+// Per-slot bookkeeping, parallel to Impl::images.
+struct ImageMeta {
+  std::uint32_t refs = 0;
+  std::size_t bytes = 0;
+  std::uint64_t hash = 0;
+  std::size_t source_size = 0;
+  std::vector<std::string> path_keys;
+  std::list<std::uint16_t>::iterator lru_it{};
+  bool in_lru = false;
 };
 
 // State the worker threads touch. Everything else in Impl is main-thread only.
@@ -66,7 +85,22 @@ struct ImageCatalog::Impl {
   // `free_slots` for reuse.
   std::vector<ImageEntry> images;
   std::vector<std::uint16_t> free_slots;
-  std::size_t live = 0;
+  std::size_t live = 0;  // entries with refs > 0
+
+  std::vector<ImageMeta> meta;
+  std::unordered_map<std::uint64_t, std::uint16_t> by_hash;
+  struct PathInfo {
+    std::uint16_t slot = 0;
+    std::int64_t mtime = 0;
+    std::uintmax_t file_size = 0;
+  };
+  std::unordered_map<std::string, PathInfo> by_path;
+  std::list<std::uint16_t> lru;  // front = least recently released
+  std::size_t cached_bytes = 0;
+  std::size_t cache_limit = 64U * 1024U * 1024U;
+
+  void free_slot(std::uint16_t slot);
+  void evict();
 
   std::shared_ptr<ImageAsyncShared> shared;
   std::vector<std::thread> workers;  // joined at destruction

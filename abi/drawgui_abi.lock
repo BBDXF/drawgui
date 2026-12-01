@@ -257,4 +257,6 @@ dg_node_animate: int32_t(dg_node_t*,uint16_t,const dg_value*,const dg_value*,uin
 dg_node_set_transition: int32_t(dg_node_t*,uint16_t,uint32_t,uint32_t)
 dg_animation_cancel: int32_t(dg_window_t*,int32_t)
 dg_app_set_reduced_motion: int32_t(dg_app_t*,int32_t)
+dg_app_retain_image: int32_t(dg_app_t*,int32_t)
+dg_app_set_image_cache_limit: int32_t(dg_app_t*,uint64_t)
 

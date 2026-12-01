@@ -830,11 +830,19 @@ export declare namespace DrawguiAbi {
   // bytes, negative max_dimension, unknown flags or (synchronous mode)
   // undecodable data.
   function dg_node_set_image_data_ex(node: dg_node_t | null, bytes: ArrayBufferView | null, len: number, svg_tint_argb: number, max_dimension: number, flags: number): number;
-  // ABI 0.2: frees an image returned by
-  // dg_app_load_image()/dg_app_load_image_file(); its id may be reused by a later
-  // load. The caller must have stopped using it in
-  // dg_list_set_rows()/dg_tree_set_items_ex()/dg_table_set_cells_ex() arrays.
-  // DG_ERR_INVALID_ARGUMENT for an id that names no live image.
+  // ABI 0.2: drops the caller reference an image id from
+  // dg_app_load_image()/dg_app_load_image_file() (or dg_app_retain_image())
+  // carries. Images are reference counted: every list/tree/table row or
+  // row-action that was given the id through
+  // dg_list_set_rows()/dg_tree_set_items_ex()/dg_table_set_cells_ex()/dg_list_set_row_actions()
+  // and every node picture holds its own reference, so the image stays valid
+  // while any of them still shows it and is released automatically when the last
+  // reference goes (a zero-reference image first parks in a byte-bounded LRU
+  // cache, see dg_app_set_image_cache_limit(), so reloading the same source does
+  // not decode again). Releasing is therefore never a dangling-pointer hazard;
+  // releasing the same handle more times than it was loaded/retained returns
+  // DG_ERR_INVALID_ARGUMENT. DG_ERR_INVALID_ARGUMENT for an id that holds no
+  // reference.
   function dg_app_release_image(app: dg_app_t | null, image_id: number): number;
   // ABI 0.2: dg_node_set_image_data() with the bytes read from `path`.
   // DG_ERR_INVALID_ARGUMENT for a null path, an unreadable file or one that does
@@ -1023,7 +1031,11 @@ export declare namespace DrawguiAbi {
   // ABI 0.2: decodes a PNG/JPEG/WebP/SVG (sniffed, as dg_node_set_image_data())
   // once and returns its image id (positive) for the icon arrays of
   // dg_list_set_rows()/dg_tree_set_items_ex()/dg_table_set_cells_ex()/dg_list_set_row_actions(),
-  // or a negative DG_ERR_*. Images live as long as the app.
+  // or a negative DG_ERR_*. Each call returns an id carrying one caller reference
+  // (drop it with dg_app_release_image(); rows/nodes keep it alive on their own).
+  // Loading identical bytes (or the same unchanged file with the same tint) again
+  // returns the same id with one more reference - decoded once - so every load
+  // needs its own release.
   function dg_app_load_image(app: dg_app_t | null, bytes: ArrayBufferView | null, len: number, svg_tint_argb: number): number;
   // ABI 0.2: dg_app_load_image() with the bytes read from `path`.
   function dg_app_load_image_file(app: dg_app_t | null, path: string | null, svg_tint_argb: number): number;
@@ -1113,4 +1125,15 @@ export declare namespace DrawguiAbi {
   // `app` take zero time (the user's reduced-motion preference, read by the
   // host).
   function dg_app_set_reduced_motion(app: dg_app_t | null, enabled: number): number;
+  // ABI 0.2: adds one caller reference to an image id that is still alive (held
+  // by the caller, a row or a node, or parked in the cache), to be dropped with
+  // dg_app_release_image(). DG_ERR_INVALID_ARGUMENT for an id that names no
+  // image.
+  function dg_app_retain_image(app: dg_app_t | null, image_id: number): number;
+  // ABI 0.2: sets the byte budget (decoded bitmap bytes; default 64 MiB) of the
+  // LRU cache that keeps zero-reference images alive so re-showing them does not
+  // decode again; the least recently released are freed at once when over budget.
+  // 0 frees an image the moment its last reference goes. Images still referenced
+  // are never counted or evicted.
+  function dg_app_set_image_cache_limit(app: dg_app_t | null, bytes: bigint): number;
 }

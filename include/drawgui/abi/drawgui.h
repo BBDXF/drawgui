@@ -1529,11 +1529,19 @@ DG_EXPORT int32_t dg_node_set_image_data_ex(dg_node_t* node, const void* bytes, 
                                             uint32_t svg_tint_argb, int32_t max_dimension,
                                             uint32_t flags);
 
-/* ABI 0.2: frees an image returned by */
-/* dg_app_load_image()/dg_app_load_image_file(); its id may be reused by a later */
-/* load. The caller must have stopped using it in */
-/* dg_list_set_rows()/dg_tree_set_items_ex()/dg_table_set_cells_ex() arrays. */
-/* DG_ERR_INVALID_ARGUMENT for an id that names no live image. */
+/* ABI 0.2: drops the caller reference an image id from */
+/* dg_app_load_image()/dg_app_load_image_file() (or dg_app_retain_image()) */
+/* carries. Images are reference counted: every list/tree/table row or */
+/* row-action that was given the id through */
+/* dg_list_set_rows()/dg_tree_set_items_ex()/dg_table_set_cells_ex()/dg_list_set_row_actions() */
+/* and every node picture holds its own reference, so the image stays valid */
+/* while any of them still shows it and is released automatically when the last */
+/* reference goes (a zero-reference image first parks in a byte-bounded LRU */
+/* cache, see dg_app_set_image_cache_limit(), so reloading the same source does */
+/* not decode again). Releasing is therefore never a dangling-pointer hazard; */
+/* releasing the same handle more times than it was loaded/retained returns */
+/* DG_ERR_INVALID_ARGUMENT. DG_ERR_INVALID_ARGUMENT for an id that holds no */
+/* reference. */
 DG_EXPORT int32_t dg_app_release_image(dg_app_t* app, int32_t image_id);
 
 /* ABI 0.2: dg_node_set_image_data() with the bytes read from `path`. */
@@ -1773,7 +1781,11 @@ DG_EXPORT const char* dg_chord_label(dg_app_t* app, const char* chord);
 /* ABI 0.2: decodes a PNG/JPEG/WebP/SVG (sniffed, as dg_node_set_image_data()) */
 /* once and returns its image id (positive) for the icon arrays of */
 /* dg_list_set_rows()/dg_tree_set_items_ex()/dg_table_set_cells_ex()/dg_list_set_row_actions(), */
-/* or a negative DG_ERR_*. Images live as long as the app. */
+/* or a negative DG_ERR_*. Each call returns an id carrying one caller reference */
+/* (drop it with dg_app_release_image(); rows/nodes keep it alive on their own). */
+/* Loading identical bytes (or the same unchanged file with the same tint) again */
+/* returns the same id with one more reference - decoded once - so every load */
+/* needs its own release. */
 DG_EXPORT int32_t dg_app_load_image(dg_app_t* app, const void* bytes, uint32_t len,
                                     uint32_t svg_tint_argb);
 
@@ -1912,6 +1924,19 @@ DG_EXPORT int32_t dg_animation_cancel(dg_window_t* window, int32_t animation);
 /* `app` take zero time (the user's reduced-motion preference, read by the */
 /* host). */
 DG_EXPORT int32_t dg_app_set_reduced_motion(dg_app_t* app, int32_t enabled);
+
+/* ABI 0.2: adds one caller reference to an image id that is still alive (held */
+/* by the caller, a row or a node, or parked in the cache), to be dropped with */
+/* dg_app_release_image(). DG_ERR_INVALID_ARGUMENT for an id that names no */
+/* image. */
+DG_EXPORT int32_t dg_app_retain_image(dg_app_t* app, int32_t image_id);
+
+/* ABI 0.2: sets the byte budget (decoded bitmap bytes; default 64 MiB) of the */
+/* LRU cache that keeps zero-reference images alive so re-showing them does not */
+/* decode again; the least recently released are freed at once when over budget. */
+/* 0 frees an image the moment its last reference goes. Images still referenced */
+/* are never counted or evicted. */
+DG_EXPORT int32_t dg_app_set_image_cache_limit(dg_app_t* app, uint64_t bytes);
 
 #ifdef __cplusplus
 } /* extern "C" */

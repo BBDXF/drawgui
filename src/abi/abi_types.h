@@ -102,6 +102,13 @@ struct NodeSlot {
   // superseded or the node is gone.
   dg::ImageId owned_image{};
   std::uint64_t pending_image_token = 0;
+
+  // One reference per icon id the host last passed to this node's rows/cells/
+  // items (row_refs) and row-action buttons (action_refs), so a host releasing
+  // its dg_app_load_image() handle cannot leave the rows dangling. Replaced on
+  // every set call; dropped when the node is removed.
+  std::vector<dg::ImageId> row_refs;
+  std::vector<dg::ImageId> action_refs;
 };
 
 // One dg_window_t: the runtime window (owned by the app's dg::App) and the
@@ -154,5 +161,17 @@ class AppImpl {
   std::uint64_t next_image_token = 1;
   std::unordered_map<std::uint64_t, std::size_t> image_requests;
 };
+
+// Drops the references a node holds for its rows/cells/items/row-action icons.
+inline void drop_row_images(AppImpl& impl, NodeSlot& slot) {
+  for (const dg::ImageId id : slot.row_refs) {
+    (void)impl.app.images().release(id);
+  }
+  slot.row_refs.clear();
+  for (const dg::ImageId id : slot.action_refs) {
+    (void)impl.app.images().release(id);
+  }
+  slot.action_refs.clear();
+}
 
 }  // namespace dg::abi
