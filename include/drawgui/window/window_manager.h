@@ -792,6 +792,17 @@ class WindowManager {
   // size is stale from the moment one of them does.
   [[nodiscard]] Expected<PixelSize, WindowError> drawable_size(WindowId id) const;
 
+  // Device pixels per logical pixel for this window (1.0 for an unknown id).
+  // Windows are created with SDL_WINDOW_HIGH_PIXEL_DENSITY, so this is the
+  // real display scale (1.0 / 1.5 / 2.0 ...) and follows monitor moves. The
+  // environment variable DRAWGUI_SCALE (0.5..8) forces it at open() time.
+  [[nodiscard]] float scale(WindowId id) const;
+
+  // Forces the scale (0.5..8), keeping the window's logical size - the window
+  // is resized so its drawable size becomes logical * scale. For tests and
+  // for previewing a layout at another DPI.
+  void set_scale_override(WindowId id, float scale);
+
   // The channel order this window's surface expects. An error means the
   // window is in a format drawgui has never seen, not that the window is
   // broken - see PixelFormat.

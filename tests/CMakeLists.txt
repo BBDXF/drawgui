@@ -139,6 +139,7 @@ if(DRAWGUI_HAVE_SDL3)
   target_sources(drawgui_unit_test PRIVATE unit/test_clipboard.cpp
     unit/test_popup.cpp
     unit/test_first_frame_present.cpp
+  unit/test_hidpi.cpp
     unit/test_expose_repaint.cpp
     unit/test_event_loop.cpp
     unit/test_abi_phase_a.cpp

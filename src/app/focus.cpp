@@ -47,7 +47,9 @@ void follow_caret(WinState& window, dg::NodeId area) {
   const std::optional<dg::PixelRect> caret =
       window.widgets.text_area_caret_rect(window.tree.render(), area);
   if (caret.has_value()) {
-    window.app.wm.start_text_input(window.sdl_window, *caret);
+    // caret is logical; the window manager takes device pixels.
+    window.app.wm.start_text_input(
+        window.sdl_window, dg::to_device_rect(*caret, window.tree.render().scale()));
   }
 }
 

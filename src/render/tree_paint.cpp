@@ -248,6 +248,12 @@ void RenderTree::Impl::paint_region(SkCanvas& canvas, const PixelRect& region,
   // anti-aliased edge would blend the boundary of a damage rectangle
   // differently from the same pixels in a full repaint.
   canvas.clipRect(detail::to_sk_rect(region), false);
+  // `region` is in DEVICE pixels; the tree is in logical ones. Scale once, here.
+  PixelRect logical_region = region;
+  if (scale != 1.0F) {
+    canvas.scale(scale, scale);
+    logical_region = to_logical_rect(region, scale);
+  }
 
   // Switched rather than branched, so that a third paint mode is a compile
   // error here instead of quietly taking the direct path.
@@ -271,7 +277,7 @@ void RenderTree::Impl::paint_region(SkCanvas& canvas, const PixelRect& region,
       pass.canvas = &canvas;
       pass.fonts = fonts.has_value() ? &*fonts : nullptr;
       pass.images = images.has_value() ? &*images : nullptr;
-      pass.region = region;
+      pass.region = logical_region;
       pass.stats = &stats;
       paint_subtree(pass, 0);
       break;
@@ -291,7 +297,7 @@ RepaintStats RenderTree::Impl::paint(RasterSurface& surface, const DamageRegion&
   const PixelRect surface_bounds{0, 0, surface.width(), surface.height()};
   SkCanvas* canvas = surface.sk_canvas();
   for (const PixelRect& requested : region.rects()) {
-    const PixelRect clipped = intersect(requested, surface_bounds);
+    const PixelRect clipped = intersect(to_device_rect(requested, scale), surface_bounds);
     if (!clipped.is_empty()) {
       paint_region(*canvas, clipped, stats);
     }

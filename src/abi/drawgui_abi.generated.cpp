@@ -603,6 +603,21 @@ extern "C" DG_EXPORT int32_t dg_window_get_position(dg_window_t* window, int32_t
   }
 }
 
+extern "C" DG_EXPORT int32_t dg_window_get_scale(dg_window_t* window, float* scale) {
+  try {
+    return dg::abi::window_get_scale(window, scale);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_window_get_scale: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_window_get_scale: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_window_get_scale: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
 extern "C" DG_EXPORT int32_t dg_window_minimize(dg_window_t* window) {
   try {
     return dg::abi::window_minimize(window);

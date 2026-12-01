@@ -871,6 +871,13 @@ params = [{ name = "window", type = "dg_window_t*" }, { name = "x", type = "int3
 summary = "ABI 0.2: the window's top-left corner as the platform reports it (often 0,0 where the window system hides it). Either out-param may be null. DG_ERR_INVALID_HANDLE for a closed/unknown window. A request the platform refuses is DG_ERR_UNSUPPORTED, with the platform's reason in dg_last_error()."
 
 [[function]]
+name = "dg_window_get_scale"
+ret = "int32_t"
+impl = "window_get_scale"
+params = [{ name = "window", type = "dg_window_t*" }, { name = "scale", type = "float*" }]
+summary = "ABI 0.2: device pixels per logical pixel for the window (1.0, 1.5, 2.0 ...), read-only; it follows the display the window is on. All layout and input are in logical units; the framebuffer is logical * scale. The environment variable DRAWGUI_SCALE (0.5..8) forces it for previews and tests. `scale` must not be null (DG_ERR_INVALID_ARGUMENT). DG_ERR_INVALID_HANDLE for a closed/unknown window."
+
+[[function]]
 name = "dg_window_minimize"
 ret = "int32_t"
 impl = "window_minimize"

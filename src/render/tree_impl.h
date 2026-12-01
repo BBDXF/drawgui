@@ -180,6 +180,7 @@ struct PaintPass {
 
 struct RenderTree::Impl {
   PixelSize viewport;
+  float scale = 1.0F;  // device pixels per logical pixel
   std::optional<FontCatalog> fonts;
   std::optional<ImageCatalog> images;
   PaintMode paint_mode = PaintMode::kDirect;

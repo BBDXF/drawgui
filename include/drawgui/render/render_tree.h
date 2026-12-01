@@ -471,6 +471,11 @@ struct NodeStyle {
   ScrollbarMode scrollbar = ScrollbarMode::kAuto;
 };
 
+// Smallest device-pixel rectangle covering `logical` at `scale` / smallest
+// logical one covering `device`. Identity at scale 1.
+[[nodiscard]] PixelRect to_device_rect(const PixelRect& logical, float scale);
+[[nodiscard]] PixelRect to_logical_rect(const PixelRect& device, float scale);
+
 // How a repaint turns nodes into draw calls.
 //
 // design.md section 5.15.2 argues that a retained-mode GUI spends its time
@@ -744,6 +749,15 @@ class RenderTree {
   [[nodiscard]] PixelPoint scroll_offset(NodeId id) const;
 
   void resize(PixelSize viewport);
+
+  // HiDPI (design.md 5.4.9). The tree - layout, damage, painted() - is in
+  // LOGICAL pixels; repaint() draws into a surface that is `scale` times
+  // larger (device pixels), applying the scale once as a canvas transform so
+  // text and images rasterize at device resolution. Default 1. Changing it
+  // damages everything. Use to_device_rect() to turn painted() into surface
+  // rectangles for present().
+  [[nodiscard]] float scale() const;
+  void set_scale(float scale);
 
   [[nodiscard]] const DamageRegion& damage() const;
 

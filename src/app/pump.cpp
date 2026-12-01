@@ -7,6 +7,7 @@
 // presents every frame internally.
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <functional>
 #include <iterator>
@@ -55,7 +56,13 @@ void repaint_and_present(WinState& window) {
   }
   const dg::ImageView image{view.pixels, view.width, view.height, view.row_bytes,
                             dg::PixelFormat::kBgra8888};
-  (void)window.app.wm.present(window.sdl_window, image, window.tree.render().painted().rects());
+  // painted() is logical; present() copies device pixels.
+  const float scale = window.tree.render().scale();
+  std::vector<dg::PixelRect> device_rects;
+  for (const dg::PixelRect& rect : window.tree.render().painted().rects()) {
+    device_rects.push_back(dg::to_device_rect(rect, scale));
+  }
+  (void)window.app.wm.present(window.sdl_window, image, device_rects);
 }
 
 dg::events::WindowStateEvent::Kind to_state_kind(dg::WindowEventKind kind) {
@@ -216,10 +223,19 @@ bool ensure_surface_current(WinState& window) {
   if (!size) {
     return false;
   }
-  if (window.surface.has_value() && window.tree.viewport() == size.value()) {
+  // Device pixels in, logical pixels for the tree: layout never sees the scale.
+  const float scale = window.app.wm.scale(window.sdl_window);
+  const dg::PixelSize logical{
+      std::max(1, static_cast<int>(std::lround(static_cast<float>(size.value().width) / scale))),
+      std::max(1, static_cast<int>(std::lround(static_cast<float>(size.value().height) / scale)))};
+  if (window.surface.has_value() && window.tree.viewport() == logical &&
+      window.tree.render().scale() == scale &&
+      window.surface->width() == size.value().width &&
+      window.surface->height() == size.value().height) {
     return true;
   }
-  window.tree.resize(size.value());
+  window.tree.render().set_scale(scale);
+  window.tree.resize(logical);
   relayout(window);
   window.surface = dg::RasterSurface::create(size.value().width, size.value().height);
   return window.surface.has_value();
@@ -255,7 +271,14 @@ void process_pump(AppState& app, int timeout_ms) {
   for (const dg::PointerEvent& event : pumped.pointer) {
     WinState* window = find_window_by_sdl_id(app, event.window);
     if (window != nullptr) {
-      process_pointer_event(*window, event);
+      // The platform speaks device pixels; the tree is logical.
+      dg::PointerEvent logical = event;
+      const float scale = window->tree.render().scale();
+      if (scale != 1.0F) {
+        logical.x = static_cast<int>(std::floor(static_cast<float>(event.x) / scale));
+        logical.y = static_cast<int>(std::floor(static_cast<float>(event.y) / scale));
+      }
+      process_pointer_event(*window, logical);
     }
   }
 
