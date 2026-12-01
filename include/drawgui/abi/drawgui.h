@@ -20,8 +20,13 @@
 #include <stddef.h>
 #include <stdint.h>
 
+/* Windows DLL: drawgui.dll is built with DG_ABI_BUILD_SHARED (dllexport); */
+/* clients of the DLL define DG_ABI_SHARED (dllimport; the CMake target */
+/* drawgui::drawgui_shared does this). Static builds define neither. */
 #if defined(_WIN32) && defined(DG_ABI_BUILD_SHARED)
 #define DG_EXPORT __declspec(dllexport)
+#elif defined(_WIN32) && defined(DG_ABI_SHARED)
+#define DG_EXPORT __declspec(dllimport)
 #elif defined(__GNUC__) || defined(__clang__)
 #define DG_EXPORT __attribute__((visibility("default")))
 #else

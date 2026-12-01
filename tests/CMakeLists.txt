@@ -483,3 +483,17 @@ add_custom_target(golden_update
     --update
   DEPENDS drawgui_golden_test
   COMMENT "Regenerating golden baselines - review the diff before committing")
+
+# The SHARED C ABI library (libdrawgui.so / drawgui.dll), exercised from a pure
+# C99 client that links nothing but drawgui_shared - so both CI OSes prove the
+# exported surface (version script / dllexport) is complete and loadable.
+if(TARGET drawgui_shared)
+  add_executable(drawgui_abi_shared_smoke abi_shared/smoke.c)
+  set_target_properties(drawgui_abi_shared_smoke PROPERTIES
+    C_STANDARD 99
+    C_STANDARD_REQUIRED ON
+    C_EXTENSIONS OFF)
+  target_link_libraries(drawgui_abi_shared_smoke PRIVATE drawgui_shared)
+  add_test(NAME abi.shared_smoke COMMAND drawgui_abi_shared_smoke)
+  set_tests_properties(abi.shared_smoke PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy")
+endif()

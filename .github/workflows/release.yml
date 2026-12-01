@@ -3,10 +3,11 @@
 # upload artifacts only, no release (dispatch needs the file on the default
 # branch, so the PR trigger is how this is validated before merge).
 #
-# drawgui builds only a STATIC library (libdrawgui.a / drawgui.lib) and has no
-# cmake install rules, so packages are assembled by hand. Skia is linked
-# PRIVATE into the static lib; its archives are shipped under lib/ too so a
-# consumer can link. Only SDL3.dll is a runtime DLL (Windows).
+# Packages are produced by `cmake --install`: the shared C-ABI library
+# (libdrawgui.so / drawgui.dll + import lib; Skia linked statically inside,
+# only dg_* exported), drawgui.h, a CMake package (find_package(drawgui) ->
+# drawgui::drawgui_shared), the SDL3 runtime and the examples. A tiny consumer
+# project is built against the installed tree before anything is uploaded.
 
 name: Release
 
@@ -42,10 +43,12 @@ jobs:
       - name: Install toolchain
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
+          sudo apt-get -o Acquire::Retries=5 install -y --no-install-recommends \
             ninja-build libfreetype-dev libfontconfig1-dev \
             fontconfig fonts-noto-cjk
-          sudo apt-get install -y --no-install-recommends libsdl3-dev || true
+          # Required (no `|| true`): preview.1 lost all Linux examples when this
+          # download failed and was swallowed.
+          sudo apt-get -o Acquire::Retries=5 install -y --no-install-recommends libsdl3-dev
 
       - name: Cache Skia
         uses: actions/cache@v4
@@ -60,7 +63,9 @@ jobs:
         env:
           CC: gcc
           CXX: g++
-        run: cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DDRAWGUI_WERROR=OFF
+        run: |
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DDRAWGUI_WERROR=OFF \
+            -DDRAWGUI_REQUIRE_SDL3=ON -DDRAWGUI_INSTALL_SDL3_RUNTIME=ON
 
       - name: Build
         run: cmake --build build
@@ -73,23 +78,34 @@ jobs:
         run: |
           set -eu
           name="drawgui-${{ steps.v.outputs.version }}-linux-x64"
-          d="dist/$name"
-          mkdir -p "$d"/{include,abi,lib,bin,doc}
-          cp -r include/drawgui "$d/include/"
-          cp abi/drawgui.d.ts "$d/abi/"
-          cp build/libdrawgui*.a "$d/lib/"
-          find third_party/skia-prebuilt -path '*linux-x64/lib/*.a' -exec cp -n {} "$d/lib/" \;
-          for e in drawgui_win_check drawgui_platform drawgui_hidpi drawgui_showcase; do
-            [ -f "build/examples/$e" ] && cp "build/examples/$e" "$d/bin/" || echo "skip $e (not built)"
-          done
+          d="$PWD/dist/$name"
+          cmake --install build --prefix "$d"
+          mkdir -p "$d/doc"
           cp doc/windows-manual-check.md "$d/doc/"
           cp LICENSE README.md README.zh-CN.md "$d/"
           find third_party/skia-prebuilt -name 'LICENSE_SKIA' -print -quit | xargs -I{} cp {} "$d/LICENSE_SKIA" || true
           cat > "$d/PACKAGE.md" <<'EON'
-          Static library only (lib/libdrawgui.a + Skia archives, link all of lib/*.a
-          plus freetype, fontconfig, SDL3). C ABI header: include/drawgui/abi/drawgui.h.
-          Preview: ABI not frozen.
+          Shared C ABI library: lib/libdrawgui.so (exports only dg_*; Skia is linked
+          statically inside). Header: include/drawgui/abi/drawgui.h, TypeScript
+          declarations: share/drawgui/drawgui.d.ts.
+          CMake: find_package(drawgui CONFIG REQUIRED) with CMAKE_PREFIX_PATH=<this dir>,
+          then target_link_libraries(app PRIVATE drawgui::drawgui_shared).
+          lib/libSDL3.so.0 is bundled (libdrawgui.so finds it via RUNPATH $ORIGIN).
+          Examples: bin/ (RUNPATH $ORIGIN/../lib). System runtime deps: libfreetype6,
+          libfontconfig1. Preview: ABI not frozen.
           EON
+          echo "--- RPATH/NEEDED check ---"
+          readelf -d "$d/lib/libdrawgui.so" | grep -E 'RPATH|RUNPATH|NEEDED' || true
+          test -x "$d/bin/drawgui_platform" && test -f "$d/lib/libSDL3.so.0"
+          echo "--- exported symbols not dg_* (expect none) ---"
+          nm -D --defined-only "$d/lib/libdrawgui.so" | grep -v ' dg_' || true
+          echo "--- consumer via find_package ---"
+          cmake -S tests/consumer -B consumer-build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$d"
+          cmake --build consumer-build
+          SDL_VIDEODRIVER=dummy ./consumer-build/consumer
+          echo "--- installed example, no LD_LIBRARY_PATH ---"
+          env -u LD_LIBRARY_PATH SDL_VIDEODRIVER=dummy "$d/bin/drawgui_platform" --verify
           tar -C dist -czf "$name.tar.gz" "$name"
           echo "--- package contents ---"; tar -tzvf "$name.tar.gz"
           sha256sum "$name.tar.gz" > "$name.tar.gz.sha256"
@@ -117,10 +133,23 @@ jobs:
           echo "version=$v" >> "$GITHUB_OUTPUT"
 
       - name: Install SDL3 via vcpkg
+        # Retried: the bootstrap download failed transiently once (HTTP 618).
         run: |
-          git clone https://github.com/microsoft/vcpkg.git "$env:RUNNER_TEMP\vcpkg"
-          & "$env:RUNNER_TEMP\vcpkg\bootstrap-vcpkg.bat" -disableMetrics
-          & "$env:RUNNER_TEMP\vcpkg\vcpkg.exe" install "sdl3:x64-windows"
+          $vcpkg = "$env:RUNNER_TEMP\vcpkg"
+          for ($i = 1; $i -le 4; $i++) {
+            Remove-Item -Recurse -Force $vcpkg -ErrorAction SilentlyContinue
+            git clone https://github.com/microsoft/vcpkg.git $vcpkg
+            if ($LASTEXITCODE -eq 0) {
+              & "$vcpkg\bootstrap-vcpkg.bat" -disableMetrics
+              if ($LASTEXITCODE -eq 0) {
+                & "$vcpkg\vcpkg.exe" install "sdl3:x64-windows"
+                if ($LASTEXITCODE -eq 0) { break }
+              }
+            }
+            Write-Host "vcpkg setup attempt $i failed"
+            if ($i -eq 4) { exit 1 }
+            Start-Sleep -Seconds (15 * $i)
+          }
 
       - name: Cache Skia
         uses: actions/cache@v4
@@ -135,7 +164,9 @@ jobs:
           cmake -B build -G Ninja `
             -DCMAKE_TOOLCHAIN_FILE="$env:RUNNER_TEMP\vcpkg\scripts\buildsystems\vcpkg.cmake" `
             -DCMAKE_BUILD_TYPE=Release `
-            -DDRAWGUI_WERROR=OFF
+            -DDRAWGUI_WERROR=OFF `
+            -DDRAWGUI_REQUIRE_SDL3=ON `
+            -DDRAWGUI_INSTALL_SDL3_RUNTIME=ON
 
       - name: Build
         run: cmake --build build
@@ -147,29 +178,28 @@ jobs:
         shell: pwsh
         run: |
           $name = "drawgui-${{ steps.v.outputs.version }}-windows-x64"
-          $d = "dist\$name"
-          foreach ($s in 'include','abi','lib','bin','doc') { New-Item -ItemType Directory -Force "$d\$s" | Out-Null }
-          Copy-Item -Recurse include\drawgui "$d\include\"
-          Copy-Item abi\drawgui.d.ts "$d\abi\"
-          Get-ChildItem build -Filter drawgui*.lib -Recurse -File | Copy-Item -Destination "$d\lib"
-          Get-ChildItem third_party\skia-prebuilt -Recurse -Include *.lib -File |
-            Where-Object { $_.FullName -match 'windows' } | Copy-Item -Destination "$d\lib" -ErrorAction SilentlyContinue
-          foreach ($e in 'drawgui_win_check','drawgui_platform','drawgui_hidpi','drawgui_showcase') {
-            $p = "build\examples\$e.exe"
-            if (Test-Path $p) { Copy-Item $p "$d\bin" } else { Write-Host "skip $e (not built)" }
-          }
-          Get-ChildItem build\examples\*.dll -ErrorAction SilentlyContinue | Copy-Item -Destination "$d\bin"
-          if (-not (Test-Path "$d\bin\SDL3.dll")) {
-            Copy-Item "$env:RUNNER_TEMP\vcpkg\installed\x64-windows\bin\SDL3.dll" "$d\bin"
-          }
-          Copy-Item "$env:RUNNER_TEMP\vcpkg\installed\x64-windows\bin\SDL3.dll" "$d\lib" -ErrorAction SilentlyContinue
-          Copy-Item "$env:RUNNER_TEMP\vcpkg\installed\x64-windows\lib\SDL3.lib" "$d\lib" -ErrorAction SilentlyContinue
+          $d = "$env:GITHUB_WORKSPACE\dist\$name"
+          cmake --install build --prefix $d
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Force "$d\doc" | Out-Null
           Copy-Item doc\windows-manual-check.md "$d\doc"
           Copy-Item LICENSE, README.md, README.zh-CN.md $d
-          Set-Content "$d\PACKAGE.md" "Static library only (lib\drawgui.lib + Skia .lib, SDL3.lib/SDL3.dll). C ABI header: include\drawgui\abi\drawgui.h. Preview: ABI not frozen. Windows not yet verified on real hardware."
+          Set-Content "$d\PACKAGE.md" "Shared C ABI library: bin\drawgui.dll + lib\drawgui.lib (import lib); exports only dg_* (Skia is linked statically inside). Header: include\drawgui\abi\drawgui.h; TypeScript declarations: share\drawgui\drawgui.d.ts. CMake: find_package(drawgui CONFIG REQUIRED) with CMAKE_PREFIX_PATH=<this dir>, then link drawgui::drawgui_shared. bin\SDL3.dll is bundled; examples are in bin\. Preview: ABI not frozen. Windows not yet verified on real hardware."
+          foreach ($f in 'bin\drawgui.dll','bin\SDL3.dll','lib\drawgui.lib','bin\drawgui_platform.exe','bin\drawgui_hidpi.exe','bin\drawgui_showcase.exe','bin\drawgui_win_check.exe','lib\cmake\drawgui\drawguiConfig.cmake') {
+            if (-not (Test-Path "$d\$f")) { throw "missing in package: $f" }
+          }
+          Write-Host "--- consumer via find_package ---"
+          cmake -S tests/consumer -B consumer-build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$d"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build consumer-build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:PATH = "$d\bin;$env:PATH"
+          $env:SDL_VIDEODRIVER = "dummy"
+          .\consumer-build\consumer.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Compress-Archive -Path $d -DestinationPath "$name.zip" -Force
           Write-Host "--- package contents ---"
-          Get-ChildItem $d -Recurse -File | Where-Object { $_.FullName -notmatch '\\include\\' } | ForEach-Object { "{0,12}  {1}" -f $_.Length, $_.FullName.Substring((Get-Location).Path.Length) }
+          Get-ChildItem $d -Recurse -File | Where-Object { $_.FullName -notmatch '\\include\\' } | ForEach-Object { "{0,12}  {1}" -f $_.Length, $_.FullName.Substring($d.Length) }
           $h = (Get-FileHash "$name.zip" -Algorithm SHA256).Hash.ToLower()
           "$h  $name.zip" | Set-Content "$name.zip.sha256" -Encoding ascii
 
@@ -218,9 +248,9 @@ jobs:
           - **预览版**：ABI **尚未冻结**，后续版本可能变更。
           - **Windows 尚未在真机上验证**：IME、HiDPI 待验证，见 `doc/windows-manual-check.md`。
           - 代码质量类 CI 检查（格式、sanitizer、Debug、Werror）暂时移除。
-          - 发布包仅含静态库（含 Skia 归档），无共享库。
+          - 发布包提供共享库（仅导出 C ABI `dg_*`，Skia 静态链接于内部），含 CMake 包（`find_package(drawgui)`）与示例程序。
 
-          *English:* Preview release. ABI is not frozen and may change. Windows is not yet verified on real hardware (IME/HiDPI pending, see doc/windows-manual-check.md). Quality CI checks (format, sanitizers, Debug, Werror) are temporarily removed. Packages ship static libraries only.
+          *English:* Preview release. ABI is not frozen and may change. Windows is not yet verified on real hardware (IME/HiDPI pending, see doc/windows-manual-check.md). Quality CI checks (format, sanitizers, Debug, Werror) are temporarily removed. Packages ship the shared C-ABI library (+ CMake package, SDL3 runtime, examples); the static library is no longer packaged.
           EOF
           sed -i 's/^          //' notes.md
 
