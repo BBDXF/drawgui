@@ -16,3 +16,5 @@ drawgui-example.png
 
 # OpenCode codemap state (local only)
 .slim/
+third_party/quickjs-ng-*/
+third_party/quickjs-ng-*.tar.gz

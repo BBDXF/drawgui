@@ -32,6 +32,7 @@ endif()
 option(DRAWGUI_BUILD_TESTS "Build the drawgui test suite" ${DRAWGUI_IS_TOP_LEVEL})
 option(DRAWGUI_BUILD_EXAMPLES "Build the drawgui examples" ${DRAWGUI_IS_TOP_LEVEL})
 option(DRAWGUI_WERROR "Treat compiler warnings as errors" ON)
+option(DRAWGUI_BUILD_QJS "Build the QuickJS host (drawgui_qjs) and its dg bindings (fetches quickjs-ng)" ON)
 option(DRAWGUI_REQUIRE_SDL3 "Fail configuration if SDL3 is not found (release/CI builds)" OFF)
 
 # libskia2's windows-x64-msvc tarball is a Release build that links the
@@ -430,6 +431,15 @@ endif()
 
 if(DRAWGUI_BUILD_EXAMPLES)
   add_subdirectory(examples)
+endif()
+
+# QuickJS host (poll-based; JS runs on the main thread). Needs the C ABI, so
+# SDL3; quickjs-ng is fetched and, if the fetch fails, the host is skipped.
+if(DRAWGUI_BUILD_QJS AND DRAWGUI_HAVE_SDL3)
+  include(${CMAKE_CURRENT_LIST_DIR}/cmake/FetchQuickJS.cmake)
+  if(DRAWGUI_QJS_AVAILABLE)
+    add_subdirectory(bindings/quickjs)
+  endif()
 endif()
 
 # --- Install / export ---------------------------------------------------------

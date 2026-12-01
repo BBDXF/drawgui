@@ -13,6 +13,10 @@
 #   abi/drawgui.d.ts                     TypeScript ambient declarations for a
 #                                        future Bun/Node FFI binding (P6)
 #
+# tools/gen_qjs.py consumes the same file for the QuickJS host
+# (bindings/quickjs/, option DRAWGUI_BUILD_QJS) - see the `dg_set_event_callback`
+# entry below for why that host is poll-driven rather than callback-driven.
+#
 # "Hand-writing any one of them causes drift" (design.md section 5.8 decision
 # 5) - so none of the three above is hand-written. What IS hand-written is
 # src/abi/*.cpp: for every [[function]] below, `impl` names a plain C++
@@ -55,13 +59,27 @@
 # WHAT IS DELIBERATELY NOT HERE, named rather than silently absent
 # (reasoning for each below):
 #
-#   dg_set_event_callback     - decision 2's QuickJS/native-embedding mode.
-#                               No host in this project embeds QuickJS yet,
-#                               so there is no working caller to extract the
-#                               interface from - the exact situation design.md
-#                               itself already names as this project's
-#                               standing mistake to avoid (the twelve deleted
-#                               platform headers).
+#   dg_set_event_callback     - DECIDED AGAINST, not merely deferred: the ABI
+#                               stays POLL-BASED (no C callbacks, no ABI
+#                               break). A QuickJS host now exists
+#                               (bindings/quickjs, `drawgui_qjs`) and it gets
+#                               its event-callback API WITHOUT a C callback:
+#                               the host pumps dg_wait_events()/
+#                               dg_poll_events() on the main thread and
+#                               dispatches each event to a JS handler
+#                               registered per node/event kind
+#                               (on(node, kind, fn) in bindings/quickjs/js/
+#                               drawgui.js). JS runs on the main thread only;
+#                               worker threads (libmpv, curl) wake it with
+#                               dg_wake()/dg_post_user_event(), tested from a
+#                               native thread in bindings/quickjs/tests/
+#                               unit.js. A C callback would add re-entrancy
+#                               (JS called from inside the pump), lifetime and
+#                               thread-affinity rules to every function in
+#                               this file for no capability polling lacks.
+#                               REVISIT ONLY IF MEASUREMENTS SHOW A NEED
+#                               (e.g. event-dispatch latency or per-event
+#                               marshalling cost that polling cannot meet).
 #   dg_custom_paint_set_cmds  - decision 3's escape hatch. Not on the
 #                               two-window-plus-click acceptance path.
 #   dg_animate /
@@ -85,9 +103,13 @@
 #                               EXISTING door rather than adding a second
 #                               bind_token()-shaped function), and switches
 #                               variant/reloads live.
-#   QuickJS binding stubs     - P6. Described in design.md decision 5 as a
-#                               fourth generated artifact; there is no QuickJS
-#                               embedding anywhere in this project to bind.
+#   QuickJS bindings          - LANDED outside the ABI: tools/gen_qjs.py turns
+#                               THIS file into bindings/quickjs/src/
+#                               dg_qjs.generated.cpp (the `dg` JS module: all
+#                               functions + constants, marshalling rules in
+#                               the generator's docstring) and
+#                               bindings/quickjs/dg.d.ts; `--check` runs in
+#                               ctest (qjs.no_drift) next to abi.no_drift.
 #   Widget::group (radio)     - EXPORTED in ABI 0.2 as DG_NODE_TYPE_RADIO +
 #                               DG_PROP_RADIO_GROUP (this entry used to
 #                               decline it). The prerequisite it named - a
