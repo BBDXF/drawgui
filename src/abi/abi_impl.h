@@ -39,6 +39,7 @@ std::int32_t window_get_title(dg_window_t* window, char* buf, std::uint32_t cap,
 std::int32_t window_set_size(dg_window_t* window, std::int32_t width, std::int32_t height);
 std::int32_t window_get_size(dg_window_t* window, std::int32_t* width, std::int32_t* height);
 std::int32_t window_set_position(dg_window_t* window, std::int32_t x, std::int32_t y);
+std::int32_t window_get_scale(dg_window_t* window, float* scale);
 std::int32_t window_get_position(dg_window_t* window, std::int32_t* x, std::int32_t* y);
 std::int32_t window_minimize(dg_window_t* window);
 std::int32_t window_maximize(dg_window_t* window);

@@ -1575,6 +1575,19 @@ std::int32_t window_set_position(dg_window_t* window_h, std::int32_t x, std::int
   return to_status("dg_window_set_position", window->set_position(x, y));
 }
 
+std::int32_t window_get_scale(dg_window_t* window_h, float* scale) {
+  dg::Window* window = resolve_os_window("dg_window_get_scale", window_h);
+  if (window == nullptr) {
+    return DG_ERR_INVALID_HANDLE;
+  }
+  if (scale == nullptr) {
+    set_last_error("dg_window_get_scale: scale is null");
+    return DG_ERR_INVALID_ARGUMENT;
+  }
+  *scale = window->scale();
+  return DG_ERR_OK;
+}
+
 std::int32_t window_get_position(dg_window_t* window_h, std::int32_t* x, std::int32_t* y) {
   dg::Window* window = resolve_os_window("dg_window_get_position", window_h);
   if (window == nullptr) {

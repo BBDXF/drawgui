@@ -35,6 +35,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <deque>
 #include <limits>
@@ -95,6 +96,13 @@ struct OwnedWindow {
   // every no-op resize request; comparing against this is what keeps
   // kResized meaning "the size is now different".
   PixelSize reported_size;
+
+  // HiDPI. forced_scale > 0 wins over everything (DRAWGUI_SCALE or
+  // set_scale_override()). Otherwise the scale is SDL's pixel density, except
+  // when the platform reports density 1 on a scaled display (X11): then
+  // use_display_scale makes it follow SDL_GetWindowDisplayScale().
+  float forced_scale = 0.0F;
+  bool use_display_scale = false;
 
   // WindowManager::set_cursor() / set_cursor_override(). Never kAuto.
   Cursor cursor = Cursor::kDefault;
@@ -455,7 +463,11 @@ auto with_utf8_ctype(Call call) {
 // size. Shared by open() and open_dialog(); a limit the platform rejects
 // fails the open rather than leaving a window without it.
 Expected<SDL_Window*, WindowError> create_sdl_window(const WindowSpec& spec) {
-  const SDL_WindowFlags flags = spec.resizable ? SDL_WINDOW_RESIZABLE : 0;
+  // HIGH_PIXEL_DENSITY: without it SDL (and Windows, via DPI virtualisation)
+  // upscales a 1x framebuffer, which is what makes text blurry on a scaled
+  // display. With it the window surface is in device pixels.
+  const SDL_WindowFlags flags =
+      SDL_WINDOW_HIGH_PIXEL_DENSITY | (spec.resizable ? SDL_WINDOW_RESIZABLE : 0);
   SDL_Window* window = with_utf8_ctype(
       [&] { return SDL_CreateWindow(spec.title.c_str(), spec.width, spec.height, flags); });
   if (window == nullptr) {
@@ -481,6 +493,60 @@ PixelSize pixel_size_of(SDL_Window* window) {
   int height = 0;
   SDL_GetWindowSizeInPixels(window, &width, &height);
   return PixelSize{width, height};
+}
+
+float density_of(SDL_Window* window) {
+  const float density = SDL_GetWindowPixelDensity(window);
+  return density > 0.0F ? density : 1.0F;
+}
+
+// DRAWGUI_SCALE=1.5 forces a scale (test / demo hook); 0 when unset or junk.
+float env_forced_scale() {
+  const char* text = std::getenv("DRAWGUI_SCALE");
+  if (text == nullptr) {
+    return 0.0F;
+  }
+  char* end = nullptr;
+  const float value = std::strtof(text, &end);
+  return (end != text && value >= 0.5F && value <= 8.0F) ? value : 0.0F;
+}
+
+float scale_of(const OwnedWindow& entry) {
+  if (entry.forced_scale > 0.0F) {
+    return entry.forced_scale;
+  }
+  if (entry.use_display_scale) {
+    const float display = SDL_GetWindowDisplayScale(entry.window);
+    return display > 0.0F ? display : 1.0F;
+  }
+  return density_of(entry.window);
+}
+
+// Decides where a new window's scale comes from and, when the pixel density
+// is not the scale, resizes it so the LOGICAL size the caller asked for holds.
+void apply_initial_scale(OwnedWindow& entry, const WindowSpec& spec) {
+  entry.forced_scale = env_forced_scale();
+  const float density = density_of(entry.window);
+  if (entry.forced_scale <= 0.0F && density <= 1.001F) {
+    const float display = SDL_GetWindowDisplayScale(entry.window);
+    entry.use_display_scale = display > 1.001F;
+  }
+  const float scale = scale_of(entry);
+  if (std::fabs(scale - density) < 0.001F) {
+    return;
+  }
+  const float points = scale / density;
+  SDL_SetWindowSize(entry.window, static_cast<int>(std::ceil(static_cast<float>(spec.width) * points)),
+                    static_cast<int>(std::ceil(static_cast<float>(spec.height) * points)));
+  if (spec.min_width != 0 || spec.min_height != 0) {
+    SDL_SetWindowMinimumSize(entry.window, static_cast<int>(std::ceil(static_cast<float>(spec.min_width) * points)),
+                             static_cast<int>(std::ceil(static_cast<float>(spec.min_height) * points)));
+  }
+  if (spec.max_width != 0 || spec.max_height != 0) {
+    SDL_SetWindowMaximumSize(entry.window, static_cast<int>(std::ceil(static_cast<float>(spec.max_width) * points)),
+                             static_cast<int>(std::ceil(static_cast<float>(spec.max_height) * points)));
+  }
+  entry.reported_size = pixel_size_of(entry.window);
 }
 
 }  // namespace
@@ -663,6 +729,7 @@ struct WindowManager::Impl {
         break;
       case SDL_EVENT_WINDOW_EXPOSED:
       case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
+      case SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED:
         dispatch_repaint(event, result);
         break;
       case SDL_EVENT_WINDOW_MOVED:
@@ -954,6 +1021,7 @@ Expected<WindowId, WindowError> WindowManager::open(const WindowSpec& spec) {
                                        .reported_size = pixel_size_of(window),
                                        .cursor = Cursor::kDefault,
                                        .cursor_override = std::nullopt});
+  apply_initial_scale(impl_->windows.back(), spec);
   paint(impl_->windows.back());
   return WindowId{sdl_id};
 }
@@ -1141,7 +1209,12 @@ void WindowManager::start_text_input(WindowId id, const PixelRect& caret_rect) {
   if (entry == impl_->windows.end()) {
     return;
   }
-  const SDL_Rect area{caret_rect.x, caret_rect.y, caret_rect.width, caret_rect.height};
+  // The caller speaks device pixels; SDL's text-input area is in window points.
+  const float density = density_of(entry->window);
+  const SDL_Rect area{static_cast<int>(static_cast<float>(caret_rect.x) / density),
+                      static_cast<int>(static_cast<float>(caret_rect.y) / density),
+                      static_cast<int>(static_cast<float>(caret_rect.width) / density),
+                      static_cast<int>(static_cast<float>(caret_rect.height) / density)};
   SDL_SetTextInputArea(entry->window, &area, 0);
   SDL_StartTextInput(entry->window);
 }
@@ -1370,6 +1443,30 @@ Expected<PixelSize, WindowError> WindowManager::drawable_size(WindowId id) const
     return Unexpected{WindowError{sdl_failure("SDL_GetWindowSurface")}};
   }
   return PixelSize{surface->w, surface->h};
+}
+
+float WindowManager::scale(WindowId id) const {
+  const auto entry = impl_->find(id.value);
+  return entry == impl_->windows.end() ? 1.0F : scale_of(*entry);
+}
+
+void WindowManager::set_scale_override(WindowId id, float scale) {
+  const auto entry = impl_->find(id.value);
+  if (entry == impl_->windows.end() || !(scale >= 0.5F && scale <= 8.0F)) {
+    return;
+  }
+  // Keep the logical size: resize the window so device pixels follow.
+  const float old_scale = scale_of(*entry);
+  const float density = density_of(entry->window);
+  int pixel_w = 0;
+  int pixel_h = 0;
+  SDL_GetWindowSizeInPixels(entry->window, &pixel_w, &pixel_h);
+  const float ratio = scale / old_scale / density;
+  entry->forced_scale = scale;
+  SDL_SetWindowSize(entry->window,
+                    static_cast<int>(std::ceil(static_cast<float>(pixel_w) * ratio)),
+                    static_cast<int>(std::ceil(static_cast<float>(pixel_h) * ratio)));
+  SDL_SyncWindow(entry->window);
 }
 
 Expected<PixelFormat, WindowError> WindowManager::surface_format(WindowId id) const {

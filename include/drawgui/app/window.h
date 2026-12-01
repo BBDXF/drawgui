@@ -217,6 +217,15 @@ class Window {
   [[nodiscard]] Expected<std::string, WindowError> title() const;
   Expected<void, WindowError> set_size(int width, int height);
   [[nodiscard]] Expected<PixelSize, WindowError> size() const;
+
+  // Device pixels per logical pixel (HiDPI). Layout, input and Node bounds are
+  // logical; the framebuffer is logical * scale().
+  [[nodiscard]] float scale() const;
+  // Forces the scale (0.5..8), keeping the logical size. For previews/tests;
+  // DRAWGUI_SCALE does the same at window creation.
+  void set_scale_override(float scale);
+  // The framebuffer size in device pixels.
+  [[nodiscard]] Expected<PixelSize, WindowError> drawable_size() const;
   Expected<void, WindowError> set_position(int x, int y);
   [[nodiscard]] Expected<PixelPoint, WindowError> position() const;
   Expected<void, WindowError> minimize();

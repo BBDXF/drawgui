@@ -1369,6 +1369,14 @@ DG_EXPORT int32_t dg_window_set_position(dg_window_t* window, int32_t x, int32_t
 /* refuses is DG_ERR_UNSUPPORTED, with the platform's reason in dg_last_error(). */
 DG_EXPORT int32_t dg_window_get_position(dg_window_t* window, int32_t* x, int32_t* y);
 
+/* ABI 0.2: device pixels per logical pixel for the window (1.0, 1.5, 2.0 ...), */
+/* read-only; it follows the display the window is on. All layout and input are */
+/* in logical units; the framebuffer is logical * scale. The environment */
+/* variable DRAWGUI_SCALE (0.5..8) forces it for previews and tests. `scale` */
+/* must not be null (DG_ERR_INVALID_ARGUMENT). DG_ERR_INVALID_HANDLE for a */
+/* closed/unknown window. */
+DG_EXPORT int32_t dg_window_get_scale(dg_window_t* window, float* scale);
+
 /* ABI 0.2: requests minimizing; DG_EVENT_WINDOW_MINIMIZED confirms it. The */
 /* headless dummy driver refuses (DG_ERR_UNSUPPORTED). DG_ERR_INVALID_HANDLE for */
 /* a closed/unknown window. A request the platform refuses is */
