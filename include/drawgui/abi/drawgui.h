@@ -295,10 +295,11 @@ typedef struct dg_theme_err {
 /* offset. Writing DG_PROP_PADDING_R/B on it replaces the gutter. */
 #define DG_NODE_TYPE_SCROLL_VIEW 7u
 /* ABI 0.2: a virtualized single-column list of text rows (WidgetKind::kList), */
-/* 240x200 by default: a fixed pool of 32 row nodes is recycled while it */
-/* scrolls, so its item count is unbounded, but at most 30 rows can be visible */
-/* at once (taller lists show empty space). The data is pushed, not pulled: */
-/* dg_list_set_items() copies an array of UTF-8 strings; rows are 28px tall */
+/* 240x200 by default: a pool of row nodes sized from the viewport height is */
+/* recycled while it scrolls, so its item count is bounded only by 2^24 and any */
+/* viewport height shows a full page of rows. The data is pushed, not pulled: */
+/* dg_list_set_items() copies an array of UTF-8 strings (dg_list_update_items() */
+/* edits a range or resizes without re-sending everything); rows are 28px tall */
 /* unless dg_list_set_items() says otherwise. A primary press on a row selects */
 /* it (dg_list_get_selected()/dg_list_set_selected(); the row is filled with */
 /* color.primary at reduced opacity) and queues DG_EVENT_LIST_SELECT. The wheel */
@@ -1456,6 +1457,18 @@ DG_EXPORT int32_t dg_node_get_scroll_offset(dg_node_t* node, int32_t* x, int32_t
 /* DG_ERR_UNSUPPORTED for a node that is not a list. */
 DG_EXPORT int32_t dg_list_set_items(dg_node_t* node, const char* const* items, uint32_t count,
                                     int32_t item_height);
+
+/* ABI 0.2: incrementally edits a LIVE DG_NODE_TYPE_LIST: sets the row count to */
+/* `total` (negative keeps it; rows added are empty, rows past it are dropped) */
+/* and replaces rows [first, first + count) with `count` NUL-terminated UTF-8 */
+/* strings (copied; a null entry is an empty row; `items` may be null when count */
+/* is 0). Costs O(count) when `total` is unchanged. Selection, scroll offset, */
+/* row keys and rich-row data are kept (the selection is cleared if it falls */
+/* past `total`; the offset is clamped). DG_ERR_INVALID_ARGUMENT for a null */
+/* array with count > 0, first + count above the new total, or total above 2^24; */
+/* DG_ERR_UNSUPPORTED for a node that is not a list. */
+DG_EXPORT int32_t dg_list_update_items(dg_node_t* node, uint32_t first,
+                                       const char* const* items, uint32_t count, int32_t total);
 
 /* ABI 0.2: the selected row index of a LIVE DG_NODE_TYPE_LIST (non-negative), */
 /* -1 when nothing is selected - or a negative DG_ERR_* below -1 */

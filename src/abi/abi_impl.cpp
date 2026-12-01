@@ -1943,6 +1943,28 @@ std::int32_t list_set_items(dg_node_t* node_h, const char* const* items, std::ui
       live.window->list(live.slot->node_id).value().set_items(std::move(copied), item_height));
 }
 
+std::int32_t list_update_items(dg_node_t* node_h, std::uint32_t first, const char* const* items,
+                               std::uint32_t count, std::int32_t total) {
+  const LiveNode live = resolve_typed(node_h, DG_NODE_TYPE_LIST);
+  if (live.status != DG_ERR_OK) {
+    return live.status;
+  }
+  if ((items == nullptr && count > 0) || total > static_cast<std::int32_t>(kListMaxItems) ||
+      first > static_cast<std::uint32_t>(kListMaxItems) ||
+      count > static_cast<std::uint32_t>(kListMaxItems)) {
+    return DG_ERR_INVALID_ARGUMENT;
+  }
+  std::vector<std::string> copied;
+  copied.reserve(count);
+  for (std::uint32_t i = 0; i < count; ++i) {
+    copied.emplace_back(items[i] == nullptr ? "" : items[i]);
+  }
+  return to_error_code(live.window->list(live.slot->node_id)
+                           .value()
+                           .update_items(static_cast<int>(first), std::move(copied),
+                                         total < 0 ? -1 : static_cast<int>(total)));
+}
+
 std::int32_t list_get_selected(dg_node_t* node_h) {
   const LiveNode live = resolve_typed(node_h, DG_NODE_TYPE_LIST);
   if (live.status != DG_ERR_OK) {

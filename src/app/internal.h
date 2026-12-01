@@ -107,6 +107,7 @@ bool press_list_row(WinState& window, dg::PixelPoint at, int clicks);
 dg::Status set_list_prop(WinState& window, const NodeRecord& record, std::uint16_t prop_id,
                          const dg::PropValue& value);
 void resync_list(WinState& window, const NodeRecord& record);
+bool ensure_list_pool(WinState& window, const NodeRecord& record, int viewport);
 // A pointer move: shows a hovered row action's tooltip (borrowed onto the
 // list record while hovered).
 void hover_list_actions(WinState& window, dg::PixelPoint at);

@@ -160,6 +160,7 @@ if(DRAWGUI_HAVE_SDL3)
     unit/test_runtime_loop.cpp
     unit/test_runtime_rows.cpp
     unit/test_abi_rows.cpp
+    unit/test_abi_list_scale.cpp
     unit/test_runtime_loop2.cpp
     unit/test_abi_runtime_loop2.cpp
     unit/test_runtime_menus.cpp
