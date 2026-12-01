@@ -66,7 +66,8 @@ jobs:
           cmake -B build -G Ninja \
             -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} \
             -DDRAWGUI_WERROR=OFF \
-            -DDRAWGUI_REQUIRE_SDL3=ON
+            -DDRAWGUI_REQUIRE_SDL3=ON \
+            -DDRAWGUI_INSTALL_SDL3_RUNTIME=ON
 
       - name: Build
         run: cmake --build build
@@ -157,7 +158,8 @@ jobs:
             -DCMAKE_TOOLCHAIN_FILE="$env:RUNNER_TEMP\vcpkg\scripts\buildsystems\vcpkg.cmake" `
             -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} `
             -DDRAWGUI_WERROR=OFF `
-            -DDRAWGUI_REQUIRE_SDL3=ON
+            -DDRAWGUI_REQUIRE_SDL3=ON `
+            -DDRAWGUI_INSTALL_SDL3_RUNTIME=ON
 
       # The ASan+UBSan job is gcc-only by design; DG_SANITIZE errors out under
       # MSVC (MSVC has no UBSan), so it stays off here.
