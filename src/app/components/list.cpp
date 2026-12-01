@@ -399,10 +399,41 @@ dg::Status set_list_prop(WinState& window, const NodeRecord& record, std::uint16
   return dg::Status::kOk;
 }
 
+// Grows the row pool so it covers the viewport (plus a spare row at each
+// edge). Never shrinks. Returns true when rows were added (every slot's
+// assignment is then stale: the caller list_reset()s).
+bool ensure_list_pool(WinState& window, const NodeRecord& record, int viewport) {
+  dg::Widget widget = window.widgets.at(record.id);
+  const int item = std::max(1, widget.list_item_extent);
+  const auto needed =
+      static_cast<std::size_t>(std::max(0, viewport) / item + 3);
+  if (widget.list_pool.empty() || widget.list_pool.size() >= needed) {
+    return false;
+  }
+  const dg::NodeId first = widget.list_pool.front();
+  const dg::BoxStyle box = window.tree.box(first);
+  const dg::NodeStyle style = window.tree.render().style(first);
+  const bool rich = std::get<ListState>(record.state).rich;
+  dg::ControlContext ctx = components::controls(window);
+  while (widget.list_pool.size() < needed) {
+    const dg::NodeId row = window.tree.add_child(record.id, box, style);
+    widget.list_pool.push_back(row);
+    if (rich) {
+      for (std::size_t i = 0; i < kRowParts; ++i) {
+        (void)dg::control_visuals::add_part(ctx, row);
+      }
+    }
+  }
+  window.widgets.attach(record.id, widget);
+  window.relaid = true;
+  return true;
+}
+
 // After a layout pass that re-placed nodes: the rows and the scrollbar.
 void resync_list(WinState& window, const NodeRecord& record) {
   dg::RenderTree& tree = window.tree.render();
   const int extent = viewport_extent(window, record.id);
+  ensure_list_pool(window, record, extent);
   paint_list_rows(
       window, record,
       window.widgets.list_reset(
@@ -603,11 +634,56 @@ Status ListRef::set_items(std::vector<std::string> items, int item_height) {
   updated.list_item_count = static_cast<int>(state.items.size());
   win.widgets.attach(record.id, updated);
   const int extent = app_detail::viewport_extent(win, record.id);
+  app_detail::ensure_list_pool(win, record, extent);
   app_detail::paint_list_rows(
       win, record,
       win.widgets.list_reset(tree, record.id, static_cast<int>(state.items.size()), extent));
   win.widgets.sync_scrollbar(tree, record.id, extent);
   win.relaid = true;
+  return Status::kOk;
+}
+
+Status ListRef::update_items(int first, std::vector<std::string> items, int total) {
+  app_detail::WinState& win = window();
+  const auto found = component_of<ListState>(win, node());
+  if (found.status != Status::kOk) {
+    return found.status;
+  }
+  ListState& state = *found.state;
+  const app_detail::NodeRecord& record = *found.record;
+  if (total < 0) {
+    total = static_cast<int>(state.items.size());
+  }
+  if (first < 0 || static_cast<std::size_t>(total) > limits::kListMaxItems ||
+      static_cast<std::size_t>(first) + items.size() > static_cast<std::size_t>(total)) {
+    return Status::kInvalidArgument;
+  }
+  const bool resized = static_cast<std::size_t>(total) != state.items.size();
+  state.items.resize(static_cast<std::size_t>(total));
+  if (!state.rows.empty()) {
+    state.rows.resize(static_cast<std::size_t>(total));
+  }
+  for (std::size_t i = 0; i < items.size(); ++i) {
+    const std::size_t at = static_cast<std::size_t>(first) + i;
+    if (!state.rows.empty()) {
+      state.rows[at].text = items[i];
+    }
+    state.items[at] = std::move(items[i]);
+  }
+  if (state.selected >= total) {
+    state.selected = -1;
+  }
+  if (resized) {
+    dg::RenderTree& tree = win.tree.render();
+    const int extent = app_detail::viewport_extent(win, record.id);
+    app_detail::ensure_list_pool(win, record, extent);
+    app_detail::paint_list_rows(
+        win, record, win.widgets.list_reset(tree, record.id, total, extent));
+    win.widgets.sync_scrollbar(tree, record.id, extent);
+    win.relaid = true;
+  } else {
+    app_detail::repaint_list(win, record);
+  }
   return Status::kOk;
 }
 

@@ -772,6 +772,16 @@ export declare namespace DrawguiAbi {
   // for a null array with count > 0, a negative item_height, or count above 2^24;
   // DG_ERR_UNSUPPORTED for a node that is not a list.
   function dg_list_set_items(node: dg_node_t | null, items: BigUint64Array | null, count: number, item_height: number): number;
+  // ABI 0.2: incrementally edits a LIVE DG_NODE_TYPE_LIST: sets the row count to
+  // `total` (negative keeps it; rows added are empty, rows past it are dropped)
+  // and replaces rows [first, first + count) with `count` NUL-terminated UTF-8
+  // strings (copied; a null entry is an empty row; `items` may be null when count
+  // is 0). Costs O(count) when `total` is unchanged. Selection, scroll offset,
+  // row keys and rich-row data are kept (the selection is cleared if it falls
+  // past `total`; the offset is clamped). DG_ERR_INVALID_ARGUMENT for a null
+  // array with count > 0, first + count above the new total, or total above 2^24;
+  // DG_ERR_UNSUPPORTED for a node that is not a list.
+  function dg_list_update_items(node: dg_node_t | null, first: number, items: BigUint64Array | null, count: number, total: number): number;
   // ABI 0.2: the selected row index of a LIVE DG_NODE_TYPE_LIST (non-negative),
   // -1 when nothing is selected - or a negative DG_ERR_* below -1
   // (DG_ERR_INVALID_HANDLE, DG_ERR_NO_WINDOW, DG_ERR_UNSUPPORTED). Note

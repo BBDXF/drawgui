@@ -97,6 +97,8 @@ std::int32_t window_clear_focus(dg_window_t* window);
 std::int32_t node_get_scroll_offset(dg_node_t* node, std::int32_t* x, std::int32_t* y);
 std::int32_t list_set_items(dg_node_t* node, const char* const* items, std::uint32_t count,
                             std::int32_t item_height);
+std::int32_t list_update_items(dg_node_t* node, std::uint32_t first, const char* const* items,
+                               std::uint32_t count, std::int32_t total);
 std::int32_t list_get_selected(dg_node_t* node);
 std::int32_t list_set_selected(dg_node_t* node, std::int32_t index);
 std::int32_t node_set_image_data(dg_node_t* node, const void* bytes, std::uint32_t len,

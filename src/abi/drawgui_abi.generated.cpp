@@ -834,6 +834,23 @@ extern "C" DG_EXPORT int32_t dg_list_set_items(dg_node_t* node, const char* cons
   }
 }
 
+extern "C" DG_EXPORT int32_t dg_list_update_items(dg_node_t* node, uint32_t first,
+                                                  const char* const* items, uint32_t count,
+                                                  int32_t total) {
+  try {
+    return dg::abi::list_update_items(node, first, items, count, total);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_list_update_items: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_list_update_items: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_list_update_items: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
 extern "C" DG_EXPORT int32_t dg_list_get_selected(dg_node_t* node) {
   try {
     return dg::abi::list_get_selected(node);
