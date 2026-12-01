@@ -65,6 +65,7 @@ add_executable(drawgui_unit_test
   unit/test_utf8.cpp
   unit/test_font_fallback.cpp
   unit/test_font_coverage.cpp
+  unit/test_font_weight_family.cpp
   unit/test_golden_image.cpp
   unit/test_pixel_geometry.cpp
   unit/test_damage.cpp

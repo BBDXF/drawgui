@@ -27,6 +27,7 @@
 #include <utility>
 #include <vector>
 
+#include "include/core/SkFontMgr.h"
 #include "include/core/SkFontStyle.h"
 #include "include/core/SkString.h"
 #include "include/core/SkTypeface.h"
@@ -127,6 +128,8 @@ Hit with_primary_flag(Hit hit, const sk_sp<SkTypeface>& primary) {
   return hit;
 }
 
+Hit system_hit(const FontChain& chain, std::string_view language, char32_t codepoint);
+
 Hit resolve_hit(const FontChain& chain, const sk_sp<SkTypeface>& primary,
                 std::string_view language, char32_t codepoint) {
   if (prefers_colour_font(codepoint)) {
@@ -156,7 +159,41 @@ Hit resolve_hit(const FontChain& chain, const sk_sp<SkTypeface>& primary,
       return with_primary_flag(hit, primary);
     }
   }
-  return Hit{};
+  return system_hit(chain, language, codepoint);
+}
+
+Hit system_hit(const FontChain& chain, std::string_view language, char32_t codepoint) {
+  if (!chain.system_enabled) {
+    return Hit{};
+  }
+  const auto key = std::make_pair(codepoint, std::string{language});
+  auto it = chain.system_cache.find(key);
+  if (it == chain.system_cache.end()) {
+    FontChain::SystemHit found;
+    if (const sk_sp<SkFontMgr>& system = chain.system_manager()) {
+      const std::string tag{language};
+      const char* bcp47[] = {tag.c_str()};
+      sk_sp<SkTypeface> face = system->matchFamilyStyleCharacter(
+          nullptr, SkFontStyle::Normal(), bcp47, tag.empty() ? 0 : 1,
+          static_cast<SkUnichar>(codepoint));
+      if (face) {
+        const SkGlyphID glyph = face->unicharToGlyph(static_cast<SkUnichar>(codepoint));
+        if (glyph != 0) {
+          SkString name;
+          face->getFamilyName(&name);
+          found.colour = has_colour_glyphs(*face);
+          found.family = name.c_str();
+          found.glyph = glyph;
+          found.face = std::move(face);
+        }
+      }
+    }
+    it = chain.system_cache.emplace(key, std::move(found)).first;
+  }
+  if (!it->second.face) {
+    return Hit{};
+  }
+  return Hit{it->second.face, it->second.family, it->second.glyph, false, it->second.colour};
 }
 
 FontResolution to_resolution(const Hit& hit) {
@@ -199,7 +236,9 @@ std::vector<FontResolution> FontCatalog::resolve_text(FontId primary, std::strin
 // the same origin. That equivalence is what keeps every existing text-bearing
 // scene rendering identically.
 std::vector<TextRun> FontAccess::runs(const FontCatalog& catalog, const TextStyle& text) {
-  const sk_sp<SkTypeface> primary = FontAccess::typeface(catalog, text.font);
+  const sk_sp<SkTypeface> primary = FontAccess::styled(
+      catalog, FontAccess::typeface(catalog, FontAccess::effective_font(catalog, text)),
+      text.weight);
   std::vector<TextRun> out;
   if (!primary || text.text.empty()) {
     return out;
@@ -215,7 +254,16 @@ std::vector<TextRun> FontAccess::runs(const FontCatalog& catalog, const TextStyl
     // A run that nothing covers carries the PRIMARY typeface, because the box
     // that gets drawn should have the metrics of the font the text asked for.
     const bool missing = hit.face == nullptr;
-    const sk_sp<SkTypeface>& face = missing ? primary : hit.face;
+    // A fallback face is asked for the same weight; it keeps the regular face
+    // when it has no such weight, or the weighted one lacks the glyph.
+    sk_sp<SkTypeface> face = missing ? primary : hit.face;
+    if (!missing && !hit.from_primary && text.weight != 400) {
+      sk_sp<SkTypeface> weighted = FontAccess::styled(catalog, face, text.weight);
+      if (weighted != face &&
+          weighted->unicharToGlyph(static_cast<SkUnichar>(step.codepoint)) != 0) {
+        face = std::move(weighted);
+      }
+    }
 
     if (!out.empty() && out.back().typeface == face && out.back().missing == missing) {
       out.back().end = offset + step.length;

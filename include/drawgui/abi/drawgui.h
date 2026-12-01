@@ -866,6 +866,10 @@ typedef uint16_t dg_prop_id;
 #define DG_PROP_VISIBLE 70
 /* A table's/tree's row height in logical pixels (an integer, 1..1024); the row pool resizes and the scroll clamps. Widget state: the runtime (dg::Window / dg_node_set_prop()) applies it. */
 #define DG_PROP_ROW_HEIGHT 71
+/* TextStyle::weight, CSS-style numeric weight: 100 (thin) .. 900 (black); 400 is normal, 700 bold. Must be finite and within 1..1000 (rounded to an integer, clamped to 100..900 when drawn). A family without that weight draws its nearest face. */
+#define DG_PROP_FONT_WEIGHT 72
+/* TextStyle::family: a family name, or a comma-separated list tried in order (any family the app's font directory or the system offers); the first one found wins. An empty string, or no name found, keeps the app's default family. Dedicated setter, not a scalar: dg_node_set_text(DG_PROP_FONT_FAMILY). */
+#define DG_PROP_FONT_FAMILY 73
 
 /* Enum property values (ABI 0.2): the ordinal dg_value::bits carries for
  * a DG_VALUE_ENUM write - the same DG_<PROP>_<VALUE> names

@@ -93,6 +93,16 @@ struct TextStyle {
   // guess at the user's locale.
   std::string language;
 
+  // CSS-style numeric weight, 100..900 (clamped when drawn); 400 normal, 700
+  // bold. Matched against the family's real faces by SkFontStyle, so a family
+  // without that weight draws its nearest one.
+  int weight = 400;
+
+  // Optional family override: one name, or a comma-separated list tried in
+  // order. Resolved against the catalog's scanned directory and then the
+  // system font manager; when no name is found the style's `font` is used.
+  std::string family;
+
   float size = 0.0F;
   Color color;
   TextAlign align = TextAlign::kCenter;

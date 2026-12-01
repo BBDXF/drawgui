@@ -308,7 +308,9 @@ void paint_text(SkCanvas& canvas, const PixelRect& bounds, const TextStyle& text
     paint_paragraph(canvas, bounds, text, fonts, cache);
     return;
   }
-  sk_sp<SkTypeface> primary = FontAccess::typeface(*fonts, text.font);
+  sk_sp<SkTypeface> primary = FontAccess::styled(
+      *fonts, FontAccess::typeface(*fonts, FontAccess::effective_font(*fonts, text)),
+      text.weight);
   if (!primary) {
     return;
   }

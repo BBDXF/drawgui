@@ -6,6 +6,9 @@
 
 #pragma once
 
+#include <functional>
+#include <map>
+#include <cstdint>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -47,6 +50,26 @@ struct FaceEntry {
 struct FontChain {
   std::vector<FaceEntry> pool;
   std::vector<FontFallbackRule> rules;
+
+  // The system font manager (fontconfig / DirectWrite), the LAST resort for a
+  // codepoint no directory family covers. Built on first use - initialising
+  // fontconfig costs tens of milliseconds an app that never needs it should
+  // not pay - hence mutable. `on_system_created` lets the catalog attach it to
+  // the paragraph FontCollection, which resolves faces by family NAME and so
+  // must be able to find the families this manager hands out.
+  bool system_enabled = true;
+  mutable bool system_tried = false;
+  mutable sk_sp<SkFontMgr> system;
+  std::function<void(const sk_sp<SkFontMgr>&)> on_system_created;
+  struct SystemHit {
+    sk_sp<SkTypeface> face;
+    std::string family;
+    std::uint16_t glyph = 0;
+    bool colour = false;
+  };
+  mutable std::map<std::pair<char32_t, std::string>, SystemHit> system_cache;
+
+  [[nodiscard]] const sk_sp<SkFontMgr>& system_manager() const;
 };
 
 struct FontCatalog::Impl {
@@ -63,6 +86,10 @@ struct FontCatalog::Impl {
   // of doc/limitations.md A1's old cost. `manager` never changes after
   // scan(), so nothing ever needs to invalidate it.
   sk_sp<skia::textlayout::FontCollection> paragraph_collection;
+
+  // (family, weight) -> the face FontAccess::styled() found; null results are
+  // cached too so a missing weight is asked of the managers once.
+  std::map<std::pair<std::string, int>, sk_sp<SkTypeface>> styled;
 };
 
 // CBDT/CBLC, sbix or COLR present. Read off the font's own tables rather than

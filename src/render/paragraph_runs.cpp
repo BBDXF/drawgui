@@ -2,21 +2,24 @@
 
 #include "drawgui/base/utf8.h"
 
+#include "render/font_access.h"
+
 namespace dg::detail {
 
 std::vector<ParagraphRun> paragraph_runs(const FontCatalog& fonts, const TextStyle& text) {
   std::vector<ParagraphRun> out;
-  if (text.text.empty() || !fonts.holds(text.font)) {
+  const FontId primary = FontAccess::effective_font(fonts, text);
+  if (text.text.empty() || !fonts.holds(primary)) {
     return out;
   }
-  const std::string primary_family = fonts.family_name(text.font);
+  const std::string primary_family = fonts.family_name(primary);
 
   std::size_t offset = 0;
   while (offset < text.text.size()) {
     const Utf8Step step = utf8_decode(text.text, offset);
     std::string family = primary_family;
     if (step.valid) {
-      const FontResolution resolution = fonts.resolve(text.font, text.language, step.codepoint);
+      const FontResolution resolution = fonts.resolve(primary, text.language, step.codepoint);
       if (!resolution.family.empty()) {
         family = resolution.family;
       }

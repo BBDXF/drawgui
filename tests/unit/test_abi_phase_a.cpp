@@ -202,6 +202,24 @@ TEST_SUITE("abi phase a") {
     (void)a.pump(1);
   }
 
+  TEST_CASE("font_weight and font_family on labels, buttons and editors") {
+    App a(true);
+    dg_node_t* label = a.add(a.root, DG_NODE_TYPE_LABEL);
+    dg_node_t* button = a.add(a.root, DG_NODE_TYPE_BUTTON);
+    dg_node_t* field = a.add(a.root, DG_NODE_TYPE_TEXT_FIELD);
+    for (dg_node_t* n : {label, button, field}) {
+      App::set(n, DG_PROP_FONT_WEIGHT, number(700));
+      REQUIRE(dg_node_set_text(n, DG_PROP_FONT_FAMILY, "Some Family, Other", 18) == DG_ERR_OK);
+    }
+    const dg_value zero = number(0);
+    CHECK(dg_node_set_prop(label, DG_PROP_FONT_WEIGHT, &zero) == DG_ERR_VALUE_OUT_OF_RANGE);
+    const dg_value huge = number(1001);
+    CHECK(dg_node_set_prop(label, DG_PROP_FONT_WEIGHT, &huge) == DG_ERR_VALUE_OUT_OF_RANGE);
+    // A family is a string: the scalar door refuses it.
+    CHECK(dg_node_set_prop(label, DG_PROP_FONT_FAMILY, &zero) != DG_ERR_OK);
+    (void)a.pump(1);
+  }
+
   TEST_CASE("DG_LENGTH_UNIT_PERCENT reaches the layout as a percentage") {
     App a;
     dg_node_t* half = a.add(a.root, DG_NODE_TYPE_BOX);

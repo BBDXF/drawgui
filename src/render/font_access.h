@@ -65,6 +65,16 @@ struct FontAccess {
   [[nodiscard]] static sk_sp<skia::textlayout::FontCollection> paragraph_collection(
       const FontCatalog& catalog);
 
+  // The font a style actually draws with: TextStyle::family when it names a
+  // family this machine has, otherwise TextStyle::font. Invalid when `font`
+  // itself is invalid and no family was found.
+  [[nodiscard]] static FontId effective_font(const FontCatalog& catalog, const TextStyle& text);
+
+  // The face of `base`'s family at CSS weight `weight` (clamped to 100..900),
+  // or `base` itself when weight is 400 or the family has no such face.
+  [[nodiscard]] static sk_sp<SkTypeface> styled(const FontCatalog& catalog,
+                                                const sk_sp<SkTypeface>& base, int weight);
+
   [[nodiscard]] static std::vector<TextRun> runs(const FontCatalog& catalog,
                                                  const TextStyle& text);
 };

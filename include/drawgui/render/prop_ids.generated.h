@@ -303,6 +303,14 @@ inline constexpr dg_prop_id DG_PROP_VISIBLE = 70;
 // type=float; applies_to=box
 inline constexpr dg_prop_id DG_PROP_ROW_HEIGHT = 71;
 
+// -- visual ------------------------------------------------------
+// TextStyle::weight, CSS-style numeric weight: 100 (thin) .. 900 (black); 400 is normal, 700 bold. Must be finite and within 1..1000 (rounded to an integer, clamped to 100..900 when drawn). A family without that weight draws its nearest face.
+// type=float; applies_to=box
+inline constexpr dg_prop_id DG_PROP_FONT_WEIGHT = 72;
+// TextStyle::family: a family name, or a comma-separated list tried in order (any family the app's font directory or the system offers); the first one found wins. An empty string, or no name found, keeps the app's default family. Dedicated setter, not a scalar: dg_node_set_text(DG_PROP_FONT_FAMILY).
+// type=text optional; applies_to=box
+inline constexpr dg_prop_id DG_PROP_FONT_FAMILY = 73;
+
 // -- enum property values ----------------------------------------------
 //
 // An enum-typed property travels as an ORDINAL, so the order of each
@@ -389,8 +397,8 @@ inline constexpr std::uint32_t DG_TEXT_ALIGN_RIGHT = 2;
 
 // Highest id currently assigned. Boundary code uses it to reject out of
 // range ids before dispatching; it grows as properties are appended.
-inline constexpr std::uint16_t kDgPropMaxId = 71;
+inline constexpr std::uint16_t kDgPropMaxId = 73;
 
 // Number of properties defined. Not an ABI value - retired ids leave gaps,
 // so this is not the same as kDgPropMaxId.
-inline constexpr std::uint16_t kDgPropCount = 71;
+inline constexpr std::uint16_t kDgPropCount = 73;
