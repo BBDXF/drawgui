@@ -623,7 +623,18 @@ dg::SvgOptions svg_options(std::uint32_t tint_argb) {
   return options;
 }
 
-void release_owned_image(AppImpl& impl, NodeSlot& slot);
+// Frees the image a slot owns (the node is gone or is about to show another)
+// and drops any pending async request for it.
+void release_owned_image(AppImpl& impl, NodeSlot& slot) {
+  if (slot.owned_image.is_valid()) {
+    (void)impl.app.images().release(slot.owned_image);
+    slot.owned_image = dg::ImageId{};
+  }
+  if (slot.pending_image_token != 0) {
+    impl.image_requests.erase(slot.pending_image_token);
+    slot.pending_image_token = 0;
+  }
+}
 
 std::int32_t show_image(LiveNode& live,
                         const dg::Expected<dg::ImageId, dg::ImageError>& decoded,
@@ -811,19 +822,6 @@ std::uint32_t dg_event_kind(const dg::Event& event) {
           },
       },
       event);
-}
-
-// Frees the image a slot owns (the node is gone or is about to show another)
-// and drops any pending async request for it.
-void release_owned_image(AppImpl& impl, NodeSlot& slot) {
-  if (slot.owned_image.is_valid()) {
-    (void)impl.app.images().release(slot.owned_image);
-    slot.owned_image = dg::ImageId{};
-  }
-  if (slot.pending_image_token != 0) {
-    impl.image_requests.erase(slot.pending_image_token);
-    slot.pending_image_token = 0;
-  }
 }
 
 // Adopts finished async decodes: shows each picture (or reports the failure)
