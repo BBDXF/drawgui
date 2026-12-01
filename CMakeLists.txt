@@ -32,6 +32,7 @@ endif()
 option(DRAWGUI_BUILD_TESTS "Build the drawgui test suite" ${DRAWGUI_IS_TOP_LEVEL})
 option(DRAWGUI_BUILD_EXAMPLES "Build the drawgui examples" ${DRAWGUI_IS_TOP_LEVEL})
 option(DRAWGUI_WERROR "Treat compiler warnings as errors" ON)
+option(DRAWGUI_REQUIRE_SDL3 "Fail configuration if SDL3 is not found (release/CI builds)" OFF)
 
 # libskia2's windows-x64-msvc tarball is a Release build that links the
 # dynamic CRT (/MD). MSVC's default for a Debug config is /MDd, which
@@ -196,6 +197,10 @@ if(DRAWGUI_HAVE_SDL3)
   message(STATUS
     "SDL3 found (${DRAWGUI_SDL3_LINK_TARGET}): building the multi-window backend and examples/01_sdl3_multi_window")
 else()
+  if(DRAWGUI_REQUIRE_SDL3)
+    message(FATAL_ERROR
+      "SDL3 not found (pkg-config sdl3 / find_package(SDL3)) but DRAWGUI_REQUIRE_SDL3 is ON")
+  endif()
   message(STATUS
     "SDL3 not found (pkg-config sdl3 / find_package(SDL3)): skipping the multi-window backend and "
     "examples/01_sdl3_multi_window")
@@ -203,7 +208,7 @@ endif()
 
 # --- The library ------------------------------------------------------------
 
-add_library(drawgui STATIC
+add_library(drawgui_core OBJECT
   src/anim/animation_engine.cpp
   src/anim/clock.cpp
   src/anim/curve.cpp
@@ -245,7 +250,7 @@ add_library(drawgui STATIC
   src/widget/widget_set.cpp)
 
 if(DRAWGUI_HAVE_SDL3)
-  target_sources(drawgui PRIVATE
+  target_sources(drawgui_core PRIVATE
     src/platform/sdl3/window_manager.cpp
     src/window/popup_host.cpp
 
@@ -295,23 +300,45 @@ if(DRAWGUI_HAVE_SDL3)
     src/app/components/scroll_view.cpp
     src/app/components/table.cpp
     src/app/components/tabs.cpp
-    src/app/components/tree.cpp
-
-    # The C ABI (design.md section 5.8): dg_app_t wraps dg::App,
-    # so nothing here can exist without a real windowing backend. A build
-    # without SDL3 has no C ABI at all.
-    src/abi/abi_components.cpp
-    src/abi/abi_enterprise.cpp
-    src/abi/abi_impl.cpp
-    src/abi/drawgui_abi.generated.cpp)
+    src/app/components/tree.cpp)
 
   # PRIVATE for the same reason Skia is: include/drawgui/window/window_manager.h
   # names no SDL type, and linking SDL3 PUBLIC would let every consumer include
   # SDL headers, which is exactly what that header exists to prevent. A static
   # library still forwards the link requirement itself, so the demo links.
-  target_link_libraries(drawgui PRIVATE ${DRAWGUI_SDL3_LINK_TARGET})
+  target_link_libraries(drawgui_core PRIVATE ${DRAWGUI_SDL3_LINK_TARGET})
+
+  # The C ABI (design.md section 5.8): dg_app_t wraps dg::App, so nothing here
+  # can exist without a real windowing backend. A build without SDL3 has no C
+  # ABI at all. Kept out of drawgui_core because the shared library compiles
+  # these files with DG_ABI_BUILD_SHARED (dllexport on Windows) while the
+  # static one must not.
+  set(DRAWGUI_ABI_SOURCES
+    src/abi/abi_components.cpp
+    src/abi/abi_enterprise.cpp
+    src/abi/abi_impl.cpp
+    src/abi/drawgui_abi.generated.cpp)
 endif()
 
+# The internal C++ code is compiled once, as PIC objects, and shared by the
+# static library (C++ users, tests, examples) and the shared library (C ABI
+# only). Visibility is hidden so nothing but DG_EXPORT symbols can ever leak
+# out of the shared library.
+set_target_properties(drawgui_core PROPERTIES
+  POSITION_INDEPENDENT_CODE ON
+  CXX_VISIBILITY_PRESET hidden
+  VISIBILITY_INLINES_HIDDEN ON)
+target_include_directories(drawgui_core
+  PUBLIC  ${CMAKE_CURRENT_LIST_DIR}/include
+  PRIVATE ${CMAKE_CURRENT_LIST_DIR}/src)
+target_link_libraries(drawgui_core PRIVATE skia2::skia2 drawgui_warnings drawgui_sanitizers)
+add_dependencies(drawgui_core drawgui_props_generate drawgui_theme_generate
+  drawgui_shortcuts_generate drawgui_abi_generate)
+
+add_library(drawgui STATIC $<TARGET_OBJECTS:drawgui_core> ${DRAWGUI_ABI_SOURCES})
+if(DRAWGUI_HAVE_SDL3)
+  target_link_libraries(drawgui PRIVATE ${DRAWGUI_SDL3_LINK_TARGET})
+endif()
 add_library(drawgui::drawgui ALIAS drawgui)
 
 target_include_directories(drawgui
@@ -346,6 +373,54 @@ add_dependencies(drawgui drawgui_abi_generate)
 set_target_properties(drawgui PROPERTIES
   POSITION_INDEPENDENT_CODE ON)
 
+# --- Shared library (C ABI only) ----------------------------------------------
+
+# libdrawgui.so / drawgui.dll + drawgui.lib: exports ONLY the dg_* C ABI
+# (include/drawgui/abi/drawgui.h). Skia, FreeType-facing code and all C++
+# internals are linked statically inside it and are not visible:
+#   Linux:   -fvisibility=hidden objects + a linker version script + --exclude-libs
+#   Windows: only DG_EXPORT (__declspec(dllexport)) symbols are exported
+if(DRAWGUI_HAVE_SDL3)
+  add_library(drawgui_shared SHARED $<TARGET_OBJECTS:drawgui_core> ${DRAWGUI_ABI_SOURCES})
+  set_target_properties(drawgui_shared PROPERTIES
+    OUTPUT_NAME drawgui
+    VERSION ${PROJECT_VERSION}
+    SOVERSION ${PROJECT_VERSION_MAJOR}
+    CXX_VISIBILITY_PRESET hidden
+    VISIBILITY_INLINES_HIDDEN ON
+    POSITION_INDEPENDENT_CODE ON)
+  target_compile_definitions(drawgui_shared
+    PRIVATE DG_ABI_BUILD_SHARED
+    INTERFACE DG_ABI_SHARED)
+  target_include_directories(drawgui_shared
+    PUBLIC
+      $<BUILD_INTERFACE:${CMAKE_CURRENT_LIST_DIR}/include>
+      $<INSTALL_INTERFACE:include>
+    PRIVATE
+      ${CMAKE_CURRENT_LIST_DIR}/src)
+  # PRIVATE: for a shared library these are not part of the exported interface.
+  target_link_libraries(drawgui_shared PRIVATE
+    skia2::skia2
+    ${DRAWGUI_SDL3_LINK_TARGET}
+    drawgui_warnings
+    drawgui_sanitizers)
+  add_dependencies(drawgui_shared drawgui_abi_generate)
+  if(UNIX AND NOT APPLE)
+    target_link_options(drawgui_shared PRIVATE
+      "LINKER:--version-script=${CMAKE_CURRENT_LIST_DIR}/cmake/drawgui.map"
+      "LINKER:--exclude-libs,ALL")
+    set_property(TARGET drawgui_shared APPEND PROPERTY
+      LINK_DEPENDS ${CMAKE_CURRENT_LIST_DIR}/cmake/drawgui.map)
+    # Find libSDL3.so shipped next to libdrawgui.so.
+    set_target_properties(drawgui_shared PROPERTIES INSTALL_RPATH "$ORIGIN")
+  endif()
+  add_library(drawgui::drawgui_shared ALIAS drawgui_shared)
+  if(WIN32)
+    # drawgui.lib is the DLL's import library; keep the static archive apart.
+    set_target_properties(drawgui PROPERTIES OUTPUT_NAME drawgui_static)
+  endif()
+endif()
+
 # --- Tests and examples -----------------------------------------------------
 
 if(DRAWGUI_BUILD_TESTS)
@@ -355,4 +430,82 @@ endif()
 
 if(DRAWGUI_BUILD_EXAMPLES)
   add_subdirectory(examples)
+endif()
+
+# --- Install / export ---------------------------------------------------------
+#
+# Installs the shared library + C ABI header + d.ts + CMake package config
+# (find_package(drawgui CONFIG) -> drawgui::drawgui_shared) and, optionally, the
+# examples. The static library is NOT exported: it links Skia and SDL3
+# privately, which cannot be expressed as an installable CMake target.
+
+option(DRAWGUI_INSTALL_SDL3_RUNTIME
+  "Also install the SDL3 shared library next to drawgui (for self-contained packages)" OFF)
+
+if(DRAWGUI_HAVE_SDL3 AND DRAWGUI_IS_TOP_LEVEL)
+  include(GNUInstallDirs)
+  include(CMakePackageConfigHelpers)
+
+  install(TARGETS drawgui_shared
+    EXPORT drawguiTargets
+    RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+    LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+    ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+    INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+  install(FILES include/drawgui/abi/drawgui.h
+    DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/drawgui/abi)
+  install(FILES abi/drawgui.d.ts
+    DESTINATION ${CMAKE_INSTALL_DATADIR}/drawgui)
+
+  set(_dg_cmake_dir ${CMAKE_INSTALL_LIBDIR}/cmake/drawgui)
+  install(EXPORT drawguiTargets
+    NAMESPACE drawgui::
+    FILE drawguiTargets.cmake
+    DESTINATION ${_dg_cmake_dir})
+  configure_package_config_file(cmake/drawguiConfig.cmake.in
+    ${CMAKE_CURRENT_BINARY_DIR}/drawguiConfig.cmake
+    INSTALL_DESTINATION ${_dg_cmake_dir})
+  write_basic_package_version_file(
+    ${CMAKE_CURRENT_BINARY_DIR}/drawguiConfigVersion.cmake
+    VERSION ${PROJECT_VERSION}
+    COMPATIBILITY SameMinorVersion)
+  install(FILES
+    ${CMAKE_CURRENT_BINARY_DIR}/drawguiConfig.cmake
+    ${CMAKE_CURRENT_BINARY_DIR}/drawguiConfigVersion.cmake
+    DESTINATION ${_dg_cmake_dir})
+
+  if(DRAWGUI_BUILD_EXAMPLES)
+    foreach(_ex IN ITEMS drawgui_win_check drawgui_platform drawgui_hidpi drawgui_showcase)
+      if(TARGET ${_ex})
+        if(UNIX AND NOT APPLE)
+          set_target_properties(${_ex} PROPERTIES INSTALL_RPATH "$ORIGIN/../lib")
+        endif()
+        install(TARGETS ${_ex} RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+      endif()
+    endforeach()
+  endif()
+
+  if(DRAWGUI_INSTALL_SDL3_RUNTIME)
+    if(WIN32)
+      if(NOT TARGET SDL3::SDL3)
+        message(FATAL_ERROR "DRAWGUI_INSTALL_SDL3_RUNTIME needs the SDL3::SDL3 CMake package on Windows")
+      endif()
+      install(FILES $<TARGET_FILE:SDL3::SDL3> DESTINATION ${CMAKE_INSTALL_BINDIR})
+    else()
+      if(DRAWGUI_SDL3_FOUND)
+        pkg_get_variable(_dg_sdl3_libdir sdl3 libdir)
+      endif()
+      find_library(DRAWGUI_SDL3_SONAME_LIB NAMES libSDL3.so.0
+        HINTS ${_dg_sdl3_libdir} NO_CACHE)
+      if(NOT DRAWGUI_SDL3_SONAME_LIB)
+        message(FATAL_ERROR "DRAWGUI_INSTALL_SDL3_RUNTIME: libSDL3.so.0 not found")
+      endif()
+      message(STATUS "Installing SDL3 runtime: ${DRAWGUI_SDL3_SONAME_LIB}")
+      # install(FILES) would copy the symlink itself (dangling); install the
+      # resolved file under the soname.
+      file(REAL_PATH "${DRAWGUI_SDL3_SONAME_LIB}" _dg_sdl3_real)
+      install(FILES ${_dg_sdl3_real} DESTINATION ${CMAKE_INSTALL_LIBDIR}
+        RENAME libSDL3.so.0)
+    endif()
+  endif()
 endif()

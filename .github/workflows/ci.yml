@@ -20,6 +20,7 @@ jobs:
   build:
     name: linux / gcc / ${{ matrix.build_type }}
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -35,15 +36,13 @@ jobs:
             ninja-build libfreetype-dev libfontconfig1-dev \
             fontconfig fonts-noto-cjk
 
-      # Allowed to be absent. libsdl3-dev first appears in the Ubuntu archive
-      # in questing (25.10) and the runner image is older, so on today's image
-      # this is a no-op and the multi-window backend plus examples/01_sdl3_multi_window
-      # are simply not built - CMake says so in its configure output. When the
-      # image catches up they start building here with no further change. This
-      # cannot fake a passing test: there is no CTest entry for the demo, only
-      # a target that either compiles or is absent.
-      - name: Install SDL3 (optional)
-        run: sudo apt-get install -y --no-install-recommends libsdl3-dev || true
+      # Required: without SDL3 the C ABI, the shared library and every example
+      # silently vanish from the build (this is how preview.1 shipped a Linux
+      # package with no examples - one apt download failed and `|| true`
+      # swallowed it). Retry the download, fail the job if it still fails, and
+      # configure with DRAWGUI_REQUIRE_SDL3=ON so a missing SDL3 can never pass.
+      - name: Install SDL3
+        run: sudo apt-get -o Acquire::Retries=5 install -y --no-install-recommends libsdl3-dev
 
       # libskia.a references FreeType unconditionally, and the prebuilt
       # archive plus the pinned headers are large enough that re-fetching them
@@ -66,13 +65,25 @@ jobs:
         run: |
           cmake -B build -G Ninja \
             -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} \
-            -DDRAWGUI_WERROR=OFF
+            -DDRAWGUI_WERROR=OFF \
+            -DDRAWGUI_REQUIRE_SDL3=ON \
+            -DDRAWGUI_INSTALL_SDL3_RUNTIME=ON
 
       - name: Build
         run: cmake --build build
 
       - name: Test
         run: ctest --test-dir build --output-on-failure
+
+      - name: Install
+        run: cmake --install build --prefix "$PWD/install"
+
+      - name: Consumer via find_package
+        run: |
+          cmake -S tests/consumer -B consumer-build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$PWD/install"
+          cmake --build consumer-build
+          SDL_VIDEODRIVER=dummy ./consumer-build/consumer
 
       # A failed golden comparison writes the actual and diff images. Without
       # them a CI-only pixel regression is undebuggable.
@@ -93,6 +104,7 @@ jobs:
   build-windows:
     name: windows / msvc / ${{ matrix.build_type }}
     runs-on: windows-latest
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -108,10 +120,23 @@ jobs:
       # the pkg-config Linux path catches it: a changed header set either
       # compiles or it does not.
       - name: Install SDL3 via vcpkg
+        # Retried: the bootstrap download failed transiently once (HTTP 618).
         run: |
-          git clone https://github.com/microsoft/vcpkg.git "$env:RUNNER_TEMP\vcpkg"
-          & "$env:RUNNER_TEMP\vcpkg\bootstrap-vcpkg.bat" -disableMetrics
-          & "$env:RUNNER_TEMP\vcpkg\vcpkg.exe" install "sdl3:x64-windows"
+          $vcpkg = "$env:RUNNER_TEMP\vcpkg"
+          for ($i = 1; $i -le 4; $i++) {
+            Remove-Item -Recurse -Force $vcpkg -ErrorAction SilentlyContinue
+            git clone https://github.com/microsoft/vcpkg.git $vcpkg
+            if ($LASTEXITCODE -eq 0) {
+              & "$vcpkg\bootstrap-vcpkg.bat" -disableMetrics
+              if ($LASTEXITCODE -eq 0) {
+                & "$vcpkg\vcpkg.exe" install "sdl3:x64-windows"
+                if ($LASTEXITCODE -eq 0) { break }
+              }
+            }
+            Write-Host "vcpkg setup attempt $i failed"
+            if ($i -eq 4) { exit 1 }
+            Start-Sleep -Seconds (15 * $i)
+          }
 
       - name: Cache Skia
         uses: actions/cache@v4
@@ -132,7 +157,9 @@ jobs:
           cmake -B build -G Ninja `
             -DCMAKE_TOOLCHAIN_FILE="$env:RUNNER_TEMP\vcpkg\scripts\buildsystems\vcpkg.cmake" `
             -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} `
-            -DDRAWGUI_WERROR=OFF
+            -DDRAWGUI_WERROR=OFF `
+            -DDRAWGUI_REQUIRE_SDL3=ON `
+            -DDRAWGUI_INSTALL_SDL3_RUNTIME=ON
 
       # The ASan+UBSan job is gcc-only by design; DG_SANITIZE errors out under
       # MSVC (MSVC has no UBSan), so it stays off here.
@@ -141,6 +168,21 @@ jobs:
 
       - name: Test
         run: ctest --test-dir build --output-on-failure
+
+      - name: Install
+        run: cmake --install build --prefix "$env:GITHUB_WORKSPACE\install"
+
+      - name: Consumer via find_package
+        run: |
+          cmake -S tests/consumer -B consumer-build -G Ninja `
+            -DCMAKE_BUILD_TYPE=Release `
+            -DCMAKE_PREFIX_PATH="$env:GITHUB_WORKSPACE\install"
+          cmake --build consumer-build
+          # No RPATH on Windows: put drawgui.dll / SDL3.dll on PATH.
+          $env:PATH = "$env:GITHUB_WORKSPACE\install\bin;$env:PATH"
+          $env:SDL_VIDEODRIVER = "dummy"
+          .\consumer-build\consumer.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Upload golden failure images
         if: failure()

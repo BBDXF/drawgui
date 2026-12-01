@@ -1,0 +1,6 @@
+@PACKAGE_INIT@
+
+# drawgui::drawgui_shared - the C ABI (drawgui.h) shipped as a shared library.
+# Skia and SDL3 are linked inside it; consumers need nothing else at link time.
+include("${CMAKE_CURRENT_LIST_DIR}/drawguiTargets.cmake")
+check_required_components(drawgui)

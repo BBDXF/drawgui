@@ -1,0 +1,7 @@
+/* Only the C ABI is exported from libdrawgui.so. */
+{
+  global:
+    dg_*;
+  local:
+    *;
+};
