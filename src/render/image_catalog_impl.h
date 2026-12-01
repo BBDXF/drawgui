@@ -7,7 +7,12 @@
 
 #pragma once
 
+#include <cstdint>
+#include <deque>
+#include <functional>
+#include <mutex>
 #include <optional>
+#include <thread>
 #include <vector>
 
 #include "drawgui/render/image_catalog.h"
@@ -30,10 +35,41 @@ struct ImageEntry {
   std::optional<Color> tint;
 };
 
+// A finished background decode waiting for the main thread to adopt it.
+struct ImageCompletion {
+  std::uint64_t token = 0;
+  Expected<ImageEntry, ImageError> result;
+};
+
+// State the worker threads touch. Everything else in Impl is main-thread only.
+struct ImageAsyncShared {
+  std::mutex mutex;
+  std::deque<ImageCompletion> done;
+  std::size_t in_flight = 0;  // submitted, not yet adopted by poll_async()
+};
+
 struct ImageCatalog::Impl {
+  Impl() : shared(std::make_shared<ImageAsyncShared>()) {}
+  ~Impl() {
+    for (std::thread& worker : workers) {
+      if (worker.joinable()) {
+        worker.join();
+      }
+    }
+  }
+  Impl(const Impl&) = delete;
+  Impl& operator=(const Impl&) = delete;
+
   // One-based: index 0 of this vector backs ImageId{1}, matching
   // FontCatalog::Impl::typefaces and leaving ImageId{0} meaning "no image".
+  // A released slot is an empty ImageEntry (neither bitmap nor svg) listed in
+  // `free_slots` for reuse.
   std::vector<ImageEntry> images;
+  std::vector<std::uint16_t> free_slots;
+  std::size_t live = 0;
+
+  std::shared_ptr<ImageAsyncShared> shared;
+  std::vector<std::thread> workers;  // joined at destruction
 };
 
 }  // namespace dg

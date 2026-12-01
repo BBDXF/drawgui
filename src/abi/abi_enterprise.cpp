@@ -176,6 +176,18 @@ std::int32_t app_load_image(dg_app_t* app, const void* bytes, std::uint32_t len,
                       "dg_app_load_image");
 }
 
+std::int32_t app_release_image(dg_app_t* app, std::int32_t image_id) {
+  AppImpl* impl = app_of(app);
+  if (impl == nullptr) {
+    return DG_ERR_INVALID_HANDLE;
+  }
+  if (image_id <= 0 || image_id > 0xFFFF ||
+      !impl->app.images().release(dg::ImageId{static_cast<std::uint16_t>(image_id)})) {
+    return DG_ERR_INVALID_ARGUMENT;
+  }
+  return DG_ERR_OK;
+}
+
 std::int32_t app_load_image_file(dg_app_t* app, const char* path, std::uint32_t svg_tint_argb) {
   AppImpl* impl = app_of(app);
   if (impl == nullptr) {

@@ -34,6 +34,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <unordered_map>
 #include <vector>
 
 #include "drawgui/abi/drawgui.h"
@@ -94,6 +95,13 @@ struct NodeSlot {
   // equal in content but not in address, and a host is entitled to compare
   // handles by pointer identity.
   dg_node_t* self_handle = nullptr;
+
+  // The image set through dg_node_set_image_data[_ex]() (owned: released when
+  // replaced or when the slot is removed), and the latest async request's
+  // token (0 = none pending). A completion whose token no longer matches was
+  // superseded or the node is gone.
+  dg::ImageId owned_image{};
+  std::uint64_t pending_image_token = 0;
 };
 
 // One dg_window_t: the runtime window (owned by the app's dg::App) and the
@@ -141,6 +149,10 @@ class AppImpl {
   // any other way (dg_set_event_callback is this ABI's own declined item -
   // see abi/drawgui.def.toml's own header).
   std::vector<dg_event> pending_events;
+
+  // Async image requests: token -> node slot index.
+  std::uint64_t next_image_token = 1;
+  std::unordered_map<std::uint64_t, std::size_t> image_requests;
 };
 
 }  // namespace dg::abi
