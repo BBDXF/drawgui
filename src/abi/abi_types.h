@@ -34,6 +34,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <string>
 #include <unordered_map>
 #include <vector>
 
@@ -149,6 +150,12 @@ class AppImpl {
   // any other way (dg_set_event_callback is this ABI's own declined item -
   // see abi/drawgui.def.toml's own header).
   std::vector<dg_event> pending_events;
+
+  // Strings of DROP/FILE_DIALOG events (dg_event::item_key tokens), alive until
+  // the poll_events() call after the one that handed the event out.
+  std::uint64_t next_text_token = 1;
+  std::unordered_map<std::uint64_t, std::vector<std::string>> event_texts;
+  std::vector<std::uint64_t> texts_handed_out;
 
   // Async image requests: token -> node slot index.
   std::uint64_t next_image_token = 1;

@@ -113,6 +113,25 @@ std::uint32_t timer_add(dg_app_t* app, std::int32_t delay_ms, std::int32_t repea
 std::int32_t timer_cancel(dg_app_t* app, std::uint32_t timer_id);
 std::int32_t wake(dg_app_t* app);
 std::int32_t post_user_event(dg_app_t* app, std::uint64_t payload);
+std::int32_t window_show_open_file_dialog(dg_window_t* window, const char* const* filters,
+                                          std::uint32_t filter_count, std::int32_t allow_many,
+                                          const char* default_location,
+                                          std::uint32_t* out_request_id);
+std::int32_t window_show_open_folder_dialog(dg_window_t* window, std::int32_t allow_many,
+                                            const char* default_location,
+                                            std::uint32_t* out_request_id);
+std::int32_t window_show_save_file_dialog(dg_window_t* window, const char* const* filters,
+                                          std::uint32_t filter_count,
+                                          const char* default_location,
+                                          std::uint32_t* out_request_id);
+std::int32_t event_get_text(dg_app_t* app, std::uint64_t token, std::uint32_t index, char* buf,
+                            std::uint32_t cap, std::uint32_t* out_len);
+std::int32_t app_set_clipboard_text(dg_app_t* app, const char* utf8);
+std::int32_t app_get_clipboard_text(dg_app_t* app, char* buf, std::uint32_t cap,
+                                    std::uint32_t* out_len);
+std::int32_t debug_post_file_dialog_result(dg_app_t* app, dg_window_t* window,
+                                           std::uint32_t request_id, std::int32_t status,
+                                           const char* const* paths, std::uint32_t count);
 std::int32_t debug_post_wheel(dg_window_t* window, float dx, float dy);
 std::int32_t debug_post_pointer_button_ex(dg_window_t* window, std::int32_t down,
                                           std::int32_t x, std::int32_t y, std::int32_t button,

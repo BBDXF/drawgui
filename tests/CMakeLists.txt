@@ -169,7 +169,10 @@ if(DRAWGUI_HAVE_SDL3)
     unit/test_runtime_focus_fixes.cpp
     unit/test_runtime_layout_props.cpp
     unit/test_abi_menus.cpp
-    unit/test_abi_image_lifecycle.cpp)
+    unit/test_abi_image_lifecycle.cpp
+    unit/test_abi_platform.cpp)
+  # test_abi_platform.cpp pushes synthetic SDL drop events.
+  target_link_libraries(drawgui_unit_test PRIVATE ${DRAWGUI_SDL3_LINK_TARGET})
 endif()
 
 target_include_directories(drawgui_unit_test PRIVATE

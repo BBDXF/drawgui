@@ -435,6 +435,23 @@ values = [
   { name = "CLOSE_REQUESTED", id = 31, summary = "ABI 0.2: the user asked to close a window with close confirmation on (dg_window_set_close_confirmation()); it is still open. dg_window_close() accepts; doing nothing refuses." },
   { name = "ANIMATION_FINISHED", id = 32, summary = "ABI 0.2: a dg_node_animate() animation reached its end. `node` is the animated node, `x` the id dg_node_animate() returned. Not queued for dg_animation_cancel(), a removed node, or a dg_node_set_transition() transition." },
   { name = "IMAGE_LOADED", id = 33, summary = "ABI 0.2: an asynchronous dg_node_set_image_data_ex(DG_IMAGE_LOAD_ASYNC) finished. `node` is the target node, `x` the status (DG_ERR_OK = the image is now shown; DG_ERR_INVALID_ARGUMENT = the bytes did not decode, dg_last_error() says why). Not queued when a newer image request for the same node superseded this one, or the node was removed first." },
+  { name = "DROP_BEGIN", id = 34, summary = "ABI 0.2: a file/text drag entered `window` (SDL_EVENT_DROP_BEGIN); a batch of DG_EVENT_DROP_FILE/_TEXT follows, closed by DG_EVENT_DROP_COMPLETE. x/y are 0." },
+  { name = "DROP_POSITION", id = 35, summary = "ABI 0.2: a drag hovers over `window` (SDL_EVENT_DROP_POSITION); `x`/`y` are LOGICAL window coordinates, `node` the nearest node with a handle under them (null over bare background)." },
+  { name = "DROP_FILE", id = 36, summary = "ABI 0.2: a file was dropped on `window`. `x`/`y` LOGICAL window coordinates, `node` the nearest node with a handle under them (or null). `item_key` is a text token: read the UTF-8 path with dg_event_get_text(app, item_key, 0, ...)." },
+  { name = "DROP_TEXT", id = 37, summary = "ABI 0.2: text was dropped on `window`; fields as DG_EVENT_DROP_FILE, `item_key` names the UTF-8 text." },
+  { name = "DROP_COMPLETE", id = 38, summary = "ABI 0.2: the drop gesture on `window` ended (SDL_EVENT_DROP_COMPLETE) - the app can process the batch of DG_EVENT_DROP_FILEs it collected since DG_EVENT_DROP_BEGIN." },
+  { name = "FILE_DIALOG", id = 39, summary = "ABI 0.2: a native file dialog (dg_window_show_*_dialog()) finished. `x` is the request id it returned (below 2^31), `y` a DG_FILE_DIALOG_* status, `window` the parent window (null if it closed meanwhile), `item` the number of paths (DG_FILE_DIALOG_ERROR: 1 = a message). `item_key` is a text token: path i is dg_event_get_text(app, item_key, i, ...)." },
+]
+
+[[constant_group]]
+name = "file_dialog_status"
+prefix = "DG_FILE_DIALOG_"
+c_type = "int32_t"
+summary = "ABI 0.2: DG_EVENT_FILE_DIALOG's `y`."
+values = [
+  { name = "OK", id = 0, summary = "The user chose one or more paths." },
+  { name = "CANCELED", id = 1, summary = "The user dismissed the dialog; no paths." },
+  { name = "ERROR", id = 2, summary = "The dialog could not be shown or failed (e.g. Linux without xdg-desktop-portal or zenity); text 0 is the message." },
 ]
 
 [[constant_group]]
@@ -1454,3 +1471,52 @@ ret = "int32_t"
 impl = "app_set_reduced_motion"
 params = [{ name = "app", type = "dg_app_t*" }, { name = "enabled", type = "int32_t" }]
 summary = "ABI 0.2: nonzero makes every animation and transition of every window of `app` take zero time (the user's reduced-motion preference, read by the host)."
+
+[[function]]
+name = "dg_window_show_open_file_dialog"
+ret = "int32_t"
+impl = "window_show_open_file_dialog"
+params = [{ name = "window", type = "dg_window_t*" }, { name = "filters", type = "const char* const*" }, { name = "filter_count", type = "uint32_t" }, { name = "allow_many", type = "int32_t" }, { name = "default_location", type = "const char*" }, { name = "out_request_id", type = "uint32_t*" }]
+summary = "ABI 0.2: shows the platform's native open-file dialog, modal to `window`. `filters` is `filter_count` entries (null/0 = no filter) of the form \"Name|*.mp3;*.flac\" (extensions after '|', separated by ';', '*.' optional; \"*\" = everything). `default_location` (may be null) is a UTF-8 start folder/file. Asynchronous: the result arrives as DG_EVENT_FILE_DIALOG with the request id written to `out_request_id` (required). Needs the main thread; the platform's dialog thread is marshalled through the dg_wake() mechanism. DG_ERR_INVALID_HANDLE for a bad window, DG_ERR_INVALID_ARGUMENT for a null out_request_id or null filter entry."
+
+[[function]]
+name = "dg_window_show_open_folder_dialog"
+ret = "int32_t"
+impl = "window_show_open_folder_dialog"
+params = [{ name = "window", type = "dg_window_t*" }, { name = "allow_many", type = "int32_t" }, { name = "default_location", type = "const char*" }, { name = "out_request_id", type = "uint32_t*" }]
+summary = "ABI 0.2: shows the platform's native choose-folder dialog. Asynchronous: the result arrives as DG_EVENT_FILE_DIALOG with the request id written to `out_request_id` (required). Needs the main thread; the platform's dialog thread is marshalled through the dg_wake() mechanism. DG_ERR_INVALID_HANDLE for a bad window, DG_ERR_INVALID_ARGUMENT for a null out_request_id or null filter entry."
+
+[[function]]
+name = "dg_window_show_save_file_dialog"
+ret = "int32_t"
+impl = "window_show_save_file_dialog"
+params = [{ name = "window", type = "dg_window_t*" }, { name = "filters", type = "const char* const*" }, { name = "filter_count", type = "uint32_t" }, { name = "default_location", type = "const char*" }, { name = "out_request_id", type = "uint32_t*" }]
+summary = "ABI 0.2: shows the platform's native save-file dialog. `filters` is `filter_count` entries (null/0 = no filter) of the form \"Name|*.mp3;*.flac\" (extensions after '|', separated by ';', '*.' optional; \"*\" = everything). `default_location` (may be null) is a UTF-8 start folder/file. Asynchronous: the result arrives as DG_EVENT_FILE_DIALOG with the request id written to `out_request_id` (required). Needs the main thread; the platform's dialog thread is marshalled through the dg_wake() mechanism. DG_ERR_INVALID_HANDLE for a bad window, DG_ERR_INVALID_ARGUMENT for a null out_request_id or null filter entry."
+
+[[function]]
+name = "dg_event_get_text"
+ret = "int32_t"
+impl = "event_get_text"
+params = [{ name = "app", type = "dg_app_t*" }, { name = "token", type = "uint64_t" }, { name = "index", type = "uint32_t" }, { name = "buf", type = "char*" }, { name = "cap", type = "uint32_t" }, { name = "out_len", type = "uint32_t*" }]
+summary = "ABI 0.2: reads string `index` of the text token a dg_event carried in `item_key` (DG_EVENT_DROP_FILE/_TEXT, DG_EVENT_FILE_DIALOG), with dg_node_get_text()'s two-trip shape: `out_len` (may be null) receives the full byte length, `buf` at most `cap` bytes, no NUL. The strings stay valid until the NEXT dg_poll_events() call. DG_ERR_UNKNOWN_ID for an expired token or out-of-range index; DG_ERR_INVALID_ARGUMENT if cap > 0 but buf is null."
+
+[[function]]
+name = "dg_app_set_clipboard_text"
+ret = "int32_t"
+impl = "app_set_clipboard_text"
+params = [{ name = "app", type = "dg_app_t*" }, { name = "utf8", type = "const char*" }]
+summary = "ABI 0.2: replaces the system clipboard's text (UTF-8, copied). DG_ERR_INVALID_ARGUMENT for null; DG_ERR_UNSUPPORTED when the platform refuses (dg_last_error() says why)."
+
+[[function]]
+name = "dg_app_get_clipboard_text"
+ret = "int32_t"
+impl = "app_get_clipboard_text"
+params = [{ name = "app", type = "dg_app_t*" }, { name = "buf", type = "char*" }, { name = "cap", type = "uint32_t" }, { name = "out_len", type = "uint32_t*" }]
+summary = "ABI 0.2: the system clipboard's text with dg_node_get_text()'s two-trip shape (empty when there is none): `out_len` (may be null) receives the full byte length, `buf` at most `cap` bytes, no NUL. DG_ERR_INVALID_ARGUMENT if cap > 0 but buf is null."
+
+[[function]]
+name = "dg_debug_post_file_dialog_result"
+ret = "int32_t"
+impl = "debug_post_file_dialog_result"
+params = [{ name = "app", type = "dg_app_t*" }, { name = "window", type = "dg_window_t*" }, { name = "request_id", type = "uint32_t" }, { name = "status", type = "int32_t" }, { name = "paths", type = "const char* const*" }, { name = "count", type = "uint32_t" }]
+summary = "TEST-ONLY. ABI 0.2: delivers a DG_EVENT_FILE_DIALOG exactly as the platform's dialog callback would (from any thread, via the wake mechanism); `window` may be null. For ERROR, paths[0] is the message."

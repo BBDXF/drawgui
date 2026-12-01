@@ -1902,3 +1902,127 @@ extern "C" DG_EXPORT int32_t dg_app_set_reduced_motion(dg_app_t* app, int32_t en
     return DG_ERR_INTERNAL;
   }
 }
+
+extern "C" DG_EXPORT int32_t dg_window_show_open_file_dialog(dg_window_t* window,
+                                                             const char* const* filters,
+                                                             uint32_t filter_count,
+                                                             int32_t allow_many,
+                                                             const char* default_location,
+                                                             uint32_t* out_request_id) {
+  try {
+    return dg::abi::window_show_open_file_dialog(window, filters, filter_count, allow_many, default_location, out_request_id);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_window_show_open_file_dialog: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_window_show_open_file_dialog: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_window_show_open_file_dialog: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_window_show_open_folder_dialog(dg_window_t* window,
+                                                               int32_t allow_many,
+                                                               const char* default_location,
+                                                               uint32_t* out_request_id) {
+  try {
+    return dg::abi::window_show_open_folder_dialog(window, allow_many, default_location, out_request_id);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_window_show_open_folder_dialog: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_window_show_open_folder_dialog: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_window_show_open_folder_dialog: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_window_show_save_file_dialog(dg_window_t* window,
+                                                             const char* const* filters,
+                                                             uint32_t filter_count,
+                                                             const char* default_location,
+                                                             uint32_t* out_request_id) {
+  try {
+    return dg::abi::window_show_save_file_dialog(window, filters, filter_count, default_location, out_request_id);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_window_show_save_file_dialog: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_window_show_save_file_dialog: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_window_show_save_file_dialog: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_event_get_text(dg_app_t* app, uint64_t token, uint32_t index,
+                                               char* buf, uint32_t cap, uint32_t* out_len) {
+  try {
+    return dg::abi::event_get_text(app, token, index, buf, cap, out_len);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_event_get_text: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_event_get_text: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_event_get_text: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_app_set_clipboard_text(dg_app_t* app, const char* utf8) {
+  try {
+    return dg::abi::app_set_clipboard_text(app, utf8);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_app_set_clipboard_text: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_app_set_clipboard_text: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_app_set_clipboard_text: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_app_get_clipboard_text(dg_app_t* app, char* buf, uint32_t cap,
+                                                       uint32_t* out_len) {
+  try {
+    return dg::abi::app_get_clipboard_text(app, buf, cap, out_len);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_app_get_clipboard_text: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_app_get_clipboard_text: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_app_get_clipboard_text: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_debug_post_file_dialog_result(dg_app_t* app,
+                                                              dg_window_t* window,
+                                                              uint32_t request_id,
+                                                              int32_t status,
+                                                              const char* const* paths,
+                                                              uint32_t count) {
+  try {
+    return dg::abi::debug_post_file_dialog_result(app, window, request_id, status, paths, count);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_debug_post_file_dialog_result: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_debug_post_file_dialog_result: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_debug_post_file_dialog_result: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
