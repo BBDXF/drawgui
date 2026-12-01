@@ -20,6 +20,7 @@ jobs:
   build:
     name: linux / gcc / ${{ matrix.build_type }}
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -102,6 +103,7 @@ jobs:
   build-windows:
     name: windows / msvc / ${{ matrix.build_type }}
     runs-on: windows-latest
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:

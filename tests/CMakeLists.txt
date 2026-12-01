@@ -495,5 +495,16 @@ if(TARGET drawgui_shared)
     C_EXTENSIONS OFF)
   target_link_libraries(drawgui_abi_shared_smoke PRIVATE drawgui_shared)
   add_test(NAME abi.shared_smoke COMMAND drawgui_abi_shared_smoke)
-  set_tests_properties(abi.shared_smoke PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy")
+  set_tests_properties(abi.shared_smoke PROPERTIES
+    ENVIRONMENT "SDL_VIDEODRIVER=dummy"
+    TIMEOUT 120)
+  if(WIN32)
+    # No RPATH on Windows: drawgui.dll and SDL3.dll must be on PATH.
+    set(_dg_dll_dirs "$<TARGET_FILE_DIR:drawgui_shared>")
+    if(TARGET SDL3::SDL3)
+      list(APPEND _dg_dll_dirs "$<TARGET_FILE_DIR:SDL3::SDL3>")
+    endif()
+    set_tests_properties(abi.shared_smoke PROPERTIES
+      ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:${_dg_dll_dirs}")
+  endif()
 endif()
