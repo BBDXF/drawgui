@@ -623,6 +623,19 @@ dg::SvgOptions svg_options(std::uint32_t tint_argb) {
   return options;
 }
 
+// Frees the image a slot owns (the node is gone or is about to show another)
+// and drops any pending async request for it.
+void release_owned_image(AppImpl& impl, NodeSlot& slot) {
+  if (slot.owned_image.is_valid()) {
+    (void)impl.app.images().release(slot.owned_image);
+    slot.owned_image = dg::ImageId{};
+  }
+  if (slot.pending_image_token != 0) {
+    impl.image_requests.erase(slot.pending_image_token);
+    slot.pending_image_token = 0;
+  }
+}
+
 std::int32_t show_image(LiveNode& live,
                         const dg::Expected<dg::ImageId, dg::ImageError>& decoded,
                         const char* function) {
@@ -630,7 +643,17 @@ std::int32_t show_image(LiveNode& live,
     set_last_error(std::string(function) + ": " + decoded.error().message);
     return DG_ERR_INVALID_ARGUMENT;
   }
-  return to_error_code(live.window->set_image(live.slot->node_id, decoded.value()));
+  const std::int32_t status =
+      to_error_code(live.window->set_image(live.slot->node_id, decoded.value()));
+  if (status != DG_ERR_OK) {
+    (void)live.impl->app.images().release(decoded.value());
+    return status;
+  }
+  // The node now shows the new picture; its previous one (and any pending
+  // async request) is unreferenced.
+  release_owned_image(*live.impl, *live.slot);
+  live.slot->owned_image = decoded.value();
+  return DG_ERR_OK;
 }
 
 LiveNode resolve_image_target(dg_node_t* node_h) {
@@ -801,7 +824,51 @@ std::uint32_t dg_event_kind(const dg::Event& event) {
       event);
 }
 
+// Adopts finished async decodes: shows each picture (or reports the failure)
+// and queues DG_EVENT_IMAGE_LOADED. True when any completed.
+bool poll_image_loads(AppImpl& impl) {
+  const std::size_t done = impl.app.images().poll_async(
+      [&impl](std::uint64_t token, dg::Expected<dg::ImageId, dg::ImageError> result) {
+        const auto request = impl.image_requests.find(token);
+        if (request == impl.image_requests.end()) {
+          if (result) {
+            (void)impl.app.images().release(result.value());  // superseded / node gone
+          }
+          return;
+        }
+        NodeSlot& slot = impl.nodes[request->second];
+        impl.image_requests.erase(request);
+        slot.pending_image_token = 0;
+        dg_event out{};
+        out.size = sizeof(dg_event);
+        out.kind = DG_EVENT_IMAGE_LOADED;
+        out.item = -1;
+        out.column = -1;
+        out.node = slot.self_handle;
+        out.window = impl.windows[slot.window_index]->self_handle;
+        if (!result) {
+          set_last_error("dg_node_set_image_data_ex: " + result.error().message);
+          out.x = DG_ERR_INVALID_ARGUMENT;
+        } else {
+          dg::Window& window = *impl.windows[slot.window_index]->window;
+          const dg::ImageId old = slot.owned_image;
+          out.x = to_error_code(window.set_image(slot.node_id, result.value()));
+          if (out.x == DG_ERR_OK) {
+            slot.owned_image = result.value();
+            if (old.is_valid()) {
+              (void)impl.app.images().release(old);
+            }
+          } else {
+            (void)impl.app.images().release(result.value());
+          }
+        }
+        impl.pending_events.push_back(out);
+      });
+  return done > 0;
+}
+
 void drain_events(AppImpl& impl) {
+  poll_image_loads(impl);
   append_events(impl, impl.app.poll());
 }
 
@@ -928,6 +995,7 @@ dg_window_t* window_create(dg_app_t* app, const dg_window_opts* opts) {
       if (slot.state == NodeSlot::State::kLive && slot.window_index == index &&
           slot.node_id == id) {
         slot.state = NodeSlot::State::kRemoved;
+        release_owned_image(*impl, slot);
       }
     }
   });
@@ -1144,6 +1212,7 @@ std::int32_t node_remove(dg_node_t* node_h) {
     }
   }
   slot->state = NodeSlot::State::kRemoved;
+  release_owned_image(*resolve_app(node_h->app), *slot);
   return DG_ERR_OK;
 }
 
@@ -1203,7 +1272,13 @@ std::int32_t wait_events(dg_app_t* app, std::int32_t timeout_ms) {
     set_last_error("dg_wait_events: invalid app handle");
     return -1;
   }
+  poll_image_loads(*impl);
   append_events(*impl, impl->app.pump(timeout_ms));
+  if (poll_image_loads(*impl)) {
+    // A completion arrived while blocked: paint it now rather than at the
+    // host's next wait.
+    append_events(*impl, impl->app.pump(0));
+  }
   return static_cast<std::int32_t>(impl->pending_events.size());
 }
 
@@ -1995,6 +2070,35 @@ std::int32_t node_set_image_data(dg_node_t* node_h, const void* bytes, std::uint
                     live.impl->app.images().decode_any(static_cast<const std::uint8_t*>(bytes),
                                                        len, svg_options(svg_tint_argb)),
                     "dg_node_set_image_data");
+}
+
+std::int32_t node_set_image_data_ex(dg_node_t* node_h, const void* bytes, std::uint32_t len,
+                                    std::uint32_t svg_tint_argb, std::int32_t max_dimension,
+                                    std::uint32_t flags) {
+  LiveNode live = resolve_image_target(node_h);
+  if (live.status != DG_ERR_OK) {
+    return live.status;
+  }
+  if (bytes == nullptr || len == 0 || max_dimension < 0 || (flags & ~DG_IMAGE_LOAD_ASYNC) != 0U) {
+    return DG_ERR_INVALID_ARGUMENT;
+  }
+  dg::SvgOptions options = svg_options(svg_tint_argb);
+  options.max_dimension = max_dimension;
+  const auto* data = static_cast<const std::uint8_t*>(bytes);
+  if ((flags & DG_IMAGE_LOAD_ASYNC) == 0U) {
+    return show_image(live, live.impl->app.images().decode_any(data, len, options),
+                      "dg_node_set_image_data_ex");
+  }
+  AppImpl& impl = *live.impl;
+  if (live.slot->pending_image_token != 0) {
+    impl.image_requests.erase(live.slot->pending_image_token);  // superseded
+  }
+  const std::uint64_t token = impl.next_image_token++;
+  live.slot->pending_image_token = token;
+  impl.image_requests[token] = live.slot->self_handle->index;
+  impl.app.images().decode_async(data, len, options, token,
+                                 [waker = impl.app.waker()]() { (void)waker.wake(); });
+  return DG_ERR_OK;
 }
 
 std::int32_t node_set_image_file(dg_node_t* node_h, const char* path,

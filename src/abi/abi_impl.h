@@ -103,6 +103,9 @@ std::int32_t list_get_selected(dg_node_t* node);
 std::int32_t list_set_selected(dg_node_t* node, std::int32_t index);
 std::int32_t node_set_image_data(dg_node_t* node, const void* bytes, std::uint32_t len,
                                  std::uint32_t svg_tint_argb);
+std::int32_t node_set_image_data_ex(dg_node_t* node, const void* bytes, std::uint32_t len,
+                                    std::uint32_t svg_tint_argb, std::int32_t max_dimension,
+                                    std::uint32_t flags);
 std::int32_t node_set_image_file(dg_node_t* node, const char* path,
                                  std::uint32_t svg_tint_argb);
 std::uint32_t timer_add(dg_app_t* app, std::int32_t delay_ms, std::int32_t repeat);
@@ -166,6 +169,7 @@ std::int32_t app_remove_shortcut(dg_app_t* app, const char* chord);
 const char* chord_label(dg_app_t* app, const char* chord);
 std::int32_t app_load_image(dg_app_t* app, const void* bytes, std::uint32_t len,
                             std::uint32_t svg_tint_argb);
+std::int32_t app_release_image(dg_app_t* app, std::int32_t image_id);
 std::int32_t app_load_image_file(dg_app_t* app, const char* path, std::uint32_t svg_tint_argb);
 std::int32_t list_set_rows(dg_node_t* node, const char* const* texts,
                            const char* const* secondaries, const std::uint32_t* icons,

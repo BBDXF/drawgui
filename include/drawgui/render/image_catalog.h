@@ -30,15 +30,19 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "drawgui/base/expected.h"
 #include "drawgui/base/pixel_geometry.h"
 #include "drawgui/graphics/types.h"
 
 namespace dg {
+
+struct ImageEntry;
 
 // Why a decode failed, as text. The same reasoning as FontError and
 // WindowError: nothing here branches on the reason, and the reason (which
@@ -70,6 +74,11 @@ struct ImageId {
 // twice (cheap: a parsed DOM, not a bitmap).
 struct SvgOptions {
   std::optional<Color> tint;
+  // Bitmaps only: when > 0 and the decoded image's longer side exceeds it, the
+  // image is downscaled (aspect kept, longer side == max_dimension) before it
+  // is stored, bounding memory for e.g. 3000px album art shown in a 200px node.
+  // 0 = keep full size. Ignored for SVG.
+  int max_dimension = 0;
 };
 
 // A shared, append-only table of decoded bitmaps.
@@ -121,6 +130,33 @@ class ImageCatalog {
   [[nodiscard]] Expected<ImageId, ImageError> decode_file(const std::string& path,
                                                           const SvgOptions& options = {});
 
+  // RECLAMATION: ids of released entries are
+  // reused, so size() is the table's slot count (high-water mark) and
+  // live_count() the number of entries currently held.
+  //
+  // Frees the entry `id` names (its bitmap/DOM is dropped now and the id may be
+  // handed out again by a later decode). The caller must guarantee nothing
+  // still paints `id`. False when `id` names nothing live here. Main thread.
+  bool release(ImageId id);
+
+  [[nodiscard]] std::size_t live_count() const;
+
+  // ASYNC DECODE. Copies `encoded` and decodes it (decode_any semantics, with
+  // `options`) on a worker thread; the result is adopted by poll_async() on
+  // the thread that owns the catalog. `on_ready` (may be empty) is called from
+  // the WORKER thread once the result is queued - make it thread-safe, e.g.
+  // Waker::wake().
+  void decode_async(const std::uint8_t* encoded, std::size_t size, const SvgOptions& options,
+                    std::uint64_t token, std::function<void()> on_ready);
+
+  // Adopts every finished async decode, calling `done(token, result)` for each
+  // in completion order. Owner thread only. Returns how many completed.
+  std::size_t poll_async(
+      const std::function<void(std::uint64_t, Expected<ImageId, ImageError>)>& done);
+
+  // Async decodes submitted and not yet delivered by poll_async().
+  [[nodiscard]] std::size_t async_pending() const;
+
   [[nodiscard]] std::size_t size() const;
 
   // True when `id` names an SVG (vector) entry of this table.
@@ -142,6 +178,8 @@ class ImageCatalog {
 
  private:
   struct Impl;
+
+  ImageId adopt(ImageEntry entry);
 
   std::shared_ptr<Impl> impl_;
 

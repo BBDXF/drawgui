@@ -81,6 +81,8 @@ event_kind.SLIDER_CHANGED=29
 event_kind.ROW_PART=30
 event_kind.CLOSE_REQUESTED=31
 event_kind.ANIMATION_FINISHED=32
+event_kind.IMAGE_LOADED=33
+image_load_flag.ASYNC=1
 pixel_format.BGRA8888=1
 pixel_format.RGBA8888=2
 length_unit.PX=0
@@ -192,6 +194,8 @@ dg_list_update_items: int32_t(dg_node_t*,uint32_t,const char* const*,uint32_t,in
 dg_list_get_selected: int32_t(dg_node_t*)
 dg_list_set_selected: int32_t(dg_node_t*,int32_t)
 dg_node_set_image_data: int32_t(dg_node_t*,const void*,uint32_t,uint32_t)
+dg_node_set_image_data_ex: int32_t(dg_node_t*,const void*,uint32_t,uint32_t,int32_t,uint32_t)
+dg_app_release_image: int32_t(dg_app_t*,int32_t)
 dg_node_set_image_file: int32_t(dg_node_t*,const char*,uint32_t)
 dg_timer_add: uint32_t(dg_app_t*,int32_t,int32_t)
 dg_timer_cancel: int32_t(dg_app_t*,uint32_t)

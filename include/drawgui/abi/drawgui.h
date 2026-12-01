@@ -534,6 +534,17 @@ typedef struct dg_theme_err {
 /* dg_animation_cancel(), a removed node, or a dg_node_set_transition() */
 /* transition. */
 #define DG_EVENT_ANIMATION_FINISHED 32u
+/* ABI 0.2: an asynchronous dg_node_set_image_data_ex(DG_IMAGE_LOAD_ASYNC) */
+/* finished. `node` is the target node, `x` the status (DG_ERR_OK = the image is */
+/* now shown; DG_ERR_INVALID_ARGUMENT = the bytes did not decode, */
+/* dg_last_error() says why). Not queued when a newer image request for the same */
+/* node superseded this one, or the node was removed first. */
+#define DG_EVENT_IMAGE_LOADED 33u
+
+/* ABI 0.2: bits of dg_node_set_image_data_ex()'s `flags`. */
+/* Decode on a worker thread; the call returns DG_ERR_OK at once and */
+/* DG_EVENT_IMAGE_LOADED reports the outcome. */
+#define DG_IMAGE_LOAD_ASYNC 1u
 
 /* ABI 0.2: the byte order of caller-supplied pixels (dg_window_set_icon()). */
 /* Bytes blue, green, red, alpha - a drawgui-rasterized frame's own order. */
@@ -1486,12 +1497,36 @@ DG_EXPORT int32_t dg_list_set_selected(dg_node_t* node, int32_t index);
 /* LIVE DG_NODE_TYPE_IMAGE or DG_NODE_TYPE_BOX, keeping its DG_PROP_IMAGE_FIT. */
 /* `svg_tint_argb`, when its alpha is nonzero, recolours an SVG to that colour */
 /* keeping the icon's shape (ignored for bitmaps); 0 means no tint. These bytes */
-/* are TRUSTED application assets: SVG goes through Skia's SVG parser. Decoded */
-/* images live as long as the app. DG_ERR_INVALID_ARGUMENT for null/empty bytes */
-/* or data that does not decode (dg_last_error() says why); DG_ERR_UNSUPPORTED */
-/* for another node type. */
+/* are TRUSTED application assets: SVG goes through Skia's SVG parser. An image */
+/* set on a node is freed when the node's picture is replaced or the node is */
+/* removed. DG_ERR_INVALID_ARGUMENT for null/empty bytes or data that does not */
+/* decode (dg_last_error() says why); DG_ERR_UNSUPPORTED for another node type. */
 DG_EXPORT int32_t dg_node_set_image_data(dg_node_t* node, const void* bytes, uint32_t len,
                                          uint32_t svg_tint_argb);
+
+/* ABI 0.2: dg_node_set_image_data() with two additions. `max_dimension` > 0 */
+/* downscales a bitmap whose longer side exceeds it (aspect kept) before it is */
+/* stored, bounding memory for large album art; 0 keeps full size. `flags` */
+/* DG_IMAGE_LOAD_ASYNC decodes off the main thread: the bytes are copied, the */
+/* call returns DG_ERR_OK at once (the node keeps its current picture */
+/* meanwhile), a worker thread then calls the dg_wake() mechanism, and the next */
+/* dg_wait_events()/dg_poll_events() on the main thread applies the picture and */
+/* queues DG_EVENT_IMAGE_LOADED. A newer request for the same node supersedes a */
+/* pending one. In every mode the node's previous image, if it was set by these */
+/* functions, is freed when replaced or when the node is removed, so repeated */
+/* replacement does not grow memory. DG_ERR_INVALID_ARGUMENT for null/empty */
+/* bytes, negative max_dimension, unknown flags or (synchronous mode) */
+/* undecodable data. */
+DG_EXPORT int32_t dg_node_set_image_data_ex(dg_node_t* node, const void* bytes, uint32_t len,
+                                            uint32_t svg_tint_argb, int32_t max_dimension,
+                                            uint32_t flags);
+
+/* ABI 0.2: frees an image returned by */
+/* dg_app_load_image()/dg_app_load_image_file(); its id may be reused by a later */
+/* load. The caller must have stopped using it in */
+/* dg_list_set_rows()/dg_tree_set_items_ex()/dg_table_set_cells_ex() arrays. */
+/* DG_ERR_INVALID_ARGUMENT for an id that names no live image. */
+DG_EXPORT int32_t dg_app_release_image(dg_app_t* app, int32_t image_id);
 
 /* ABI 0.2: dg_node_set_image_data() with the bytes read from `path`. */
 /* DG_ERR_INVALID_ARGUMENT for a null path, an unreadable file or one that does */

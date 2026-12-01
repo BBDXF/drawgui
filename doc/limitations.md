@@ -161,7 +161,7 @@ C ABI（`include/drawgui/abi/drawgui.h`，版本 0.2，116 个函数，其中 12
 - **字族/字重（已加属性）**：`DG_PROP_FONT_WEIGHT`（100–900，数值型）与 `DG_PROP_FONT_FAMILY`（`dg_node_set_text()`，可写逗号分隔的候选列表，来源：已扫描目录，其次系统字体管理器 fontconfig/DirectWrite）；没有匹配族时回落到默认族。`dg_app_add_font()` 可多次调用注册多个族。目录里没有匹配字重的族取最近的字重；回落到其它族的字符尽量用同字重，没有就用常规字重。系统字体回落（`FontCatalog::set_system_fallback()`，默认开）让目录字体没覆盖的字符（如 CJK）向系统字体管理器求助，不再画方块。布局阶段的 `measure_text_width()` 与编辑框的光标测量尚不感知字重。改大字号不会撑高节点盒子，开了 `WRAP_TEXT` 的标签也不会按行数长高（高度仍由调用方给）；编辑框的 `TEXT_COLOR` 在下次切换主题时被主题色覆盖。编辑框的 `PADDING_*` 只设一个对称的文字内边距（最后写入的那一边的值；`TEXT_FIELD` 只用于左右，`TEXT_AREA` 四边），不进入布局盒子。
 - **`SCROLL_VIEW`** 只沿一个轴滚动；它的内容节点没有句柄，`PADDING`/`BACKGROUND` 之类只能写在视口上（容器属性会转给内容节点）。写 `PADDING_R`/`PADDING_B` 会覆盖为滚动条预留的槽。键盘滚动只在焦点落在它里面的控件上时生效（滚动视图本身不可聚焦，见 A6）。
 - **`LIST`** 是单列：行节点池按视口高度定大小（无 30 行上限；10 万行滚动实测每帧约 1.4 ms），数据推送：`dg_list_set_items()`/`dg_list_set_rows()` 全量拷贝，`dg_list_update_items()` 可增量改范围/改行数（没有按索引拉取的回调），行高统一，没有悬停高亮、没有多选，选中发生在按下而不是松开；行尾按钮最多 8 个且全列表共享。行键（`dg_*_set_*_keys()`）在下一次推送数据时被清掉，要重新设置。
-- **`IMAGE`**：同步解码；图片表只增不减，app 存活期间不释放（换图片会留下旧图）；SVG 视为可信资源（经 Skia SVG 解析器）；`svg_tint_argb` 是解码时的整图 SrcIn 着色；`DG_PROP_IMAGE_TINT`（可绑定主题 token）在绘制时着色、覆盖解码时的 tint，同一张图可在多个节点上着不同颜色。见 E 节的图片格式边界。
+- **`IMAGE`**：`dg_node_set_image_data()`/`_file()` 同步解码；`dg_node_set_image_data_ex()` 可异步解码（`DG_IMAGE_LOAD_ASYNC`，每次请求一个临时线程，完成经 `dg_wake` 机制唤醒并由 `dg_wait_events()`/`dg_poll_events()` 应用、报 `DG_EVENT_IMAGE_LOADED`；同节点新请求会取代旧请求，但已开始的解码不可取消）并可用 `max_dimension` 缩小位图（只在解码后缩，峰值内存仍是全尺寸；缩小后丢失原分辨率）；节点上设置的图片在被替换或节点删除时释放（图片 id 会复用），`dg_app_load_image()` 的图需 `dg_app_release_image()` 手动释放，调用方须自己保证不再被行/表格数组引用；同步的 `ImageCatalog::decode*()` 返回的 id 由调用方 `release()`；异步解码的错误只在 `DG_EVENT_IMAGE_LOADED.x` 与 `dg_last_error()` 里；SVG 不降采样；SVG 视为可信资源（经 Skia SVG 解析器）；`svg_tint_argb` 是解码时的整图 SrcIn 着色；`DG_PROP_IMAGE_TINT`（可绑定主题 token）在绘制时着色、覆盖解码时的 tint，同一张图可在多个节点上着不同颜色。见 E 节的图片格式边界。
 - **定时器 id 低于 2^31**，事件里放在 `int32_t x` 中；用户事件的 64 位负载拆在 `x`/`y` 两个字段里。
 - **焦点事件只报新焦点**，不报失去焦点的是谁；焦点落在没有句柄的节点上时 `node` 为 NULL。
 
@@ -228,7 +228,7 @@ phase B 组件（菜单、下拉框、tooltip、对话框、ProgressBar、Tabs�
 - **编辑框的撤销与选词是简化版**（TextField/TextArea 共用）：撤销快照是整段文字的拷贝（深度上限 100，适合表单级文本，不适合大文档）；分词是按字素簇首码点分类的简单规则，连续的汉字/假名算一个词，没有词典分词；双击选词后拖动仍按字素扩展，不按词扩展；TextArea 里 Tab 始终切焦点，不能插入 `\t`
 - **无 RTL 界面镜像**：BiDi 文本渲染本身是支持的，但整体界面镜像（flex 主轴反转、padding 左右互换、图标翻转）没有做
 - **无竖排文本**
-- **图片格式与 SVG 的边界**：位图只注册并测试了 PNG/JPEG/WebP（GIF/BMP/ICO/AVIF 等解码器未注册，送进来会被拒绝）；动图只取第一帧；无九宫格；解码全部同步。SVG 走 Skia 的 `SkSVGDOM`：没有设置字体管理器和资源提供者，所以 SVG 里的 `<text>` 不显示、`<image>`/外部引用不加载；每次绘制都重新画一遍矢量（无栅格缓存，复杂插画类 SVG 会贵）；`tint` 是整图 SrcIn 着色，只适合单色图标，多色图标会被压成一种颜色；C ABI 通过 `dg_node_set_image_data()`/`_file()` 的 `svg_tint_argb` 参数暴露解码时的 tint；绘制时的 tint 是节点属性 `image_tint`（`DG_PROP_IMAGE_TINT`，位图同样适用）。`ImageCatalog::decode()` 刻意不解析 SVG（主题包安全决定），SVG 只能经 `decode_any()`/`decode_svg()`/`decode_file()` 进入
+- **图片格式与 SVG 的边界**：位图只注册并测试了 PNG/JPEG/WebP（GIF/BMP/ICO/AVIF 等解码器未注册，送进来会被拒绝）；动图只取第一帧；无九宫格；`ImageCatalog::decode*()` 同步，异步见 IMAGE 条。SVG 走 Skia 的 `SkSVGDOM`：没有设置字体管理器和资源提供者，所以 SVG 里的 `<text>` 不显示、`<image>`/外部引用不加载；每次绘制都重新画一遍矢量（无栅格缓存，复杂插画类 SVG 会贵）；`tint` 是整图 SrcIn 着色，只适合单色图标，多色图标会被压成一种颜色；C ABI 通过 `dg_node_set_image_data()`/`_file()` 的 `svg_tint_argb` 参数暴露解码时的 tint；绘制时的 tint 是节点属性 `image_tint`（`DG_PROP_IMAGE_TINT`，位图同样适用）。`ImageCatalog::decode()` 刻意不解析 SVG（主题包安全决定），SVG 只能经 `decode_any()`/`decode_svg()`/`decode_file()` 进入
 - **字体 fallback 链对完全未覆盖的字符只画 `.notdef` 方框（tofu）**，见 A12——这不是"处理不好"，是链条设计本身：只覆盖显式列出的语言/字符集组合
 
 ### 明确不做（scope boundary，不是遗漏）

@@ -897,6 +897,38 @@ extern "C" DG_EXPORT int32_t dg_node_set_image_data(dg_node_t* node, const void*
   }
 }
 
+extern "C" DG_EXPORT int32_t dg_node_set_image_data_ex(dg_node_t* node, const void* bytes,
+                                                       uint32_t len, uint32_t svg_tint_argb,
+                                                       int32_t max_dimension, uint32_t flags) {
+  try {
+    return dg::abi::node_set_image_data_ex(node, bytes, len, svg_tint_argb, max_dimension, flags);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_node_set_image_data_ex: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_node_set_image_data_ex: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_node_set_image_data_ex: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_app_release_image(dg_app_t* app, int32_t image_id) {
+  try {
+    return dg::abi::app_release_image(app, image_id);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_app_release_image: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_app_release_image: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_app_release_image: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
 extern "C" DG_EXPORT int32_t dg_node_set_image_file(dg_node_t* node, const char* path,
                                                     uint32_t svg_tint_argb) {
   try {
