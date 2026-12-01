@@ -6,7 +6,10 @@
 #include <cctype>
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <fstream>
+#include <list>
+#include <system_error>
 #include <iterator>
 #include <memory>
 #include <mutex>
@@ -166,59 +169,192 @@ Expected<ImageEntry, ImageError> decode_any_entry(const std::uint8_t* encoded, s
 
 }  // namespace
 
-ImageId ImageCatalog::adopt(ImageEntry entry) {
-  ++impl_->live;
+namespace {
+
+// Mode: 0 = decode_any, 1 = raster only, 2 = SVG only.
+std::uint64_t content_key(int mode, const std::uint8_t* bytes, std::size_t size,
+                          const SvgOptions& options) {
+  std::uint64_t h = 1469598103934665603ULL;
+  const auto mix = [&h](std::uint64_t v) {
+    for (int i = 0; i < 8; ++i) {
+      h ^= (v >> (8 * i)) & 0xFFU;
+      h *= 1099511628211ULL;
+    }
+  };
+  for (std::size_t i = 0; i < size; ++i) {
+    h ^= bytes[i];
+    h *= 1099511628211ULL;
+  }
+  mix(size);
+  mix(static_cast<std::uint64_t>(mode));
+  mix(static_cast<std::uint64_t>(options.max_dimension));
+  mix(options.tint.has_value() ? (0x100000000ULL | options.tint->argb()) : 0);
+  return h;
+}
+
+std::size_t entry_bytes(const ImageEntry& entry, std::size_t source_size) {
+  if (entry.bitmap) {
+    return static_cast<std::size_t>(entry.bitmap->width()) *
+           static_cast<std::size_t>(entry.bitmap->height()) * 4U;
+  }
+  return source_size + 1024U;
+}
+
+}  // namespace
+
+void ImageCatalog::Impl::free_slot(std::uint16_t slot) {
+  ImageMeta& m = meta[slot - 1];
+  if (m.in_lru) {
+    lru.erase(m.lru_it);
+    cached_bytes -= m.bytes;
+    m.in_lru = false;
+  }
+  const auto h = by_hash.find(m.hash);
+  if (h != by_hash.end() && h->second == slot) {
+    by_hash.erase(h);
+  }
+  for (const std::string& key : m.path_keys) {
+    const auto it = by_path.find(key);
+    if (it != by_path.end() && it->second.slot == slot) {
+      by_path.erase(it);
+    }
+  }
+  images[slot - 1] = ImageEntry{};
+  m = ImageMeta{};
+  free_slots.push_back(slot);
+}
+
+void ImageCatalog::Impl::evict() {
+  while (cached_bytes > cache_limit && !lru.empty()) {
+    free_slot(lru.front());
+  }
+}
+
+ImageId ImageCatalog::adopt(ImageEntry entry, std::uint64_t hash, std::size_t source_size) {
+  std::uint16_t slot = 0;
   if (!impl_->free_slots.empty()) {
-    const std::uint16_t slot = impl_->free_slots.back();
+    slot = impl_->free_slots.back();
     impl_->free_slots.pop_back();
     impl_->images[slot - 1] = std::move(entry);
-    return ImageId{slot};
+  } else {
+    impl_->images.push_back(std::move(entry));
+    impl_->meta.emplace_back();
+    slot = static_cast<std::uint16_t>(impl_->images.size());
   }
-  impl_->images.push_back(std::move(entry));
-  return ImageId{static_cast<std::uint16_t>(impl_->images.size())};
+  ImageMeta& m = impl_->meta[slot - 1];
+  m = ImageMeta{};
+  m.refs = 1;
+  m.hash = hash;
+  m.source_size = source_size;
+  m.bytes = entry_bytes(impl_->images[slot - 1], source_size);
+  impl_->by_hash[hash] = slot;
+  ++impl_->live;
+  return ImageId{slot};
+}
+
+bool ImageCatalog::retain(ImageId id) {
+  if (!holds(id)) {
+    return false;
+  }
+  ImageMeta& m = impl_->meta[id.value - 1];
+  if (m.refs == 0) {
+    if (m.in_lru) {
+      impl_->lru.erase(m.lru_it);
+      impl_->cached_bytes -= m.bytes;
+      m.in_lru = false;
+    }
+    ++impl_->live;
+  }
+  ++m.refs;
+  return true;
+}
+
+Expected<ImageId, ImageError> ImageCatalog::decode_mode(int mode, const std::uint8_t* encoded,
+                                                        std::size_t size,
+                                                        const SvgOptions& options) {
+  const std::uint64_t hash =
+      encoded != nullptr ? content_key(mode, encoded, size, options) : 0;
+  if (encoded != nullptr) {
+    const auto hit = impl_->by_hash.find(hash);
+    if (hit != impl_->by_hash.end() && impl_->meta[hit->second - 1].source_size == size) {
+      const ImageId id{hit->second};
+      retain(id);
+      return id;
+    }
+  }
+  auto entry = mode == 1   ? decode_bitmap_entry(encoded, size, options.max_dimension)
+               : mode == 2 ? decode_svg_entry(encoded, size, options)
+                           : decode_any_entry(encoded, size, options);
+  if (!entry) {
+    return Unexpected{entry.error()};
+  }
+  return adopt(std::move(entry).value(), hash, size);
 }
 
 Expected<ImageId, ImageError> ImageCatalog::decode(const std::uint8_t* encoded,
                                                    std::size_t size) {
-  auto entry = decode_bitmap_entry(encoded, size, 0);
-  if (!entry) {
-    return Unexpected{entry.error()};
-  }
-  return adopt(std::move(entry).value());
+  return decode_mode(1, encoded, size, {});
 }
 
 Expected<ImageId, ImageError> ImageCatalog::decode_any(const std::uint8_t* encoded,
                                                        std::size_t size,
                                                        const SvgOptions& options) {
-  auto entry = decode_any_entry(encoded, size, options);
-  if (!entry) {
-    return Unexpected{entry.error()};
-  }
-  return adopt(std::move(entry).value());
+  return decode_mode(0, encoded, size, options);
 }
 
 Expected<ImageId, ImageError> ImageCatalog::decode_svg(const std::uint8_t* encoded,
                                                        std::size_t size,
                                                        const SvgOptions& options) {
-  auto entry = decode_svg_entry(encoded, size, options);
-  if (!entry) {
-    return Unexpected{entry.error()};
-  }
-  return adopt(std::move(entry).value());
+  return decode_mode(2, encoded, size, options);
 }
 
 bool ImageCatalog::release(ImageId id) {
   if (!holds(id)) {
     return false;
   }
-  impl_->images[id.value - 1] = ImageEntry{};
-  impl_->free_slots.push_back(id.value);
+  ImageMeta& m = impl_->meta[id.value - 1];
+  if (m.refs == 0) {
+    return false;
+  }
+  if (--m.refs > 0) {
+    return true;
+  }
   --impl_->live;
+  if (impl_->cache_limit == 0 || m.bytes > impl_->cache_limit) {
+    impl_->free_slot(id.value);
+    return true;
+  }
+  impl_->lru.push_back(id.value);
+  m.lru_it = std::prev(impl_->lru.end());
+  m.in_lru = true;
+  impl_->cached_bytes += m.bytes;
+  impl_->evict();
   return true;
+}
+
+std::uint32_t ImageCatalog::ref_count(ImageId id) const {
+  return holds(id) ? impl_->meta[id.value - 1].refs : 0U;
 }
 
 std::size_t ImageCatalog::live_count() const {
   return impl_->live;
+}
+
+std::size_t ImageCatalog::cached_count() const {
+  return impl_->lru.size();
+}
+
+std::size_t ImageCatalog::cached_bytes() const {
+  return impl_->cached_bytes;
+}
+
+void ImageCatalog::set_cache_limit(std::size_t bytes) {
+  impl_->cache_limit = bytes;
+  impl_->evict();
+}
+
+std::size_t ImageCatalog::cache_limit() const {
+  return impl_->cache_limit;
 }
 
 void ImageCatalog::decode_async(const std::uint8_t* encoded, std::size_t size,
@@ -229,16 +365,33 @@ void ImageCatalog::decode_async(const std::uint8_t* encoded, std::size_t size,
     bytes.assign(encoded, encoded + size);
   }
   std::shared_ptr<ImageAsyncShared> shared = impl_->shared;
+  const std::uint64_t hash = encoded != nullptr ? content_key(0, encoded, size, options) : 0;
   {
     const std::lock_guard<std::mutex> lock(shared->mutex);
     ++shared->in_flight;
   }
-  // Reap finished threads' handles lazily is not possible without tracking;
-  // one short-lived thread per decode, joined at catalog destruction. Bound the
-  // handle vector by joining those that already delivered.
-  impl_->workers.emplace_back([shared, bytes = std::move(bytes), options, token,
+  // Already cached: the in-flight request takes its own reference now and no
+  // decode runs.
+  if (encoded != nullptr) {
+    const auto hit = impl_->by_hash.find(hash);
+    if (hit != impl_->by_hash.end() && impl_->meta[hit->second - 1].source_size == size) {
+      const ImageId id{hit->second};
+      retain(id);
+      ImageCompletion completion{token, Unexpected{ImageError{}}, hash, size, id};
+      {
+        const std::lock_guard<std::mutex> lock(shared->mutex);
+        shared->done.push_back(std::move(completion));
+      }
+      if (on_ready) {
+        on_ready();
+      }
+      return;
+    }
+  }
+  impl_->workers.emplace_back([shared, bytes = std::move(bytes), options, token, hash, size,
                                on_ready = std::move(on_ready)]() mutable {
-    ImageCompletion completion{token, decode_any_entry(bytes.data(), bytes.size(), options)};
+    ImageCompletion completion{token, decode_any_entry(bytes.data(), bytes.size(), options), hash,
+                               size, ImageId{}};
     {
       const std::lock_guard<std::mutex> lock(shared->mutex);
       shared->done.push_back(std::move(completion));
@@ -259,10 +412,27 @@ std::size_t ImageCatalog::poll_async(
   }
   const std::size_t count = ready.size();
   for (ImageCompletion& completion : ready) {
-    if (completion.result) {
-      const ImageId id = adopt(std::move(completion.result).value());
+    if (completion.existing.is_valid()) {
+      if (done) {
+        done(completion.token, completion.existing);
+      } else {
+        release(completion.existing);
+      }
+    } else if (completion.result) {
+      ImageId id;
+      const auto hit = impl_->by_hash.find(completion.hash);
+      if (hit != impl_->by_hash.end() &&
+          impl_->meta[hit->second - 1].source_size == completion.source_size) {
+        id = ImageId{hit->second};  // decoded twice in flight: share, drop the copy
+        retain(id);
+      } else {
+        id = adopt(std::move(completion.result).value(), completion.hash,
+                   completion.source_size);
+      }
       if (done) {
         done(completion.token, id);
+      } else {
+        release(id);
       }
     } else if (done) {
       done(completion.token, Unexpected{completion.result.error()});
@@ -290,6 +460,22 @@ std::size_t ImageCatalog::async_pending() const {
 
 Expected<ImageId, ImageError> ImageCatalog::decode_file(const std::string& path,
                                                         const SvgOptions& options) {
+  namespace fs = std::filesystem;
+  std::error_code ec;
+  const std::int64_t mtime = static_cast<std::int64_t>(
+      fs::last_write_time(path, ec).time_since_epoch().count());
+  const std::uintmax_t fsize = ec ? 0 : fs::file_size(path, ec);
+  const std::string key = path + '|' + std::to_string(options.max_dimension) + '|' +
+                          (options.tint ? std::to_string(options.tint->argb()) : "-");
+  if (!ec) {
+    const auto hit = impl_->by_path.find(key);
+    if (hit != impl_->by_path.end() && hit->second.mtime == mtime &&
+        hit->second.file_size == fsize && holds(ImageId{hit->second.slot})) {
+      const ImageId id{hit->second.slot};
+      retain(id);
+      return id;
+    }
+  }
   std::ifstream file(path, std::ios::binary);
   if (!file) {
     return Unexpected{ImageError{"image: cannot open " + path}};
@@ -299,7 +485,12 @@ Expected<ImageId, ImageError> ImageCatalog::decode_file(const std::string& path,
   if (bytes.empty()) {
     return Unexpected{ImageError{"image: " + path + " is empty"}};
   }
-  return decode_any(bytes.data(), bytes.size(), options);
+  auto id = decode_any(bytes.data(), bytes.size(), options);
+  if (id && !ec) {
+    impl_->by_path[key] = Impl::PathInfo{id.value().value, mtime, fsize};
+    impl_->meta[id.value().value - 1].path_keys.push_back(key);
+  }
+  return id;
 }
 
 bool ImageCatalog::is_vector(ImageId id) const {

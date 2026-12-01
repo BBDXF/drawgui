@@ -630,6 +630,7 @@ void release_owned_image(AppImpl& impl, NodeSlot& slot) {
     (void)impl.app.images().release(slot.owned_image);
     slot.owned_image = dg::ImageId{};
   }
+  drop_row_images(impl, slot);
   if (slot.pending_image_token != 0) {
     impl.image_requests.erase(slot.pending_image_token);
     slot.pending_image_token = 0;
@@ -2027,8 +2028,12 @@ std::int32_t list_set_items(dg_node_t* node_h, const char* const* items, std::ui
   for (std::uint32_t i = 0; i < count; ++i) {
     copied.emplace_back(items[i] == nullptr ? "" : items[i]);
   }
-  return to_error_code(
+  const std::int32_t status = to_error_code(
       live.window->list(live.slot->node_id).value().set_items(std::move(copied), item_height));
+  if (status == DG_ERR_OK) {
+    drop_row_images(*live.impl, *live.slot);
+  }
+  return status;
 }
 
 std::int32_t list_update_items(dg_node_t* node_h, std::uint32_t first, const char* const* items,

@@ -352,7 +352,12 @@ std::int32_t tree_set_items(dg_node_t* node_h, const char* const* labels,
     item.expanded = flags != nullptr && (flags[i] & DG_TREE_ITEM_EXPANDED) != 0U;
     items.push_back(std::move(item));
   }
-  return to_error_code(r.window->tree(r.slot->node_id).value().set_items(std::move(items)));
+  const std::int32_t status =
+      to_error_code(r.window->tree(r.slot->node_id).value().set_items(std::move(items)));
+  if (status == DG_ERR_OK) {
+    drop_row_images(*r.impl, *r.slot);
+  }
+  return status;
 }
 
 std::int32_t tree_get_selected(dg_node_t* node_h) {
@@ -433,7 +438,12 @@ std::int32_t table_set_cells(dg_node_t* node_h, const char* const* cells, std::u
       data[row].push_back(text_or_empty(cells[(row * columns) + col]));
     }
   }
-  return to_error_code(r.window->table(r.slot->node_id).value().set_rows(std::move(data)));
+  const std::int32_t status =
+      to_error_code(r.window->table(r.slot->node_id).value().set_rows(std::move(data)));
+  if (status == DG_ERR_OK) {
+    drop_row_images(*r.impl, *r.slot);
+  }
+  return status;
 }
 
 std::int32_t table_get_selected(dg_node_t* node_h) {

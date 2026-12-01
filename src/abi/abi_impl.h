@@ -171,6 +171,8 @@ const char* chord_label(dg_app_t* app, const char* chord);
 std::int32_t app_load_image(dg_app_t* app, const void* bytes, std::uint32_t len,
                             std::uint32_t svg_tint_argb);
 std::int32_t app_release_image(dg_app_t* app, std::int32_t image_id);
+std::int32_t app_retain_image(dg_app_t* app, std::int32_t image_id);
+std::int32_t app_set_image_cache_limit(dg_app_t* app, std::uint64_t bytes);
 std::int32_t app_load_image_file(dg_app_t* app, const char* path, std::uint32_t svg_tint_argb);
 std::int32_t list_set_rows(dg_node_t* node, const char* const* texts,
                            const char* const* secondaries, const std::uint32_t* icons,

@@ -66,6 +66,23 @@ dg::ImageId image_at(const std::uint32_t* icons, std::size_t i) {
   return dg::ImageId{static_cast<std::uint16_t>(icons[i])};
 }
 
+// Gives `owner` one reference per valid id in `ids` (taken before the old ones
+// are dropped, so ids present in both never touch zero).
+void hold_images(dg::ImageCatalog& catalog, std::vector<dg::ImageId>& owner,
+                 const std::vector<dg::ImageId>& ids) {
+  std::vector<dg::ImageId> next;
+  next.reserve(ids.size());
+  for (const dg::ImageId id : ids) {
+    if (id.is_valid() && catalog.retain(id)) {
+      next.push_back(id);
+    }
+  }
+  for (const dg::ImageId id : owner) {
+    (void)catalog.release(id);
+  }
+  owner = std::move(next);
+}
+
 std::optional<bool> check_of(std::uint32_t bits, std::uint32_t checkable, std::uint32_t checked) {
   if ((bits & (checkable | checked)) == 0U) {
     return std::nullopt;
@@ -188,6 +205,27 @@ std::int32_t app_release_image(dg_app_t* app, std::int32_t image_id) {
   return DG_ERR_OK;
 }
 
+std::int32_t app_retain_image(dg_app_t* app, std::int32_t image_id) {
+  AppImpl* impl = app_of(app);
+  if (impl == nullptr) {
+    return DG_ERR_INVALID_HANDLE;
+  }
+  if (image_id <= 0 || image_id > 0xFFFF ||
+      !impl->app.images().retain(dg::ImageId{static_cast<std::uint16_t>(image_id)})) {
+    return DG_ERR_INVALID_ARGUMENT;
+  }
+  return DG_ERR_OK;
+}
+
+std::int32_t app_set_image_cache_limit(dg_app_t* app, std::uint64_t bytes) {
+  AppImpl* impl = app_of(app);
+  if (impl == nullptr) {
+    return DG_ERR_INVALID_HANDLE;
+  }
+  impl->app.images().set_cache_limit(static_cast<std::size_t>(bytes));
+  return DG_ERR_OK;
+}
+
 std::int32_t app_load_image_file(dg_app_t* app, const char* path, std::uint32_t svg_tint_argb) {
   AppImpl* impl = app_of(app);
   if (impl == nullptr) {
@@ -228,8 +266,16 @@ std::int32_t list_set_rows(dg_node_t* node_h, const char* const* texts,
     row.trailing_actions = static_cast<std::uint8_t>(actions);
     rows.push_back(std::move(row));
   }
-  return to_error_code(
+  std::vector<dg::ImageId> ids;
+  for (const dg::RowItem& row : rows) {
+    ids.push_back(row.icon);
+  }
+  const std::int32_t status = to_error_code(
       r.window->list(r.slot->node_id).value().set_rows(std::move(rows), item_height));
+  if (status == DG_ERR_OK) {
+    hold_images(r.impl->app.images(), r.slot->row_refs, ids);
+  }
+  return status;
 }
 
 std::int32_t list_set_row_actions(dg_node_t* node_h, const std::uint32_t* icons,
@@ -246,8 +292,16 @@ std::int32_t list_set_row_actions(dg_node_t* node_h, const std::uint32_t* icons,
   for (std::uint32_t i = 0; i < count; ++i) {
     actions.push_back(dg::RowAction{image_at(icons, i), text_at(tooltips, i)});
   }
-  return to_error_code(
+  std::vector<dg::ImageId> ids;
+  for (const dg::RowAction& action : actions) {
+    ids.push_back(action.icon);
+  }
+  const std::int32_t status = to_error_code(
       r.window->list(r.slot->node_id).value().set_row_actions(std::move(actions)));
+  if (status == DG_ERR_OK) {
+    hold_images(r.impl->app.images(), r.slot->action_refs, ids);
+  }
+  return status;
 }
 
 std::int32_t list_row_checked(dg_node_t* node_h, std::int32_t row) {
@@ -290,7 +344,16 @@ std::int32_t tree_set_items_ex(dg_node_t* node_h, const char* const* labels,
     item.check = check_of(bits, DG_TREE_ITEM_CHECKABLE, DG_TREE_ITEM_CHECKED);
     items.push_back(std::move(item));
   }
-  return to_error_code(r.window->tree(r.slot->node_id).value().set_items(std::move(items)));
+  std::vector<dg::ImageId> ids;
+  for (const dg::TreeEntry& item : items) {
+    ids.push_back(item.icon);
+  }
+  const std::int32_t status =
+      to_error_code(r.window->tree(r.slot->node_id).value().set_items(std::move(items)));
+  if (status == DG_ERR_OK) {
+    hold_images(r.impl->app.images(), r.slot->row_refs, ids);
+  }
+  return status;
 }
 
 std::int32_t tree_row_checked(dg_node_t* node_h, std::int32_t index) {
@@ -330,7 +393,17 @@ std::int32_t table_set_cells_ex(dg_node_t* node_h, const char* const* cells,
       data[row].push_back(std::move(cell));
     }
   }
-  return to_error_code(table.set_cells(std::move(data)));
+  std::vector<dg::ImageId> ids;
+  for (const auto& row : data) {
+    for (const dg::TableCell& cell : row) {
+      ids.push_back(cell.icon);
+    }
+  }
+  const std::int32_t status = to_error_code(table.set_cells(std::move(data)));
+  if (status == DG_ERR_OK) {
+    hold_images(r.impl->app.images(), r.slot->row_refs, ids);
+  }
+  return status;
 }
 
 std::int32_t table_cell_checked(dg_node_t* node_h, std::int32_t row, std::int32_t column) {
