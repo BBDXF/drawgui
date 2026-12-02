@@ -1,4 +1,5 @@
-// drawgui_qjs - the QuickJS host for drawgui.
+// drawgui_js - the embeddable QuickJS runtime for drawgui (see
+// include/drawgui/js/drawgui_js.h). drawgui_qjs is a thin main over it.
 //
 // JS runs ONLY on the thread that calls main(). The C ABI stays poll-based
 // (no C callbacks): the loop below pumps dg_wait_events()/dg_poll_events() and
@@ -8,6 +9,8 @@
 // Native modules: "dg" (every ABI function, generated) and "host" (this file).
 // Globals: setTimeout/clearTimeout/setInterval/clearInterval/queueMicrotask,
 // console, print.
+#include "drawgui/js/drawgui_js.h"
+
 #include <quickjs.h>
 
 #include <algorithm>
@@ -22,6 +25,7 @@
 #include <vector>
 
 #include "dgq.h"
+#include "drawgui/abi/drawgui.h"
 
 #ifdef _WIN32
 #include <stdlib.h>
@@ -62,6 +66,9 @@ struct Host {
   std::vector<std::string> argv;
   std::vector<std::thread> threads;
   JSValue main_promise = JS_UNDEFINED;
+  dgjs_hooks hooks{};
+  std::vector<std::string> paths;
+  bool finished = false;
   std::vector<std::pair<JSValue, JSValue>> rejected;  // unhandled so far
 };
 
@@ -392,6 +399,14 @@ JSModuleDef* loader(JSContext* ctx, const char* name, void*) {
     return compile_module(ctx, src, "drawgui");
   }
   std::ifstream in(name, std::ios::binary);
+  if (!in && g_host) {
+    for (const std::string& dir : g_host->paths) {
+      const char last = dir.empty() ? '/' : dir.back();
+      in.clear();
+      in.open(dir + (last == '/' || last == '\\' ? "" : "/") + name, std::ios::binary);
+      if (in) break;
+    }
+  }
   if (!in) {
     JS_ThrowReferenceError(ctx, "could not load module '%s'", name);
     return nullptr;
@@ -445,31 +460,6 @@ void dispatch_events(Host& h) {
   }
 }
 
-void event_loop(Host& h) {
-  drain_jobs(h);
-  while (!h.quit) {
-    run_due_timers(h);
-    if (h.quit) break;
-    const double dl = next_deadline(h);
-    if (h.app != nullptr) {
-      int32_t wait = -1;
-      if (dl >= 0) wait = static_cast<int32_t>(std::max(0.0, std::min(dl - now_ms(), 3.0e6)));
-      const int32_t n = dg_wait_events(h.app, wait);
-      if (n < 0) {
-        std::fprintf(stderr, "dg_wait_events failed: %d (%s)\n", n, dg_last_error());
-        fatal(h);
-        break;
-      }
-      dispatch_events(h);
-    } else if (dl >= 0) {
-      const double d = dl - now_ms();
-      if (d > 0) std::this_thread::sleep_for(std::chrono::duration<double, std::milli>(d));
-    } else {
-      break;  // nothing left that could ever wake us
-    }
-  }
-}
-
 std::string read_all(const char* path, bool* ok) {
   std::ifstream in(path, std::ios::binary);
   *ok = static_cast<bool>(in);
@@ -478,49 +468,78 @@ std::string read_all(const char* path, bool* ok) {
   return ss.str();
 }
 
-}  // namespace
 
-int main(int argc, char** argv) {
-  std::vector<std::string> rest;
-  bool verify = false;
-  for (int i = 1; i < argc; ++i) {
-    if (std::strcmp(argv[i], "--verify") == 0 && rest.empty()) {
-      verify = true;
-    } else {
-      rest.emplace_back(argv[i]);
+void finish(Host& h) {
+  if (h.finished) return;
+  h.finished = true;
+  // a module that threw during evaluation rejects its promise
+  if (!h.quit || h.exit_code == 0) {
+    if (JS_IsObject(h.main_promise) && JS_PromiseState(h.ctx, h.main_promise) == JS_PROMISE_REJECTED) {
+      JSValue r = JS_PromiseResult(h.ctx, h.main_promise);
+      dump_exception_value(h.ctx, r);
+      JS_FreeValue(h.ctx, r);
+      h.exit_code = 1;
     }
   }
-  if (rest.empty()) {
-    std::fprintf(stderr, "usage: drawgui_qjs [--verify] script.js [args...]\n");
-    return 2;
+  for (auto& t : h.threads) t.join();
+  h.threads.clear();
+  if (h.hooks.shutdown) h.hooks.shutdown(h.ctx, h.hooks.user);
+  // Destroy every app the script created and did not destroy itself -
+  // dg_app_destroy() on an already destroyed handle is a harmless no-op.
+  for (const void* app : dgq::issued_handles(dgq::kApp)) {
+    dg_app_destroy(static_cast<dg_app_t*>(const_cast<void*>(app)));
   }
-  if (verify) {
-#ifdef _WIN32
-    _putenv_s("DG_VERIFY", "1");
-    if (!std::getenv("SDL_VIDEODRIVER")) _putenv_s("SDL_VIDEODRIVER", "dummy");
-#else
-    setenv("DG_VERIFY", "1", 1);
-    setenv("SDL_VIDEODRIVER", "dummy", 0);
-#endif
+  h.app = nullptr;
+  h.quit = true;  // drain below only reports, it cannot change the exit code
+  for (;;) {
+    JSContext* jc = nullptr;
+    if (JS_ExecutePendingJob(h.rt, &jc) <= 0) break;
   }
-  bool ok = false;
-  const std::string src = read_all(rest[0].c_str(), &ok);
-  if (!ok) {
-    std::fprintf(stderr, "drawgui_qjs: cannot read %s\n", rest[0].c_str());
-    return 2;
-  }
+}
 
-  Host host;
-  g_host = &host;
-  host.argv = rest;
-  host.rt = JS_NewRuntime();
-  host.ctx = JS_NewContext(host.rt);
-  if (!host.rt || !host.ctx) return 2;
-  JS_SetMemoryLimit(host.rt, 0);
-  JS_SetModuleLoaderFunc(host.rt, normalize, loader, nullptr);
-  JS_SetHostPromiseRejectionTracker(host.rt, rejection_tracker, nullptr);
+int start_module(Host& h, const char* src, size_t len, const char* name) {
+  JSValue fn = JS_Eval(h.ctx, src, len, name, JS_EVAL_TYPE_MODULE | JS_EVAL_FLAG_COMPILE_ONLY);
+  if (JS_IsException(fn)) {
+    report_pending_exception(h);
+  } else {
+    h.main_promise = JS_EvalFunction(h.ctx, fn);
+    if (JS_IsException(h.main_promise)) {
+      h.main_promise = JS_UNDEFINED;
+      report_pending_exception(h);
+    }
+  }
+  return 0;
+}
 
-  JSContext* ctx = host.ctx;
+}  // namespace
+
+extern "C" {
+
+const char* dgjs_version(void) { return "0.3.0"; }
+
+double dgjs_now_ms(void) { return now_ms(); }
+
+dgjs_t* dgjs_new(int argc, const char* const* argv) {
+  if (g_host) return nullptr;  // one runtime per process
+  auto* h = new Host();
+  for (int i = 0; i < argc; ++i) h->argv.emplace_back(argv[i]);
+  h->rt = JS_NewRuntime();
+  if (!h->rt) {
+    delete h;
+    return nullptr;
+  }
+  h->ctx = JS_NewContext(h->rt);
+  if (!h->ctx) {
+    JS_FreeRuntime(h->rt);
+    delete h;
+    return nullptr;
+  }
+  g_host = h;
+  JS_SetMemoryLimit(h->rt, 0);
+  JS_SetModuleLoaderFunc(h->rt, normalize, loader, nullptr);
+  JS_SetHostPromiseRejectionTracker(h->rt, rejection_tracker, nullptr);
+
+  JSContext* ctx = h->ctx;
   JSValue g = JS_GetGlobalObject(ctx);
   JS_SetPropertyStr(ctx, g, "setTimeout", JS_NewCFunction(ctx, js_set_timeout, "setTimeout", 2));
   JS_SetPropertyStr(ctx, g, "setInterval", JS_NewCFunction(ctx, js_set_interval, "setInterval", 2));
@@ -538,60 +557,108 @@ int main(int argc, char** argv) {
   JS_FreeValue(ctx, g);
 
   if (!dgq::register_dg_module(ctx) || !register_host_module(ctx)) {
-    std::fprintf(stderr, "drawgui_qjs: module registration failed\n");
-    return 2;
+    std::fprintf(stderr, "drawgui_js: module registration failed\n");
+    dgjs_free(reinterpret_cast<dgjs_t*>(h));
+    return nullptr;
   }
+  return reinterpret_cast<dgjs_t*>(h);
+}
 
-  JSValue fn = JS_Eval(ctx, src.c_str(), src.size(), rest[0].c_str(),
-                       JS_EVAL_TYPE_MODULE | JS_EVAL_FLAG_COMPILE_ONLY);
-  if (JS_IsException(fn)) {
-    report_pending_exception(host);
-  } else {
-    host.main_promise = JS_EvalFunction(ctx, fn);
-    if (JS_IsException(host.main_promise)) report_pending_exception(host);
+JSRuntime* dgjs_runtime(dgjs_t* h) { return reinterpret_cast<Host*>(h)->rt; }
+JSContext* dgjs_context(dgjs_t* h) { return reinterpret_cast<Host*>(h)->ctx; }
+
+int dgjs_register_modules(dgjs_t* h, int (*init)(JSContext*, void*), void* user) {
+  return init(reinterpret_cast<Host*>(h)->ctx, user);
+}
+
+void dgjs_add_module_path(dgjs_t* h, const char* dir) { reinterpret_cast<Host*>(h)->paths.emplace_back(dir); }
+
+void dgjs_set_hooks(dgjs_t* h, const dgjs_hooks* hooks) {
+  reinterpret_cast<Host*>(h)->hooks = hooks ? *hooks : dgjs_hooks{};
+}
+
+int dgjs_run_file(dgjs_t* hh, const char* path) {
+  bool ok = false;
+  const std::string src = read_all(path, &ok);
+  if (!ok) return 2;
+  return start_module(*reinterpret_cast<Host*>(hh), src.c_str(), src.size(), path);
+}
+
+int dgjs_run_source(dgjs_t* h, const char* src, size_t len, const char* name) {
+  return start_module(*reinterpret_cast<Host*>(h), src, len, name);
+}
+
+int dgjs_pump(dgjs_t* hh, int timeout_ms) {
+  Host& h = *reinterpret_cast<Host*>(hh);
+  drain_jobs(h);
+  if (h.quit) return 0;
+  run_due_timers(h);
+  if (h.quit) return 0;
+  double dl = next_deadline(h);
+  if (h.hooks.next_deadline) {
+    const double md = h.hooks.next_deadline(h.hooks.user);
+    if (md >= 0 && (dl < 0 || md < dl)) dl = md;
   }
-  event_loop(host);
-
-  // a module that threw during evaluation rejects its promise
-  if (!host.quit || host.exit_code == 0) {
-    if (JS_PromiseState(ctx, host.main_promise) == JS_PROMISE_REJECTED) {
-      JSValue r = JS_PromiseResult(ctx, host.main_promise);
-      dump_exception_value(ctx, r);
-      JS_FreeValue(ctx, r);
-      host.exit_code = 1;
+  if (h.app != nullptr) {
+    int32_t wait = -1;
+    if (dl >= 0) wait = static_cast<int32_t>(std::max(0.0, std::min(dl - now_ms(), 3.0e6)));
+    if (timeout_ms >= 0 && (wait < 0 || timeout_ms < wait)) wait = timeout_ms;
+    const int32_t n = dg_wait_events(h.app, wait);
+    if (n < 0) {
+      std::fprintf(stderr, "dg_wait_events failed: %d (%s)\n", n, dg_last_error());
+      fatal(h);
+      return 0;
     }
+    dispatch_events(h);
+    if (!h.quit && h.hooks.pump && !h.hooks.pump(h.ctx, h.hooks.user)) report_pending_exception(h);
+    drain_jobs(h);
+  } else if (dl >= 0) {
+    double d = dl - now_ms();
+    if (timeout_ms >= 0 && timeout_ms < d) d = timeout_ms;
+    if (d > 0) std::this_thread::sleep_for(std::chrono::duration<double, std::milli>(d));
+  } else {
+    return 0;  // nothing left that could ever wake us
   }
+  return h.quit ? 0 : 1;
+}
 
-  for (auto& t : host.threads) t.join();
-  const int code = host.exit_code;
-
-  // Teardown (the exit code is already decided). Destroy every app the script
-  // created and did not destroy itself - dg_app_destroy() on an already
-  // destroyed handle is a harmless no-op - then release all JS state.
-  for (const void* app : dgq::issued_handles(dgq::kApp)) {
-    dg_app_destroy(static_cast<dg_app_t*>(const_cast<void*>(app)));
+int dgjs_run(dgjs_t* hh) {
+  Host& h = *reinterpret_cast<Host*>(hh);
+  while (dgjs_pump(hh, -1)) {
   }
-  host.app = nullptr;
-  host.quit = true;  // drain_jobs() below only reports, it cannot change `code`
-  for (;;) {
-    JSContext* jc = nullptr;
-    if (JS_ExecutePendingJob(host.rt, &jc) <= 0) break;
-  }
-  for (Timer& t : host.timers) free_timer(host, t);
-  host.timers.clear();
-  for (auto& pr : host.rejected) {
-    JS_FreeValue(ctx, pr.first);
-    JS_FreeValue(ctx, pr.second);
-  }
-  host.rejected.clear();
-  JS_FreeValue(ctx, host.handler);
-  JS_FreeValue(ctx, host.main_promise);
-  host.handler = JS_UNDEFINED;
-  host.main_promise = JS_UNDEFINED;
-  JS_FreeContext(host.ctx);
-  JS_FreeRuntime(host.rt);
-  g_host = nullptr;
+  finish(h);
   std::fflush(stdout);
   std::fflush(stderr);
-  return code;
+  return h.exit_code;
 }
+
+void dgjs_quit(dgjs_t* hh, int exit_code) {
+  Host& h = *reinterpret_cast<Host*>(hh);
+  if (!h.quit) h.exit_code = exit_code;
+  h.quit = true;
+}
+
+dg_app_t* dgjs_app(dgjs_t* h) { return reinterpret_cast<Host*>(h)->app; }
+
+void dgjs_free(dgjs_t* hh) {
+  if (!hh) return;
+  Host& h = *reinterpret_cast<Host*>(hh);
+  finish(h);
+  for (Timer& t : h.timers) free_timer(h, t);
+  h.timers.clear();
+  for (auto& pr : h.rejected) {
+    JS_FreeValue(h.ctx, pr.first);
+    JS_FreeValue(h.ctx, pr.second);
+  }
+  h.rejected.clear();
+  JS_FreeValue(h.ctx, h.handler);
+  JS_FreeValue(h.ctx, h.main_promise);
+  JS_FreeContext(h.ctx);
+  JS_FreeRuntime(h.rt);
+  g_host = nullptr;
+  delete &h;
+  std::fflush(stdout);
+  std::fflush(stderr);
+}
+
+}  // extern "C"

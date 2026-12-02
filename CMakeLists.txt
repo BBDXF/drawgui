@@ -505,8 +505,27 @@ if(DRAWGUI_HAVE_SDL3 AND DRAWGUI_IS_TOP_LEVEL)
     endforeach()
   endif()
 
-  # QuickJS host: bin/drawgui_qjs, the JS example, dg.d.ts and the README (the
-  # drawgui.js helper is embedded in the executable).
+  # QuickJS: libdrawgui_js (drawgui::js, component "js") + its headers (including
+  # quickjs.h, so apps can write native modules), bin/drawgui_qjs, the JS
+  # example, dg.d.ts and the README (drawgui.js is embedded in the library).
+  if(TARGET drawgui_js)
+    install(TARGETS drawgui_js
+      EXPORT drawguiJsTargets
+      RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+      LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+      ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+      INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+    install(EXPORT drawguiJsTargets
+      NAMESPACE drawgui::
+      FILE drawguiJsTargets.cmake
+      DESTINATION ${_dg_cmake_dir})
+    install(FILES include/drawgui/js/drawgui_js.h
+      DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/drawgui/js)
+    install(FILES "${DRAWGUI_QUICKJS_INCLUDE_DIR}/quickjs.h"
+      DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/drawgui/js)
+    install(FILES "${DRAWGUI_QUICKJS_INCLUDE_DIR}/LICENSE"
+      DESTINATION ${CMAKE_INSTALL_DATADIR}/drawgui/licenses RENAME quickjs-ng_LICENSE)
+  endif()
   if(TARGET drawgui_qjs)
     if(UNIX AND NOT APPLE)
       set_target_properties(drawgui_qjs PROPERTIES INSTALL_RPATH "$ORIGIN/../lib")

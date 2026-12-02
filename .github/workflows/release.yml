@@ -6,7 +6,7 @@
 # Packages are produced by `cmake --install`: the shared C-ABI library
 # (libdrawgui.so / drawgui.dll + import lib; Skia linked statically inside,
 # only dg_* exported), drawgui.h, a CMake package (find_package(drawgui) ->
-# drawgui::drawgui_shared), and the examples (Windows also bundles SDL3.dll; Linux uses system SDL3). A tiny consumer
+# drawgui::drawgui_shared; component js -> drawgui::js = libdrawgui_js, the QuickJS runtime), and the examples (Windows also bundles SDL3.dll; Linux uses system SDL3). A tiny consumer
 # project is built against the installed tree before anything is uploaded.
 
 name: Release
@@ -94,6 +94,7 @@ jobs:
           - bin/: 示例程序 / examples (RUNPATH $ORIGIN/../lib)
           - bin/drawgui_qjs: QuickJS 宿主，运行 JS 脚本 / QuickJS host that runs a JS script against the C ABI; share/drawgui/examples/40_js_minimal/main.js, share/drawgui/quickjs/dg.d.ts + README.md
             (运行 / run: SDL_VIDEODRIVER=dummy DG_VERIFY=1 bin/drawgui_qjs share/drawgui/examples/40_js_minimal/main.js)
+          - lib/libdrawgui_js.so + include/drawgui/js/{drawgui_js.h,quickjs.h}: 可嵌入的 QuickJS 运行时（含 quickjs-ng，导出 QuickJS C API，应用可在同一引擎上注册自己的原生模块；核心库不依赖它）/ embeddable QuickJS runtime (one quickjs-ng instance, QuickJS C API exported so apps register native modules on the same engine; core libdrawgui does not depend on it). CMake: find_package(drawgui CONFIG REQUIRED COMPONENTS js); target_link_libraries(app PRIVATE drawgui::js)
           - CMake: find_package(drawgui CONFIG REQUIRED) with CMAKE_PREFIX_PATH=<this dir>; target_link_libraries(app PRIVATE drawgui::drawgui_shared). SDL3 is linked privately: consumers need it only at runtime, not at configure/link time.
 
           ## Linux 运行时依赖 / Linux runtime dependencies
@@ -125,6 +126,10 @@ jobs:
           readelf -d "$d/lib/libdrawgui.so" | grep -E 'RPATH|RUNPATH|NEEDED' || true
           test -x "$d/bin/drawgui_platform"
           test -x "$d/bin/drawgui_qjs"
+          test -f "$d/lib/libdrawgui_js.so"
+          test -f "$d/include/drawgui/js/drawgui_js.h"
+          test -f "$d/include/drawgui/js/quickjs.h"
+          ls -l "$d/lib/"libdrawgui*.so.*.*.*
           test -f "$d/share/drawgui/examples/40_js_minimal/main.js"
           test -f "$d/share/drawgui/quickjs/dg.d.ts"
           test -f "$d/share/drawgui/quickjs/README.md"
@@ -136,6 +141,8 @@ jobs:
             -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$d"
           cmake --build consumer-build
           SDL_VIDEODRIVER=dummy ./consumer-build/consumer
+          test -x ./consumer-build/js_smoke
+          SDL_VIDEODRIVER=dummy ./consumer-build/js_smoke
           tar -C dist -czf "$name.tar.gz" "$name"
           echo "--- extract tarball in clean dir, system SDL3, no LD_LIBRARY_PATH ---"
           clean="$(mktemp -d)"
@@ -226,8 +233,8 @@ jobs:
           New-Item -ItemType Directory -Force "$d\doc" | Out-Null
           Copy-Item doc\windows-manual-check.md "$d\doc"
           Copy-Item LICENSE, README.md, README.zh-CN.md $d
-          Set-Content "$d\PACKAGE.md" "Shared C ABI library: bin\drawgui.dll + lib\drawgui.lib (import lib); exports only dg_* (Skia is linked statically inside). Header: include\drawgui\abi\drawgui.h; TypeScript declarations: share\drawgui\drawgui.d.ts. CMake: find_package(drawgui CONFIG REQUIRED) with CMAKE_PREFIX_PATH=<this dir>, then link drawgui::drawgui_shared. bin\SDL3.dll is bundled; examples are in bin\. bin\drawgui_qjs.exe is the QuickJS host (run: drawgui_qjs.exe share\drawgui\examples\40_js_minimal\main.js; set DG_VERIFY=1 for a headless self-check); JS typings and README are in share\drawgui\quickjs\. Preview: ABI not frozen. Windows not yet verified on real hardware."
-          foreach ($f in 'bin\drawgui.dll','bin\SDL3.dll','lib\drawgui.lib','bin\drawgui_platform.exe','bin\drawgui_hidpi.exe','bin\drawgui_showcase.exe','bin\drawgui_win_check.exe','bin\drawgui_qjs.exe','share\drawgui\examples\40_js_minimal\main.js','share\drawgui\quickjs\dg.d.ts','share\drawgui\quickjs\README.md','lib\cmake\drawgui\drawguiConfig.cmake') {
+          Set-Content "$d\PACKAGE.md" "Shared C ABI library: bin\drawgui.dll + lib\drawgui.lib (import lib); exports only dg_* (Skia is linked statically inside). Header: include\drawgui\abi\drawgui.h; TypeScript declarations: share\drawgui\drawgui.d.ts. CMake: find_package(drawgui CONFIG REQUIRED) with CMAKE_PREFIX_PATH=<this dir>, then link drawgui::drawgui_shared. bin\SDL3.dll is bundled; examples are in bin\. bin\drawgui_js.dll + lib\drawgui_js.lib (CMake component js: find_package(drawgui CONFIG REQUIRED COMPONENTS js), target drawgui::js; includes drawgui\js\quickjs.h) is the embeddable QuickJS runtime that exports the QuickJS C API; bin\drawgui_qjs.exe is the QuickJS host built on it (run: drawgui_qjs.exe share\drawgui\examples\40_js_minimal\main.js; set DG_VERIFY=1 for a headless self-check); JS typings and README are in share\drawgui\quickjs\. Preview: ABI not frozen. Windows not yet verified on real hardware."
+          foreach ($f in 'bin\drawgui.dll','bin\SDL3.dll','lib\drawgui.lib','bin\drawgui_platform.exe','bin\drawgui_hidpi.exe','bin\drawgui_showcase.exe','bin\drawgui_win_check.exe','bin\drawgui_qjs.exe','bin\drawgui_js.dll','lib\drawgui_js.lib','include\drawgui\js\drawgui_js.h','include\drawgui\js\quickjs.h','share\drawgui\examples\40_js_minimal\main.js','share\drawgui\quickjs\dg.d.ts','share\drawgui\quickjs\README.md','lib\cmake\drawgui\drawguiConfig.cmake') {
             if (-not (Test-Path "$d\$f")) { throw "missing in package: $f" }
           }
           Write-Host "--- consumer via find_package ---"
@@ -239,6 +246,10 @@ jobs:
           $env:SDL_VIDEODRIVER = "dummy"
           .\consumer-build\consumer.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Test-Path .\consumer-build\js_smoke.exe)) { throw "js_smoke.exe not built" }
+          .\consumer-build\js_smoke.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Write-Host ("drawgui_js.dll size: " + (Get-Item "$d\bin\drawgui_js.dll").Length)
           Compress-Archive -Path $d -DestinationPath "$name.zip" -Force
           Write-Host "--- drawgui_qjs from the extracted zip ---"
           $x = Join-Path $env:RUNNER_TEMP "pkgcheck"
@@ -287,7 +298,11 @@ jobs:
           cat > notes.md <<'EOF'
           ## drawgui ${{ github.ref_name }}（预览版 / Preview）
 
-          ### 本版新增 / What's new in preview.6 (ABI 0.6)
+          ### 本版新增 / What's new in preview.7
+- 新增独立共享库 `drawgui_js`（`drawgui_js.dll` / `libdrawgui_js.so`，与 libdrawgui 同版本发布，不并入核心库，不用 JS 的应用无需链接）：内含唯一一份 quickjs-ng 并导出 QuickJS C API（应用可在同一引擎上注册自己的原生模块，避免重复的 quickjs），以及 `dg` 模块绑定、`drawgui` 辅助模块和运行时 API（`drawgui/js/drawgui_js.h`：创建运行时、模块路径、注册 C 模块、运行脚本、定时器 / console、事件循环、关闭）。CMake：`find_package(drawgui CONFIG REQUIRED COMPONENTS js)` → `drawgui::js`；包内同时安装 `quickjs.h`。`drawgui_qjs` 现在只是它之上的一个很薄的 main
+- *English:* new separate shared library `drawgui_js` (`drawgui_js.dll` / `libdrawgui_js.so`, released with libdrawgui at the same version; not merged into the core library, apps without JS never link it). It holds the single quickjs-ng instance and exports the QuickJS C API so apps register their own native modules on the same engine (no duplicate quickjs), plus the `dg` module bindings, the `drawgui` helper module and a small runtime API (`drawgui/js/drawgui_js.h`: create runtime, module search paths, register C modules, run script/module, timers + console, event loop, shutdown). CMake: `find_package(drawgui CONFIG REQUIRED COMPONENTS js)` → `drawgui::js`; `quickjs.h` is installed too. `drawgui_qjs` is now a thin main over it.
+
+### preview.6 (ABI 0.6)
           - 无边框窗口：`dg_window_opts.flags = DG_WINDOW_FLAG_BORDERLESS`。拖动区域用 `DG_PROP_WINDOW_DRAG` 标记（区域内的按钮、输入框等仍可点击），窗口边缘自动可缩放；通过 `SDL_SetWindowHitTest` 由系统完成移动 / 缩放 / 贴靠
           - 内置标题栏 `dg_titlebar_create()`：应用图标、标题、供应用放按钮的 slot（`dg_titlebar_slot()`），以及最小化 / 最大化-还原 / 关闭按钮（Fluent 图标，关闭悬停为红色）；双击标题栏切换最大化；关闭走正常路径，`DG_EVENT_CLOSE_REQUESTED` 与关闭确认照常生效
           - 窗口边框：1px 主题边框（亮 / 暗主题，失焦变暗），最大化时不画；Windows 11 上请求 DWM 圆角与阴影。新增主题 token：`color.titlebar`、`color.window-border(-inactive)`、`color.caption-*`、`size.titlebar-height`、`size.caption-width`（四套主题均已提供）

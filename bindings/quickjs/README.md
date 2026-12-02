@@ -46,3 +46,22 @@ usual negative status numbers (use `ui.check`).
 
 `qjs.no_drift` (generator `--check`), `qjs.unit` (`tests/unit.js`),
 `qjs.exit_codes`, `qjs.example_40_js_minimal` (`DG_VERIFY=1` scripted run).
+
+## Embedding: `drawgui_js` (`drawgui::js`)
+
+The runtime behind `drawgui_qjs` is also a shared library, `drawgui_js`
+(`libdrawgui_js.so` / `drawgui_js.dll`), released alongside libdrawgui. It
+contains the single quickjs-ng instance and exports the QuickJS C API, so an
+app registers its own native modules on the same engine:
+
+    find_package(drawgui CONFIG REQUIRED COMPONENTS js)
+    target_link_libraries(app PRIVATE drawgui::js)   # <quickjs.h> + <drawgui/js/drawgui_js.h>
+
+    dgjs_t* js = dgjs_new(argc, argv);               // dg, host, drawgui modules; timers; console
+    dgjs_register_modules(js, my_init, NULL);        // JS_NewCModule(ctx, "mymod", ...)
+    dgjs_run_file(js, "main.js");
+    int code = dgjs_run(js);                         // loop until quit; dgjs_pump() for one step
+    dgjs_free(js);
+
+`dgjs_set_hooks()` lets the app add a wake-up deadline, a per-wake-up pump and a
+shutdown callback. One runtime per process. See `include/drawgui/js/drawgui_js.h`.

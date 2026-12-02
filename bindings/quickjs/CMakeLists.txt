@@ -4,12 +4,11 @@
 # Included from the top-level CMakeLists.txt when DRAWGUI_BUILD_QJS is ON and
 # SDL3 is available (the C ABI it binds only exists with SDL3).
 #
-#   drawgui_qjs_lib   static: the generated `dg` module bindings
-#                     (src/dg_qjs.generated.cpp, from tools/gen_qjs.py), the
-#                     marshalling helpers and the hand-written bindings
-#   drawgui_qjs       the host executable: module loader, timers, console,
-#                     Promise job pumping and the dg_wait_events() loop, with
-#                     js/drawgui.js embedded as the importable module "drawgui"
+#   drawgui_js   shared library (drawgui::js): quickjs-ng + QuickJS C API, the
+#                generated `dg` module bindings (tools/gen_qjs.py), module
+#                loader, timers, console, Promise pumping, the dg_wait_events()
+#                loop, with js/drawgui.js embedded as the module "drawgui"
+#   drawgui_qjs  thin command-line main over drawgui_js
 # ============================================================================
 
 find_package(Python3 3.11 REQUIRED COMPONENTS Interpreter)
@@ -40,21 +39,59 @@ endif()
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_dgq_js}")
 
 # --- targets --------------------------------------------------------------------
-add_library(drawgui_qjs_lib STATIC
+# libdrawgui_js: ONE quickjs-ng instance (whole archive, QuickJS C API exported),
+# the generated `dg` bindings, the `drawgui` helper module and the runtime API
+# (include/drawgui/js/drawgui_js.h). Core libdrawgui does not depend on it.
+add_library(drawgui_js SHARED
+  src/drawgui_js.cpp
   src/dgq.cpp
   src/dgq_manual.cpp
-  src/dg_qjs.generated.cpp)
-target_include_directories(drawgui_qjs_lib PUBLIC src)
-target_include_directories(drawgui_qjs_lib SYSTEM PUBLIC "${DRAWGUI_QUICKJS_INCLUDE_DIR}")
-target_link_libraries(drawgui_qjs_lib PUBLIC drawgui::drawgui drawgui::quickjs)
-target_link_libraries(drawgui_qjs_lib PRIVATE drawgui_warnings drawgui_sanitizers)
-target_compile_features(drawgui_qjs_lib PUBLIC cxx_std_20)
+  src/dg_qjs.generated.cpp
+  "${_dgq_embed}")
+set_target_properties(drawgui_js PROPERTIES
+  OUTPUT_NAME drawgui_js
+  EXPORT_NAME js
+  VERSION ${PROJECT_VERSION}
+  SOVERSION ${PROJECT_VERSION_MAJOR}
+  CXX_VISIBILITY_PRESET hidden
+  VISIBILITY_INLINES_HIDDEN ON
+  POSITION_INDEPENDENT_CODE ON
+  LINKER_LANGUAGE CXX)
+target_compile_features(drawgui_js PUBLIC cxx_std_20)
+target_compile_definitions(drawgui_js
+  PRIVATE DRAWGUI_JS_BUILD
+  INTERFACE DRAWGUI_JS_SHARED USING_QJS_SHARED)
+target_include_directories(drawgui_js
+  PUBLIC
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_LIST_DIR}/../../include>
+    $<BUILD_INTERFACE:${DRAWGUI_QUICKJS_INCLUDE_DIR}>
+    $<INSTALL_INTERFACE:include>
+    $<INSTALL_INTERFACE:include/drawgui/js>
+  PRIVATE src)
+# quickjs-ng objects are compiled with default visibility on JS_EXTERN symbols
+# and pulled in whole, so the shared library exports the QuickJS C API.
+target_compile_definitions(qjs PRIVATE BUILDING_QJS_SHARED)
+set_target_properties(qjs PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_link_libraries(drawgui_js
+  PUBLIC drawgui::drawgui_shared
+  PRIVATE $<LINK_LIBRARY:WHOLE_ARCHIVE,qjs> drawgui_warnings drawgui_sanitizers)
+if(UNIX AND NOT APPLE)
+  set_target_properties(drawgui_js PROPERTIES INSTALL_RPATH "$ORIGIN")
+endif()
+add_library(drawgui::js ALIAS drawgui_js)
 
-add_executable(drawgui_qjs src/host.cpp "${_dgq_embed}")
-target_link_libraries(drawgui_qjs PRIVATE drawgui_qjs_lib drawgui_warnings drawgui_sanitizers)
+add_executable(drawgui_qjs src/qjs_main.cpp)
+target_link_libraries(drawgui_qjs PRIVATE drawgui_js drawgui_warnings drawgui_sanitizers)
 set_target_properties(drawgui_qjs PROPERTIES
   LINKER_LANGUAGE CXX
   RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/examples")
+if(WIN32)
+  # the exe finds drawgui.dll / drawgui_js.dll / SDL3.dll next to it
+  add_custom_command(TARGET drawgui_qjs POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:drawgui_js> $<TARGET_FILE:drawgui_shared>
+            $<TARGET_RUNTIME_DLLS:drawgui_qjs> $<TARGET_FILE_DIR:drawgui_qjs>
+    COMMAND_EXPAND_LISTS)
+endif()
 
 # --- tests ------------------------------------------------------------------------
 if(DRAWGUI_BUILD_TESTS)

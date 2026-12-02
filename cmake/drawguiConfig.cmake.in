@@ -5,4 +5,13 @@
 # On Linux the package does not bundle SDL3: a system libSDL3.so.0 (>= 3.2) is
 # needed at runtime only (private link), so no find_dependency(SDL3) is required.
 include("${CMAKE_CURRENT_LIST_DIR}/drawguiTargets.cmake")
+# Component "js": drawgui::js - libdrawgui_js, an embeddable QuickJS runtime that
+# exports the QuickJS C API (<quickjs.h> is installed under include/drawgui/js).
+# find_package(drawgui CONFIG REQUIRED COMPONENTS js). Core consumers never link it.
+if(EXISTS "${CMAKE_CURRENT_LIST_DIR}/drawguiJsTargets.cmake")
+  include("${CMAKE_CURRENT_LIST_DIR}/drawguiJsTargets.cmake")
+  set(drawgui_js_FOUND TRUE)
+else()
+  set(drawgui_js_FOUND FALSE)
+endif()
 check_required_components(drawgui)
