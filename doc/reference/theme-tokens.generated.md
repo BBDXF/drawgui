@@ -55,3 +55,5 @@ on every change, never edited directly.
 | 42 | `radius.lg` | int | radius | Corner radius of dialogs and large cards. |
 | 43 | `space.lg` | int | space | A large spacing unit - dialog padding, card padding. |
 | 44 | `space.control-x` | int | space | Horizontal padding inside a button, text field or dropdown. |
+| 45 | `size.icon` | int | size | Edge of an icon inside a button (Fluent 16, Material 20-24). |
+| 46 | `space.icon-gap` | int | space | Space between a button's icon and its label. |

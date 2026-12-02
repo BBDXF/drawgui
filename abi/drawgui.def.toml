@@ -279,9 +279,11 @@ schema_version = 1
 #        border-width/focus-width/shadow-blur, radius.control/lg, space.lg/
 #        control-x). Control defaults (heights, font size, radii) now follow the
 #        theme; the builtin theme is Fluent 2.
+#   0.5  dg_node_set_icon() (a leading icon on a button, tinted from the theme);
+#        theme tokens 45..46 (size.icon, space.icon-gap).
 [meta]
 abi_major = 0
-abi_minor = 4
+abi_minor = 5
 
 # --- Opaque handle types -----------------------------------------------------
 #
@@ -1173,6 +1175,13 @@ ret = "int32_t"
 impl = "node_set_tooltip"
 params = [{ name = "node", type = "dg_node_t*" }, { name = "utf8", type = "const char*" }]
 summary = "ABI 0.2 phase B: gives a LIVE node a tooltip (dg::Tooltip; copied). Hovering the node - or any descendant without a tooltip of its own - for the tooltip delay shows a small popup below it; moving off, pressing, scrolling or leaving the window hides it. dg_wait_events() wakes for the delay by itself. Null or empty removes the tooltip. Removing the node removes its tooltip."
+
+[[function]]
+name = "dg_node_set_icon"
+ret = "int32_t"
+impl = "node_set_icon"
+params = [{ name = "node", type = "dg_node_t*" }, { name = "image_id", type = "int32_t" }]
+summary = "ABI 0.5: gives a LIVE DG_NODE_TYPE_BUTTON a leading icon: `image_id` comes from dg_app_load_image()/dg_app_load_image_file() (PNG, JPEG, WebP or SVG; the button keeps its own reference, so the caller may release its handle at once); 0 removes the icon. The icon is drawn before the label (centred alone when the button has no text), painted in the button's text colour - so it follows color.on-primary / color.on-surface, the disabled look and light/dark switches - at the size.icon token with a space.icon-gap gap. Give an icon-only button a width (e.g. its height) and, ideally, dg_node_set_tooltip(). DG_ERR_UNSUPPORTED for another node type, DG_ERR_INVALID_ARGUMENT for an unknown image id."
 
 [[function]]
 name = "dg_node_set_user_data"

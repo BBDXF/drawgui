@@ -31,6 +31,8 @@ inline constexpr char kBuiltinThemeJson[] = R"DGTHEMEJSON(
     "size.row-height": 32,
     "size.tab-height": 40,
     "size.menu-item-height": 32,
+    "size.icon": 16,
+    "space.icon-gap": 6,
     "size.indicator": 16,
     "size.slider-track": 4,
     "size.slider-thumb": 20,

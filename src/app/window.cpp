@@ -720,6 +720,19 @@ Status Window::set_image(NodeId node, ImageId image) {
   return Status::kOk;
 }
 
+Status Window::set_icon(NodeId node, ImageId image) {
+  NodeRecord* record = app_detail::record_of(*state_, node);
+  if (record == nullptr) {
+    return Status::kInvalidNode;
+  }
+  if (record->kind != NodeKind::kButton) {
+    return Status::kUnsupported;
+  }
+  record->icon = image;
+  app_detail::components::style_control(*state_, *record);
+  return Status::kOk;
+}
+
 Status Window::scope_action(NodeId node, std::uint16_t action_id) {
   const NodeRecord* record = app_detail::record_of(*state_, node);
   if (record == nullptr) {

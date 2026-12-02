@@ -121,6 +121,10 @@ class Window {
   Status set_user_data(NodeId node, std::uint64_t value);
   [[nodiscard]] Expected<std::uint64_t, Status> user_data(NodeId node) const;
   Status set_image(NodeId node, ImageId image);
+  // A leading icon for a DG_NODE_TYPE_BUTTON (an invalid id removes it). The
+  // icon is tinted with the button's text colour; size and gap follow the
+  // size.icon / space.icon-gap tokens.
+  Status set_icon(NodeId node, ImageId image);
   Status scope_action(NodeId node, std::uint16_t action_id);
   // Binds `chord` (e.g. "Ctrl+Shift+K", the input/shortcuts.toml syntax) to
   // `action_id` (>= kUserActionBase) while focus is inside `scope` (router

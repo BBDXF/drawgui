@@ -205,6 +205,13 @@ void style_control(WinState& window, NodeRecord& record) {
     if (!user_set(record, DG_PROP_TEXT_COLOR)) {
       style.text.color = toggle ? cs.on_surface : cs.on_accent;
     }
+    if (record.icon.is_valid()) {
+      style.icon.source = record.icon;
+      style.icon.size = cs.icon;
+      style.icon.gap = cs.icon_gap;
+    } else {
+      style.icon = dg::IconStyle{};
+    }
     if (toggle && !record.user_fill.has_value()) {
       style.border_width = dg::BorderWidths::all(static_cast<float>(cs.border_width));
       style.border_color = widget.checked ? cs.accent : cs.border_strong;

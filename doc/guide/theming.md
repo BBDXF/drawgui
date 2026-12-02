@@ -337,3 +337,16 @@ fields are); `color.focus-ring` / `size.focus-width` drive the ones that exist.
 Screenshots of every control under any theme:
 `drawgui_theme_gallery --theme-file themes/presets/ant/theme.json --variant dark --scale 2 --dump-png out.png`
 (`--show menu|dialog|tooltip` opens a popup first).
+
+## Button icons (ABI 0.5)
+
+`dg_node_set_icon(button, image_id)` (C++: `Window::set_icon`) puts a small icon
+before a button's label, or alone when the button has no text. The icon is
+painted in the button's text colour, so it follows `color.on-primary` /
+`color.on-surface`, the disabled look and light/dark switches. Tokens `size.icon`
+(Fluent 16, Material 20) and `space.icon-gap` set its size and its gap to the
+label. Give an icon-only button a width and a tooltip (`dg_node_set_tooltip`).
+
+A Fluent UI System Icons set (MIT, regular 20px SVG, 40 icons) ships in
+`icons/fluent/` and is installed to `share/drawgui/icons/fluent/`; load one with
+`dg_app_load_image_file()`.

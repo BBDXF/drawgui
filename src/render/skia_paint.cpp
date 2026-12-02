@@ -365,6 +365,18 @@ void paint_text(SkCanvas& canvas, const PixelRect& bounds, const TextStyle& text
   canvas.restore();
 }
 
+float measure_text_width(const TextStyle& text, const FontCatalog* fonts) {
+  if (text.text.empty() || text.wrap || fonts == nullptr) {
+    return 0.0F;
+  }
+  const std::vector<TextRun> runs = FontAccess::runs(*fonts, text);
+  float width = 0.0F;
+  for (const TextRun& run : runs) {
+    width += run_width(run, run_font(run.typeface, text.size), text.text);
+  }
+  return width;
+}
+
 // Where the decoded bitmap lands inside `bounds`, given its own pixel size
 // and the requested fit - the arithmetic examples/13_image's oracle checks by
 // hand, so it lives here rather than inline where only pixels could verify
@@ -585,15 +597,49 @@ void paint_node(SkCanvas& canvas, const PixelRect& bounds, const NodeStyle& styl
 
   paint_image(canvas, bounds, style.image, style.radii, images);
 
-  if (style.border_width.is_zero() || style.border_color.alpha() == 0) {
+  if (!style.border_width.is_zero() && style.border_color.alpha() != 0) {
+    paint_border(canvas, rect, style, paint);
+  }
+
+  // Text last, so a label reads over its own border rather than under it.
+  const ImageEntry* icon_entry =
+      (style.icon.size > 0 && style.icon.source.is_valid() && images != nullptr)
+          ? ImageAccess::entry(*images, style.icon.source)
+          : nullptr;
+  if (icon_entry == nullptr) {
     paint_text(canvas, bounds, style.text, fonts, paragraph_cache);
     return;
   }
-
-  paint_border(canvas, rect, style, paint);
-
-  // Text last, so a label reads over its own border rather than under it.
-  paint_text(canvas, bounds, style.text, fonts, paragraph_cache);
+  const bool has_text = !style.text.text.empty() && style.text.size > 0.0F;
+  const int size = style.icon.size;
+  const int gap = has_text ? style.icon.gap : 0;
+  TextStyle shifted = style.text;
+  shifted.pad_left = std::max(0, shifted.pad_left) + size + gap;
+  const float text_width = has_text ? measure_text_width(style.text, fonts) : 0.0F;
+  float icon_x = static_cast<float>(bounds.x) + (static_cast<float>(bounds.width - size) * 0.5F);
+  if (has_text) {
+    const float text_left = text_origin_x(text_box(bounds, shifted), shifted, text_width);
+    icon_x = std::max(static_cast<float>(bounds.x), text_left - static_cast<float>(gap + size));
+  }
+  const float icon_y =
+      static_cast<float>(bounds.y) + (static_cast<float>(bounds.height - size) * 0.5F);
+  const SkRect dst = SkRect::MakeXYWH(std::round(icon_x), std::round(icon_y),
+                                      static_cast<float>(size), static_cast<float>(size));
+  const Color tint = style.icon.tint.alpha() != 0 ? style.icon.tint : style.text.color;
+  canvas.save();
+  canvas.clipRect(to_sk_rect(bounds), false);
+  if (icon_entry->svg) {
+    paint_svg(canvas, *icon_entry, dst, tint);
+  } else if (icon_entry->bitmap) {
+    SkPaint icon_paint;
+    icon_paint.setAntiAlias(true);
+    icon_paint.setColorFilter(SkColorFilters::Blend(to_sk_color(tint), SkBlendMode::kSrcIn));
+    canvas.drawImageRect(icon_entry->bitmap, dst, SkSamplingOptions{}, &icon_paint);
+  }
+  canvas.restore();
+  if (has_text) {
+    paint_text(canvas, bounds, shifted, fonts, paragraph_cache);
+  }
 }
 
 }  // namespace dg::detail

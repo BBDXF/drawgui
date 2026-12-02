@@ -52,6 +52,8 @@ ControlStyle control_style_from_theme(const Theme& theme, ThemeVariant variant) 
   read_int(theme, DG_TOKEN_SIZE_BORDER_WIDTH, style.border_width);
   read_int(theme, DG_TOKEN_SIZE_FOCUS_WIDTH, style.focus_width);
   read_int(theme, DG_TOKEN_SIZE_INDICATOR, style.indicator);
+  read_int(theme, DG_TOKEN_SIZE_ICON, style.icon);
+  read_int(theme, DG_TOKEN_SPACE_ICON_GAP, style.icon_gap);
   read_int(theme, DG_TOKEN_SIZE_SLIDER_TRACK, style.slider_track);
   read_int(theme, DG_TOKEN_SIZE_SLIDER_THUMB, style.slider_thumb);
   read_int(theme, DG_TOKEN_SIZE_ROW_HEIGHT, style.row_height);

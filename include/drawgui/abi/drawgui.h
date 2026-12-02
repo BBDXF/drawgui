@@ -37,13 +37,13 @@
 extern "C" {
 #endif
 
-/* MAJOR<<16 | MINOR. Current build: 0.4
+/* MAJOR<<16 | MINOR. Current build: 0.5
  * (design.md section 5.8 decision 4). Compare dg_abi_version() against
  * this at link time if the two might disagree (a plugin scenario);
  * this project's own examples do not, because they always link the
  * library they were built against. */
 #define DG_ABI_VERSION_MAJOR 0u
-#define DG_ABI_VERSION_MINOR 4u
+#define DG_ABI_VERSION_MINOR 5u
 
 /* -- Opaque handle types --------------------------------------------------- */
 
@@ -1121,6 +1121,10 @@ typedef uint16_t dg_token_id;
 #define DG_TOKEN_SPACE_LG 43
 /* Horizontal padding inside a button, text field or dropdown. */
 #define DG_TOKEN_SPACE_CONTROL_X 44
+/* Edge of an icon inside a button (Fluent 16, Material 20-24). */
+#define DG_TOKEN_SIZE_ICON 45
+/* Space between a button's icon and its label. */
+#define DG_TOKEN_SPACE_ICON_GAP 46
 
 #endif /* !__cplusplus */
 
@@ -1725,6 +1729,18 @@ DG_EXPORT int32_t dg_dropdown_set_selected(dg_node_t* node, int32_t index);
 /* leaving the window hides it. dg_wait_events() wakes for the delay by itself. */
 /* Null or empty removes the tooltip. Removing the node removes its tooltip. */
 DG_EXPORT int32_t dg_node_set_tooltip(dg_node_t* node, const char* utf8);
+
+/* ABI 0.5: gives a LIVE DG_NODE_TYPE_BUTTON a leading icon: `image_id` comes */
+/* from dg_app_load_image()/dg_app_load_image_file() (PNG, JPEG, WebP or SVG; */
+/* the button keeps its own reference, so the caller may release its handle at */
+/* once); 0 removes the icon. The icon is drawn before the label (centred alone */
+/* when the button has no text), painted in the button's text colour - so it */
+/* follows color.on-primary / color.on-surface, the disabled look and light/dark */
+/* switches - at the size.icon token with a space.icon-gap gap. Give an */
+/* icon-only button a width (e.g. its height) and, ideally, */
+/* dg_node_set_tooltip(). DG_ERR_UNSUPPORTED for another node type, */
+/* DG_ERR_INVALID_ARGUMENT for an unknown image id. */
+DG_EXPORT int32_t dg_node_set_icon(dg_node_t* node, int32_t image_id);
 
 /* ABI 0.2: stores an opaque 64-bit value on a node (an index or a pointer cast */
 /* to an integer) for the caller's own bookkeeping; drawgui never reads or */

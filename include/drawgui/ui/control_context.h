@@ -48,6 +48,8 @@ struct ControlStyle {
   int border_width = 1;
   int focus_width = 2;
   int indicator = 16;
+  int icon = 16;      // size.icon
+  int icon_gap = 6;   // space.icon-gap
   int slider_track = 4;
   int slider_thumb = 20;
 

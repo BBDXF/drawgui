@@ -217,6 +217,19 @@ struct ImageStyle {
   friend bool operator==(const ImageStyle&, const ImageStyle&) = default;
 };
 
+// A small leading icon painted inside a node together with its own text
+// (buttons): the icon sits before the text, the pair centred as the text
+// alignment says. Drawn with `text.color` unless `tint` is set, so it follows
+// the theme and the disabled look of the label. size <= 0 hides it.
+struct IconStyle {
+  ImageId source;
+  int size = 0;  // square edge, device px
+  int gap = 0;   // space between icon and text, device px
+  Color tint;    // fully transparent = use the text colour
+
+  friend bool operator==(const IconStyle&, const IconStyle&) = default;
+};
+
 // Whether this node has image semantics at all - a real source, or a
 // placeholder standing in for one not yet assigned. False for a
 // default-constructed ImageStyle, which is what every node had implicitly
@@ -429,6 +442,9 @@ struct NodeStyle {
   // exactly like the fill is - src/render/skia_paint.cpp's paint_image()
   // reuses apply_clip() rather than a second radius arithmetic.
   ImageStyle image;
+
+  // Leading icon drawn with the text, after the border (buttons).
+  IconStyle icon;
 
   // Painted INSTEAD OF `fill` when present with at least two stops, in the
   // node's own paint step (before `image`, matching design.md section

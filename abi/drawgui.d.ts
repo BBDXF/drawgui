@@ -480,6 +480,8 @@ export const token = {
   'radius.lg': 42,
   'space.lg': 43,
   'space.control-x': 44,
+  'size.icon': 45,
+  'space.icon-gap': 46,
 } as const;
 
 export declare namespace DrawguiAbi {
@@ -952,6 +954,17 @@ export declare namespace DrawguiAbi {
   // leaving the window hides it. dg_wait_events() wakes for the delay by itself.
   // Null or empty removes the tooltip. Removing the node removes its tooltip.
   function dg_node_set_tooltip(node: dg_node_t | null, utf8: string | null): number;
+  // ABI 0.5: gives a LIVE DG_NODE_TYPE_BUTTON a leading icon: `image_id` comes
+  // from dg_app_load_image()/dg_app_load_image_file() (PNG, JPEG, WebP or SVG;
+  // the button keeps its own reference, so the caller may release its handle at
+  // once); 0 removes the icon. The icon is drawn before the label (centred alone
+  // when the button has no text), painted in the button's text colour - so it
+  // follows color.on-primary / color.on-surface, the disabled look and light/dark
+  // switches - at the size.icon token with a space.icon-gap gap. Give an
+  // icon-only button a width (e.g. its height) and, ideally,
+  // dg_node_set_tooltip(). DG_ERR_UNSUPPORTED for another node type,
+  // DG_ERR_INVALID_ARGUMENT for an unknown image id.
+  function dg_node_set_icon(node: dg_node_t | null, image_id: number): number;
   // ABI 0.2: stores an opaque 64-bit value on a node (an index or a pointer cast
   // to an integer) for the caller's own bookkeeping; drawgui never reads or
   // dereferences it, and events do not carry it. Works on a pending node too

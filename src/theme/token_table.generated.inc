@@ -50,3 +50,5 @@
 {"radius.lg", DG_TOKEN_RADIUS_LG, TokenType::k_int},
 {"space.lg", DG_TOKEN_SPACE_LG, TokenType::k_int},
 {"space.control-x", DG_TOKEN_SPACE_CONTROL_X, TokenType::k_int},
+{"size.icon", DG_TOKEN_SIZE_ICON, TokenType::k_int},
+{"space.icon-gap", DG_TOKEN_SPACE_ICON_GAP, TokenType::k_int},

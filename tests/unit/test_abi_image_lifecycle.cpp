@@ -1,6 +1,7 @@
 // Image lifecycle through the C ABI: replacement reclaims, async delivers.
 
 #include <cstdint>
+#include <cstring>
 #include <optional>
 #include <vector>
 
@@ -100,4 +101,24 @@ TEST_CASE("abi image: async decode is applied and reported by dg_wait_events") {
   CHECK(failed);
   CHECK(dg_node_set_image_data_ex(f.image, bytes.data(), 4, 0, -1, 0) == DG_ERR_INVALID_ARGUMENT);
   CHECK(dg_node_set_image_data_ex(f.image, bytes.data(), 4, 0, 0, 0x80) == DG_ERR_INVALID_ARGUMENT);
+}
+
+TEST_CASE("abi icon: dg_node_set_icon holds its own image reference, buttons only") {
+  Fixture f;
+  const char* svg =
+      "<svg xmlns='http://www.w3.org/2000/svg' width='20' height='20'><rect width='20' height='20'/></svg>";
+  const std::int32_t id =
+      dg_app_load_image(f.app, svg, static_cast<std::uint32_t>(std::strlen(svg)), 0);
+  REQUIRE(id > 0);
+  dg_node_t* button = dg_node_create(f.app, DG_NODE_TYPE_BUTTON);
+  REQUIRE(dg_node_insert_before(f.image, button, nullptr) == DG_ERR_OK);
+  CHECK(dg_node_set_icon(button, id) == DG_ERR_OK);
+  CHECK(dg_node_set_icon(f.image, id) == DG_ERR_UNSUPPORTED);
+  CHECK(dg_node_set_icon(button, 0x7000) == DG_ERR_INVALID_ARGUMENT);
+  // The caller's handle can go; the button's reference keeps the image alive.
+  CHECK(dg_app_release_image(f.app, id) == DG_ERR_OK);
+  CHECK(dg_app_retain_image(f.app, id) == DG_ERR_OK);
+  CHECK(dg_app_release_image(f.app, id) == DG_ERR_OK);
+  CHECK(dg_node_set_icon(button, 0) == DG_ERR_OK);  // removes it, drops the button's reference
+  CHECK(dg_app_release_image(f.app, id) == DG_ERR_INVALID_ARGUMENT);
 }

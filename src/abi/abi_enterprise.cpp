@@ -217,6 +217,34 @@ std::int32_t app_retain_image(dg_app_t* app, std::int32_t image_id) {
   return DG_ERR_OK;
 }
 
+std::int32_t node_set_icon(dg_node_t* node_h, std::int32_t image_id) {
+  const Resolved r = resolve(node_h, DG_NODE_TYPE_BUTTON);
+  if (r.status != DG_ERR_OK) {
+    return r.status;
+  }
+  if (image_id < 0 || image_id > 0xFFFF) {
+    return DG_ERR_INVALID_ARGUMENT;
+  }
+  const dg::ImageId id{static_cast<std::uint16_t>(image_id)};
+  if (id.is_valid() && !r.impl->app.images().retain(id)) {
+    return DG_ERR_INVALID_ARGUMENT;
+  }
+  const std::int32_t status = to_error_code(r.window->set_icon(r.slot->node_id, id));
+  if (id.is_valid()) {
+    if (status != DG_ERR_OK) {
+      (void)r.impl->app.images().release(id);
+      return status;
+    }
+  } else if (status != DG_ERR_OK) {
+    return status;
+  }
+  if (r.slot->icon_ref.is_valid()) {
+    (void)r.impl->app.images().release(r.slot->icon_ref);
+  }
+  r.slot->icon_ref = id;
+  return DG_ERR_OK;
+}
+
 std::int32_t app_set_image_cache_limit(dg_app_t* app, std::uint64_t bytes) {
   AppImpl* impl = app_of(app);
   if (impl == nullptr) {

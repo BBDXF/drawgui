@@ -110,6 +110,8 @@ struct NodeSlot {
   // every set call; dropped when the node is removed.
   std::vector<dg::ImageId> row_refs;
   std::vector<dg::ImageId> action_refs;
+  // The reference dg_node_set_icon() holds for a button.
+  dg::ImageId icon_ref{};
 };
 
 // One dg_window_t: the runtime window (owned by the app's dg::App) and the
@@ -179,6 +181,10 @@ inline void drop_row_images(AppImpl& impl, NodeSlot& slot) {
     (void)impl.app.images().release(id);
   }
   slot.action_refs.clear();
+  if (slot.icon_ref.is_valid()) {
+    (void)impl.app.images().release(slot.icon_ref);
+    slot.icon_ref = dg::ImageId{};
+  }
 }
 
 }  // namespace dg::abi

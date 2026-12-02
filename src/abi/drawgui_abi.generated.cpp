@@ -1145,6 +1145,21 @@ extern "C" DG_EXPORT int32_t dg_node_set_tooltip(dg_node_t* node, const char* ut
   }
 }
 
+extern "C" DG_EXPORT int32_t dg_node_set_icon(dg_node_t* node, int32_t image_id) {
+  try {
+    return dg::abi::node_set_icon(node, image_id);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_node_set_icon: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_node_set_icon: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_node_set_icon: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
 extern "C" DG_EXPORT int32_t dg_node_set_user_data(dg_node_t* node, uint64_t value) {
   try {
     return dg::abi::node_set_user_data(node, value);

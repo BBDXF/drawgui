@@ -874,6 +874,16 @@ JSValue js_dg_node_set_tooltip(JSContext* ctx, JSValueConst, int argc, JSValueCo
   return JS_NewInt32(ctx, r_);
 }
 
+JSValue js_dg_node_set_icon(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_node_set_icon");
+  dg_node_t* node = nullptr;
+  if (!c.handle(0, "node", dgq::kNode, reinterpret_cast<void**>(&node))) return JS_EXCEPTION;
+  int32_t image_id = 0;
+  if (!c.i32(1, "image_id", &image_id)) return JS_EXCEPTION;
+  const auto r_ = dg_node_set_icon(node, image_id);
+  return JS_NewInt32(ctx, r_);
+}
+
 JSValue js_dg_node_set_user_data(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   dgq::Call c(ctx, argc, argv, "dg_node_set_user_data");
   dg_node_t* node = nullptr;
@@ -1769,6 +1779,7 @@ const FunctionEntry kFunctions[] = {
     {"dg_dropdown_get_selected", js_dg_dropdown_get_selected, 1},
     {"dg_dropdown_set_selected", js_dg_dropdown_set_selected, 2},
     {"dg_node_set_tooltip", js_dg_node_set_tooltip, 2},
+    {"dg_node_set_icon", js_dg_node_set_icon, 2},
     {"dg_node_set_user_data", js_dg_node_set_user_data, 2},
     {"dg_node_get_user_data", js_dg_node_get_user_data, 1},
     {"dg_app_set_tooltip_delay", js_dg_app_set_tooltip_delay, 2},
@@ -1830,7 +1841,7 @@ const size_t kFunctionCount = sizeof(kFunctions) / sizeof(kFunctions[0]);
 
 const ConstEntry kConstants[] = {
     {"DG_ABI_VERSION_MAJOR", 0.0},
-    {"DG_ABI_VERSION_MINOR", 4.0},
+    {"DG_ABI_VERSION_MINOR", 5.0},
     {"DG_NODE_TYPE_BOX", 1.0},
     {"DG_NODE_TYPE_BUTTON", 2.0},
     {"DG_NODE_TYPE_LABEL", 3.0},
@@ -2125,6 +2136,8 @@ const ConstEntry kConstants[] = {
     {"DG_TOKEN_RADIUS_LG", 42.0},
     {"DG_TOKEN_SPACE_LG", 43.0},
     {"DG_TOKEN_SPACE_CONTROL_X", 44.0},
+    {"DG_TOKEN_SIZE_ICON", 45.0},
+    {"DG_TOKEN_SPACE_ICON_GAP", 46.0},
     {"DG_ACTION_INVALID", 0.0},
     {"DG_ACTION_COPY", 1.0},
     {"DG_ACTION_CUT", 2.0},
@@ -2262,6 +2275,8 @@ const ConstEntry kTokens[] = {
     {"radius.lg", 42.0},
     {"space.lg", 43.0},
     {"space.control-x", 44.0},
+    {"size.icon", 45.0},
+    {"space.icon-gap", 46.0},
 };
 const size_t kTokenCount = sizeof(kTokens) / sizeof(kTokens[0]);
 }  // namespace dgq

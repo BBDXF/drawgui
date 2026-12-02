@@ -472,6 +472,9 @@ if(DRAWGUI_HAVE_SDL3 AND DRAWGUI_IS_TOP_LEVEL)
   install(DIRECTORY themes/presets/
     DESTINATION ${CMAKE_INSTALL_DATADIR}/drawgui/themes
     FILES_MATCHING PATTERN "theme.json")
+  # Icon set for dg_app_load_image_file(): share/drawgui/icons/fluent/<name>.svg
+  install(DIRECTORY icons/fluent/
+    DESTINATION ${CMAKE_INSTALL_DATADIR}/drawgui/icons/fluent)
 
   set(_dg_cmake_dir ${CMAKE_INSTALL_LIBDIR}/cmake/drawgui)
   install(EXPORT drawguiTargets

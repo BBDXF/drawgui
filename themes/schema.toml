@@ -56,7 +56,7 @@ schema_version = 1
 
 [meta]
 # The id the next new token must take. Bump it when appending.
-next_id = 45
+next_id = 47
 
 # ---------------------------------------------------------------------------
 # Colour tokens - variant-dependent (light/dark). design.md section 5.11.4:
@@ -402,3 +402,17 @@ id = 44
 type = "int"
 group = "space"
 summary = "Horizontal padding inside a button, text field or dropdown."
+
+[[token]]
+name = "size.icon"
+id = 45
+type = "int"
+group = "size"
+summary = "Edge of an icon inside a button (Fluent 16, Material 20-24)."
+
+[[token]]
+name = "space.icon-gap"
+id = 46
+type = "int"
+group = "space"
+summary = "Space between a button's icon and its label."

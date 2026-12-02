@@ -17,6 +17,8 @@
     "size.row-height": 40,
     "size.tab-height": 40,
     "size.menu-item-height": 32,
+    "size.icon": 16,
+    "space.icon-gap": 8,
     "size.indicator": 16,
     "size.slider-track": 4,
     "size.slider-thumb": 14,

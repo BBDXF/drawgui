@@ -150,6 +150,9 @@ struct NodeRecord {
   ComponentState state;
   // The text Window::set_tooltip() bound.
   std::string tooltip;
+  // NodeKind::kButton: the icon Window::set_icon() set (size/gap/tint come
+  // from the theme).
+  dg::ImageId icon{};
   // Colour properties the caller wrote or token-bound on this node: the
   // runtime's own theme styling (buttons, checkboxes, radios) leaves them
   // alone. A caller BACKGROUND_COLOR becomes the widget's normal fill (as a

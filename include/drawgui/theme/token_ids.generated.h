@@ -178,5 +178,15 @@ inline constexpr dg_token_id DG_TOKEN_SPACE_LG = 43;  // "space.lg"
 // type=int
 inline constexpr dg_token_id DG_TOKEN_SPACE_CONTROL_X = 44;  // "space.control-x"
 
-inline constexpr std::uint16_t kDgTokenMaxId = 44;
-inline constexpr std::uint16_t kDgTokenCount = 44;
+// -- size --------------------------------------------------------
+// Edge of an icon inside a button (Fluent 16, Material 20-24).
+// type=int
+inline constexpr dg_token_id DG_TOKEN_SIZE_ICON = 45;  // "size.icon"
+
+// -- space -------------------------------------------------------
+// Space between a button's icon and its label.
+// type=int
+inline constexpr dg_token_id DG_TOKEN_SPACE_ICON_GAP = 46;  // "space.icon-gap"
+
+inline constexpr std::uint16_t kDgTokenMaxId = 46;
+inline constexpr std::uint16_t kDgTokenCount = 46;
