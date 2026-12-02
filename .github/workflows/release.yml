@@ -287,17 +287,11 @@ jobs:
           cat > notes.md <<'EOF'
           ## drawgui ${{ github.ref_name }}（预览版 / Preview）
 
-          ### 相对 preview.1 的修复 / Fixes vs v0.3.0-preview.1
-          - Linux 包现在包含 `bin/` 示例程序（preview.1 因 SDL3 安装失败被静默忽略而缺失）；SDL3 为必需依赖
-          - 新增共享库：`libdrawgui.so` / `drawgui.dll` + `drawgui.lib`，仅导出 C ABI（`dg_*`），Skia 静态链接于内部
-          - 新增 CMake 包：`find_package(drawgui CONFIG)` -> `drawgui::drawgui_shared`
-          - Windows vcpkg 引导增加重试
-          - *English:* Linux package now ships the example binaries (preview.1 lost them when a failed SDL3 apt download was swallowed); shared C-ABI library (only `dg_*` exported, Skia linked inside); CMake package config; Linux no longer bundles libSDL3 (requires system SDL3 >= 3.2, see PACKAGE.md); vcpkg bootstrap retried.
-
-          ### 本版新增 / What's new
-          - 新增 `drawgui_qjs`（QuickJS 宿主，`bin/drawgui_qjs`）及 JS 示例 `share/drawgui/examples/40_js_minimal/main.js`、`share/drawgui/quickjs/dg.d.ts`；退出时释放 JS 运行时并销毁遗留的 app
-          - **ABI 0.3（破坏性变更，预览期）**：`dg_table_set_cells(node, cells, count, rows)` 与 `dg_table_set_cells_ex(node, cells, icons, flags, count, rows)` 新增显式单元格数 `count`，必须等于 `rows × 列数`，否则 `DG_ERR_INVALID_ARGUMENT`（修复越界读）
-          - *English:* new `drawgui_qjs` QuickJS host (bin/drawgui_qjs) with the JS example and typings in share/drawgui/; **ABI 0.3 (breaking, preview):** `dg_table_set_cells()`/`dg_table_set_cells_ex()` take an explicit cell `count` that must equal rows x columns (else `DG_ERR_INVALID_ARGUMENT`), closing an out-of-bounds read; the host frees its JS runtime and destroys leftover apps on exit.
+          ### 本版新增 / What's new in preview.4
+          - **Fluent 2 默认主题**，并提供 Material 3 / Ant / shadcn 预设（`share/drawgui/themes/`）
+          - 按钮图标 `dg_node_set_icon`（ABI 0.5），新增 `size.icon` / `space.icon-gap` 令牌，附带 40 个 Fluent 图标（`share/drawgui/icons/fluent/`）
+          - 24 个新增主题令牌（ABI 0.4）
+          - *English:* Fluent 2 default theme + Material 3 / Ant / shadcn presets; button icons via `dg_node_set_icon` (ABI 0.5) with `size.icon`/`space.icon-gap` tokens and 40 bundled Fluent icons; 24 new theme tokens (ABI 0.4). Packages include `share/drawgui/themes/` and `share/drawgui/icons/`.
 
           ### 主要特性
           - Windows / MSVC 支持（CI 构建并测试）
