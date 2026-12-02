@@ -273,6 +273,7 @@ export const error = {
   ALREADY_ATTACHED: -10,
   NO_WINDOW: -11,
   NO_ACTIVE_THEME: -12,
+  NOT_FOUND: -13,
 } as const;
 
 // 7-6: dg_theme_err::status, mirroring dg::ThemeLoadStatus
@@ -637,6 +638,43 @@ export declare namespace DrawguiAbi {
   function dg_last_error(): string | null;
   // This node's subtree as JSON (type/bounds/parentData).
   function dg_dump_layout_tree(node: dg_node_t | null): string | null;
+  // ABI 0.8: mounts a resource pack - a plain zip (.dgpack/.zip) with
+  // manifest.json and themes/, icons/<set>/<style>/<name>.svg, layouts/, fonts/,
+  // images/, i18n/ - from a file. Mounts are PROCESS-WIDE (usable before any app
+  // exists) and searched by descending `priority` (the builtin pack is below
+  // every value), most recently mounted first on ties. The zip is untrusted:
+  // entries with absolute, '..', backslash or drive paths, encrypted entries,
+  // more than 50000 entries, a file over 64 MiB or over 512 MiB in total are
+  // rejected. Returns the mount id (positive) or a negative DG_ERR_*
+  // (INVALID_ARGUMENT, dg_last_error() says why). drawgui never mounts anything
+  // by itself.
+  function dg_res_mount_file(path: string | null, priority: number): number;
+  // ABI 0.8: dg_res_mount_file() for a zip image already in memory (copied).
+  function dg_res_mount_memory(bytes: ArrayBufferView | null, len: number, priority: number): number;
+  // ABI 0.8: mounts a plain directory with the same layout as a pack (development
+  // mode). Lookups reject unsafe paths.
+  function dg_res_mount_dir(dir: string | null, priority: number): number;
+  // ABI 0.8: removes a mount. DG_ERR_INVALID_ARGUMENT for an unknown id.
+  function dg_res_unmount(mount_id: number): number;
+  // ABI 0.8: reads the file `path` (pack-relative, e.g. "themes/ant/theme.json")
+  // from the first mount that has it, then the builtin pack, with
+  // dg_node_get_text()'s two-trip shape: `out_len` (may be null) receives the
+  // full size, `buf` at most `cap` bytes. `app` may be null (mounts are
+  // process-wide). DG_ERR_NOT_FOUND when no pack has it, DG_ERR_INVALID_ARGUMENT
+  // for an unsafe path or cap > 0 with a null buf.
+  function dg_res_read(app: dg_app_t | null, path: string | null, buf: Uint8Array | null, cap: number, out_len: Uint32Array | null): number;
+  // ABI 0.8: loads the icon `name` ("add", or "set/add" for a set other than the
+  // default "fluent") from icons/<set>/<style>/<name>.svg of the mounted packs
+  // and returns an image id exactly like dg_app_load_image() (same cache, same
+  // tint meaning - 0 leaves an icon in rows/buttons painted in the theme's icon
+  // colour - and one caller reference to dg_app_release_image()). `style` is
+  // "regular" (also for NULL/"") or "filled"; a style missing in every pack falls
+  // back to "regular". DG_ERR_NOT_FOUND when no such icon exists.
+  function dg_app_load_icon(app: dg_app_t | null, name: string | null, style: string | null, svg_tint_argb: number): number;
+  // ABI 0.8: loads themes/<name>/theme.json from the mounted packs (the builtin
+  // pack carries "fluent2") like dg_theme_load_memory() without resources. Null
+  // on failure; `err` (may be null) and dg_last_error() describe why.
+  function dg_theme_load_pack(app: dg_app_t | null, name: string | null, err: dg_theme_err): dg_theme_t | null;
   // 7-6: loads an EXTERNAL, untrusted theme package directory (design.md section
   // 5.7.4/5.7.5 via dg::ThemePackage) - path traversal/size/resource-count bounds
   // all apply. `err` may be null; on failure it (if non-null) and dg_last_error()

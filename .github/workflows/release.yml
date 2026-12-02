@@ -95,6 +95,7 @@ jobs:
           - bin/drawgui_qjs: QuickJS 宿主，运行 JS 脚本 / QuickJS host that runs a JS script against the C ABI; share/drawgui/examples/40_js_minimal/main.js, share/drawgui/quickjs/dg.d.ts + README.md
             (运行 / run: SDL_VIDEODRIVER=dummy DG_VERIFY=1 bin/drawgui_qjs share/drawgui/examples/40_js_minimal/main.js)
           - lib/libdrawgui_js.so + include/drawgui/js/{drawgui_js.h,quickjs.h}: 可嵌入的 QuickJS 运行时（含 quickjs-ng，导出 QuickJS C API，应用可在同一引擎上注册自己的原生模块；核心库不依赖它）/ embeddable QuickJS runtime (one quickjs-ng instance, QuickJS C API exported so apps register native modules on the same engine; core libdrawgui does not depend on it). CMake: find_package(drawgui CONFIG REQUIRED COMPONENTS js); target_link_libraries(app PRIVATE drawgui::js)
+          - bin/drawgui_pack + lib/cmake/drawgui/DrawguiPack.cmake (drawgui_add_pack): 资源包构建 / 打包进可执行文件 / build and bundle resource packs (share/drawgui/doc/resource-packs.md). 完整图标与主题见发布页的 drawgui-resources-<ver>.zip / the full icon set and all themes are in the release asset drawgui-resources-<ver>.zip
           - CMake: find_package(drawgui CONFIG REQUIRED) with CMAKE_PREFIX_PATH=<this dir>; target_link_libraries(app PRIVATE drawgui::drawgui_shared). SDL3 is linked privately: consumers need it only at runtime, not at configure/link time.
 
           ## Linux 运行时依赖 / Linux runtime dependencies
@@ -143,6 +144,10 @@ jobs:
           SDL_VIDEODRIVER=dummy ./consumer-build/consumer
           test -x ./consumer-build/js_smoke
           SDL_VIDEODRIVER=dummy ./consumer-build/js_smoke
+          test -x ./consumer-build/pack_embed
+          SDL_VIDEODRIVER=dummy ./consumer-build/pack_embed
+          test -x "$d/bin/drawgui_pack"
+          test -f "$d/lib/cmake/drawgui/DrawguiPack.cmake"
           tar -C dist -czf "$name.tar.gz" "$name"
           echo "--- extract tarball in clean dir, system SDL3, no LD_LIBRARY_PATH ---"
           clean="$(mktemp -d)"
@@ -234,10 +239,12 @@ jobs:
           Copy-Item doc\windows-manual-check.md "$d\doc"
           Copy-Item LICENSE, README.md, README.zh-CN.md $d
           Set-Content "$d\PACKAGE.md" "Shared C ABI library: bin\drawgui.dll + lib\drawgui.lib (import lib); exports only dg_* (Skia is linked statically inside). Header: include\drawgui\abi\drawgui.h; TypeScript declarations: share\drawgui\drawgui.d.ts. CMake: find_package(drawgui CONFIG REQUIRED) with CMAKE_PREFIX_PATH=<this dir>, then link drawgui::drawgui_shared. bin\SDL3.dll is bundled; examples are in bin\. bin\drawgui_js.dll + lib\drawgui_js.lib (CMake component js: find_package(drawgui CONFIG REQUIRED COMPONENTS js), target drawgui::js; includes drawgui\js\quickjs.h) is the embeddable QuickJS runtime that exports the QuickJS C API; bin\drawgui_qjs.exe is the QuickJS host built on it (run: drawgui_qjs.exe share\drawgui\examples\40_js_minimal\main.js; set DG_VERIFY=1 for a headless self-check); JS typings and README are in share\drawgui\quickjs\. Preview: ABI not frozen. Windows not yet verified on real hardware."
-          foreach ($f in 'bin\drawgui.dll','bin\SDL3.dll','lib\drawgui.lib','bin\drawgui_platform.exe','bin\drawgui_hidpi.exe','bin\drawgui_showcase.exe','bin\drawgui_win_check.exe','bin\drawgui_qjs.exe','bin\drawgui_js.dll','lib\drawgui_js.lib','include\drawgui\js\drawgui_js.h','include\drawgui\js\quickjs.h','share\drawgui\examples\40_js_minimal\main.js','share\drawgui\quickjs\dg.d.ts','share\drawgui\quickjs\README.md','lib\cmake\drawgui\drawguiConfig.cmake') {
+          foreach ($f in 'bin\drawgui.dll','bin\SDL3.dll','lib\drawgui.lib','bin\drawgui_platform.exe','bin\drawgui_hidpi.exe','bin\drawgui_showcase.exe','bin\drawgui_win_check.exe','bin\drawgui_qjs.exe','bin\drawgui_js.dll','bin\drawgui_pack.exe','lib\cmake\drawgui\DrawguiPack.cmake','lib\drawgui_js.lib','include\drawgui\js\drawgui_js.h','include\drawgui\js\quickjs.h','share\drawgui\examples\40_js_minimal\main.js','share\drawgui\quickjs\dg.d.ts','share\drawgui\quickjs\README.md','lib\cmake\drawgui\drawguiConfig.cmake') {
             if (-not (Test-Path "$d\$f")) { throw "missing in package: $f" }
           }
           Write-Host "--- consumer via find_package ---"
+          $env:PATH = "$d\bin;$env:PATH"
+          $env:SDL_VIDEODRIVER = "dummy"
           cmake -S tests/consumer -B consumer-build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$d"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cmake --build consumer-build
@@ -248,6 +255,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if (-not (Test-Path .\consumer-build\js_smoke.exe)) { throw "js_smoke.exe not built" }
           .\consumer-build\js_smoke.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          .\consumer-build\pack_embed.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Write-Host ("drawgui_js.dll size: " + (Get-Item "$d\bin\drawgui_js.dll").Length)
           Compress-Archive -Path $d -DestinationPath "$name.zip" -Force
@@ -273,9 +282,48 @@ jobs:
             drawgui-*-windows-x64.zip.sha256
           if-no-files-found: error
 
+  resources:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compute version
+        id: v
+        shell: bash
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = tag ]; then v="${GITHUB_REF_NAME#v}";
+          elif [ -n "${{ inputs.version }}" ]; then v="${{ inputs.version }}";
+          else v="0.3.0-pr"; fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
+      - name: Fetch Fluent UI System Icons (pinned 1.1.347)
+        run: |
+          git clone --depth 1 --branch 1.1.347 --filter=blob:none --sparse \
+            https://github.com/microsoft/fluentui-system-icons fluent
+          git -C fluent sparse-checkout set assets
+          test -f fluent/LICENSE
+
+      - name: Build resources pack
+        run: |
+          name="drawgui-resources-${{ steps.v.outputs.version }}.zip"
+          python3 tools/make_resources_pack.py --root . --fluent fluent \
+            --version "${{ steps.v.outputs.version }}" -o "$name"
+          ls -l "$name"
+          unzip -tq "$name"
+          sha256sum "$name" > "$name.sha256"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: resources
+          path: |
+            drawgui-resources-*.zip
+            drawgui-resources-*.zip.sha256
+          if-no-files-found: error
+
   release:
     if: github.ref_type == 'tag'
-    needs: [linux-x64, windows-x64]
+    needs: [linux-x64, windows-x64, resources]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -298,7 +346,14 @@ jobs:
           cat > notes.md <<'EOF'
           ## drawgui ${{ github.ref_name }}（预览版 / Preview）
 
-          ### 本版新增 / What's new in preview.8 (ABI 0.7)
+          ### 本版新增 / What's new in preview.9 (ABI 0.8)
+          - 资源包：普通 zip（`.dgpack` / `.zip`，含 `manifest.json`、`themes/`、`icons/<set>/<style>/<name>.svg`、`fonts/`、`images/`、`i18n/`）或开发用目录，通过 `dg_res_mount_file()` / `_memory()` / `_dir()` 挂载（进程级、按优先级查找）；`dg_res_read()`、`dg_app_load_icon(app, name, style, tint)`（按名称取图标，复用图片缓存）、`dg_theme_load_pack()`、`DG_ERR_NOT_FOUND`。libdrawgui 内置最小资源包（fluent2 亮 / 暗主题 + 常用图标），无需挂载；不可信 zip 有大小 / 路径（拒绝 `..`、绝对路径）限制（zip 由 miniz 3.0.2 读取）
+          - 完整资源包 `drawgui-resources-<ver>.zip`：四套主题 + 全部 Fluent UI System Icons（regular + filled，20px，MIT，1.1.347）+ LICENSE + 图标索引 `icons/fluent/index.txt`
+          - JS + 资源打进 exe：模块加载器从已挂载资源包解析 import；`drawgui_pack build <dir> -o app.dgpack [--bytecode]`（可预编译为 QuickJS 字节码）、`drawgui_pack bundle --runtime drawgui_qjs --pack app.dgpack -o app`（把包追加到 exe 尾部，启动时自动挂载并运行 manifest 的 `main`）、`drawgui_pack embed`；CMake：`drawgui_add_pack(target DIR ... [BYTECODE] [EMBED])`；`drawgui_qjs --pack`。Windows：exe 图标 / 版本资源须在追加之前设置，见 `doc/resource-packs.md`
+          - 隔离 JS 上下文（应用自行管理的用户插件）：`dgjs_sandbox_new/_register_modules/_eval/_free`，独立运行时，默认无 dg / host / 定时器 / console，只暴露应用注册的模块，错误、内存与超时被限制在沙箱内
+          - *English:* resource packs (plain zip or directory: manifest.json, themes/, icons/<set>/<style>/<name>.svg, fonts/, images/, i18n/; layouts/ reserved) mounted process-wide with priorities via `dg_res_mount_file/_memory/_dir`, plus `dg_res_read`, `dg_app_load_icon` (by name, through the image cache, tint supported), `dg_theme_load_pack`, `DG_ERR_NOT_FOUND`; a builtin pack (fluent2 light/dark + curated icons) is compiled into libdrawgui; untrusted-zip limits (size caps, `..`/absolute paths rejected; miniz 3.0.2). New release asset `drawgui-resources-<ver>.zip`: all four themes + the full Fluent UI System Icons (regular + filled 20px, MIT, 1.1.347) + LICENSE + name index. JS + resources inside an exe: the module loader resolves imports from mounted packs; `drawgui_pack build [--bytecode] | bundle | embed`, CMake `drawgui_add_pack(target DIR ... [BYTECODE] [EMBED])`, `drawgui_qjs --pack`, a pack appended to the exe is mounted and its manifest `main` run (set the Windows exe icon/version resource before bundling). Isolated JS contexts for app-managed plugins: `dgjs_sandbox_*` (separate runtime, no dg/host/timers/console, only app-registered modules, errors/memory/time contained). Docs: `doc/resource-packs.md`.
+
+          ### preview.8 (ABI 0.7)
           - 表格：`DG_ROW_ACCENT`（`dg_table_set_cells_ex()`）把整行以主题强调色加粗显示（标记"正在播放"行）；`dg_table_set_cells()` / `_ex()` 刷新数据后保持选中行（设置了 `dg_table_set_row_keys()` 时按行 key 跟随，否则按索引）
           - 图片：`dg_app_load_image_ex()` / `dg_app_load_image_file_ex()`：`max_dimension` 缩小位图、`DG_IMAGE_LOAD_KEEP_COLORS`（SVG 在行内保留原色）、`DG_IMAGE_LOAD_ASYNC`（后台解码并缩放，`DG_EVENT_IMAGE_LOADED` 返回图片 id，适合封面缩略图）
           - `dg_node_get_rect()`：布局后节点的逻辑像素矩形；文本框新增 `DG_EVENT_SUBMIT`（回车）与 `DG_EVENT_BLUR`（失焦）

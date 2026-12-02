@@ -96,6 +96,39 @@ DGJS_API double dgjs_now_ms(void);
 /* Destroy context and runtime (finishes dgjs_run's teardown if not done). */
 DGJS_API void dgjs_free(dgjs_t* h);
 
+/* ---- Bundled resource packs ----------------------------------------------------
+ * `drawgui_pack bundle` appends a pack (zip) to an exe followed by a 16-byte trailer
+ * (u64 little-endian pack size + "DGPACK01"). Module imports resolve from mounted
+ * packs first (name, name.js, name.mjs), then the file system; a module whose
+ * bytes start with "DGBC" is precompiled QuickJS bytecode (`drawgui_pack build --bytecode`;
+ * it only runs on the exact quickjs-ng version that produced it). */
+
+/* Mounts the pack appended to `exe_path` (NULL = the running executable).
+ * Returns the mount id (> 0), 0 when no pack is appended, < 0 on error. */
+DGJS_API int dgjs_mount_embedded_pack(const char* exe_path);
+/* Runs the module named by "main" in the mounted packs' manifest.json (the most
+ * recently mounted pack that has a manifest wins). Returns 0, or 2 when the manifest
+ * or entry is missing; load-time throws are reported like dgjs_run_file(). */
+DGJS_API int dgjs_run_pack_main(dgjs_t* h);
+
+/* ---- Isolated contexts for app-managed plugins -----------------------------------
+ * A sandbox is a separate JSRuntime + JSContext with NO dg/host/drawgui modules, no
+ * timers and no console: only the ECMAScript built-ins and the native modules the app
+ * registers with dgjs_sandbox_register_modules() (JS_NewCModule on the sandbox's
+ * context). Scripts are evaluated as ES modules and may import only those modules.
+ * Errors (throws, rejections, out-of-memory, the time limit) are contained and
+ * reported as text. Independent of dgjs_new(): any number may exist. The app finds
+ * and loads its plugin files itself. */
+typedef struct dgjs_sandbox dgjs_sandbox_t;
+/* memory_limit_bytes 0 = unlimited; timeout_ms > 0 interrupts one eval running longer. */
+DGJS_API dgjs_sandbox_t* dgjs_sandbox_new(size_t memory_limit_bytes, double timeout_ms);
+DGJS_API JSContext* dgjs_sandbox_context(dgjs_sandbox_t* s);
+DGJS_API int dgjs_sandbox_register_modules(dgjs_sandbox_t* s, int (*init)(JSContext* ctx, void* user), void* user);
+/* Evaluates `src` as a module and runs its pending promise jobs. Returns 0, or 1
+ * with the message (and stack) copied, NUL-terminated, into err (may be NULL). */
+DGJS_API int dgjs_sandbox_eval(dgjs_sandbox_t* s, const char* src, size_t len, const char* name, char* err, size_t err_cap);
+DGJS_API void dgjs_sandbox_free(dgjs_sandbox_t* s);
+
 #ifdef __cplusplus
 }
 #endif

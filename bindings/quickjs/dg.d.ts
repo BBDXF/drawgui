@@ -76,6 +76,13 @@ export function dg_wait_events(app: dg_app_t | null, timeout_ms: number): number
 export function dg_poll_events(app: dg_app_t, max?: number): dg_event[];
 export function dg_last_error(): string | null;
 export function dg_dump_layout_tree(node: dg_node_t | null): string | null;
+export function dg_res_mount_file(path: string | null, priority: number): number;
+export function dg_res_mount_memory(bytes: ArrayBuffer | ArrayBufferView | null, priority: number): number;
+export function dg_res_mount_dir(dir: string | null, priority: number): number;
+export function dg_res_unmount(mount_id: number): number;
+export function dg_res_read(app: dg_app_t | null, path: string | null): { status: number; text: string };
+export function dg_app_load_icon(app: dg_app_t | null, name: string | null, style: string | null, svg_tint_argb: number): number;
+export function dg_theme_load_pack(app: dg_app_t | null, name: string | null): { value: dg_theme_t | null; err: { status: number } };
 export function dg_theme_load_dir(app: dg_app_t | null, dir: string | null): { value: dg_theme_t | null; err: { status: number } };
 export function dg_theme_load_memory(app: dg_app_t | null, json: string | null, base_dir: string | null): { value: dg_theme_t | null; err: { status: number } };
 export function dg_theme_set_variant(theme: dg_theme_t | null, variant: string | null): number;

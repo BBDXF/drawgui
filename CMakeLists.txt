@@ -209,7 +209,32 @@ endif()
 
 # --- The library ------------------------------------------------------------
 
+# Resource packs: miniz (vendored, pinned - third_party/miniz-3.0.2/VERSION.txt) and the
+# builtin pack (fluent2 theme + curated icons) generated into a byte array.
+find_package(Python3 3.11 REQUIRED COMPONENTS Interpreter)
+set(DRAWGUI_BUILTIN_PACK_CPP "${CMAKE_BINARY_DIR}/generated/builtin_pack.cpp")
+set(DRAWGUI_BUILTIN_PACK_ZIP "${CMAKE_BINARY_DIR}/generated/drawgui-builtin.dgpack")
+file(GLOB DRAWGUI_BUILTIN_ICONS CONFIGURE_DEPENDS ${CMAKE_CURRENT_LIST_DIR}/icons/fluent/*.svg)
+add_custom_command(
+  OUTPUT "${DRAWGUI_BUILTIN_PACK_CPP}" "${DRAWGUI_BUILTIN_PACK_ZIP}"
+  COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_BINARY_DIR}/generated"
+  COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_LIST_DIR}/tools/gen_builtin_pack.py
+          --root ${CMAKE_CURRENT_LIST_DIR} --out "${DRAWGUI_BUILTIN_PACK_CPP}"
+          --zip "${DRAWGUI_BUILTIN_PACK_ZIP}"
+  DEPENDS ${CMAKE_CURRENT_LIST_DIR}/tools/gen_builtin_pack.py ${CMAKE_CURRENT_LIST_DIR}/themes/builtin/theme.json
+          ${DRAWGUI_BUILTIN_ICONS} ${CMAKE_CURRENT_LIST_DIR}/CMakeLists.txt
+  COMMENT "Generating the builtin resource pack")
+set(DRAWGUI_MINIZ_C ${CMAKE_CURRENT_LIST_DIR}/third_party/miniz-3.0.2/miniz.c)
+if(MSVC)
+  set_source_files_properties(${DRAWGUI_MINIZ_C} PROPERTIES COMPILE_OPTIONS "/w")
+else()
+  set_source_files_properties(${DRAWGUI_MINIZ_C} PROPERTIES COMPILE_OPTIONS "-w")
+endif()
+
 add_library(drawgui_core OBJECT
+  src/res/respack.cpp
+  ${DRAWGUI_MINIZ_C}
+  "${DRAWGUI_BUILTIN_PACK_CPP}"
   src/anim/animation_engine.cpp
   src/anim/clock.cpp
   src/anim/curve.cpp
@@ -320,6 +345,7 @@ if(DRAWGUI_HAVE_SDL3)
     src/abi/abi_enterprise.cpp
     src/abi/abi_experimental.cpp
     src/abi/abi_impl.cpp
+    src/abi/abi_res.cpp
     src/abi/drawgui_abi.generated.cpp)
 endif()
 
@@ -329,11 +355,12 @@ endif()
 # out of the shared library.
 set_target_properties(drawgui_core PROPERTIES
   POSITION_INDEPENDENT_CODE ON
+  C_VISIBILITY_PRESET hidden
   CXX_VISIBILITY_PRESET hidden
   VISIBILITY_INLINES_HIDDEN ON)
 target_include_directories(drawgui_core
   PUBLIC  ${CMAKE_CURRENT_LIST_DIR}/include
-  PRIVATE ${CMAKE_CURRENT_LIST_DIR}/src)
+  PRIVATE ${CMAKE_CURRENT_LIST_DIR}/src ${CMAKE_CURRENT_LIST_DIR}/third_party/miniz-3.0.2)
 target_link_libraries(drawgui_core PRIVATE skia2::skia2 drawgui_warnings drawgui_sanitizers)
 add_dependencies(drawgui_core drawgui_props_generate drawgui_theme_generate
   drawgui_shortcuts_generate drawgui_abi_generate)
@@ -520,12 +547,22 @@ if(DRAWGUI_HAVE_SDL3 AND DRAWGUI_IS_TOP_LEVEL)
       NAMESPACE drawgui::
       FILE drawguiJsTargets.cmake
       DESTINATION ${_dg_cmake_dir})
+    install(FILES cmake/DrawguiPack.cmake DESTINATION ${_dg_cmake_dir})
     install(FILES include/drawgui/js/drawgui_js.h
       DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/drawgui/js)
     install(FILES "${DRAWGUI_QUICKJS_INCLUDE_DIR}/quickjs.h"
       DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/drawgui/js)
     install(FILES "${DRAWGUI_QUICKJS_INCLUDE_DIR}/LICENSE"
       DESTINATION ${CMAKE_INSTALL_DATADIR}/drawgui/licenses RENAME quickjs-ng_LICENSE)
+  endif()
+  if(TARGET drawgui_pack)
+    if(UNIX AND NOT APPLE)
+      set_target_properties(drawgui_pack PROPERTIES INSTALL_RPATH "$ORIGIN/../lib")
+    endif()
+    install(TARGETS drawgui_pack EXPORT drawguiJsTargets RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+    install(FILES third_party/miniz-3.0.2/LICENSE
+      DESTINATION ${CMAKE_INSTALL_DATADIR}/drawgui/licenses RENAME miniz_LICENSE)
+    install(FILES doc/resource-packs.md DESTINATION ${CMAKE_INSTALL_DATADIR}/drawgui/doc)
   endif()
   if(TARGET drawgui_qjs)
     if(UNIX AND NOT APPLE)

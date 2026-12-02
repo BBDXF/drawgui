@@ -244,6 +244,99 @@ JSValue js_dg_dump_layout_tree(JSContext* ctx, JSValueConst, int argc, JSValueCo
   return dgq::str_or_null(ctx, r_);
 }
 
+JSValue js_dg_res_mount_file(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_res_mount_file");
+  const char* path = nullptr;
+  if (!c.str(0, "path", &path, nullptr)) return JS_EXCEPTION;
+  int32_t priority = 0;
+  if (!c.i32(1, "priority", &priority)) return JS_EXCEPTION;
+  const auto r_ = dg_res_mount_file(path, priority);
+  return JS_NewInt32(ctx, r_);
+}
+
+JSValue js_dg_res_mount_memory(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_res_mount_memory");
+  const void* bytes = nullptr;
+  size_t bytes__len = 0;
+  if (!c.bytes(0, "bytes", &bytes, &bytes__len)) return JS_EXCEPTION;
+  uint32_t len = 0;
+  if (!c.len32(bytes__len, "bytes", &len)) return JS_EXCEPTION;
+  int32_t priority = 0;
+  if (!c.i32(1, "priority", &priority)) return JS_EXCEPTION;
+  const auto r_ = dg_res_mount_memory(bytes, len, priority);
+  return JS_NewInt32(ctx, r_);
+}
+
+JSValue js_dg_res_mount_dir(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_res_mount_dir");
+  const char* dir = nullptr;
+  if (!c.str(0, "dir", &dir, nullptr)) return JS_EXCEPTION;
+  int32_t priority = 0;
+  if (!c.i32(1, "priority", &priority)) return JS_EXCEPTION;
+  const auto r_ = dg_res_mount_dir(dir, priority);
+  return JS_NewInt32(ctx, r_);
+}
+
+JSValue js_dg_res_unmount(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_res_unmount");
+  int32_t mount_id = 0;
+  if (!c.i32(0, "mount_id", &mount_id)) return JS_EXCEPTION;
+  const auto r_ = dg_res_unmount(mount_id);
+  return JS_NewInt32(ctx, r_);
+}
+
+JSValue js_dg_res_read(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_res_read");
+  dg_app_t* app = nullptr;
+  if (!c.handle(0, "app", dgq::kApp, reinterpret_cast<void**>(&app))) return JS_EXCEPTION;
+  const char* path = nullptr;
+  if (!c.str(1, "path", &path, nullptr)) return JS_EXCEPTION;
+  std::vector<char> buf;
+  uint32_t out_len = 0;
+  int32_t r_ = dg_res_read(app, path, nullptr, 0, &out_len);
+  if (r_ == 0 && out_len > 0) {
+    buf.resize(static_cast<size_t>(out_len) + 1);
+    const uint32_t cap_ = static_cast<uint32_t>(buf.size());
+    r_ = dg_res_read(app, path, buf.data(), cap_, &out_len);
+    if (out_len >= cap_) out_len = cap_ - 1;
+  } else {
+    out_len = 0;
+  }
+  JSValue o_ = JS_NewObject(ctx);
+  JS_SetPropertyStr(ctx, o_, "status", JS_NewInt32(ctx, r_));
+  JS_SetPropertyStr(ctx, o_, "text", JS_NewStringLen(ctx, buf.empty() ? "" : buf.data(), out_len));
+  return o_;
+}
+
+JSValue js_dg_app_load_icon(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_app_load_icon");
+  dg_app_t* app = nullptr;
+  if (!c.handle(0, "app", dgq::kApp, reinterpret_cast<void**>(&app))) return JS_EXCEPTION;
+  const char* name = nullptr;
+  if (!c.str(1, "name", &name, nullptr)) return JS_EXCEPTION;
+  const char* style = nullptr;
+  if (!c.str(2, "style", &style, nullptr)) return JS_EXCEPTION;
+  uint32_t svg_tint_argb = 0;
+  if (!c.u32(3, "svg_tint_argb", &svg_tint_argb)) return JS_EXCEPTION;
+  const auto r_ = dg_app_load_icon(app, name, style, svg_tint_argb);
+  return JS_NewInt32(ctx, r_);
+}
+
+JSValue js_dg_theme_load_pack(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_theme_load_pack");
+  dg_app_t* app = nullptr;
+  if (!c.handle(0, "app", dgq::kApp, reinterpret_cast<void**>(&app))) return JS_EXCEPTION;
+  const char* name = nullptr;
+  if (!c.str(1, "name", &name, nullptr)) return JS_EXCEPTION;
+  dg_theme_err err = {};
+  err.size = static_cast<uint32_t>(sizeof(dg_theme_err));
+  const auto r_ = dg_theme_load_pack(app, name, &err);
+  JSValue o_ = JS_NewObject(ctx);
+  JS_SetPropertyStr(ctx, o_, "value", dgq::handle_to_js(ctx, dgq::kTheme, r_));
+  JS_SetPropertyStr(ctx, o_, "err", write_dg_theme_err(ctx, err));
+  return o_;
+}
+
 JSValue js_dg_theme_load_dir(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   dgq::Call c(ctx, argc, argv, "dg_theme_load_dir");
   dg_app_t* app = nullptr;
@@ -1861,6 +1954,13 @@ const FunctionEntry kFunctions[] = {
     {"dg_poll_events", dgq::manual_dg_poll_events, 2},
     {"dg_last_error", js_dg_last_error, 0},
     {"dg_dump_layout_tree", js_dg_dump_layout_tree, 1},
+    {"dg_res_mount_file", js_dg_res_mount_file, 2},
+    {"dg_res_mount_memory", js_dg_res_mount_memory, 2},
+    {"dg_res_mount_dir", js_dg_res_mount_dir, 2},
+    {"dg_res_unmount", js_dg_res_unmount, 1},
+    {"dg_res_read", js_dg_res_read, 2},
+    {"dg_app_load_icon", js_dg_app_load_icon, 4},
+    {"dg_theme_load_pack", js_dg_theme_load_pack, 2},
     {"dg_theme_load_dir", js_dg_theme_load_dir, 2},
     {"dg_theme_load_memory", js_dg_theme_load_memory, 3},
     {"dg_theme_set_variant", js_dg_theme_set_variant, 2},
@@ -1987,7 +2087,7 @@ const size_t kFunctionCount = sizeof(kFunctions) / sizeof(kFunctions[0]);
 
 const ConstEntry kConstants[] = {
     {"DG_ABI_VERSION_MAJOR", 0.0},
-    {"DG_ABI_VERSION_MINOR", 7.0},
+    {"DG_ABI_VERSION_MINOR", 8.0},
     {"DG_NODE_TYPE_BOX", 1.0},
     {"DG_NODE_TYPE_BUTTON", 2.0},
     {"DG_NODE_TYPE_LABEL", 3.0},
@@ -2105,6 +2205,7 @@ const ConstEntry kConstants[] = {
     {"DG_ERR_ALREADY_ATTACHED", -10.0},
     {"DG_ERR_NO_WINDOW", -11.0},
     {"DG_ERR_NO_ACTIVE_THEME", -12.0},
+    {"DG_ERR_NOT_FOUND", -13.0},
     {"DG_THEME_ERR_PARSE_ERROR", 1.0},
     {"DG_THEME_ERR_MISSING_FIELD", 2.0},
     {"DG_THEME_ERR_UNKNOWN_TOKEN", 3.0},

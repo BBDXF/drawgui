@@ -13,3 +13,10 @@ if(drawgui_js_FOUND)
   add_executable(js_smoke js_smoke.c)
   target_link_libraries(js_smoke PRIVATE drawgui::js)
 endif()
+
+# drawgui_add_pack(... EMBED): pack compiled into an exe (needs component js for drawgui::pack).
+if(drawgui_js_FOUND)
+  add_executable(pack_embed pack_embed.c)
+  target_link_libraries(pack_embed PRIVATE drawgui::drawgui_shared)
+  drawgui_add_pack(pack_embed DIR ${CMAKE_CURRENT_LIST_DIR}/pack EMBED)
+endif()

@@ -143,6 +143,7 @@ error.UNSUPPORTED=-9
 error.ALREADY_ATTACHED=-10
 error.NO_WINDOW=-11
 error.NO_ACTIVE_THEME=-12
+error.NOT_FOUND=-13
 theme_err.PARSE_ERROR=1
 theme_err.MISSING_FIELD=2
 theme_err.UNKNOWN_TOKEN=3
@@ -173,6 +174,13 @@ dg_wait_events: int32_t(dg_app_t*,int32_t)
 dg_poll_events: int32_t(dg_app_t*,dg_event*,int32_t)
 dg_last_error: const char*()
 dg_dump_layout_tree: const char*(dg_node_t*)
+dg_res_mount_file: int32_t(const char*,int32_t)
+dg_res_mount_memory: int32_t(const void*,uint32_t,int32_t)
+dg_res_mount_dir: int32_t(const char*,int32_t)
+dg_res_unmount: int32_t(int32_t)
+dg_res_read: int32_t(dg_app_t*,const char*,char*,uint32_t,uint32_t*)
+dg_app_load_icon: int32_t(dg_app_t*,const char*,const char*,uint32_t)
+dg_theme_load_pack: dg_theme_t*(dg_app_t*,const char*,dg_theme_err*)
 dg_theme_load_dir: dg_theme_t*(dg_app_t*,const char*,dg_theme_err*)
 dg_theme_load_memory: dg_theme_t*(dg_app_t*,const char*,uint32_t,const char*,dg_theme_err*)
 dg_theme_set_variant: int32_t(dg_theme_t*,const char*)

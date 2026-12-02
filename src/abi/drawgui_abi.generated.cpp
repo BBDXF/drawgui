@@ -307,6 +307,115 @@ extern "C" DG_EXPORT const char* dg_dump_layout_tree(dg_node_t* node) {
   }
 }
 
+extern "C" DG_EXPORT int32_t dg_res_mount_file(const char* path, int32_t priority) {
+  try {
+    return dg::abi::res_mount_file(path, priority);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_res_mount_file: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_res_mount_file: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_res_mount_file: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_res_mount_memory(const void* bytes, uint32_t len,
+                                                 int32_t priority) {
+  try {
+    return dg::abi::res_mount_memory(bytes, len, priority);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_res_mount_memory: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_res_mount_memory: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_res_mount_memory: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_res_mount_dir(const char* dir, int32_t priority) {
+  try {
+    return dg::abi::res_mount_dir(dir, priority);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_res_mount_dir: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_res_mount_dir: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_res_mount_dir: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_res_unmount(int32_t mount_id) {
+  try {
+    return dg::abi::res_unmount(mount_id);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_res_unmount: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_res_unmount: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_res_unmount: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_res_read(dg_app_t* app, const char* path, char* buf,
+                                         uint32_t cap, uint32_t* out_len) {
+  try {
+    return dg::abi::res_read(app, path, buf, cap, out_len);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_res_read: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_res_read: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_res_read: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_app_load_icon(dg_app_t* app, const char* name,
+                                              const char* style, uint32_t svg_tint_argb) {
+  try {
+    return dg::abi::app_load_icon(app, name, style, svg_tint_argb);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_app_load_icon: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_app_load_icon: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_app_load_icon: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT dg_theme_t* dg_theme_load_pack(dg_app_t* app, const char* name,
+                                                    dg_theme_err* err) {
+  try {
+    return dg::abi::theme_load_pack(app, name, err);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_theme_load_pack: out of memory");
+    return nullptr;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_theme_load_pack: ") + e.what());
+    return nullptr;
+  } catch (...) {
+    dg::abi::set_last_error("dg_theme_load_pack: unknown exception");
+    return nullptr;
+  }
+}
+
 extern "C" DG_EXPORT dg_theme_t* dg_theme_load_dir(dg_app_t* app, const char* dir,
                                                    dg_theme_err* err) {
   try {
