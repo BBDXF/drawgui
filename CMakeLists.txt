@@ -411,7 +411,7 @@ if(DRAWGUI_HAVE_SDL3)
       "LINKER:--exclude-libs,ALL")
     set_property(TARGET drawgui_shared APPEND PROPERTY
       LINK_DEPENDS ${CMAKE_CURRENT_LIST_DIR}/cmake/drawgui.map)
-    # Find libSDL3.so shipped next to libdrawgui.so.
+    # Find a bundled libSDL3.so next to libdrawgui.so (only if installed via DRAWGUI_INSTALL_SDL3_RUNTIME).
     set_target_properties(drawgui_shared PROPERTIES INSTALL_RPATH "$ORIGIN")
   endif()
   add_library(drawgui::drawgui_shared ALIAS drawgui_shared)

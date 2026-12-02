@@ -6,7 +6,7 @@
 # Packages are produced by `cmake --install`: the shared C-ABI library
 # (libdrawgui.so / drawgui.dll + import lib; Skia linked statically inside,
 # only dg_* exported), drawgui.h, a CMake package (find_package(drawgui) ->
-# drawgui::drawgui_shared), the SDL3 runtime and the examples. A tiny consumer
+# drawgui::drawgui_shared), and the examples (Windows also bundles SDL3.dll; Linux uses system SDL3). A tiny consumer
 # project is built against the installed tree before anything is uploaded.
 
 name: Release
@@ -66,7 +66,7 @@ jobs:
           CXX: g++
         run: |
           cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DDRAWGUI_WERROR=OFF \
-            -DDRAWGUI_REQUIRE_SDL3=ON -DDRAWGUI_INSTALL_SDL3_RUNTIME=ON
+            -DDRAWGUI_REQUIRE_SDL3=ON -DDRAWGUI_INSTALL_SDL3_RUNTIME=OFF
 
       - name: Build
         run: cmake --build build
@@ -86,18 +86,43 @@ jobs:
           cp LICENSE README.md README.zh-CN.md "$d/"
           find third_party/skia-prebuilt -name 'LICENSE_SKIA' -print -quit | xargs -I{} cp {} "$d/LICENSE_SKIA" || true
           cat > "$d/PACKAGE.md" <<'EON'
-          Shared C ABI library: lib/libdrawgui.so (exports only dg_*; Skia is linked
-          statically inside). Header: include/drawgui/abi/drawgui.h, TypeScript
-          declarations: share/drawgui/drawgui.d.ts.
-          CMake: find_package(drawgui CONFIG REQUIRED) with CMAKE_PREFIX_PATH=<this dir>,
-          then target_link_libraries(app PRIVATE drawgui::drawgui_shared).
-          lib/libSDL3.so.0 is bundled (libdrawgui.so finds it via RUNPATH $ORIGIN).
-          Examples: bin/ (RUNPATH $ORIGIN/../lib). System runtime deps: libfreetype6,
-          libfontconfig1. Preview: ABI not frozen.
+          # drawgui (Linux x64) - preview, ABI not frozen
+
+          ## 内容 / Contents
+          - lib/libdrawgui.so: 共享 C ABI 库（仅导出 dg_*，Skia 静态链接于内部）/ shared C ABI library (exports only dg_*; Skia linked statically inside)
+          - include/drawgui/abi/drawgui.h, share/drawgui/drawgui.d.ts
+          - bin/: 示例程序 / examples (RUNPATH $ORIGIN/../lib)
+          - CMake: find_package(drawgui CONFIG REQUIRED) with CMAKE_PREFIX_PATH=<this dir>; target_link_libraries(app PRIVATE drawgui::drawgui_shared). SDL3 is linked privately: consumers need it only at runtime, not at configure/link time.
+
+          ## Linux 运行时依赖 / Linux runtime dependencies
+          本包【不】捆绑 SDL3，需要系统安装 SDL3 (>= 3.2)。
+          This package does NOT bundle SDL3. A system SDL3 (>= 3.2) is required.
+
+          Debian / Ubuntu:
+              sudo apt install libsdl3-0 libfreetype6 libfontconfig1
+          (若发行版没有 libsdl3-0，请从 https://github.com/libsdl-org/SDL 自行构建 SDL3 >= 3.2，并确保 libSDL3.so.0 在库搜索路径或 LD_LIBRARY_PATH 中。
+           If your distro lacks libsdl3-0, build SDL3 >= 3.2 from source and make libSDL3.so.0 reachable via ld.so path or LD_LIBRARY_PATH.)
+
+          Fedora / RHEL (dnf):
+              sudo dnf install SDL3 freetype fontconfig
+          Arch (pacman):
+              sudo pacman -S sdl3 freetype2 fontconfig
+
+          SDL3 自身可能还需要 libpulse / libdecor / X11 / Wayland 等（由发行版包自动拉取）。
+          SDL3 itself may pull in libpulse, libdecor, X11/Wayland libs; the distro package handles this.
+
+          验证 / Verify:
+              ldd bin/drawgui_platform        # 不应出现 "not found" / no "not found" lines
+              SDL_VIDEODRIVER=dummy bin/drawgui_platform --verify
+
+          ## Windows
+          Windows 包自包含（捆绑 bin\SDL3.dll），无需额外安装。
+          The Windows package is self-contained (bundles SDL3.dll).
           EON
           echo "--- RPATH/NEEDED check ---"
           readelf -d "$d/lib/libdrawgui.so" | grep -E 'RPATH|RUNPATH|NEEDED' || true
-          test -x "$d/bin/drawgui_platform" && test -f "$d/lib/libSDL3.so.0"
+          test -x "$d/bin/drawgui_platform"
+          if find "$d" -name 'libSDL3*' | grep .; then echo "ERROR: SDL3 must not be bundled on Linux"; exit 1; fi
           echo "--- exported symbols not dg_* (expect none) ---"
           nm -D --defined-only "$d/lib/libdrawgui.so" | grep -v ' dg_' || true
           echo "--- consumer via find_package ---"
@@ -105,9 +130,14 @@ jobs:
             -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$d"
           cmake --build consumer-build
           SDL_VIDEODRIVER=dummy ./consumer-build/consumer
-          echo "--- installed example, no LD_LIBRARY_PATH ---"
-          env -u LD_LIBRARY_PATH SDL_VIDEODRIVER=dummy "$d/bin/drawgui_platform" --verify
           tar -C dist -czf "$name.tar.gz" "$name"
+          echo "--- extract tarball in clean dir, system SDL3, no LD_LIBRARY_PATH ---"
+          clean="$(mktemp -d)"
+          tar -C "$clean" -xzf "$name.tar.gz"
+          ldd "$clean/$name/bin/drawgui_platform"
+          ldd "$clean/$name/lib/libdrawgui.so"
+          if ldd "$clean/$name/bin/drawgui_platform" | grep 'not found'; then exit 1; fi
+          env -u LD_LIBRARY_PATH SDL_VIDEODRIVER=dummy "$clean/$name/bin/drawgui_platform" --verify
           echo "--- package contents ---"; tar -tzvf "$name.tar.gz"
           sha256sum "$name.tar.gz" > "$name.tar.gz.sha256"
 
@@ -239,11 +269,11 @@ jobs:
           ## drawgui ${{ github.ref_name }}（预览版 / Preview）
 
           ### 相对 preview.1 的修复 / Fixes vs v0.3.0-preview.1
-          - Linux 包现在包含 `bin/` 示例程序（preview.1 因 SDL3 安装失败被静默忽略而缺失）；SDL3 为必需依赖，并随包附带 `libSDL3.so`（RPATH `$ORIGIN/../lib`）
+          - Linux 包现在包含 `bin/` 示例程序（preview.1 因 SDL3 安装失败被静默忽略而缺失）；SDL3 为必需依赖
           - 新增共享库：`libdrawgui.so` / `drawgui.dll` + `drawgui.lib`，仅导出 C ABI（`dg_*`），Skia 静态链接于内部
           - 新增 CMake 包：`find_package(drawgui CONFIG)` -> `drawgui::drawgui_shared`
           - Windows vcpkg 引导增加重试
-          - *English:* Linux package now ships the example binaries (preview.1 lost them when a failed SDL3 apt download was swallowed); shared C-ABI library (only `dg_*` exported, Skia linked inside); CMake package config; SDL3 runtime bundled; vcpkg bootstrap retried.
+          - *English:* Linux package now ships the example binaries (preview.1 lost them when a failed SDL3 apt download was swallowed); shared C-ABI library (only `dg_*` exported, Skia linked inside); CMake package config; Linux no longer bundles libSDL3 (requires system SDL3 >= 3.2, see PACKAGE.md); vcpkg bootstrap retried.
 
           ### 主要特性
           - Windows / MSVC 支持（CI 构建并测试）
