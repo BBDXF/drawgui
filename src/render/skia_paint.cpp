@@ -482,7 +482,7 @@ void paint_image(SkCanvas& canvas, const PixelRect& bounds, const ImageStyle& im
       image.tint.alpha() != 0 ? std::optional<Color>(image.tint) : entry->tint;
   if (entry->svg) {
     const std::optional<Color> svg_tint =
-        (!tint.has_value() && image.fallback_tint.alpha() != 0)
+        (!tint.has_value() && !entry->keep_colors && image.fallback_tint.alpha() != 0)
             ? std::optional<Color>(image.fallback_tint)
             : tint;
     paint_svg(canvas, *entry,

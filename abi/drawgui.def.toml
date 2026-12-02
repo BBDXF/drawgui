@@ -289,9 +289,13 @@ schema_version = 1
 #        size.titlebar-height, size.caption-width); icons on more controls:
 #        dg_node_set_item_icon() (tabs, dropdown items, text field prefix/
 #        suffix) and dg_app_set_command_icon() (menu items by command).
+#   0.7  DG_ROW_ACCENT (row highlight in dg_table_set_cells_ex()), dg_app_load_image_ex()/
+#        dg_app_load_image_file_ex() (max_dimension downscale, DG_IMAGE_LOAD_KEEP_COLORS,
+#        async decode to an image id), dg_node_get_rect(), DG_EVENT_SUBMIT/DG_EVENT_BLUR
+#        for text fields; dg_table_set_cells() keeps the selection; more Fluent icons.
 [meta]
 abi_major = 0
-abi_minor = 6
+abi_minor = 7
 
 # --- Opaque handle types -----------------------------------------------------
 #
@@ -483,6 +487,8 @@ values = [
   { name = "DROP_TEXT", id = 37, summary = "ABI 0.2: text was dropped on `window`; fields as DG_EVENT_DROP_FILE, `item_key` names the UTF-8 text." },
   { name = "DROP_COMPLETE", id = 38, summary = "ABI 0.2: the drop gesture on `window` ended (SDL_EVENT_DROP_COMPLETE) - the app can process the batch of DG_EVENT_DROP_FILEs it collected since DG_EVENT_DROP_BEGIN." },
   { name = "FILE_DIALOG", id = 39, summary = "ABI 0.2: a native file dialog (dg_window_show_*_dialog()) finished. `x` is the request id it returned (below 2^31), `y` a DG_FILE_DIALOG_* status, `window` the parent window (null if it closed meanwhile), `item` the number of paths (DG_FILE_DIALOG_ERROR: 1 = a message; -1 on cancel). `item_key` is a text token: path i is dg_event_get_text(app, item_key, i, ...)." },
+  { name = "SUBMIT", id = 40, summary = "ABI 0.7: Enter was pressed in a DG_NODE_TYPE_TEXT_FIELD (read the text with dg_node_get_text()). `node` is the field. The key is otherwise handled as before; a DG_NODE_TYPE_TEXT_AREA inserts a newline and queues none." },
+  { name = "BLUR", id = 41, summary = "ABI 0.7: a DG_NODE_TYPE_TEXT_FIELD or DG_NODE_TYPE_TEXT_AREA lost keyboard focus (click elsewhere, Tab, dg_node_focus() on another node, dg_window_clear_focus()). `node` is the editor that was blurred; it is followed by the usual DG_EVENT_FOCUS_CHANGED for the newly focused node when focus moved to a node with a handle or was cleared.  Not queued when the editor is removed." },
 ]
 
 [[constant_group]]
@@ -503,6 +509,7 @@ c_type = "uint32_t"
 summary = "ABI 0.2: bits of dg_node_set_image_data_ex()'s `flags`."
 values = [
   { name = "ASYNC", id = 1, summary = "Decode on a worker thread; the call returns DG_ERR_OK at once and DG_EVENT_IMAGE_LOADED reports the outcome." },
+  { name = "KEEP_COLORS", id = 2, summary = "ABI 0.7: an SVG keeps its own colours where a row/list/table/tree/button icon would otherwise be painted in the theme's icon colour (a coloured logo or badge; bitmaps - PNG/JPEG/WebP, e.g. cover art - are never recoloured anyway). Ignored for bitmaps." },
 ]
 
 [[constant_group]]
@@ -598,6 +605,7 @@ summary = "ABI 0.2: bits of dg_list_set_rows()' per-row and dg_table_set_cells_e
 values = [
   { name = "CHECKABLE", id = 1, summary = "Shows a check box, unchecked unless CHECKED is also set." },
   { name = "CHECKED", id = 2, summary = "Shows a checked check box (implies CHECKABLE)." },
+  { name = "ACCENT", id = 4, summary = "ABI 0.7: dg_table_set_cells_ex() only: if ANY cell of a row carries it, the whole row's text is drawn bold in the theme's accent colour (color.primary) - mark the playing/current row. Independent of the selection fill. Ignored elsewhere." },
 ]
 
 [[constant_group]]
@@ -1058,6 +1066,13 @@ params = [{ name = "window", type = "dg_window_t*" }]
 summary = "ABI 0.2: blurs whatever has focus in `window` (DG_EVENT_FOCUS_CHANGED with a null node, if something had it). DG_ERR_INVALID_HANDLE for a closed/unknown window."
 
 [[function]]
+name = "dg_node_get_rect"
+ret = "int32_t"
+impl = "node_get_rect"
+params = [{ name = "node", type = "dg_node_t*" }, { name = "x", type = "int32_t*" }, { name = "y", type = "int32_t*" }, { name = "w", type = "int32_t*" }, { name = "h", type = "int32_t*" }]
+summary = "ABI 0.7: the laid-out rectangle of a LIVE node in LOGICAL window pixels (origin at the window's top-left, the coordinates pointer events use), as of the last layout pass - it is (0,0,0,0) until the window has been laid out once (after the first dg_wait_events()/dg_poll_events()), and a change made since is reflected after the next one. Any out-param may be null."
+
+[[function]]
 name = "dg_node_get_scroll_offset"
 ret = "int32_t"
 impl = "node_get_scroll_offset"
@@ -1427,6 +1442,20 @@ ret = "int32_t"
 impl = "app_load_image"
 params = [{ name = "app", type = "dg_app_t*" }, { name = "bytes", type = "const void*" }, { name = "len", type = "uint32_t" }, { name = "svg_tint_argb", type = "uint32_t" }]
 summary = "ABI 0.2: decodes a PNG/JPEG/WebP/SVG (sniffed, as dg_node_set_image_data()) once and returns its image id (positive) for the icon arrays of dg_list_set_rows()/dg_tree_set_items_ex()/dg_table_set_cells_ex()/dg_list_set_row_actions(), or a negative DG_ERR_*. Each call returns an id carrying one caller reference (drop it with dg_app_release_image(); rows/nodes keep it alive on their own). Loading identical bytes (or the same unchanged file with the same tint) again returns the same id with one more reference - decoded once - so every load needs its own release."
+
+[[function]]
+name = "dg_app_load_image_ex"
+ret = "int32_t"
+impl = "app_load_image_ex"
+params = [{ name = "app", type = "dg_app_t*" }, { name = "bytes", type = "const void*" }, { name = "len", type = "uint32_t" }, { name = "svg_tint_argb", type = "uint32_t" }, { name = "max_dimension", type = "int32_t" }, { name = "flags", type = "uint32_t" }]
+summary = "ABI 0.7: dg_app_load_image() with `max_dimension` > 0 (a bitmap whose longer side exceeds it is downscaled, aspect kept, before it is stored - e.g. 2x the row's icon size for cover thumbnails; 0 = full size) and `flags` (DG_IMAGE_LOAD_*). DG_IMAGE_LOAD_KEEP_COLORS shows an SVG in its own colours in rows; bitmaps are always drawn in their own colours. DG_IMAGE_LOAD_ASYNC decodes (and downscales) on a worker thread: the bytes are copied and the call returns a POSITIVE REQUEST ID at once; the next dg_wait_events()/dg_poll_events() then queues DG_EVENT_IMAGE_LOADED with node/window null, `item_key` = the request id, `x` the status and, when DG_ERR_OK, `item` = the image id (which carries one caller reference, to be dg_app_release_image()d like any dg_app_load_image() result). Identical already-decoded content completes at once without a second decode. Synchronous mode returns the image id (positive) or a negative DG_ERR_*; DG_ERR_INVALID_ARGUMENT for null/empty bytes, negative max_dimension, unknown flags or (synchronous) undecodable data."
+
+[[function]]
+name = "dg_app_load_image_file_ex"
+ret = "int32_t"
+impl = "app_load_image_file_ex"
+params = [{ name = "app", type = "dg_app_t*" }, { name = "path", type = "const char*" }, { name = "svg_tint_argb", type = "uint32_t" }, { name = "max_dimension", type = "int32_t" }, { name = "flags", type = "uint32_t" }]
+summary = "ABI 0.7: dg_app_load_image_ex() reading `path` (synchronous only: DG_IMAGE_LOAD_ASYNC is DG_ERR_INVALID_ARGUMENT - read the file yourself and use dg_app_load_image_ex() for an off-thread decode)."
 
 [[function]]
 name = "dg_app_load_image_file"

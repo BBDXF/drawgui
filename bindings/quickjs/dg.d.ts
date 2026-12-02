@@ -109,6 +109,7 @@ export function dg_debug_get_cursor(window: dg_window_t | null): number;
 export function dg_node_focus(node: dg_node_t | null): number;
 export function dg_window_get_focus(window: dg_window_t | null): dg_node_t | null;
 export function dg_window_clear_focus(window: dg_window_t | null): number;
+export function dg_node_get_rect(node: dg_node_t | null): { status: number; x: number; y: number; w: number; h: number };
 export function dg_node_get_scroll_offset(node: dg_node_t | null): { status: number; x: number; y: number };
 export function dg_list_set_items(node: dg_node_t | null, items: string[] | null, item_height: number): number;
 export function dg_list_update_items(node: dg_node_t | null, first: number, items: string[] | null, total: number): number;
@@ -162,6 +163,8 @@ export function dg_window_add_shortcut(scope: dg_node_t | null, chord: string | 
 export function dg_app_remove_shortcut(app: dg_app_t | null, chord: string | null): number;
 export function dg_chord_label(app: dg_app_t | null, chord: string | null): string | null;
 export function dg_app_load_image(app: dg_app_t | null, bytes: ArrayBuffer | ArrayBufferView | null, svg_tint_argb: number): number;
+export function dg_app_load_image_ex(app: dg_app_t | null, bytes: ArrayBuffer | ArrayBufferView | null, svg_tint_argb: number, max_dimension: number, flags: number): number;
+export function dg_app_load_image_file_ex(app: dg_app_t | null, path: string | null, svg_tint_argb: number, max_dimension: number, flags: number): number;
 export function dg_app_load_image_file(app: dg_app_t | null, path: string | null, svg_tint_argb: number): number;
 export function dg_list_set_rows(node: dg_node_t | null, texts: string[] | null, secondaries: string[] | null, icons: ArrayLike<number | bigint> | null, flags: ArrayLike<number | bigint> | null, trailing_actions: ArrayLike<number | bigint> | null, item_height: number): number;
 export function dg_list_set_row_actions(node: dg_node_t | null, icons: ArrayLike<number | bigint> | null, tooltips: string[] | null): number;

@@ -79,6 +79,9 @@ struct SvgOptions {
   // is stored, bounding memory for e.g. 3000px album art shown in a 200px node.
   // 0 = keep full size. Ignored for SVG.
   int max_dimension = 0;
+  // SVG only: keep the document's own colours even where a row/control would
+  // otherwise paint it in the theme's icon colour (ImageStyle::fallback_tint).
+  bool keep_colors = false;
 };
 
 // A shared, append-only table of decoded bitmaps.

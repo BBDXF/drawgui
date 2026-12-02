@@ -62,6 +62,7 @@ struct TableCell {
   std::string text;
   ImageId icon{};
   std::optional<bool> check = std::nullopt;
+  bool accent = false;  // see TableCellPart::accent
 };
 
 // One row of TreeRef::set_items(), in display (pre-order) order. `depth`

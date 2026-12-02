@@ -36,6 +36,7 @@
 #include <optional>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 #include "drawgui/abi/drawgui.h"
@@ -172,6 +173,8 @@ class AppImpl {
   // Async image requests: token -> node slot index.
   std::uint64_t next_image_token = 1;
   std::unordered_map<std::uint64_t, std::size_t> image_requests;
+  // ABI 0.7: dg_app_load_image_ex(DG_IMAGE_LOAD_ASYNC) requests (token == the id returned).
+  std::unordered_set<std::uint64_t> app_image_requests;
 };
 
 // Drops the references a node holds for its rows/cells/items/row-action icons.

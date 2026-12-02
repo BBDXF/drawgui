@@ -291,11 +291,16 @@ Status TableRef::set_rows(std::vector<std::vector<std::string>> rows) {
   if (rows.size() * std::max<std::size_t>(c.columns.size(), 1) > limits::kMaxDataItems) {
     return Status::kInvalidArgument;
   }
+  const std::optional<int> was_selected = c.table.selected();
+  c.reselect_key = was_selected.has_value() ? app_detail::key_at(c, *was_selected) : 0;
   c.rows = rows;
   c.parts.clear();
   c.keys.clear();
   dg::ControlContext ctx = app_detail::components::controls_with_rows(win, c.row_height);
   c.table.set_rows(ctx, std::move(rows));
+  if (was_selected.has_value() && *was_selected < c.table.row_count()) {
+    (void)c.table.select(ctx, *was_selected);
+  }
   return Status::kOk;
 }
 
@@ -359,6 +364,8 @@ Status TableRef::set_cells(std::vector<std::vector<TableCell>> rows) {
   if (rows.size() * std::max<std::size_t>(c.columns.size(), 1) > limits::kMaxDataItems) {
     return Status::kInvalidArgument;
   }
+  const std::optional<int> was_selected = c.table.selected();
+  c.reselect_key = was_selected.has_value() ? app_detail::key_at(c, *was_selected) : 0;
   c.rows.clear();
   c.parts.clear();
   c.keys.clear();
@@ -371,13 +378,19 @@ Status TableRef::set_cells(std::vector<std::vector<TableCell>> rows) {
     parts.reserve(row.size());
     for (TableCell& cell : row) {
       texts.push_back(std::move(cell.text));
-      parts.push_back(dg::TableCellPart{cell.icon, cell.check});
+      parts.push_back(dg::TableCellPart{cell.icon, cell.check, cell.accent});
     }
     c.rows.push_back(std::move(texts));
     c.parts.push_back(std::move(parts));
   }
-  // A rebuild: the pool gains (or drops) its per-cell part nodes.
-  app_detail::components::build_table(win, *found.record);
+  // A rebuild: the pool gains (or drops) its per-cell part nodes. The
+  // selection stays on the same index while it is in range (a row key, when
+  // set afterwards, moves it to the row's new position).
+  std::optional<int> keep;
+  if (was_selected.has_value() && *was_selected < static_cast<int>(c.rows.size())) {
+    keep = was_selected;
+  }
+  app_detail::components::build_table(win, *found.record, keep);
   return Status::kOk;
 }
 
@@ -410,7 +423,16 @@ Status TableRef::set_row_keys(std::vector<std::uint64_t> keys) {
   if (keys.size() != found.state->rows.size()) {
     return Status::kInvalidArgument;
   }
-  found.state->keys = std::move(keys);
+  TableState& c = *found.state;
+  c.keys = std::move(keys);
+  if (c.reselect_key != 0) {
+    const auto at = std::find(c.keys.begin(), c.keys.end(), c.reselect_key);
+    c.reselect_key = 0;
+    if (at != c.keys.end()) {
+      dg::ControlContext ctx = app_detail::components::controls_with_rows(window(), c.row_height);
+      (void)c.table.select(ctx, static_cast<int>(at - c.keys.begin()));
+    }
+  }
   return Status::kOk;
 }
 

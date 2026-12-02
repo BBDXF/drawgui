@@ -156,6 +156,7 @@ Expected<ImageEntry, ImageError> decode_svg_entry(const std::uint8_t* encoded, s
   entry.svg = std::move(dom);
   entry.intrinsic = intrinsic;
   entry.tint = options.tint;
+  entry.keep_colors = options.keep_colors;
   return entry;
 }
 
@@ -189,6 +190,7 @@ std::uint64_t content_key(int mode, const std::uint8_t* bytes, std::size_t size,
   mix(static_cast<std::uint64_t>(mode));
   mix(static_cast<std::uint64_t>(options.max_dimension));
   mix(options.tint.has_value() ? (0x100000000ULL | options.tint->argb()) : 0);
+  mix(options.keep_colors ? 1 : 0);
   return h;
 }
 
@@ -466,7 +468,8 @@ Expected<ImageId, ImageError> ImageCatalog::decode_file(const std::string& path,
       fs::last_write_time(path, ec).time_since_epoch().count());
   const std::uintmax_t fsize = ec ? 0 : fs::file_size(path, ec);
   const std::string key = path + '|' + std::to_string(options.max_dimension) + '|' +
-                          (options.tint ? std::to_string(options.tint->argb()) : "-");
+                          (options.tint ? std::to_string(options.tint->argb()) : "-") +
+                          (options.keep_colors ? "|k" : "");
   if (!ec) {
     const auto hit = impl_->by_path.find(key);
     if (hit != impl_->by_path.end() && hit->second.mtime == mtime &&

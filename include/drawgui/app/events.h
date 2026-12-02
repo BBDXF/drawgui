@@ -71,6 +71,15 @@ struct TextChangedEvent {
   std::optional<NodeId> node;
 };
 
+// ABI 0.7: a text field's Enter key (kSubmit), or a text field/area losing
+// keyboard focus (kBlur). `node` is the editor.
+struct EditorEvent {
+  enum class Kind : std::uint8_t { kSubmit, kBlur };
+  WindowId window;
+  std::optional<NodeId> node;
+  Kind kind = Kind::kSubmit;
+};
+
 // Keyboard focus moved; `node` = the newly focused node (none = blurred).
 struct FocusChangedEvent {
   WindowId window;
@@ -244,7 +253,7 @@ using Event = std::variant<events::ClickEvent, events::ContextClickEvent, events
                            events::WindowClosedEvent, events::TimerEvent, events::UserEvent,
                            events::SliderEvent, events::RowPartEvent,
                            events::CloseRequestedEvent, events::AnimationFinishedEvent,
-                           events::DropEvent, events::FileDialogEvent>;
+                           events::DropEvent, events::FileDialogEvent, events::EditorEvent>;
 
 // std::visit(Overloaded{[](const events::ClickEvent& e) {...}, [](const auto&) {}}, event)
 template <class... F>

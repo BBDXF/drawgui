@@ -801,6 +801,14 @@ Expected<PixelPoint, Status> Window::scroll_offset(NodeId node) const {
   return state_->tree.render().scroll_offset(record->id);
 }
 
+Expected<PixelRect, Status> Window::node_bounds(NodeId node) const {
+  const NodeRecord* record = app_detail::record_of(*state_, node);
+  if (record == nullptr) {
+    return Unexpected(Status::kInvalidNode);
+  }
+  return state_->tree.render().absolute_bounds(record->id);
+}
+
 // -- The OS window ------------------------------------------------------------
 
 Expected<void, WindowError> Window::set_title(const std::string& title) {

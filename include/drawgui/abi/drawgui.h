@@ -37,13 +37,13 @@
 extern "C" {
 #endif
 
-/* MAJOR<<16 | MINOR. Current build: 0.6
+/* MAJOR<<16 | MINOR. Current build: 0.7
  * (design.md section 5.8 decision 4). Compare dg_abi_version() against
  * this at link time if the two might disagree (a plugin scenario);
  * this project's own examples do not, because they always link the
  * library they were built against. */
 #define DG_ABI_VERSION_MAJOR 0u
-#define DG_ABI_VERSION_MINOR 6u
+#define DG_ABI_VERSION_MINOR 7u
 
 /* -- Opaque handle types --------------------------------------------------- */
 
@@ -574,6 +574,17 @@ typedef struct dg_theme_err {
 /* of paths (DG_FILE_DIALOG_ERROR: 1 = a message; -1 on cancel). `item_key` is a */
 /* text token: path i is dg_event_get_text(app, item_key, i, ...). */
 #define DG_EVENT_FILE_DIALOG 39u
+/* ABI 0.7: Enter was pressed in a DG_NODE_TYPE_TEXT_FIELD (read the text with */
+/* dg_node_get_text()). `node` is the field. The key is otherwise handled as */
+/* before; a DG_NODE_TYPE_TEXT_AREA inserts a newline and queues none. */
+#define DG_EVENT_SUBMIT 40u
+/* ABI 0.7: a DG_NODE_TYPE_TEXT_FIELD or DG_NODE_TYPE_TEXT_AREA lost keyboard */
+/* focus (click elsewhere, Tab, dg_node_focus() on another node, */
+/* dg_window_clear_focus()). `node` is the editor that was blurred; it is */
+/* followed by the usual DG_EVENT_FOCUS_CHANGED for the newly focused node when */
+/* focus moved to a node with a handle or was cleared. Not queued when the */
+/* editor is removed. */
+#define DG_EVENT_BLUR 41u
 
 /* ABI 0.2: DG_EVENT_FILE_DIALOG's `y`. */
 /* The user chose one or more paths. */
@@ -588,6 +599,11 @@ typedef struct dg_theme_err {
 /* Decode on a worker thread; the call returns DG_ERR_OK at once and */
 /* DG_EVENT_IMAGE_LOADED reports the outcome. */
 #define DG_IMAGE_LOAD_ASYNC 1u
+/* ABI 0.7: an SVG keeps its own colours where a row/list/table/tree/button icon */
+/* would otherwise be painted in the theme's icon colour (a coloured logo or */
+/* badge; bitmaps - PNG/JPEG/WebP, e.g. cover art - are never recoloured */
+/* anyway). Ignored for bitmaps. */
+#define DG_IMAGE_LOAD_KEEP_COLORS 2u
 
 /* ABI 0.2: the byte order of caller-supplied pixels (dg_window_set_icon()). */
 /* Bytes blue, green, red, alpha - a drawgui-rasterized frame's own order. */
@@ -666,6 +682,11 @@ typedef struct dg_theme_err {
 #define DG_ROW_CHECKABLE 1u
 /* Shows a checked check box (implies CHECKABLE). */
 #define DG_ROW_CHECKED 2u
+/* ABI 0.7: dg_table_set_cells_ex() only: if ANY cell of a row carries it, the */
+/* whole row's text is drawn bold in the theme's accent colour (color.primary) - */
+/* mark the playing/current row. Independent of the selection fill. Ignored */
+/* elsewhere. */
+#define DG_ROW_ACCENT 4u
 
 /* ABI 0.2: app-defined action ids */
 /* (dg_app_add_shortcut()/dg_window_add_shortcut()) start here; lower ids are */
@@ -1596,6 +1617,14 @@ DG_EXPORT dg_node_t* dg_window_get_focus(dg_window_t* window);
 /* window. */
 DG_EXPORT int32_t dg_window_clear_focus(dg_window_t* window);
 
+/* ABI 0.7: the laid-out rectangle of a LIVE node in LOGICAL window pixels */
+/* (origin at the window's top-left, the coordinates pointer events use), as of */
+/* the last layout pass - it is (0,0,0,0) until the window has been laid out */
+/* once (after the first dg_wait_events()/dg_poll_events()), and a change made */
+/* since is reflected after the next one. Any out-param may be null. */
+DG_EXPORT int32_t dg_node_get_rect(dg_node_t* node, int32_t* x, int32_t* y, int32_t* w,
+                                   int32_t* h);
+
 /* ABI 0.2: how far a LIVE DG_NODE_TYPE_SCROLL_VIEW, DG_NODE_TYPE_LIST or */
 /* DG_NODE_TYPE_TEXT_AREA is scrolled, in device pixels (0,0 = at the start). */
 /* Either out-param may be null. DG_ERR_UNSUPPORTED for any other node type. */
@@ -1996,6 +2025,32 @@ DG_EXPORT const char* dg_chord_label(dg_app_t* app, const char* chord);
 /* needs its own release. */
 DG_EXPORT int32_t dg_app_load_image(dg_app_t* app, const void* bytes, uint32_t len,
                                     uint32_t svg_tint_argb);
+
+/* ABI 0.7: dg_app_load_image() with `max_dimension` > 0 (a bitmap whose longer */
+/* side exceeds it is downscaled, aspect kept, before it is stored - e.g. 2x the */
+/* row's icon size for cover thumbnails; 0 = full size) and `flags` */
+/* (DG_IMAGE_LOAD_*). DG_IMAGE_LOAD_KEEP_COLORS shows an SVG in its own colours */
+/* in rows; bitmaps are always drawn in their own colours. DG_IMAGE_LOAD_ASYNC */
+/* decodes (and downscales) on a worker thread: the bytes are copied and the */
+/* call returns a POSITIVE REQUEST ID at once; the next */
+/* dg_wait_events()/dg_poll_events() then queues DG_EVENT_IMAGE_LOADED with */
+/* node/window null, `item_key` = the request id, `x` the status and, when */
+/* DG_ERR_OK, `item` = the image id (which carries one caller reference, to be */
+/* dg_app_release_image()d like any dg_app_load_image() result). Identical */
+/* already-decoded content completes at once without a second decode. */
+/* Synchronous mode returns the image id (positive) or a negative DG_ERR_*; */
+/* DG_ERR_INVALID_ARGUMENT for null/empty bytes, negative max_dimension, unknown */
+/* flags or (synchronous) undecodable data. */
+DG_EXPORT int32_t dg_app_load_image_ex(dg_app_t* app, const void* bytes, uint32_t len,
+                                       uint32_t svg_tint_argb, int32_t max_dimension,
+                                       uint32_t flags);
+
+/* ABI 0.7: dg_app_load_image_ex() reading `path` (synchronous only: */
+/* DG_IMAGE_LOAD_ASYNC is DG_ERR_INVALID_ARGUMENT - read the file yourself and */
+/* use dg_app_load_image_ex() for an off-thread decode). */
+DG_EXPORT int32_t dg_app_load_image_file_ex(dg_app_t* app, const char* path,
+                                            uint32_t svg_tint_argb, int32_t max_dimension,
+                                            uint32_t flags);
 
 /* ABI 0.2: dg_app_load_image() with the bytes read from `path`. */
 DG_EXPORT int32_t dg_app_load_image_file(dg_app_t* app, const char* path,

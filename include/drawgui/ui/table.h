@@ -44,6 +44,9 @@ struct TableColumn {
 struct TableCellPart {
   ImageId icon{};
   std::optional<bool> check = std::nullopt;
+  // ABI 0.7: any cell of a row with this set paints the whole row accented
+  // (bold, ControlStyle::accent text) - the "now playing" row.
+  bool accent = false;
 };
 
 struct TableSpec {

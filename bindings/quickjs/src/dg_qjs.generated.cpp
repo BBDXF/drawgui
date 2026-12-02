@@ -617,6 +617,24 @@ JSValue js_dg_window_clear_focus(JSContext* ctx, JSValueConst, int argc, JSValue
   return JS_NewInt32(ctx, r_);
 }
 
+JSValue js_dg_node_get_rect(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_node_get_rect");
+  dg_node_t* node = nullptr;
+  if (!c.handle(0, "node", dgq::kNode, reinterpret_cast<void**>(&node))) return JS_EXCEPTION;
+  int32_t x = 0;
+  int32_t y = 0;
+  int32_t w = 0;
+  int32_t h = 0;
+  const auto r_ = dg_node_get_rect(node, &x, &y, &w, &h);
+  JSValue o_ = JS_NewObject(ctx);
+  JS_SetPropertyStr(ctx, o_, "status", JS_NewInt32(ctx, r_));
+  JS_SetPropertyStr(ctx, o_, "x", dgq::num_i32(ctx, x));
+  JS_SetPropertyStr(ctx, o_, "y", dgq::num_i32(ctx, y));
+  JS_SetPropertyStr(ctx, o_, "w", dgq::num_i32(ctx, w));
+  JS_SetPropertyStr(ctx, o_, "h", dgq::num_i32(ctx, h));
+  return o_;
+}
+
 JSValue js_dg_node_get_scroll_offset(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   dgq::Call c(ctx, argc, argv, "dg_node_get_scroll_offset");
   dg_node_t* node = nullptr;
@@ -1248,6 +1266,41 @@ JSValue js_dg_app_load_image(JSContext* ctx, JSValueConst, int argc, JSValueCons
   return JS_NewInt32(ctx, r_);
 }
 
+JSValue js_dg_app_load_image_ex(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_app_load_image_ex");
+  dg_app_t* app = nullptr;
+  if (!c.handle(0, "app", dgq::kApp, reinterpret_cast<void**>(&app))) return JS_EXCEPTION;
+  const void* bytes = nullptr;
+  size_t bytes__len = 0;
+  if (!c.bytes(1, "bytes", &bytes, &bytes__len)) return JS_EXCEPTION;
+  uint32_t len = 0;
+  if (!c.len32(bytes__len, "bytes", &len)) return JS_EXCEPTION;
+  uint32_t svg_tint_argb = 0;
+  if (!c.u32(2, "svg_tint_argb", &svg_tint_argb)) return JS_EXCEPTION;
+  int32_t max_dimension = 0;
+  if (!c.i32(3, "max_dimension", &max_dimension)) return JS_EXCEPTION;
+  uint32_t flags = 0;
+  if (!c.u32(4, "flags", &flags)) return JS_EXCEPTION;
+  const auto r_ = dg_app_load_image_ex(app, bytes, len, svg_tint_argb, max_dimension, flags);
+  return JS_NewInt32(ctx, r_);
+}
+
+JSValue js_dg_app_load_image_file_ex(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_app_load_image_file_ex");
+  dg_app_t* app = nullptr;
+  if (!c.handle(0, "app", dgq::kApp, reinterpret_cast<void**>(&app))) return JS_EXCEPTION;
+  const char* path = nullptr;
+  if (!c.str(1, "path", &path, nullptr)) return JS_EXCEPTION;
+  uint32_t svg_tint_argb = 0;
+  if (!c.u32(2, "svg_tint_argb", &svg_tint_argb)) return JS_EXCEPTION;
+  int32_t max_dimension = 0;
+  if (!c.i32(3, "max_dimension", &max_dimension)) return JS_EXCEPTION;
+  uint32_t flags = 0;
+  if (!c.u32(4, "flags", &flags)) return JS_EXCEPTION;
+  const auto r_ = dg_app_load_image_file_ex(app, path, svg_tint_argb, max_dimension, flags);
+  return JS_NewInt32(ctx, r_);
+}
+
 JSValue js_dg_app_load_image_file(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   dgq::Call c(ctx, argc, argv, "dg_app_load_image_file");
   dg_app_t* app = nullptr;
@@ -1827,6 +1880,7 @@ const FunctionEntry kFunctions[] = {
     {"dg_node_focus", js_dg_node_focus, 1},
     {"dg_window_get_focus", js_dg_window_get_focus, 1},
     {"dg_window_clear_focus", js_dg_window_clear_focus, 1},
+    {"dg_node_get_rect", js_dg_node_get_rect, 1},
     {"dg_node_get_scroll_offset", js_dg_node_get_scroll_offset, 1},
     {"dg_list_set_items", js_dg_list_set_items, 3},
     {"dg_list_update_items", js_dg_list_update_items, 4},
@@ -1880,6 +1934,8 @@ const FunctionEntry kFunctions[] = {
     {"dg_app_remove_shortcut", js_dg_app_remove_shortcut, 2},
     {"dg_chord_label", js_dg_chord_label, 2},
     {"dg_app_load_image", js_dg_app_load_image, 3},
+    {"dg_app_load_image_ex", js_dg_app_load_image_ex, 5},
+    {"dg_app_load_image_file_ex", js_dg_app_load_image_file_ex, 5},
     {"dg_app_load_image_file", js_dg_app_load_image_file, 3},
     {"dg_list_set_rows", js_dg_list_set_rows, 7},
     {"dg_list_set_row_actions", js_dg_list_set_row_actions, 3},
@@ -1916,7 +1972,7 @@ const size_t kFunctionCount = sizeof(kFunctions) / sizeof(kFunctions[0]);
 
 const ConstEntry kConstants[] = {
     {"DG_ABI_VERSION_MAJOR", 0.0},
-    {"DG_ABI_VERSION_MINOR", 6.0},
+    {"DG_ABI_VERSION_MINOR", 7.0},
     {"DG_NODE_TYPE_BOX", 1.0},
     {"DG_NODE_TYPE_BUTTON", 2.0},
     {"DG_NODE_TYPE_LABEL", 3.0},
@@ -1979,10 +2035,13 @@ const ConstEntry kConstants[] = {
     {"DG_EVENT_DROP_TEXT", 37.0},
     {"DG_EVENT_DROP_COMPLETE", 38.0},
     {"DG_EVENT_FILE_DIALOG", 39.0},
+    {"DG_EVENT_SUBMIT", 40.0},
+    {"DG_EVENT_BLUR", 41.0},
     {"DG_FILE_DIALOG_OK", 0.0},
     {"DG_FILE_DIALOG_CANCELED", 1.0},
     {"DG_FILE_DIALOG_ERROR", 2.0},
     {"DG_IMAGE_LOAD_ASYNC", 1.0},
+    {"DG_IMAGE_LOAD_KEEP_COLORS", 2.0},
     {"DG_PIXEL_FORMAT_BGRA8888", 1.0},
     {"DG_PIXEL_FORMAT_RGBA8888", 2.0},
     {"DG_LENGTH_UNIT_PX", 0.0},
@@ -2006,6 +2065,7 @@ const ConstEntry kConstants[] = {
     {"DG_ROW_PART_ACTION", 2.0},
     {"DG_ROW_CHECKABLE", 1.0},
     {"DG_ROW_CHECKED", 2.0},
+    {"DG_ROW_ACCENT", 4.0},
     {"DG_USER_ACTION_BASE", 32768.0},
     {"DG_TREE_ITEM_EXPANDED", 1.0},
     {"DG_TREE_ITEM_CHECKABLE", 2.0},

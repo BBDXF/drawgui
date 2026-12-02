@@ -151,6 +151,8 @@ export const event_kind = {
   DROP_TEXT: 37,
   DROP_COMPLETE: 38,
   FILE_DIALOG: 39,
+  SUBMIT: 40,
+  BLUR: 41,
 } as const;
 
 // ABI 0.2: DG_EVENT_FILE_DIALOG's `y`.
@@ -163,6 +165,7 @@ export const file_dialog_status = {
 // ABI 0.2: bits of dg_node_set_image_data_ex()'s `flags`.
 export const image_load_flag = {
   ASYNC: 1,
+  KEEP_COLORS: 2,
 } as const;
 
 // ABI 0.2: the byte order of caller-supplied pixels (dg_window_set_icon()).
@@ -223,6 +226,7 @@ export const row_part = {
 export const row_flag = {
   CHECKABLE: 1,
   CHECKED: 2,
+  ACCENT: 4,
 } as const;
 
 // ABI 0.2: app-defined action ids
@@ -835,6 +839,12 @@ export declare namespace DrawguiAbi {
   // null node, if something had it). DG_ERR_INVALID_HANDLE for a closed/unknown
   // window.
   function dg_window_clear_focus(window: dg_window_t | null): number;
+  // ABI 0.7: the laid-out rectangle of a LIVE node in LOGICAL window pixels
+  // (origin at the window's top-left, the coordinates pointer events use), as of
+  // the last layout pass - it is (0,0,0,0) until the window has been laid out
+  // once (after the first dg_wait_events()/dg_poll_events()), and a change made
+  // since is reflected after the next one. Any out-param may be null.
+  function dg_node_get_rect(node: dg_node_t | null, x: Int32Array | null, y: Int32Array | null, w: Int32Array | null, h: Int32Array | null): number;
   // ABI 0.2: how far a LIVE DG_NODE_TYPE_SCROLL_VIEW, DG_NODE_TYPE_LIST or
   // DG_NODE_TYPE_TEXT_AREA is scrolled, in device pixels (0,0 = at the start).
   // Either out-param may be null. DG_ERR_UNSUPPORTED for any other node type.
@@ -1162,6 +1172,26 @@ export declare namespace DrawguiAbi {
   // returns the same id with one more reference - decoded once - so every load
   // needs its own release.
   function dg_app_load_image(app: dg_app_t | null, bytes: ArrayBufferView | null, len: number, svg_tint_argb: number): number;
+  // ABI 0.7: dg_app_load_image() with `max_dimension` > 0 (a bitmap whose longer
+  // side exceeds it is downscaled, aspect kept, before it is stored - e.g. 2x the
+  // row's icon size for cover thumbnails; 0 = full size) and `flags`
+  // (DG_IMAGE_LOAD_*). DG_IMAGE_LOAD_KEEP_COLORS shows an SVG in its own colours
+  // in rows; bitmaps are always drawn in their own colours. DG_IMAGE_LOAD_ASYNC
+  // decodes (and downscales) on a worker thread: the bytes are copied and the
+  // call returns a POSITIVE REQUEST ID at once; the next
+  // dg_wait_events()/dg_poll_events() then queues DG_EVENT_IMAGE_LOADED with
+  // node/window null, `item_key` = the request id, `x` the status and, when
+  // DG_ERR_OK, `item` = the image id (which carries one caller reference, to be
+  // dg_app_release_image()d like any dg_app_load_image() result). Identical
+  // already-decoded content completes at once without a second decode.
+  // Synchronous mode returns the image id (positive) or a negative DG_ERR_*;
+  // DG_ERR_INVALID_ARGUMENT for null/empty bytes, negative max_dimension, unknown
+  // flags or (synchronous) undecodable data.
+  function dg_app_load_image_ex(app: dg_app_t | null, bytes: ArrayBufferView | null, len: number, svg_tint_argb: number, max_dimension: number, flags: number): number;
+  // ABI 0.7: dg_app_load_image_ex() reading `path` (synchronous only:
+  // DG_IMAGE_LOAD_ASYNC is DG_ERR_INVALID_ARGUMENT - read the file yourself and
+  // use dg_app_load_image_ex() for an off-thread decode).
+  function dg_app_load_image_file_ex(app: dg_app_t | null, path: string | null, svg_tint_argb: number, max_dimension: number, flags: number): number;
   // ABI 0.2: dg_app_load_image() with the bytes read from `path`.
   function dg_app_load_image_file(app: dg_app_t | null, path: string | null, svg_tint_argb: number): number;
   // ABI 0.2: dg_list_set_items() with rich rows: texts[i], secondaries[i] (dimmed

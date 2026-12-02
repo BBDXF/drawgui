@@ -560,7 +560,11 @@ void paint_table_row(ControlContext& ctx, NodeId row, const std::vector<std::str
   const ControlStyle& style = ctx.style;
   RenderTree& tree = ctx.tree();
   set_fill_if(tree, row, selected ? selection_fill(style) : Color{});
-  const Color text = style.on_surface;
+  const bool accent_row =
+      parts != nullptr && std::any_of(parts->begin(), parts->end(),
+                                      [](const TableCellPart& part) { return part.accent; });
+  const Color text = accent_row ? style.accent : style.on_surface;
+  const int weight = accent_row ? 700 : 400;
   const std::vector<NodeId> kids = tree.children(row);
   static const std::string kEmpty;
   for (std::size_t i = 0; i < kids.size(); ++i) {
@@ -585,9 +589,10 @@ void paint_table_row(ControlContext& ctx, NodeId row, const std::vector<std::str
       pad = x - style.padding;
     }
     set_text_if(tree, kids[i], has ? (*cells)[i] : kEmpty, text);
-    if (tree.style(kids[i]).text.pad_left != pad) {
+    if (tree.style(kids[i]).text.pad_left != pad || tree.style(kids[i]).text.weight != weight) {
       TextStyle shifted = tree.style(kids[i]).text;
       shifted.pad_left = pad;
+      shifted.weight = weight;
       tree.set_text(kids[i], shifted);
     }
   }

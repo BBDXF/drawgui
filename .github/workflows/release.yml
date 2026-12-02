@@ -298,7 +298,14 @@ jobs:
           cat > notes.md <<'EOF'
           ## drawgui ${{ github.ref_name }}（预览版 / Preview）
 
-          ### 本版新增 / What's new in preview.7
+          ### 本版新增 / What's new in preview.8 (ABI 0.7)
+          - 表格：`DG_ROW_ACCENT`（`dg_table_set_cells_ex()`）把整行以主题强调色加粗显示（标记"正在播放"行）；`dg_table_set_cells()` / `_ex()` 刷新数据后保持选中行（设置了 `dg_table_set_row_keys()` 时按行 key 跟随，否则按索引）
+          - 图片：`dg_app_load_image_ex()` / `dg_app_load_image_file_ex()`：`max_dimension` 缩小位图、`DG_IMAGE_LOAD_KEEP_COLORS`（SVG 在行内保留原色）、`DG_IMAGE_LOAD_ASYNC`（后台解码并缩放，`DG_EVENT_IMAGE_LOADED` 返回图片 id，适合封面缩略图）
+          - `dg_node_get_rect()`：布局后节点的逻辑像素矩形；文本框新增 `DG_EVENT_SUBMIT`（回车）与 `DG_EVENT_BLUR`（失焦）
+          - 新增 Fluent 图标：album、repeat-one、repeat-off、lyrics、playlist-add、queue-next、shuffle-off
+          - *English:* tables: `DG_ROW_ACCENT` row highlight (bold, theme accent colour) and selection kept across `dg_table_set_cells()`/`_ex()` (by row key when `dg_table_set_row_keys()` is used, else by index); images: `dg_app_load_image_ex()`/`dg_app_load_image_file_ex()` with `max_dimension` downscale, `DG_IMAGE_LOAD_KEEP_COLORS` (untinted SVG in rows) and `DG_IMAGE_LOAD_ASYNC` (off-thread decode + downscale, result via `DG_EVENT_IMAGE_LOADED` carrying the image id); `dg_node_get_rect()`; text-field `DG_EVENT_SUBMIT` (Enter) and `DG_EVENT_BLUR`; new Fluent icons (album, repeat-one, repeat-off, lyrics, playlist-add, queue-next, shuffle-off). Text input in dialogs: put a `DG_NODE_TYPE_TEXT_FIELD` in `dg_dialog_open_ex()`'s `content` (no new API).
+
+          ### preview.7
           - 新增独立共享库 `drawgui_js`（`drawgui_js.dll` / `libdrawgui_js.so`，与 libdrawgui 同版本发布，不并入核心库，不用 JS 的应用无需链接）：内含唯一一份 quickjs-ng 并导出 QuickJS C API（应用可在同一引擎上注册自己的原生模块，避免重复的 quickjs），以及 `dg` 模块绑定、`drawgui` 辅助模块和运行时 API（`drawgui/js/drawgui_js.h`：创建运行时、模块路径、注册 C 模块、运行脚本、定时器 / console、事件循环、关闭）。CMake：`find_package(drawgui CONFIG REQUIRED COMPONENTS js)` → `drawgui::js`；包内同时安装 `quickjs.h`。`drawgui_qjs` 现在只是它之上的一个很薄的 main
           - *English:* new separate shared library `drawgui_js` (`drawgui_js.dll` / `libdrawgui_js.so`, released with libdrawgui at the same version; not merged into the core library, apps without JS never link it). It holds the single quickjs-ng instance and exports the QuickJS C API so apps register their own native modules on the same engine (no duplicate quickjs), plus the `dg` module bindings, the `drawgui` helper module and a small runtime API (`drawgui/js/drawgui_js.h`: create runtime, module search paths, register C modules, run script/module, timers + console, event loop, shutdown). CMake: `find_package(drawgui CONFIG REQUIRED COMPONENTS js)` → `drawgui::js`; `quickjs.h` is installed too. `drawgui_qjs` is now a thin main over it.
 

@@ -109,6 +109,9 @@ struct TableState {
   std::vector<std::vector<dg::TableCellPart>> parts;
   // TableRef::set_row_keys() (empty = none).
   std::vector<std::uint64_t> keys;
+  // ABI 0.7: the key of the row that was selected when the rows were replaced
+  // (0 = none); the next TableRef::set_row_keys() re-selects its new position.
+  std::uint64_t reselect_key = 0;
   std::optional<int> sort_column;
   bool sort_ascending = true;
   int built_height = 0;

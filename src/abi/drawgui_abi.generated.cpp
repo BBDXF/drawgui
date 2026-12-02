@@ -817,6 +817,22 @@ extern "C" DG_EXPORT int32_t dg_window_clear_focus(dg_window_t* window) {
   }
 }
 
+extern "C" DG_EXPORT int32_t dg_node_get_rect(dg_node_t* node, int32_t* x, int32_t* y,
+                                              int32_t* w, int32_t* h) {
+  try {
+    return dg::abi::node_get_rect(node, x, y, w, h);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_node_get_rect: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_node_get_rect: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_node_get_rect: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
 extern "C" DG_EXPORT int32_t dg_node_get_scroll_offset(dg_node_t* node, int32_t* x,
                                                        int32_t* y) {
   try {
@@ -1639,6 +1655,40 @@ extern "C" DG_EXPORT int32_t dg_app_load_image(dg_app_t* app, const void* bytes,
     return DG_ERR_INTERNAL;
   } catch (...) {
     dg::abi::set_last_error("dg_app_load_image: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_app_load_image_ex(dg_app_t* app, const void* bytes,
+                                                  uint32_t len, uint32_t svg_tint_argb,
+                                                  int32_t max_dimension, uint32_t flags) {
+  try {
+    return dg::abi::app_load_image_ex(app, bytes, len, svg_tint_argb, max_dimension, flags);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_app_load_image_ex: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_app_load_image_ex: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_app_load_image_ex: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_app_load_image_file_ex(dg_app_t* app, const char* path,
+                                                       uint32_t svg_tint_argb,
+                                                       int32_t max_dimension, uint32_t flags) {
+  try {
+    return dg::abi::app_load_image_file_ex(app, path, svg_tint_argb, max_dimension, flags);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_app_load_image_file_ex: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_app_load_image_file_ex: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_app_load_image_file_ex: unknown exception");
     return DG_ERR_INTERNAL;
   }
 }

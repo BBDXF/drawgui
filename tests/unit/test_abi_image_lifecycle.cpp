@@ -146,3 +146,33 @@ TEST_CASE("abi chrome: a borderless window takes one title bar with a slot") {
   CHECK(dg_app_set_command_icon(app, 0, 0) == DG_ERR_INVALID_ARGUMENT);
   dg_app_destroy(app);
 }
+
+TEST_CASE("abi 0.7: async app image id, node rect") {
+  Fixture f;
+  const std::vector<std::uint8_t> bytes = png(64, 64);
+  const std::int32_t request = dg_app_load_image_ex(
+      f.app, bytes.data(), static_cast<std::uint32_t>(bytes.size()), 0, 16,
+      DG_IMAGE_LOAD_ASYNC | DG_IMAGE_LOAD_KEEP_COLORS);
+  REQUIRE(request > 0);
+  std::int32_t image = -1;
+  for (int i = 0; i < 400 && image < 0; ++i) {
+    REQUIRE(dg_wait_events(f.app, 50) >= 0);
+    dg_event events[32];
+    const std::int32_t n = dg_poll_events(f.app, events, 32);
+    for (std::int32_t k = 0; k < n; ++k) {
+      if (events[k].kind == DG_EVENT_IMAGE_LOADED && events[k].item_key == static_cast<std::uint64_t>(request)) {
+        CHECK(events[k].x == DG_ERR_OK);
+        image = events[k].item;
+      }
+    }
+  }
+  REQUIRE(image > 0);
+  CHECK(dg_app_release_image(f.app, image) == DG_ERR_OK);
+  CHECK(dg_app_load_image_ex(f.app, bytes.data(), 0, 0, 0, 0) == DG_ERR_INVALID_ARGUMENT);
+  std::int32_t x = -1;
+  std::int32_t y = -1;
+  std::int32_t w = -1;
+  std::int32_t h = -1;
+  CHECK(dg_node_get_rect(f.image, &x, &y, &w, &h) == DG_ERR_OK);
+  CHECK(dg_node_get_rect(nullptr, &x, &y, &w, &h) != DG_ERR_OK);
+}

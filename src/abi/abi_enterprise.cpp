@@ -453,6 +453,69 @@ std::int32_t app_load_image_file(dg_app_t* app, const char* path, std::uint32_t 
                       "dg_app_load_image_file");
 }
 
+namespace {
+
+dg::SvgOptions image_options(std::uint32_t svg_tint_argb, std::int32_t max_dimension,
+                             std::uint32_t flags) {
+  dg::SvgOptions options;
+  options.tint = tint_of(svg_tint_argb);
+  options.max_dimension = max_dimension;
+  options.keep_colors = (flags & DG_IMAGE_LOAD_KEEP_COLORS) != 0U;
+  return options;
+}
+
+}  // namespace
+
+std::int32_t app_load_image_ex(dg_app_t* app, const void* bytes, std::uint32_t len,
+                               std::uint32_t svg_tint_argb, std::int32_t max_dimension,
+                               std::uint32_t flags) {
+  AppImpl* impl = app_of(app);
+  if (impl == nullptr) {
+    return DG_ERR_INVALID_HANDLE;
+  }
+  if (bytes == nullptr || len == 0 || max_dimension < 0 ||
+      (flags & ~(DG_IMAGE_LOAD_ASYNC | DG_IMAGE_LOAD_KEEP_COLORS)) != 0U) {
+    return DG_ERR_INVALID_ARGUMENT;
+  }
+  const dg::SvgOptions options = image_options(svg_tint_argb, max_dimension, flags);
+  const auto* data = static_cast<const std::uint8_t*>(bytes);
+  if ((flags & DG_IMAGE_LOAD_ASYNC) == 0U) {
+    auto decoded = impl->app.images().decode_any(data, len, options);
+    if (!decoded) {
+      set_last_error("dg_app_load_image_ex: " + decoded.error().message);
+      return DG_ERR_INVALID_ARGUMENT;
+    }
+    return decoded.value().value;
+  }
+  if (impl->next_image_token > 0x7FFFFFFFULL) {
+    return DG_ERR_OOM;
+  }
+  const std::uint64_t token = impl->next_image_token++;
+  impl->app_image_requests.insert(token);
+  impl->app.images().decode_async(data, len, options, token,
+                                  [waker = impl->app.waker()]() { (void)waker.wake(); });
+  return static_cast<std::int32_t>(token);
+}
+
+std::int32_t app_load_image_file_ex(dg_app_t* app, const char* path,
+                                    std::uint32_t svg_tint_argb, std::int32_t max_dimension,
+                                    std::uint32_t flags) {
+  AppImpl* impl = app_of(app);
+  if (impl == nullptr) {
+    return DG_ERR_INVALID_HANDLE;
+  }
+  if (path == nullptr || max_dimension < 0 || (flags & ~DG_IMAGE_LOAD_KEEP_COLORS) != 0U) {
+    return DG_ERR_INVALID_ARGUMENT;
+  }
+  auto decoded =
+      impl->app.images().decode_file(path, image_options(svg_tint_argb, max_dimension, flags));
+  if (!decoded) {
+    set_last_error("dg_app_load_image_file_ex: " + decoded.error().message);
+    return DG_ERR_INVALID_ARGUMENT;
+  }
+  return decoded.value().value;
+}
+
 // -- Rich rows ---------------------------------------------------------------
 
 std::int32_t list_set_rows(dg_node_t* node_h, const char* const* texts,
@@ -605,6 +668,7 @@ std::int32_t table_set_cells_ex(dg_node_t* node_h, const char* const* cells,
       cell.text = text_or_empty(cells[i]);
       cell.icon = image_at(icons, i);
       cell.check = check_of(flags == nullptr ? 0U : flags[i], DG_ROW_CHECKABLE, DG_ROW_CHECKED);
+      cell.accent = flags != nullptr && (flags[i] & DG_ROW_ACCENT) != 0U;
       data[row].push_back(std::move(cell));
     }
   }

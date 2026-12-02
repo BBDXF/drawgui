@@ -157,6 +157,9 @@ class Window {
   // chord that does not parse or an id below kUserActionBase.
   Status add_shortcut(NodeId scope, std::string_view chord, std::uint16_t action_id);
   [[nodiscard]] Expected<PixelPoint, Status> scroll_offset(NodeId node) const;
+  // The node's laid-out rectangle in logical window pixels (as of the last
+  // layout pass; zero before the first).
+  [[nodiscard]] Expected<PixelRect, Status> node_bounds(NodeId node) const;
 
   // -- Focus -------------------------------------------------------------
   Status focus(NodeId node);

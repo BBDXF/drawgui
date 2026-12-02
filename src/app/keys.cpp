@@ -373,6 +373,10 @@ void process_key_event(WinState& window, const dg::KeyEvent& event) {
     if (text_changed_now) {
       text_changed(window, *focused);
     }
+    if (event.key == dg::Key::kEnter) {
+      emit(app, dg::events::EditorEvent{window.sdl_window, exact_node(window, *focused),
+                                        dg::events::EditorEvent::Kind::kSubmit});
+    }
     if (text_field_owns(event)) {
       // One of the keys handle_text_field_key() switches on (kOther is
       // everything else - a plain character key SDL also reports as a

@@ -502,6 +502,10 @@ dg_event to_dg_event(AppImpl& impl, const dg::Event& event) {
             on_window(e.window);
             out.node = node(e.node);
           },
+          [&](const dg::events::EditorEvent& e) {
+            on_window(e.window);
+            out.node = node(e.node);
+          },
           [&](const dg::events::ListSelectEvent& e) {
             on_window(e.window);
             out.node = node(e.node);
@@ -786,6 +790,10 @@ std::uint32_t dg_event_kind(const dg::Event& event) {
           [](const dg::events::FocusChangedEvent&) -> std::uint32_t {
             return DG_EVENT_FOCUS_CHANGED;
           },
+          [](const dg::events::EditorEvent& e) -> std::uint32_t {
+            return e.kind == dg::events::EditorEvent::Kind::kSubmit ? DG_EVENT_SUBMIT
+                                                                    : DG_EVENT_BLUR;
+          },
           [](const dg::events::ListSelectEvent&) -> std::uint32_t {
             return DG_EVENT_LIST_SELECT;
           },
@@ -880,6 +888,23 @@ std::uint32_t dg_event_kind(const dg::Event& event) {
 bool poll_image_loads(AppImpl& impl) {
   const std::size_t done = impl.app.images().poll_async(
       [&impl](std::uint64_t token, dg::Expected<dg::ImageId, dg::ImageError> result) {
+        if (impl.app_image_requests.erase(token) != 0) {
+          dg_event out{};
+          out.size = sizeof(dg_event);
+          out.kind = DG_EVENT_IMAGE_LOADED;
+          out.item = -1;
+          out.column = -1;
+          out.item_key = token;
+          if (result) {
+            out.x = DG_ERR_OK;
+            out.item = result.value().value;  // carries one caller reference
+          } else {
+            set_last_error("dg_app_load_image_ex: " + result.error().message);
+            out.x = DG_ERR_INVALID_ARGUMENT;
+          }
+          impl.pending_events.push_back(out);
+          return;
+        }
         const auto request = impl.image_requests.find(token);
         if (request == impl.image_requests.end()) {
           if (result) {
@@ -2080,6 +2105,31 @@ std::int32_t node_get_scroll_offset(dg_node_t* node_h, std::int32_t* x, std::int
   return DG_ERR_OK;
 }
 
+std::int32_t node_get_rect(dg_node_t* node_h, std::int32_t* x, std::int32_t* y, std::int32_t* w,
+                           std::int32_t* h) {
+  const LiveNode live = resolve_live(node_h);
+  if (live.status != DG_ERR_OK) {
+    return live.status;
+  }
+  const dg::Expected<dg::PixelRect, dg::Status> rect = live.window->node_bounds(live.slot->node_id);
+  if (!rect) {
+    return to_error_code(rect.error());
+  }
+  if (x != nullptr) {
+    *x = rect.value().x;
+  }
+  if (y != nullptr) {
+    *y = rect.value().y;
+  }
+  if (w != nullptr) {
+    *w = rect.value().width;
+  }
+  if (h != nullptr) {
+    *h = rect.value().height;
+  }
+  return DG_ERR_OK;
+}
+
 std::int32_t list_set_items(dg_node_t* node_h, const char* const* items, std::uint32_t count,
                             std::int32_t item_height) {
   const LiveNode live = resolve_typed(node_h, DG_NODE_TYPE_LIST);
@@ -2163,11 +2213,12 @@ std::int32_t node_set_image_data_ex(dg_node_t* node_h, const void* bytes, std::u
   if (live.status != DG_ERR_OK) {
     return live.status;
   }
-  if (bytes == nullptr || len == 0 || max_dimension < 0 || (flags & ~DG_IMAGE_LOAD_ASYNC) != 0U) {
+  if (bytes == nullptr || len == 0 || max_dimension < 0 || (flags & ~(DG_IMAGE_LOAD_ASYNC | DG_IMAGE_LOAD_KEEP_COLORS)) != 0U) {
     return DG_ERR_INVALID_ARGUMENT;
   }
   dg::SvgOptions options = svg_options(svg_tint_argb);
   options.max_dimension = max_dimension;
+  options.keep_colors = (flags & DG_IMAGE_LOAD_KEEP_COLORS) != 0U;
   const auto* data = static_cast<const std::uint8_t*>(bytes);
   if ((flags & DG_IMAGE_LOAD_ASYNC) == 0U) {
     return show_image(live, live.impl->app.images().decode_any(data, len, options),

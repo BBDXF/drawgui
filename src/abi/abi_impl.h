@@ -95,6 +95,8 @@ std::int32_t debug_post_text_field_key(dg_window_t* window, std::int32_t down,
 std::int32_t node_focus(dg_node_t* node);
 dg_node_t* window_get_focus(dg_window_t* window);
 std::int32_t window_clear_focus(dg_window_t* window);
+std::int32_t node_get_rect(dg_node_t* node, std::int32_t* x, std::int32_t* y, std::int32_t* w,
+                           std::int32_t* h);
 std::int32_t node_get_scroll_offset(dg_node_t* node, std::int32_t* x, std::int32_t* y);
 std::int32_t list_set_items(dg_node_t* node, const char* const* items, std::uint32_t count,
                             std::int32_t item_height);
@@ -201,6 +203,12 @@ std::int32_t app_load_image(dg_app_t* app, const void* bytes, std::uint32_t len,
 std::int32_t app_release_image(dg_app_t* app, std::int32_t image_id);
 std::int32_t app_retain_image(dg_app_t* app, std::int32_t image_id);
 std::int32_t app_set_image_cache_limit(dg_app_t* app, std::uint64_t bytes);
+std::int32_t app_load_image_ex(dg_app_t* app, const void* bytes, std::uint32_t len,
+                               std::uint32_t svg_tint_argb, std::int32_t max_dimension,
+                               std::uint32_t flags);
+std::int32_t app_load_image_file_ex(dg_app_t* app, const char* path,
+                                    std::uint32_t svg_tint_argb, std::int32_t max_dimension,
+                                    std::uint32_t flags);
 std::int32_t app_load_image_file(dg_app_t* app, const char* path, std::uint32_t svg_tint_argb);
 std::int32_t list_set_rows(dg_node_t* node, const char* const* texts,
                            const char* const* secondaries, const std::uint32_t* icons,

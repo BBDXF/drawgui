@@ -59,6 +59,12 @@ void follow_caret(WinState& window, dg::NodeId area) {
 void apply_focus_change(WinState& window, const dg::FocusChange& change) {
   if (change.blurred.has_value()) {
     set_editor_focus(window, *change.blurred, false);
+    if (window.tree.render().is_valid(*change.blurred) &&
+        is_text_editor(window, *change.blurred)) {
+      emit(window.app, dg::events::EditorEvent{window.sdl_window,
+                                               exact_node(window, *change.blurred),
+                                               dg::events::EditorEvent::Kind::kBlur});
+    }
   }
   if (change.focused.has_value()) {
     set_editor_focus(window, *change.focused, true);

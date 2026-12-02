@@ -36,6 +36,7 @@ struct ImageEntry {
   sk_sp<SkSVGDOM> svg;
   SkSize intrinsic = SkSize::MakeEmpty();
   std::optional<Color> tint;
+  bool keep_colors = false;
 };
 
 // A finished background decode waiting for the main thread to adopt it.

@@ -88,10 +88,13 @@ event_kind.DROP_FILE=36
 event_kind.DROP_TEXT=37
 event_kind.DROP_COMPLETE=38
 event_kind.FILE_DIALOG=39
+event_kind.SUBMIT=40
+event_kind.BLUR=41
 file_dialog_status.OK=0
 file_dialog_status.CANCELED=1
 file_dialog_status.ERROR=2
 image_load_flag.ASYNC=1
+image_load_flag.KEEP_COLORS=2
 pixel_format.BGRA8888=1
 pixel_format.RGBA8888=2
 length_unit.PX=0
@@ -115,6 +118,7 @@ row_part.CHECK=1
 row_part.ACTION=2
 row_flag.CHECKABLE=1
 row_flag.CHECKED=2
+row_flag.ACCENT=4
 user_action.USER_ACTION_BASE=32768
 tree_item_flag.EXPANDED=1
 tree_item_flag.CHECKABLE=2
@@ -201,6 +205,7 @@ dg_debug_get_cursor: int32_t(dg_window_t*)
 dg_node_focus: int32_t(dg_node_t*)
 dg_window_get_focus: dg_node_t*(dg_window_t*)
 dg_window_clear_focus: int32_t(dg_window_t*)
+dg_node_get_rect: int32_t(dg_node_t*,int32_t*,int32_t*,int32_t*,int32_t*)
 dg_node_get_scroll_offset: int32_t(dg_node_t*,int32_t*,int32_t*)
 dg_list_set_items: int32_t(dg_node_t*,const char* const*,uint32_t,int32_t)
 dg_list_update_items: int32_t(dg_node_t*,uint32_t,const char* const*,uint32_t,int32_t)
@@ -254,6 +259,8 @@ dg_window_add_shortcut: int32_t(dg_node_t*,const char*,uint16_t)
 dg_app_remove_shortcut: int32_t(dg_app_t*,const char*)
 dg_chord_label: const char*(dg_app_t*,const char*)
 dg_app_load_image: int32_t(dg_app_t*,const void*,uint32_t,uint32_t)
+dg_app_load_image_ex: int32_t(dg_app_t*,const void*,uint32_t,uint32_t,int32_t,uint32_t)
+dg_app_load_image_file_ex: int32_t(dg_app_t*,const char*,uint32_t,int32_t,uint32_t)
 dg_app_load_image_file: int32_t(dg_app_t*,const char*,uint32_t)
 dg_list_set_rows: int32_t(dg_node_t*,const char* const*,const char* const*,const uint32_t*,const uint32_t*,const uint32_t*,uint32_t,int32_t)
 dg_list_set_row_actions: int32_t(dg_node_t*,const uint32_t*,const char* const*,uint32_t)
