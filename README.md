@@ -114,6 +114,16 @@ colours, borders, rounded corners, gradients, shadows, opacity, `visible`,
 - **C ABI** (version 0.2): 116 functions, 17 node types, 71 properties and 32
   event kinds. Events are polled; there are no callbacks.
 
+## Resource packs and bundling
+
+Resource packs (plain zips: themes, icons, fonts, images, JS) are mounted at runtime and searched
+by priority; a minimal builtin pack (fluent2 theme + common Fluent icons) is always available.
+`dg_app_load_icon(app, "add", "regular", 0)`, `dg_theme_load_pack(app, "fluent2", &err)`,
+`dg_res_read()`. `drawgui_pack build|bundle|embed` and CMake `drawgui_add_pack()` build a pack
+and bundle it (with JS, optionally as bytecode) into an executable; `dgjs_sandbox_*` runs plugin
+scripts in an isolated context. The release also ships `drawgui-resources-<ver>.zip` with all
+themes and the full Fluent icon set. See [doc/resource-packs.md](doc/resource-packs.md).
+
 ## Examples
 
 All examples are in `examples/` and are built with the project. Most have a

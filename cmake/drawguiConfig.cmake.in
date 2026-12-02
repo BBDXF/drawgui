@@ -11,6 +11,8 @@ include("${CMAKE_CURRENT_LIST_DIR}/drawguiTargets.cmake")
 if(EXISTS "${CMAKE_CURRENT_LIST_DIR}/drawguiJsTargets.cmake")
   include("${CMAKE_CURRENT_LIST_DIR}/drawguiJsTargets.cmake")
   set(drawgui_js_FOUND TRUE)
+  # drawgui_add_pack(): build / embed resource packs with drawgui::pack.
+  include("${CMAKE_CURRENT_LIST_DIR}/DrawguiPack.cmake")
 else()
   set(drawgui_js_FOUND FALSE)
 endif()

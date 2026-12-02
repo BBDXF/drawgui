@@ -289,13 +289,15 @@ schema_version = 1
 #        size.titlebar-height, size.caption-width); icons on more controls:
 #        dg_node_set_item_icon() (tabs, dropdown items, text field prefix/
 #        suffix) and dg_app_set_command_icon() (menu items by command).
+#   0.8  resource packs: dg_res_mount_file()/_memory()/_dir()/dg_res_unmount()/dg_res_read(), dg_app_load_icon(),
+#        dg_theme_load_pack(), DG_ERR_NOT_FOUND; a builtin pack (fluent2 + curated icons) is always present.
 #   0.7  DG_ROW_ACCENT (row highlight in dg_table_set_cells_ex()), dg_app_load_image_ex()/
 #        dg_app_load_image_file_ex() (max_dimension downscale, DG_IMAGE_LOAD_KEEP_COLORS,
 #        async decode to an image id), dg_node_get_rect(), DG_EVENT_SUBMIT/DG_EVENT_BLUR
 #        for text fields; dg_node_scroll_to() (animated) and DG_EVENT_SCROLL (wheel); dg_table_set_cells() keeps the selection; more Fluent icons.
 [meta]
 abi_major = 0
-abi_minor = 7
+abi_minor = 8
 
 # --- Opaque handle types -----------------------------------------------------
 #
@@ -670,6 +672,7 @@ values = [
   { name = "ALREADY_ATTACHED", id = -10, summary = "dg_window_set_root() on a node that is already live, or on a window that already has a root; dg_node_insert_before() of a node live in a DIFFERENT window." },
   { name = "NO_WINDOW", id = -11, summary = "An operation needs a node to be live under a window, and it is still pending." },
   { name = "NO_ACTIVE_THEME", id = -12, summary = "7-6: dg_node_set_prop() with a DG_VALUE_TOKEN value, but dg_app_set_theme() was never called for this node's app - there is no theme to resolve the token against yet." },
+  { name = "NOT_FOUND", id = -13, summary = "ABI 0.8: a resource (dg_res_read(), dg_app_load_icon(), dg_theme_load_pack()) exists in no mounted pack and not in the builtin pack." },
 ]
 
 [[constant_group]]
@@ -833,6 +836,54 @@ ret = "const char*"
 impl = "dump_layout_tree"
 params = [{ name = "node", type = "dg_node_t*" }]
 summary = "This node's subtree as JSON (type/bounds/parentData)."
+
+[[function]]
+name = "dg_res_mount_file"
+ret = "int32_t"
+impl = "res_mount_file"
+params = [{ name = "path", type = "const char*" }, { name = "priority", type = "int32_t" }]
+summary = "ABI 0.8: mounts a resource pack - a plain zip (.dgpack/.zip) with manifest.json and themes/, icons/<set>/<style>/<name>.svg, layouts/, fonts/, images/, i18n/ - from a file. Mounts are PROCESS-WIDE (usable before any app exists) and searched by descending `priority` (the builtin pack is below every value), most recently mounted first on ties. The zip is untrusted: entries with absolute, '..', backslash or drive paths, encrypted entries, more than 50000 entries, a file over 64 MiB or over 512 MiB in total are rejected. Returns the mount id (positive) or a negative DG_ERR_* (INVALID_ARGUMENT, dg_last_error() says why). drawgui never mounts anything by itself."
+[[function]]
+name = "dg_res_mount_memory"
+ret = "int32_t"
+impl = "res_mount_memory"
+params = [{ name = "bytes", type = "const void*" }, { name = "len", type = "uint32_t" }, { name = "priority", type = "int32_t" }]
+summary = "ABI 0.8: dg_res_mount_file() for a zip image already in memory (copied)."
+
+[[function]]
+name = "dg_res_mount_dir"
+ret = "int32_t"
+impl = "res_mount_dir"
+params = [{ name = "dir", type = "const char*" }, { name = "priority", type = "int32_t" }]
+summary = "ABI 0.8: mounts a plain directory with the same layout as a pack (development mode). Lookups reject unsafe paths."
+
+[[function]]
+name = "dg_res_unmount"
+ret = "int32_t"
+impl = "res_unmount"
+params = [{ name = "mount_id", type = "int32_t" }]
+summary = "ABI 0.8: removes a mount. DG_ERR_INVALID_ARGUMENT for an unknown id."
+
+[[function]]
+name = "dg_res_read"
+ret = "int32_t"
+impl = "res_read"
+params = [{ name = "app", type = "dg_app_t*" }, { name = "path", type = "const char*" }, { name = "buf", type = "char*" }, { name = "cap", type = "uint32_t" }, { name = "out_len", type = "uint32_t*" }]
+summary = "ABI 0.8: reads the file `path` (pack-relative, e.g. \"themes/ant/theme.json\") from the first mount that has it, then the builtin pack, with dg_node_get_text()'s two-trip shape: `out_len` (may be null) receives the full size, `buf` at most `cap` bytes. `app` may be null (mounts are process-wide). DG_ERR_NOT_FOUND when no pack has it, DG_ERR_INVALID_ARGUMENT for an unsafe path or cap > 0 with a null buf."
+
+[[function]]
+name = "dg_app_load_icon"
+ret = "int32_t"
+impl = "app_load_icon"
+params = [{ name = "app", type = "dg_app_t*" }, { name = "name", type = "const char*" }, { name = "style", type = "const char*" }, { name = "svg_tint_argb", type = "uint32_t" }]
+summary = "ABI 0.8: loads the icon `name` (\"add\", or \"set/add\" for a set other than the default \"fluent\") from icons/<set>/<style>/<name>.svg of the mounted packs and returns an image id exactly like dg_app_load_image() (same cache, same tint meaning - 0 leaves an icon in rows/buttons painted in the theme's icon colour - and one caller reference to dg_app_release_image()). `style` is \"regular\" (also for NULL/\"\") or \"filled\"; a style missing in every pack falls back to \"regular\". DG_ERR_NOT_FOUND when no such icon exists."
+
+[[function]]
+name = "dg_theme_load_pack"
+ret = "dg_theme_t*"
+impl = "theme_load_pack"
+params = [{ name = "app", type = "dg_app_t*" }, { name = "name", type = "const char*" }, { name = "err", type = "dg_theme_err*" }]
+summary = "ABI 0.8: loads themes/<name>/theme.json from the mounted packs (the builtin pack carries \"fluent2\") like dg_theme_load_memory() without resources. Null on failure; `err` (may be null) and dg_last_error() describe why."
 
 [[function]]
 name = "dg_theme_load_dir"

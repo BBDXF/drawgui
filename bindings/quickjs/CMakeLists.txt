@@ -93,6 +93,25 @@ if(WIN32)
     COMMAND_EXPAND_LISTS)
 endif()
 
+# drawgui_pack: builds/bundles resource packs (own copy of miniz; QuickJS via drawgui_js).
+add_executable(drawgui_pack src/pack_main.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/../../third_party/miniz-3.0.2/miniz.c)
+set_source_files_properties(${CMAKE_CURRENT_LIST_DIR}/../../third_party/miniz-3.0.2/miniz.c
+  PROPERTIES COMPILE_OPTIONS "$<IF:$<BOOL:${MSVC}>,/w,-w>")
+set_target_properties(drawgui_pack PROPERTIES EXPORT_NAME pack)
+add_executable(drawgui::pack ALIAS drawgui_pack)
+target_include_directories(drawgui_pack PRIVATE ${CMAKE_CURRENT_LIST_DIR}/../../third_party/miniz-3.0.2)
+target_link_libraries(drawgui_pack PRIVATE drawgui_js drawgui_warnings drawgui_sanitizers)
+set_target_properties(drawgui_pack PROPERTIES
+  LINKER_LANGUAGE CXX
+  RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/examples")
+if(WIN32)
+  add_custom_command(TARGET drawgui_pack POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:drawgui_js> $<TARGET_FILE:drawgui_shared>
+            $<TARGET_RUNTIME_DLLS:drawgui_pack> $<TARGET_FILE_DIR:drawgui_pack>
+    COMMAND_EXPAND_LISTS)
+endif()
+
 # --- tests ------------------------------------------------------------------------
 if(DRAWGUI_BUILD_TESTS)
   set(_dgq_root "${CMAKE_CURRENT_LIST_DIR}/../..")
@@ -124,6 +143,15 @@ if(DRAWGUI_BUILD_TESTS)
             "-DDIR=${CMAKE_CURRENT_LIST_DIR}/tests" -P "${CMAKE_CURRENT_LIST_DIR}/tests/exit_codes.cmake")
   add_test(NAME qjs.example_40_js_minimal
     COMMAND drawgui_qjs --verify "${_dgq_root}/examples/40_js_minimal/main.js")
+  add_executable(qjs_sandbox_test tests/sandbox_test.c)
+  target_link_libraries(qjs_sandbox_test PRIVATE drawgui_js)
+  set_target_properties(qjs_sandbox_test PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
+  add_test(NAME qjs.sandbox COMMAND qjs_sandbox_test)
+  add_test(NAME qjs.pack_bundle
+    COMMAND "${CMAKE_COMMAND}" "-DPACK_TOOL=$<TARGET_FILE:drawgui_pack>" "-DQJS=$<TARGET_FILE:drawgui_qjs>"
+            "-DSRC=${_dgq_root}/tests/packs" "-DREPO=${_dgq_root}" "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/pack_test"
+            -P "${_dgq_root}/tests/packs/bundle_test.cmake")
+  set_tests_properties(qjs.pack_bundle PROPERTIES ENVIRONMENT "${_dgq_env}" TIMEOUT 180)
   set_tests_properties(qjs.unit qjs.exit_codes qjs.example_40_js_minimal PROPERTIES
     ENVIRONMENT "${_dgq_env}" TIMEOUT 120)
 endif()

@@ -19,10 +19,19 @@
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
+#include <memory>
 #include <sstream>
 #include <string>
 #include <thread>
 #include <vector>
+
+#if defined(_WIN32)
+#include <windows.h>
+#elif defined(__APPLE__)
+#include <mach-o/dyld.h>
+#else
+#include <unistd.h>
+#endif
 
 #include "dgq.h"
 #include "drawgui/abi/drawgui.h"
@@ -393,10 +402,60 @@ JSModuleDef* compile_module(JSContext* ctx, const std::string& src, const char* 
   return m;
 }
 
+constexpr char kBytecodeMagic[4] = {'D', 'G', 'B', 'C'};
+
+bool is_bytecode(const std::string& b) { return b.size() > 4 && std::memcmp(b.data(), kBytecodeMagic, 4) == 0; }
+
+// Reads `path` from the mounted resource packs (dg_res_read, process-wide).
+bool pack_read(const std::string& path, std::string* out) {
+  uint32_t len = 0;
+  if (dg_res_read(nullptr, path.c_str(), nullptr, 0, &len) != DG_ERR_OK) return false;
+  out->assign(len, '\0');
+  if (len > 0 && dg_res_read(nullptr, path.c_str(), out->data(), len, &len) != DG_ERR_OK) return false;
+  return true;
+}
+
+// Module specifier -> pack file (name, name.js, name.mjs, with a leading "./" dropped).
+bool pack_read_module(const char* name, std::string* out, std::string* found) {
+  std::string n = name;
+  while (n.rfind("./", 0) == 0) n.erase(0, 2);
+  const std::string candidates[] = {n, n + ".js", n + ".mjs"};
+  for (const std::string& c : candidates) {
+    if (pack_read(c, out)) {
+      *found = c;
+      return true;
+    }
+  }
+  return false;
+}
+
+// Reads precompiled bytecode (after the DGBC magic) as a module/script value.
+JSValue read_bytecode(JSContext* ctx, const std::string& b) {
+  return JS_ReadObject(ctx, reinterpret_cast<const uint8_t*>(b.data()) + 4, b.size() - 4, JS_READ_OBJ_BYTECODE);
+}
+
+JSModuleDef* module_from_bytes(JSContext* ctx, const std::string& bytes, const char* name) {
+  if (!is_bytecode(bytes)) return compile_module(ctx, bytes, name);
+  JSValue f = read_bytecode(ctx, bytes);
+  if (JS_IsException(f)) return nullptr;
+  if (JS_VALUE_GET_TAG(f) != JS_TAG_MODULE) {
+    JS_FreeValue(ctx, f);
+    JS_ThrowTypeError(ctx, "'%s' is not a module bytecode", name);
+    return nullptr;
+  }
+  auto* m = static_cast<JSModuleDef*>(JS_VALUE_GET_PTR(f));
+  JS_FreeValue(ctx, f);
+  return m;
+}
+
 JSModuleDef* loader(JSContext* ctx, const char* name, void*) {
   if (std::strcmp(name, "drawgui") == 0) {
     std::string src(reinterpret_cast<const char*>(dgq_drawgui_js), dgq_drawgui_js_len);
     return compile_module(ctx, src, "drawgui");
+  }
+  {
+    std::string bytes, found;
+    if (pack_read_module(name, &bytes, &found)) return module_from_bytes(ctx, bytes, name);
   }
   std::ifstream in(name, std::ios::binary);
   if (!in && g_host) {
@@ -498,7 +557,16 @@ void finish(Host& h) {
 }
 
 int start_module(Host& h, const char* src, size_t len, const char* name) {
-  JSValue fn = JS_Eval(h.ctx, src, len, name, JS_EVAL_TYPE_MODULE | JS_EVAL_FLAG_COMPILE_ONLY);
+  JSValue fn;
+  if (len > 4 && std::memcmp(src, kBytecodeMagic, 4) == 0) {
+    fn = read_bytecode(h.ctx, std::string(src, len));
+    if (!JS_IsException(fn) && JS_VALUE_GET_TAG(fn) == JS_TAG_MODULE && JS_ResolveModule(h.ctx, fn) < 0) {
+      JS_FreeValue(h.ctx, fn);
+      fn = JS_EXCEPTION;
+    }
+  } else {
+    fn = JS_Eval(h.ctx, src, len, name, JS_EVAL_TYPE_MODULE | JS_EVAL_FLAG_COMPILE_ONLY);
+  }
   if (JS_IsException(fn)) {
     report_pending_exception(h);
   } else {
@@ -509,6 +577,61 @@ int start_module(Host& h, const char* src, size_t len, const char* name) {
     }
   }
   return 0;
+}
+
+std::string self_exe_path() {
+#if defined(_WIN32)
+  char buf[MAX_PATH * 4];
+  const DWORD n = GetModuleFileNameA(nullptr, buf, sizeof buf);
+  return n > 0 && n < sizeof buf ? std::string(buf, n) : std::string();
+#elif defined(__APPLE__)
+  char buf[4096];
+  uint32_t n = sizeof buf;
+  return _NSGetExecutablePath(buf, &n) == 0 ? std::string(buf) : std::string();
+#else
+  char buf[4096];
+  const ssize_t n = readlink("/proc/self/exe", buf, sizeof buf - 1);
+  return n > 0 ? std::string(buf, static_cast<size_t>(n)) : std::string();
+#endif
+}
+
+// ---- isolated contexts -------------------------------------------------------------
+struct Sandbox {
+  JSRuntime* rt = nullptr;
+  JSContext* ctx = nullptr;
+  double timeout_ms = 0;
+  double deadline = 0;
+};
+
+int sandbox_interrupt(JSContext*, void* opaque) {
+  auto* sb = static_cast<Sandbox*>(opaque);
+  return sb->deadline > 0 && now_ms() > sb->deadline ? 1 : 0;
+}
+
+JSModuleDef* sandbox_loader(JSContext* ctx, const char* name, void*) {
+  JS_ThrowReferenceError(ctx, "module '%s' is not available in this context", name);
+  return nullptr;
+}
+
+char* sandbox_normalize(JSContext* ctx, const char*, const char* name, void*) { return js_strdup(ctx, name); }
+
+void copy_error(char* err, size_t cap, const std::string& msg) {
+  if (!err || cap == 0) return;
+  const size_t n = std::min(cap - 1, msg.size());
+  std::memcpy(err, msg.data(), n);
+  err[n] = '\0';
+}
+
+std::string take_exception_text(JSContext* ctx) {
+  JSValue exc = JS_GetException(ctx);
+  std::string msg = display(ctx, exc);
+  if (JS_IsError(exc)) {
+    JSValue stack = JS_GetPropertyStr(ctx, exc, "stack");
+    if (JS_IsString(stack)) msg += "\n" + display(ctx, stack);
+    JS_FreeValue(ctx, stack);
+  }
+  JS_FreeValue(ctx, exc);
+  return msg;
 }
 
 }  // namespace
@@ -659,6 +782,133 @@ void dgjs_free(dgjs_t* hh) {
   delete &h;
   std::fflush(stdout);
   std::fflush(stderr);
+}
+
+
+// ---- bundled packs ------------------------------------------------------------------
+int dgjs_mount_embedded_pack(const char* exe_path) {
+  const std::string path = exe_path && *exe_path ? std::string(exe_path) : self_exe_path();
+  if (path.empty()) return -1;
+  std::ifstream in(path, std::ios::binary);
+  if (!in) return -1;
+  in.seekg(0, std::ios::end);
+  const std::streamoff size = in.tellg();
+  if (size < 16) return 0;
+  char trailer[16];
+  in.seekg(size - 16);
+  if (!in.read(trailer, 16) || std::memcmp(trailer + 8, "DGPACK01", 8) != 0) return 0;
+  uint64_t n = 0;
+  for (int i = 7; i >= 0; --i) n = (n << 8) | static_cast<unsigned char>(trailer[i]);
+  if (n == 0 || n > static_cast<uint64_t>(size - 16)) return -1;
+  std::string pack(static_cast<size_t>(n), '\0');
+  in.seekg(size - 16 - static_cast<std::streamoff>(n));
+  if (!in.read(pack.data(), static_cast<std::streamsize>(n))) return -1;
+  const int id = dg_res_mount_memory(pack.data(), static_cast<uint32_t>(n), 0);
+  return id > 0 ? id : -1;
+}
+
+int dgjs_run_pack_main(dgjs_t* hh) {
+  Host& h = *reinterpret_cast<Host*>(hh);
+  std::string manifest;
+  if (!pack_read("manifest.json", &manifest)) {
+    std::fprintf(stderr, "drawgui_js: the pack has no manifest.json\n");
+    return 2;
+  }
+  JSValue j = JS_ParseJSON(h.ctx, manifest.c_str(), manifest.size(), "manifest.json");
+  std::string main_name;
+  if (!JS_IsException(j)) {
+    JSValue m = JS_GetPropertyStr(h.ctx, j, "main");
+    if (JS_IsString(m)) main_name = display(h.ctx, m);
+    JS_FreeValue(h.ctx, m);
+  } else {
+    JS_FreeValue(h.ctx, JS_GetException(h.ctx));
+  }
+  JS_FreeValue(h.ctx, j);
+  if (main_name.empty()) {
+    std::fprintf(stderr, "drawgui_js: manifest.json has no \"main\" entry\n");
+    return 2;
+  }
+  std::string bytes, found;
+  if (!pack_read_module(main_name.c_str(), &bytes, &found)) {
+    std::fprintf(stderr, "drawgui_js: pack main '%s' not found\n", main_name.c_str());
+    return 2;
+  }
+  return start_module(h, bytes.c_str(), bytes.size(), found.c_str());
+}
+
+// ---- isolated contexts --------------------------------------------------------------
+dgjs_sandbox_t* dgjs_sandbox_new(size_t memory_limit_bytes, double timeout_ms) {
+  auto* sb = new Sandbox();
+  sb->rt = JS_NewRuntime();
+  if (!sb->rt) {
+    delete sb;
+    return nullptr;
+  }
+  sb->ctx = JS_NewContext(sb->rt);
+  if (!sb->ctx) {
+    JS_FreeRuntime(sb->rt);
+    delete sb;
+    return nullptr;
+  }
+  sb->timeout_ms = timeout_ms;
+  JS_SetMemoryLimit(sb->rt, memory_limit_bytes);
+  JS_SetMaxStackSize(sb->rt, 512 * 1024);
+  JS_SetModuleLoaderFunc(sb->rt, sandbox_normalize, sandbox_loader, nullptr);
+  JS_SetInterruptHandler(sb->rt, sandbox_interrupt, sb);
+  return reinterpret_cast<dgjs_sandbox_t*>(sb);
+}
+
+JSContext* dgjs_sandbox_context(dgjs_sandbox_t* s) { return reinterpret_cast<Sandbox*>(s)->ctx; }
+
+int dgjs_sandbox_register_modules(dgjs_sandbox_t* s, int (*init)(JSContext*, void*), void* user) {
+  return init(reinterpret_cast<Sandbox*>(s)->ctx, user);
+}
+
+int dgjs_sandbox_eval(dgjs_sandbox_t* s, const char* src, size_t len, const char* name, char* err, size_t err_cap) {
+  Sandbox& sb = *reinterpret_cast<Sandbox*>(s);
+  sb.deadline = sb.timeout_ms > 0 ? now_ms() + sb.timeout_ms : 0;
+  copy_error(err, err_cap, "");
+  JSValue r = JS_Eval(sb.ctx, src, len, name ? name : "<sandbox>", JS_EVAL_TYPE_MODULE);
+  int code = 0;
+  if (JS_IsException(r)) {
+    copy_error(err, err_cap, take_exception_text(sb.ctx));
+    code = 1;
+  } else {
+    // drain jobs; a module's evaluation promise carries top-level errors
+    for (;;) {
+      JSContext* c = nullptr;
+      const int jr = JS_ExecutePendingJob(sb.rt, &c);
+      if (jr == 0) break;
+      if (jr < 0) {
+        copy_error(err, err_cap, take_exception_text(c ? c : sb.ctx));
+        code = 1;
+        break;
+      }
+    }
+    if (code == 0 && JS_PromiseState(sb.ctx, r) == JS_PROMISE_REJECTED) {
+      JSValue reason = JS_PromiseResult(sb.ctx, r);
+      std::string msg = display(sb.ctx, reason);
+      if (JS_IsError(reason)) {
+        JSValue stack = JS_GetPropertyStr(sb.ctx, reason, "stack");
+        if (JS_IsString(stack)) msg += "\n" + display(sb.ctx, stack);
+        JS_FreeValue(sb.ctx, stack);
+      }
+      JS_FreeValue(sb.ctx, reason);
+      copy_error(err, err_cap, msg);
+      code = 1;
+    }
+  }
+  JS_FreeValue(sb.ctx, r);
+  sb.deadline = 0;
+  return code;
+}
+
+void dgjs_sandbox_free(dgjs_sandbox_t* s) {
+  if (!s) return;
+  auto* sb = reinterpret_cast<Sandbox*>(s);
+  JS_FreeContext(sb->ctx);
+  JS_FreeRuntime(sb->rt);
+  delete sb;
 }
 
 }  // extern "C"

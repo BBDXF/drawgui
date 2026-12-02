@@ -1,0 +1,84 @@
+# Resource packs (ABI 0.8)
+
+A **resource pack** is a plain zip (`.dgpack` or `.zip`) — or, in development, a plain
+directory — with this layout:
+
+```
+manifest.json            {"name": "...", "version": "...", "drawgui": "0.3.0", "main": "main.js"}
+themes/<name>/theme.json
+icons/<set>/<style>/<name>.svg      e.g. icons/fluent/regular/add.svg, icons/fluent/filled/add.svg
+layouts/                 reserved (no format yet)
+fonts/  images/  i18n/   free for the app
+*.js                     app scripts when the pack is run by drawgui_qjs (`main` = entry module)
+```
+
+## C API (`drawgui.h`)
+
+| Function | Purpose |
+|---|---|
+| `dg_res_mount_file(path, priority)` / `_memory(bytes, len, priority)` / `_dir(dir, priority)` | mount a pack; returns a mount id (> 0) |
+| `dg_res_unmount(id)` | remove a mount |
+| `dg_res_read(app, path, buf, cap, &len)` | read `path` (two-trip sizing); `DG_ERR_NOT_FOUND` if absent |
+| `dg_app_load_icon(app, name, style, tint_argb)` | `icons/<set>/<style>/<name>.svg` → image id (same cache/tint/release rules as `dg_app_load_image()`); `name` is `"add"` (set `fluent`) or `"set/add"`; `style` `"regular"` (default) / `"filled"`, falling back to regular |
+| `dg_theme_load_pack(app, name, &err)` | `themes/<name>/theme.json` → `dg_theme_t*` |
+
+* Mounts are **process-wide** (usable before an app exists; `app` may be NULL in `dg_res_read`).
+* Search order: higher `priority` first, most recently mounted first on a tie. The **builtin
+  pack** (theme `fluent2` light/dark + the ~50 curated Fluent icons, ≈30 KiB zip) is compiled
+  into libdrawgui and always searched last — nothing needs mounting for the default look.
+* drawgui never mounts anything by itself; apps decide which packs to mount and with which priority
+  (overriding = mount your pack with a higher priority).
+* **Untrusted zips**: entries with absolute, `..`, backslash, drive-letter or empty segments,
+  encrypted entries, > 50000 entries, a file > 64 MiB or > 512 MiB uncompressed in total make the
+  whole mount fail (`DG_ERR_INVALID_ARGUMENT`, reason in `dg_last_error()`). Read paths are checked
+  the same way.
+
+## `drawgui_pack`
+
+```
+drawgui_pack build <dir> -o app.dgpack [--bytecode]
+drawgui_pack bundle --runtime <exe> --pack <pack> -o <out>
+drawgui_pack embed <pack> -o file.c [--symbol name]
+drawgui_pack list <pack>
+```
+
+* `--bytecode` stores every `.js`/`.mjs` as QuickJS bytecode (`"DGBC"` + `JS_WriteObject`). Bytecode
+  only runs on the exact quickjs-ng build that wrote it (the same drawgui release).
+* `bundle` appends the pack to the runtime executable followed by a 16-byte trailer
+  (little-endian u64 pack size + `DGPACK01`). Shared libraries stay separate (no static linking).
+  `drawgui_qjs` — or any exe that calls `dgjs_mount_embedded_pack(NULL)` + `dgjs_run_pack_main()` —
+  mounts the appended pack at startup and runs the manifest's `main`; all command-line arguments
+  then belong to the app. `drawgui_qjs --pack app.dgpack|dir [args]` runs a pack without bundling.
+* **Windows:** set the exe icon / version resource (e.g. `rcedit`) *before* `bundle`; editing
+  resources afterwards drops or corrupts the appended data, and signing (`signtool`) must also
+  happen before appending or the signature will not cover the pack. (Optional support is not built in.)
+
+JS modules resolve imports from mounted packs first (`name`, `name.js`, `name.mjs`; relative
+`./x.js` paths are pack-relative), then the file system.
+
+## CMake
+
+```cmake
+find_package(drawgui CONFIG REQUIRED COMPONENTS js)
+add_executable(app main.c)
+drawgui_add_pack(app DIR ${CMAKE_SOURCE_DIR}/pack [BYTECODE] [EMBED])
+```
+
+`EMBED` compiles the pack into `app` as `app_pack_data[]` / `app_pack_size` (mount it with
+`dg_res_mount_memory`); without it the `.dgpack` is simply built (`DRAWGUI_PACK_FILE` property).
+
+## Isolated JS contexts (plugins)
+
+`dgjs_sandbox_new(memory_limit, timeout_ms)` creates a separate runtime + context with only the
+ECMAScript built-ins — no `dg`, `host`, timers or console. The app exposes what it wants with
+`dgjs_sandbox_register_modules()` (`JS_NewCModule`) and runs plugin source with
+`dgjs_sandbox_eval()` (ES module; may import only the registered modules). Throws, rejections,
+out-of-memory and runaway loops (timeout) are contained and returned as text. Discovering and
+loading plugin files is the app's job.
+
+## Full resources release asset
+
+`drawgui-resources-<version>.zip` (a pack, mountable as-is): all four themes (`fluent2`, `material3`,
+`ant`, `shadcn`), the complete Fluent UI System Icons (MIT, microsoft/fluentui-system-icons 1.1.347)
+regular + filled 20px SVGs as `icons/fluent/{regular,filled}/<name>.svg`, their `LICENSE`, and
+`icons/fluent/index.txt` (one icon name per line). Built by `tools/make_resources_pack.py`.

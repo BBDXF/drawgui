@@ -1,0 +1,62 @@
+# DrawguiPack.cmake - build resource packs with drawgui_pack from CMake.
+# Installed next to drawguiConfig.cmake and included by it (component "js"),
+# so after find_package(drawgui CONFIG REQUIRED COMPONENTS js):
+#
+#   drawgui_add_pack(<target> DIR <dir> [OUTPUT <file>] [BYTECODE] [EMBED])
+#
+#   <target>  an existing executable/library target of the app.
+#   DIR       pack source directory (manifest.json at its root).
+#   OUTPUT    pack file, default <binary dir>/<target>.dgpack.
+#   BYTECODE  precompile *.js/*.mjs to QuickJS bytecode (runs only on the same quickjs-ng).
+#   EMBED     compile the pack into <target> as a byte array:
+#               extern const unsigned char <target>_pack_data[];
+#               extern const unsigned long <target>_pack_size;
+#             (non-identifier characters of <target> become '_'); mount it with
+#             dg_res_mount_memory(<target>_pack_data, (uint32_t)<target>_pack_size, 0).
+#             Without EMBED the pack file is just built (target property
+#             DRAWGUI_PACK_FILE) and <target> depends on it.
+#
+# The custom target <target>_pack rebuilds whenever a file under DIR changes.
+function(drawgui_add_pack target)
+  cmake_parse_arguments(P "BYTECODE;EMBED" "DIR;OUTPUT" "" ${ARGN})
+  if(NOT TARGET ${target})
+    message(FATAL_ERROR "drawgui_add_pack: '${target}' is not a target")
+  endif()
+  if(NOT P_DIR)
+    message(FATAL_ERROR "drawgui_add_pack: DIR is required")
+  endif()
+  if(NOT TARGET drawgui::pack)
+    message(FATAL_ERROR "drawgui_add_pack: drawgui::pack not found (find_package(drawgui COMPONENTS js))")
+  endif()
+  get_filename_component(_dir "${P_DIR}" ABSOLUTE)
+  if(P_OUTPUT)
+    get_filename_component(_out "${P_OUTPUT}" ABSOLUTE BASE_DIR "${CMAKE_CURRENT_BINARY_DIR}")
+  else()
+    set(_out "${CMAKE_CURRENT_BINARY_DIR}/${target}.dgpack")
+  endif()
+  file(GLOB_RECURSE _files CONFIGURE_DEPENDS "${_dir}/*")
+  set(_flags "")
+  if(P_BYTECODE)
+    set(_flags --bytecode)
+  endif()
+  add_custom_command(OUTPUT "${_out}"
+    COMMAND drawgui::pack build "${_dir}" -o "${_out}" ${_flags}
+    DEPENDS ${_files} drawgui::pack
+    COMMENT "drawgui_pack: ${_out}"
+    VERBATIM)
+  set(_outputs "${_out}")
+  if(P_EMBED)
+    string(MAKE_C_IDENTIFIER "${target}_pack" _sym)
+    set(_c "${CMAKE_CURRENT_BINARY_DIR}/${target}_pack_embed.c")
+    add_custom_command(OUTPUT "${_c}"
+      COMMAND drawgui::pack embed "${_out}" -o "${_c}" --symbol "${_sym}"
+      DEPENDS "${_out}" drawgui::pack
+      COMMENT "drawgui_pack: embedding ${_out}"
+      VERBATIM)
+    target_sources(${target} PRIVATE "${_c}")
+    list(APPEND _outputs "${_c}")
+  endif()
+  add_custom_target(${target}_pack DEPENDS ${_outputs})
+  add_dependencies(${target} ${target}_pack)
+  set_target_properties(${target} PROPERTIES DRAWGUI_PACK_FILE "${_out}")
+endfunction()

@@ -84,6 +84,7 @@ jobs:
             -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$PWD/install"
           cmake --build consumer-build
           SDL_VIDEODRIVER=dummy ./consumer-build/consumer
+          SDL_VIDEODRIVER=dummy ./consumer-build/pack_embed
 
       # A failed golden comparison writes the actual and diff images. Without
       # them a CI-only pixel regression is undebuggable.
@@ -174,14 +175,16 @@ jobs:
 
       - name: Consumer via find_package
         run: |
+          # No RPATH on Windows: put drawgui.dll / SDL3.dll on PATH (drawgui_pack runs at build time).
+          $env:PATH = "$env:GITHUB_WORKSPACE\install\bin;$env:PATH"
+          $env:SDL_VIDEODRIVER = "dummy"
           cmake -S tests/consumer -B consumer-build -G Ninja `
             -DCMAKE_BUILD_TYPE=Release `
             -DCMAKE_PREFIX_PATH="$env:GITHUB_WORKSPACE\install"
           cmake --build consumer-build
-          # No RPATH on Windows: put drawgui.dll / SDL3.dll on PATH.
-          $env:PATH = "$env:GITHUB_WORKSPACE\install\bin;$env:PATH"
-          $env:SDL_VIDEODRIVER = "dummy"
           .\consumer-build\consumer.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          .\consumer-build\pack_embed.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Upload golden failure images

@@ -61,6 +61,15 @@ drawgui 是一个用 C++20 写的轻量自绘 GUI 框架。所有界面都由它
 - **窗口**：一个应用可有多个窗口，支持标题、尺寸、位置、最小化/最大化、全屏、图标和关闭确认。
 - **C 接口**（0.2 版）：116 个函数、17 种节点、71 个属性、32 种事件。事件采用轮询方式，没有回调。
 
+## 资源包与打包
+
+资源包（普通 zip：主题、图标、字体、图片、JS）在运行时挂载并按优先级查找；内置一个最小资源包
+（fluent2 主题 + 常用 Fluent 图标），无需挂载即可使用。`dg_app_load_icon(app, "add", "regular", 0)`、
+`dg_theme_load_pack()`、`dg_res_read()`。`drawgui_pack build|bundle|embed` 与 CMake
+`drawgui_add_pack()` 可构建资源包并把它（含 JS，可选字节码）打进可执行文件；`dgjs_sandbox_*`
+在隔离上下文中运行插件脚本。发布页另附 `drawgui-resources-<版本>.zip`（全部主题 + 完整 Fluent 图标）。
+详见 [doc/resource-packs.md](doc/resource-packs.md)。
+
 ## 示例
 
 示例都在 `examples/` 目录下，随项目一起编译。大部分示例带有 `--verify` 一类的参数，可以不开窗口直接运行自检。

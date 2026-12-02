@@ -71,6 +71,15 @@ const char* last_error();
 const char* dump_layout_tree(dg_node_t* node);
 const char* shortcut_label(std::uint16_t action_id);
 
+std::int32_t res_mount_file(const char* path, std::int32_t priority);
+std::int32_t res_mount_memory(const void* bytes, std::uint32_t len, std::int32_t priority);
+std::int32_t res_mount_dir(const char* dir, std::int32_t priority);
+std::int32_t res_unmount(std::int32_t mount_id);
+std::int32_t res_read(dg_app_t* app, const char* path, char* buf, std::uint32_t cap,
+                      std::uint32_t* out_len);
+std::int32_t app_load_icon(dg_app_t* app, const char* name, const char* style,
+                           std::uint32_t svg_tint_argb);
+dg_theme_t* theme_load_pack(dg_app_t* app, const char* name, dg_theme_err* err);
 dg_theme_t* theme_load_dir(dg_app_t* app, const char* dir, dg_theme_err* err);
 dg_theme_t* theme_load_memory(dg_app_t* app, const char* json, std::uint32_t len,
                               const char* base_dir, dg_theme_err* err);

@@ -37,13 +37,13 @@
 extern "C" {
 #endif
 
-/* MAJOR<<16 | MINOR. Current build: 0.7
+/* MAJOR<<16 | MINOR. Current build: 0.8
  * (design.md section 5.8 decision 4). Compare dg_abi_version() against
  * this at link time if the two might disagree (a plugin scenario);
  * this project's own examples do not, because they always link the
  * library they were built against. */
 #define DG_ABI_VERSION_MAJOR 0u
-#define DG_ABI_VERSION_MINOR 7u
+#define DG_ABI_VERSION_MINOR 8u
 
 /* -- Opaque handle types --------------------------------------------------- */
 
@@ -767,6 +767,9 @@ typedef struct dg_theme_err {
 /* was never called for this node's app - there is no theme to resolve the token */
 /* against yet. */
 #define DG_ERR_NO_ACTIVE_THEME (-12)
+/* ABI 0.8: a resource (dg_res_read(), dg_app_load_icon(), dg_theme_load_pack()) */
+/* exists in no mounted pack and not in the builtin pack. */
+#define DG_ERR_NOT_FOUND (-13)
 
 /* 7-6: dg_theme_err::status, mirroring dg::ThemeLoadStatus */
 /* (include/drawgui/theme/theme_loader.h) one-to-one. */
@@ -1380,6 +1383,52 @@ DG_EXPORT const char* dg_last_error(void);
 
 /* This node's subtree as JSON (type/bounds/parentData). */
 DG_EXPORT const char* dg_dump_layout_tree(dg_node_t* node);
+
+/* ABI 0.8: mounts a resource pack - a plain zip (.dgpack/.zip) with */
+/* manifest.json and themes/, icons/<set>/<style>/<name>.svg, layouts/, fonts/, */
+/* images/, i18n/ - from a file. Mounts are PROCESS-WIDE (usable before any app */
+/* exists) and searched by descending `priority` (the builtin pack is below */
+/* every value), most recently mounted first on ties. The zip is untrusted: */
+/* entries with absolute, '..', backslash or drive paths, encrypted entries, */
+/* more than 50000 entries, a file over 64 MiB or over 512 MiB in total are */
+/* rejected. Returns the mount id (positive) or a negative DG_ERR_* */
+/* (INVALID_ARGUMENT, dg_last_error() says why). drawgui never mounts anything */
+/* by itself. */
+DG_EXPORT int32_t dg_res_mount_file(const char* path, int32_t priority);
+
+/* ABI 0.8: dg_res_mount_file() for a zip image already in memory (copied). */
+DG_EXPORT int32_t dg_res_mount_memory(const void* bytes, uint32_t len, int32_t priority);
+
+/* ABI 0.8: mounts a plain directory with the same layout as a pack (development */
+/* mode). Lookups reject unsafe paths. */
+DG_EXPORT int32_t dg_res_mount_dir(const char* dir, int32_t priority);
+
+/* ABI 0.8: removes a mount. DG_ERR_INVALID_ARGUMENT for an unknown id. */
+DG_EXPORT int32_t dg_res_unmount(int32_t mount_id);
+
+/* ABI 0.8: reads the file `path` (pack-relative, e.g. "themes/ant/theme.json") */
+/* from the first mount that has it, then the builtin pack, with */
+/* dg_node_get_text()'s two-trip shape: `out_len` (may be null) receives the */
+/* full size, `buf` at most `cap` bytes. `app` may be null (mounts are */
+/* process-wide). DG_ERR_NOT_FOUND when no pack has it, DG_ERR_INVALID_ARGUMENT */
+/* for an unsafe path or cap > 0 with a null buf. */
+DG_EXPORT int32_t dg_res_read(dg_app_t* app, const char* path, char* buf, uint32_t cap,
+                              uint32_t* out_len);
+
+/* ABI 0.8: loads the icon `name` ("add", or "set/add" for a set other than the */
+/* default "fluent") from icons/<set>/<style>/<name>.svg of the mounted packs */
+/* and returns an image id exactly like dg_app_load_image() (same cache, same */
+/* tint meaning - 0 leaves an icon in rows/buttons painted in the theme's icon */
+/* colour - and one caller reference to dg_app_release_image()). `style` is */
+/* "regular" (also for NULL/"") or "filled"; a style missing in every pack falls */
+/* back to "regular". DG_ERR_NOT_FOUND when no such icon exists. */
+DG_EXPORT int32_t dg_app_load_icon(dg_app_t* app, const char* name, const char* style,
+                                   uint32_t svg_tint_argb);
+
+/* ABI 0.8: loads themes/<name>/theme.json from the mounted packs (the builtin */
+/* pack carries "fluent2") like dg_theme_load_memory() without resources. Null */
+/* on failure; `err` (may be null) and dg_last_error() describe why. */
+DG_EXPORT dg_theme_t* dg_theme_load_pack(dg_app_t* app, const char* name, dg_theme_err* err);
 
 /* 7-6: loads an EXTERNAL, untrusted theme package directory (design.md section */
 /* 5.7.4/5.7.5 via dg::ThemePackage) - path traversal/size/resource-count bounds */
