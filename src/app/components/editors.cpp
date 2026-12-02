@@ -122,6 +122,82 @@ void restyle_editors(WinState& window) {
   }
 }
 
+namespace {
+
+// A prefix / suffix icon node: icon only, painted in the muted text colour so it
+// follows the theme.
+dg::NodeId make_icon_node(WinState& window, dg::NodeId parent) {
+  dg::BoxStyle box;
+  box.kind = dg::LayoutKind::kLeaf;
+  box.width = 1;
+  box.height = 1;
+  return window.tree.add_child(parent, box, dg::NodeStyle{});
+}
+
+void style_icon_node(WinState& window, dg::NodeId node, dg::ImageId icon, bool disabled) {
+  const dg::ControlStyle cs = components::control_style(window.app);
+  dg::RenderTree& tree = window.tree.render();
+  dg::NodeStyle style = tree.style(node);
+  style.icon.source = icon;
+  style.icon.size = icon.is_valid() ? cs.icon : 0;
+  style.icon.gap = 0;
+  style.text.color = disabled ? cs.on_disabled : cs.muted;
+  style.text.size = cs.font_size;
+  if (!(style.icon == tree.style(node).icon) || !(style.text.color == tree.style(node).text.color)) {
+    tree.set_style(node, style);
+  }
+}
+
+}  // namespace
+
+void apply_editor_icons(WinState& window, NodeRecord& record) {
+  if (record.kind != NodeKind::kTextField || !window.widgets.has(record.id)) {
+    return;
+  }
+  const dg::ControlStyle cs = components::control_style(window.app);
+  if (record.icon.is_valid() && !record.icon_node.has_value()) {
+    record.icon_node = make_icon_node(window, record.id);
+  }
+  if (record.suffix_icon.is_valid() && !record.suffix_node.has_value()) {
+    record.suffix_node = make_icon_node(window, record.id);
+  }
+  const int extra = (record.icon.is_valid() || record.suffix_icon.is_valid())
+                        ? cs.icon + cs.icon_gap
+                        : 0;
+  dg::Widget widget = window.widgets.at(record.id);
+  widget.text_inset += extra - record.icon_extra;
+  record.icon_extra = extra;
+  window.widgets.attach(record.id, widget);
+  refresh_editor_text(window, record);
+  window.relaid = true;
+}
+
+void place_editor_icons(WinState& window, NodeRecord& record) {
+  if (record.kind != NodeKind::kTextField) {
+    return;
+  }
+  dg::RenderTree& tree = window.tree.render();
+  const dg::PixelRect bounds = tree.local_bounds(record.id);
+  const dg::ControlStyle cs = components::control_style(window.app);
+  const int base = window.widgets.at(record.id).text_inset - record.icon_extra;
+  const bool disabled = dg::is_disabled(tree, record.id);
+  const auto place = [&](const std::optional<dg::NodeId>& made, dg::ImageId icon, bool left) {
+    if (!made.has_value() || !tree.is_valid(*made)) {
+      return;
+    }
+    const dg::NodeId node = *made;
+    style_icon_node(window, node, icon, disabled);
+    const int size = icon.is_valid() ? cs.icon : 0;
+    const dg::PixelRect want{left ? base : bounds.width - base - size, (bounds.height - size) / 2,
+                             size, size};
+    if (tree.local_bounds(node) != want) {
+      tree.set_local_bounds(node, want);
+    }
+  };
+  place(record.icon_node, record.icon, true);
+  place(record.suffix_node, record.suffix_icon, false);
+}
+
 void sync_placeholder(WinState& window, const NodeRecord& record) {
   if (!window.widgets.has(record.id) || record.placeholder == dg::RenderTree::root() ||
       !window.tree.render().is_valid(record.placeholder)) {

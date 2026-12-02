@@ -160,6 +160,9 @@ class AppImpl {
   // see abi/drawgui.def.toml's own header).
   std::vector<dg_event> pending_events;
 
+  // dg_app_set_command_icon(): menu command -> icon (the app holds one reference each).
+  std::unordered_map<std::int32_t, dg::ImageId> command_icons;
+
   // Strings of DROP/FILE_DIALOG events (dg_event::item_key tokens), alive until
   // the poll_events() call after the one that handed the event out.
   std::uint64_t next_text_token = 1;

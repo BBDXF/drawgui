@@ -55,3 +55,11 @@
    44  space.control-x
    45  size.icon
    46  space.icon-gap
+   47  color.titlebar
+   48  color.window-border
+   49  color.window-border-inactive
+   50  color.caption-hover
+   51  color.caption-pressed
+   52  color.caption-close-hover
+   53  size.titlebar-height
+   54  size.caption-width

@@ -163,6 +163,7 @@ void restyle(WinState& window) {
     restyle_plain(window, *record);
     std::visit([&](auto& state) { restyle_state(window, *record, state); }, record->state);
   }
+  chrome_restyle(window);
 }
 
 std::optional<dg::Status> set_prop(WinState& window, NodeRecord& record, std::uint16_t prop_id,

@@ -125,6 +125,31 @@ class Window {
   // icon is tinted with the button's text colour; size and gap follow the
   // size.icon / space.icon-gap tokens.
   Status set_icon(NodeId node, ImageId image);
+  // ABI 0.6: the built-in title bar - a window_drag row holding the app icon,
+  // the title, a slot box for the app's own buttons and the minimize / maximize /
+  // close buttons (themed: color.titlebar, color.caption-*, size.titlebar-height,
+  // size.caption-width). At most one per window; `parent` is a box (usually the
+  // root column) and the bar becomes its FIRST child unless `before` names a sibling.
+  struct TitlebarSpec {
+    std::string title;
+    ImageId icon{};
+    bool minimize = true;
+    bool maximize = true;
+  };
+  struct TitlebarNodes {
+    NodeId root;
+    NodeId slot;
+  };
+  Expected<TitlebarNodes, Status> titlebar_create(NodeId parent, const TitlebarSpec& spec,
+                                                  std::optional<NodeId> before = std::nullopt);
+  // The slot box of the title bar whose root is `root` (none when it is not one).
+  [[nodiscard]] std::optional<NodeId> titlebar_slot(NodeId root) const;
+  Status titlebar_set_title(const std::string& title);
+  Status titlebar_set_icon(ImageId icon);
+  // ABI 0.6: a leading icon on one item, drawn in the item's text colour: a tab
+  // of a kTabs, an option of a kDropdown, or (kTextField) index 0 = prefix /
+  // 1 = suffix icon. An invalid image removes it.
+  Status set_item_icon(NodeId node, int index, ImageId image);
   Status scope_action(NodeId node, std::uint16_t action_id);
   // Binds `chord` (e.g. "Ctrl+Shift+K", the input/shortcuts.toml syntax) to
   // `action_id` (>= kUserActionBase) while focus is inside `scope` (router

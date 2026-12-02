@@ -1094,6 +1094,12 @@ PropWrite apply_checked(Target& target, const PropValue& /*value*/) {
                      "apply it to a button, checkbox or radio");
 }
 
+PropWrite apply_window_drag(Target& target, const PropValue& /*value*/) {
+  return unsupported(target, "window_drag",
+                     "it is window chrome state - dg::Window::set_prop() / dg_node_set_prop() "
+                     "apply it");
+}
+
 PropWrite apply_wrap(Target& target, const PropValue& value) {
   const std::optional<PropWrite> gate = self_must_arrange(target, "wrap");
   if (gate.has_value()) {

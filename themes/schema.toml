@@ -56,7 +56,7 @@ schema_version = 1
 
 [meta]
 # The id the next new token must take. Bump it when appending.
-next_id = 47
+next_id = 55
 
 # ---------------------------------------------------------------------------
 # Colour tokens - variant-dependent (light/dark). design.md section 5.11.4:
@@ -416,3 +416,59 @@ id = 46
 type = "int"
 group = "space"
 summary = "Space between a button's icon and its label."
+
+[[token]]
+name = "color.titlebar"
+id = 47
+type = "color"
+group = "color"
+summary = "Fill of the built-in title bar (dg_titlebar_create)."
+
+[[token]]
+name = "color.window-border"
+id = 48
+type = "color"
+group = "color"
+summary = "1px outline of a borderless window while it is focused; opaque, so it shows against a same-coloured desktop."
+
+[[token]]
+name = "color.window-border-inactive"
+id = 49
+type = "color"
+group = "color"
+summary = "The same outline while the window is not focused (dimmer)."
+
+[[token]]
+name = "color.caption-hover"
+id = 50
+type = "color"
+group = "color"
+summary = "Fill of a minimize / maximize button under the pointer (translucent)."
+
+[[token]]
+name = "color.caption-pressed"
+id = 51
+type = "color"
+group = "color"
+summary = "Fill of a minimize / maximize button while pressed (translucent)."
+
+[[token]]
+name = "color.caption-close-hover"
+id = 52
+type = "color"
+group = "color"
+summary = "Fill of the close button under the pointer (Fluent: red); its glyph turns white."
+
+[[token]]
+name = "size.titlebar-height"
+id = 53
+type = "int"
+group = "size"
+summary = "Height of the built-in title bar."
+
+[[token]]
+name = "size.caption-width"
+id = 54
+type = "int"
+group = "size"
+summary = "Width of the minimize / maximize / close buttons."

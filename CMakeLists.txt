@@ -282,6 +282,7 @@ if(DRAWGUI_HAVE_SDL3)
     # ABI below is a thin shell over it.
     src/app/animation.cpp
     src/app/app.cpp
+    src/app/chrome.cpp
     src/app/focus.cpp
     src/app/keys.cpp
     src/app/pointer.cpp

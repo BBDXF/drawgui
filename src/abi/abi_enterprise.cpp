@@ -102,6 +102,15 @@ dg::MenuEntry menu_entry(const char* label, const char* shortcut, std::uint32_t 
   return item;
 }
 
+dg::ImageId command_icon(dg_app_t* app, std::int32_t command) {
+  const AppImpl* impl = app_of(app);
+  if (impl == nullptr || command == 0) {
+    return dg::ImageId{};
+  }
+  const auto found = impl->command_icons.find(command);
+  return found == impl->command_icons.end() ? dg::ImageId{} : found->second;
+}
+
 std::int32_t bool_or_error(const dg::Expected<bool, dg::Status>& result) {
   return result ? (result.value() ? 1 : 0) : to_error_code(result.error());
 }
@@ -242,6 +251,184 @@ std::int32_t node_set_icon(dg_node_t* node_h, std::int32_t image_id) {
     (void)r.impl->app.images().release(r.slot->icon_ref);
   }
   r.slot->icon_ref = id;
+  return DG_ERR_OK;
+}
+
+// Swaps the reference a slot holds at `index` of row_refs for `id` (already
+// retained by the caller); the previous one is released.
+void swap_item_ref(AppImpl& impl, NodeSlot& slot, std::size_t index, dg::ImageId id) {
+  if (slot.row_refs.size() <= index) {
+    slot.row_refs.resize(index + 1);
+  }
+  if (slot.row_refs[index].is_valid()) {
+    (void)impl.app.images().release(slot.row_refs[index]);
+  }
+  slot.row_refs[index] = id;
+}
+
+// A retained ImageId for an image_id argument (0 = none); false = unknown id.
+bool retain_image_arg(AppImpl& impl, std::int32_t image_id, dg::ImageId& out) {
+  out = dg::ImageId{};
+  if (image_id < 0 || image_id > 0xFFFF) {
+    return false;
+  }
+  const dg::ImageId id{static_cast<std::uint16_t>(image_id)};
+  if (id.is_valid() && !impl.app.images().retain(id)) {
+    return false;
+  }
+  out = id;
+  return true;
+}
+
+dg_node_t* titlebar_create(dg_window_t* window_h, dg_node_t* parent, const char* title,
+                           std::int32_t icon_image, std::uint32_t flags) {
+  WindowImpl* window = window_of(window_h);
+  if (window == nullptr) {
+    set_last_error("dg_titlebar_create: invalid window handle");
+    return nullptr;
+  }
+  AppImpl* impl = app_of(window_h->app);
+  dg::NodeId parent_id;
+  if (parent != nullptr) {
+    const NodeSlot* slot = slot_of(parent);
+    if (slot == nullptr || parent->app != window_h->app ||
+        slot->state != NodeSlot::State::kLive || slot->window_index != window->self_index) {
+      set_last_error("dg_titlebar_create: parent is not a live node of this window");
+      return nullptr;
+    }
+    parent_id = slot->node_id;
+  } else if (window->window->root().has_value()) {
+    parent_id = *window->window->root();
+  } else {
+    set_last_error("dg_titlebar_create: the window has no root node yet");
+    return nullptr;
+  }
+  dg::ImageId icon;
+  if (!retain_image_arg(*impl, icon_image, icon)) {
+    set_last_error("dg_titlebar_create: unknown icon image id");
+    return nullptr;
+  }
+  dg::Window::TitlebarSpec spec;
+  spec.title = text_or_empty(title);
+  spec.icon = icon;
+  spec.minimize = (flags & DG_TITLEBAR_NO_MINIMIZE) == 0U;
+  spec.maximize = (flags & DG_TITLEBAR_NO_MAXIMIZE) == 0U;
+  const dg::Expected<dg::Window::TitlebarNodes, dg::Status> made =
+      window->window->titlebar_create(parent_id, spec);
+  if (!made) {
+    if (icon.is_valid()) {
+      (void)impl->app.images().release(icon);
+    }
+    set_last_error(made.error() == dg::Status::kAlreadyAttached
+                       ? "dg_titlebar_create: the window already has a title bar"
+                       : "dg_titlebar_create: could not build the title bar");
+    return nullptr;
+  }
+  dg_node_t* handle = adopt_node(window_h->app, window->self_index, made.value().root,
+                                 DG_NODE_TYPE_BOX);
+  slot_of(handle)->icon_ref = icon;
+  return handle;
+}
+
+dg_node_t* titlebar_slot(dg_node_t* titlebar_h) {
+  const Resolved r = resolve(titlebar_h, DG_NODE_TYPE_BOX);
+  if (r.status != DG_ERR_OK) {
+    set_last_error("dg_titlebar_slot: not a live title bar");
+    return nullptr;
+  }
+  const std::optional<dg::NodeId> slot = r.window->titlebar_slot(r.slot->node_id);
+  if (!slot.has_value()) {
+    set_last_error("dg_titlebar_slot: not a live title bar");
+    return nullptr;
+  }
+  return adopt_node(titlebar_h->app, r.slot->window_index, *slot, DG_NODE_TYPE_BOX);
+}
+
+std::int32_t titlebar_set_title(dg_node_t* titlebar_h, const char* utf8) {
+  const Resolved r = resolve(titlebar_h, DG_NODE_TYPE_BOX);
+  if (r.status != DG_ERR_OK) {
+    return r.status;
+  }
+  if (!r.window->titlebar_slot(r.slot->node_id).has_value()) {
+    return DG_ERR_UNSUPPORTED;
+  }
+  return to_error_code(r.window->titlebar_set_title(text_or_empty(utf8)));
+}
+
+std::int32_t titlebar_set_icon(dg_node_t* titlebar_h, std::int32_t image_id) {
+  const Resolved r = resolve(titlebar_h, DG_NODE_TYPE_BOX);
+  if (r.status != DG_ERR_OK) {
+    return r.status;
+  }
+  if (!r.window->titlebar_slot(r.slot->node_id).has_value()) {
+    return DG_ERR_UNSUPPORTED;
+  }
+  dg::ImageId id;
+  if (!retain_image_arg(*r.impl, image_id, id)) {
+    return DG_ERR_INVALID_ARGUMENT;
+  }
+  const std::int32_t status = to_error_code(r.window->titlebar_set_icon(id));
+  if (status != DG_ERR_OK) {
+    if (id.is_valid()) {
+      (void)r.impl->app.images().release(id);
+    }
+    return status;
+  }
+  if (r.slot->icon_ref.is_valid()) {
+    (void)r.impl->app.images().release(r.slot->icon_ref);
+  }
+  r.slot->icon_ref = id;
+  return DG_ERR_OK;
+}
+
+std::int32_t node_set_item_icon(dg_node_t* node_h, std::int32_t index, std::int32_t image_id) {
+  const Resolved r = resolve(node_h, 0);
+  if (r.status != DG_ERR_OK) {
+    return r.status;
+  }
+  const std::uint16_t type = r.slot->type_id;
+  if (type != DG_NODE_TYPE_TABS && type != DG_NODE_TYPE_DROPDOWN &&
+      type != DG_NODE_TYPE_TEXT_FIELD) {
+    return DG_ERR_UNSUPPORTED;
+  }
+  if (index < 0) {
+    return DG_ERR_INVALID_ARGUMENT;
+  }
+  dg::ImageId id;
+  if (!retain_image_arg(*r.impl, image_id, id)) {
+    return DG_ERR_INVALID_ARGUMENT;
+  }
+  const std::int32_t status = to_error_code(r.window->set_item_icon(r.slot->node_id, index, id));
+  if (status != DG_ERR_OK) {
+    if (id.is_valid()) {
+      (void)r.impl->app.images().release(id);
+    }
+    return status == DG_ERR_VALUE_OUT_OF_RANGE ? DG_ERR_INVALID_ARGUMENT : status;
+  }
+  swap_item_ref(*r.impl, *r.slot, static_cast<std::size_t>(index), id);
+  return DG_ERR_OK;
+}
+
+std::int32_t app_set_command_icon(dg_app_t* app, std::int32_t command, std::int32_t image_id) {
+  AppImpl* impl = app_of(app);
+  if (impl == nullptr) {
+    return DG_ERR_INVALID_HANDLE;
+  }
+  if (command == 0) {
+    return DG_ERR_INVALID_ARGUMENT;
+  }
+  dg::ImageId id;
+  if (!retain_image_arg(*impl, image_id, id)) {
+    return DG_ERR_INVALID_ARGUMENT;
+  }
+  const auto found = impl->command_icons.find(command);
+  if (found != impl->command_icons.end()) {
+    (void)impl->app.images().release(found->second);
+    impl->command_icons.erase(found);
+  }
+  if (id.is_valid()) {
+    impl->command_icons[command] = id;
+  }
   return DG_ERR_OK;
 }
 
@@ -513,6 +700,7 @@ std::int32_t menubar_set_menus(dg_node_t* node_h, const char* const* titles,
                                         shortcut_labels == nullptr ? nullptr : shortcut_labels[i],
                                         flags == nullptr ? 0U : flags[i],
                                         commands == nullptr ? 0 : commands[i]));
+      menu.entries.back().icon = command_icon(node_h->app, menu.entries.back().command);
     }
     menus.push_back(std::move(menu));
   }
@@ -531,10 +719,10 @@ std::int32_t menubar_set_entry(dg_node_t* node_h, std::int32_t menu, std::int32_
   if (r.status != DG_ERR_OK) {
     return r.status;
   }
-  return to_error_code(r.window->menu_bar(r.slot->node_id)
-                           .value()
-                           .set_entry(menu, item, menu_entry(label, shortcut_label, flags,
-                                                             command)));
+  dg::MenuEntry entry = menu_entry(label, shortcut_label, flags, command);
+  entry.icon = command_icon(node_h->app, command);
+  return to_error_code(
+      r.window->menu_bar(r.slot->node_id).value().set_entry(menu, item, std::move(entry)));
 }
 
 // -- Menu / dialog *_ex ------------------------------------------------------
@@ -570,6 +758,7 @@ std::int32_t menu_open_ex(dg_window_t* window_h, dg_node_t* anchor, std::int32_t
     items.push_back(menu_entry(labels[i], shortcut_labels == nullptr ? nullptr : shortcut_labels[i],
                                flags == nullptr ? 0U : flags[i],
                                commands == nullptr ? 0 : commands[i]));
+    items.back().icon = command_icon(window_h->app, items.back().command);
   }
   const dg::Expected<std::int32_t, dg::Status> opened =
       window->window->open_menu(anchor_id, dg::PixelPoint{x, y}, items);

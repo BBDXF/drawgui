@@ -41,6 +41,16 @@ struct ControlStyle {
   Color muted = Color::from_argb(0xFF9AA1AD);          // secondary text
   Color shadow = Color::from_argb(0x80000000);
 
+  // Window chrome (the title bar and the borderless window's outline).
+  Color titlebar = Color::from_argb(0xFF202020);
+  Color window_border = Color::from_argb(0xFF5C5C5C);
+  Color window_border_inactive = Color::from_argb(0xFF3F3F3F);
+  Color caption_hover = Color::from_argb(0x1AFFFFFF);
+  Color caption_pressed = Color::from_argb(0x26FFFFFF);
+  Color caption_close_hover = Color::from_argb(0xFFC42B1C);
+  int titlebar_height = 36;
+  int caption_width = 46;
+
   // Control metrics (size.* / radius.control / space.control-x tokens).
   int control_height = 32;
   int control_x = 12;

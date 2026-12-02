@@ -52,6 +52,10 @@ struct WindowOptions {
   int height = 0;
   Color background;
   bool resizable = false;
+  // No system frame: the app draws its own title bar (Window::titlebar_create())
+  // and marks drag regions (DG_PROP_WINDOW_DRAG); the OS still moves, resizes and
+  // snaps the window, and the runtime outlines it with the theme's window border.
+  bool borderless = false;
   int min_width = 0;
   int min_height = 0;
   int max_width = 0;

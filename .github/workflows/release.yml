@@ -287,10 +287,12 @@ jobs:
           cat > notes.md <<'EOF'
           ## drawgui ${{ github.ref_name }}（预览版 / Preview）
 
-          ### 本版新增 / What's new in preview.5
-          - 列表 / 树 / 表格行图标：未着色的 SVG 现按当前主题的次要文字色绘制，亮 / 暗主题（含运行时切换）下均清晰可见（新增 `ImageStyle::fallback_tint`）
-          - Fluent 2 默认主题图标尺寸 `size.icon` 16 → 20，与图标 20px 设计网格对齐，线条更清晰
-          - *English:* list / tree / table row icons that are untinted SVGs are now drawn in the current theme's muted text colour, so they stay visible in light and dark and follow runtime theme switches (new `ImageStyle::fallback_tint`); the Fluent 2 theme's `size.icon` is now 20 (the icons' native grid) for crisper strokes.
+          ### 本版新增 / What's new in preview.6 (ABI 0.6)
+          - 无边框窗口：`dg_window_opts.flags = DG_WINDOW_FLAG_BORDERLESS`。拖动区域用 `DG_PROP_WINDOW_DRAG` 标记（区域内的按钮、输入框等仍可点击），窗口边缘自动可缩放；通过 `SDL_SetWindowHitTest` 由系统完成移动 / 缩放 / 贴靠
+          - 内置标题栏 `dg_titlebar_create()`：应用图标、标题、供应用放按钮的 slot（`dg_titlebar_slot()`），以及最小化 / 最大化-还原 / 关闭按钮（Fluent 图标，关闭悬停为红色）；双击标题栏切换最大化；关闭走正常路径，`DG_EVENT_CLOSE_REQUESTED` 与关闭确认照常生效
+          - 窗口边框：1px 主题边框（亮 / 暗主题，失焦变暗），最大化时不画；Windows 11 上请求 DWM 圆角与阴影。新增主题 token：`color.titlebar`、`color.window-border(-inactive)`、`color.caption-*`、`size.titlebar-height`、`size.caption-width`（四套主题均已提供）
+          - 更多控件支持图标并随主题着色：标签页、菜单项（`dg_app_set_command_icon()`）、下拉选项、文本框前 / 后缀图标（`dg_node_set_item_icon()`）
+          - *English:* borderless windows (`DG_WINDOW_FLAG_BORDERLESS`) with app-marked drag regions (`DG_PROP_WINDOW_DRAG`) and automatic resize edges, done by the OS through `SDL_SetWindowHitTest`; a built-in themed title bar (`dg_titlebar_create()`: icon, title, a slot for app buttons, minimize / maximize-restore / close with Fluent glyphs and a red close hover, double-click to maximize, close confirmation still honoured); a 1px theme window border (dimmer when unfocused, none when maximized; DWM rounded corners + shadow requested on Windows 11); 8 new theme tokens; and theme-tinted icons on tabs, menu items, dropdown options and text field prefix / suffix. The Windows parts (DWM corners, native double-click) are untested on real hardware.
 
           ### 主要特性
           - Windows / MSVC 支持（CI 构建并测试）

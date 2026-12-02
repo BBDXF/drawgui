@@ -109,8 +109,9 @@ PixelSize menu_size(const UiContext& ctx, const MenuSpec& spec) {
   for (const MenuItem& item : spec.items) {
     height += row_height(style, item);
     if (!item.separator) {
-      widest =
-          std::max(widest, measure_text_width(ctx.fonts, ctx.font, style.font_size, item.text));
+      const int icon = item.icon.is_valid() ? style.icon + style.icon_gap : 0;
+      widest = std::max(
+          widest, icon + measure_text_width(ctx.fonts, ctx.font, style.font_size, item.text));
     }
   }
   const int width =
@@ -187,6 +188,11 @@ std::vector<NodeId> build_menu(UiContext& ctx, NodeId parent, const MenuSpec& sp
     label.text = text_style(ctx, item.text, style.font_size,
                             item_text_color(style, item, false), TextAlign::kLeft);
     label.text.inset = check_column > 0 ? 0 : style.padding;
+    if (item.icon.is_valid()) {
+      label.icon.source = item.icon;
+      label.icon.size = style.icon;
+      label.icon.gap = style.icon_gap;
+    }
     ctx.tree.add_child(row, PixelRect{check_column, 0, row_width - check_column, h}, label);
     rows.push_back(row);
     y += h;

@@ -149,6 +149,13 @@ std::int32_t slider_get_value(dg_node_t* node, float* out_value);
 std::int32_t radio_select(dg_node_t* node);
 std::int32_t node_set_tooltip(dg_node_t* node, const char* utf8);
 std::int32_t node_set_icon(dg_node_t* node, std::int32_t image_id);
+dg_node_t* titlebar_create(dg_window_t* window, dg_node_t* parent, const char* title,
+                           std::int32_t icon_image, std::uint32_t flags);
+dg_node_t* titlebar_slot(dg_node_t* titlebar);
+std::int32_t titlebar_set_title(dg_node_t* titlebar, const char* utf8);
+std::int32_t titlebar_set_icon(dg_node_t* titlebar, std::int32_t image_id);
+std::int32_t node_set_item_icon(dg_node_t* node, std::int32_t index, std::int32_t image_id);
+std::int32_t app_set_command_icon(dg_app_t* app, std::int32_t command, std::int32_t image_id);
 std::int32_t node_set_user_data(dg_node_t* node, std::uint64_t value);
 std::int32_t node_get_user_data(dg_node_t* node, std::uint64_t* out_value);
 std::int32_t app_set_tooltip_delay(dg_app_t* app, std::int32_t delay_ms);

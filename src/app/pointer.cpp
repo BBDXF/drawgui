@@ -242,6 +242,9 @@ void process_pointer_event(WinState& window, const dg::PointerEvent& event) {
       break;
     }
     case dg::PointerAction::kDown: {
+      if (window.borderless && chrome_is_drag_point(window, at)) {
+        chrome_title_press(window);  // Wayland delivers the press; X11 sends drag_presses
+      }
       window.last_press_clicks = effective_clicks(window, event.clicks);
       const std::optional<dg::NodeId> hit = window.widgets.widget_at(window.tree.render(), at);
       change = window.interaction.pressed_on(hit);
@@ -309,6 +312,9 @@ void process_pointer_event(WinState& window, const dg::PointerEvent& event) {
     }
   }
   flip_toggle(window, change.clicked);
+  if (change.clicked.has_value() && chrome_caption_click(window, *change.clicked)) {
+    return;  // minimize / maximize / close: the runtime's own buttons, no ClickEvent
+  }
   if (change.clicked.has_value()) {
     // The release carries no count of its own; the press that started this
     // click did, and Interaction only clicks on a release after a press.

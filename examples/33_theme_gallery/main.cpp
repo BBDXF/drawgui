@@ -5,6 +5,7 @@
 //                         [--scale N] [--font-dir DIR] [--family NAME]
 //                         [--show menu|dialog|tooltip] [--icon-dir DIR]
 //                         [--bench-scroll icons|plain]   (headless frame timing)
+//                         [--titlebar 1]         (borderless window, built-in title bar)
 //                         [--dump-png FILE]      (headless, no display)
 //
 // Without --theme-file it uses the built-in Fluent 2 theme. The presets
@@ -58,18 +59,25 @@ struct Options {
   std::string bench;
   dg::ThemeVariant variant = dg::ThemeVariant::kLight;
   float scale = 1.0F;
+  bool titlebar = false;
 };
 
 class Gallery {
  public:
-  Gallery(dg::App& app, dg::Window& w, std::string icon_dir, int row_height)
-      : app_(app), w_(w), icon_dir_(std::move(icon_dir)), row_(row_height) {}
+  Gallery(dg::App& app, dg::Window& w, std::string icon_dir, int row_height, bool titlebar)
+      : app_(app), w_(w), icon_dir_(std::move(icon_dir)), row_(row_height), titlebar_(titlebar) {}
 
   // Icon ids stay loaded for the window's lifetime (set_icon() does not copy
   // the reference; the C ABI's dg_node_set_icon() does).
   dg::ImageId icon(const char* name) {
     auto loaded = app_.load_image_file(icon_dir_ + "/" + name + ".svg");
     return loaded ? loaded.value() : dg::ImageId{};
+  }
+
+  dg::MenuEntry mi(const char* text, const char* icon_name) {
+    dg::MenuEntry e = item(text);
+    e.icon = icon(icon_name);
+    return e;
   }
 
   NodeId icon_button(NodeId parent, const char* name, const char* text, const char* tip = nullptr) {
@@ -88,12 +96,26 @@ class Gallery {
     const NodeId root = w_.create(NodeKind::kBox).value();
     (void)w_.set(root, {dg::prop::column(), dg::prop::gap(0), dg::prop::width_percent(100), dg::prop::height_percent(100)});
     (void)w_.bind_token(root, DG_PROP_BACKGROUND_COLOR, DG_TOKEN_COLOR_SURFACE_ALT);
+    if (titlebar_) {
+      dg::Window::TitlebarSpec spec;
+      spec.title = "drawgui theme gallery";
+      const auto made = w_.titlebar_create(root, spec);
+      if (made) {
+        // The app's own buttons live in the slot, left of minimize / maximize / close.
+        // Quiet buttons: the bar's own colour, the normal text colour.
+        for (const NodeId b : {icon_button(made.value().slot, "dark-theme", "", "切换主题"),
+                               icon_button(made.value().slot, "folder-open", "", "打开文件夹")}) {
+          (void)w_.bind_token(b, DG_PROP_BACKGROUND_COLOR, DG_TOKEN_COLOR_TITLEBAR);
+          (void)w_.bind_token(b, DG_PROP_TEXT_COLOR, DG_TOKEN_COLOR_ON_SURFACE);
+        }
+      }
+    }
     bar_ = w_.create(NodeKind::kMenuBar, root).value();
     (void)w_.set(bar_, dg::prop::width_percent(100));
     (void)w_.menu_bar(bar_).value().set_menus(
-        {{"文件", {item("新建"), item("打开…")}},
-         {"编辑", {item("复制"), item("粘贴")}},
-         {"帮助", {item("关于")}}});
+        {{"文件", {mi("新建", "add"), mi("打开…", "open")}},
+         {"编辑", {mi("复制", "copy"), item("粘贴")}},
+         {"帮助", {mi("关于", "info")}}});
     const NodeId page = box(root, true, 16);
     (void)w_.set(page, {dg::prop::width_percent(100), dg::prop::grow(1)});
     (void)w_.bind_token(page, DG_PROP_BACKGROUND_COLOR, DG_TOKEN_COLOR_SURFACE_ALT);
@@ -105,8 +127,8 @@ class Gallery {
   void open(const std::string& what) {
     if (what == "menu") {
       (void)w_.open_menu(button_, {0, 0},
-                         {item("复制"), item("粘贴"), item("", false, true),
-                          item("显示网格", true), item("属性…")});
+                         {mi("复制", "copy"), item("粘贴"), item("", false, true),
+                          item("显示网格", true), mi("属性…", "settings")});
     } else if (what == "dialog") {
       dg::DialogOptions d;
       d.title = "确认删除";
@@ -224,8 +246,10 @@ class Gallery {
     c = card(col, "输入 Inputs");
     NodeId f = make(NodeKind::kTextField, c);
     (void)w_.set_text(f, DG_PROP_TEXT, "Hello 你好 drawgui");
+    (void)w_.set_item_icon(f, 1, icon("close"));
     f = make(NodeKind::kTextField, c);
-    (void)w_.set_text(f, DG_PROP_PLACEHOLDER, "请输入名称…");
+    (void)w_.set_text(f, DG_PROP_PLACEHOLDER, "搜索…");
+    (void)w_.set_item_icon(f, 0, icon("search"));
     f = make(NodeKind::kTextField, c);
     (void)w_.set_text(f, DG_PROP_TEXT, "已禁用");
     (void)w_.set_disabled(f, true);
@@ -235,6 +259,9 @@ class Gallery {
     const NodeId dd = make(NodeKind::kDropdown, c);
     (void)w_.dropdown(dd).value().set_items({"北京", "上海", "广州"});
     (void)w_.dropdown(dd).value().select(1);
+    (void)w_.set_item_icon(dd, 0, icon("home"));
+    (void)w_.set_item_icon(dd, 1, icon("star"));
+    (void)w_.set_item_icon(dd, 2, icon("heart"));
 
     c = card(col, "选择 Selection");
     row = box(c, true, 16);
@@ -259,8 +286,12 @@ class Gallery {
     NodeId c = card(col, "标签页 Tabs");
     const NodeId tabs = make(NodeKind::kTabs, c);
     (void)w_.set(tabs, {dg::prop::width_percent(100), dg::prop::height(88)});
+    const char* tab_icons[] = {"home", "settings", "info"};
+    int tab_index = 0;
     for (const char* t : {"概览", "设置", "关于"}) {
       (void)w_.tabs(tabs).value().add(t);
+      (void)w_.set_item_icon(tabs, tab_index, icon(tab_icons[tab_index]));
+      ++tab_index;
     }
 
     c = card(col, "列表 List");
@@ -292,6 +323,7 @@ class Gallery {
   NodeId button_{};
   std::string icon_dir_;
   int row_ = 32;
+  bool titlebar_ = false;
 };
 
 // Headless scrolling benchmark: a 2000-row list, every row with an SVG icon
@@ -347,6 +379,7 @@ int main(int argc, char** argv) {
     else if (k == "--show") o.show = v;
     else if (k == "--icon-dir") o.icon_dir = v;
     else if (k == "--bench-scroll") o.bench = v;
+    else if (k == "--titlebar") o.titlebar = v != "0";
     else if (k == "--dump-png") o.png = v;
   }
   if (!o.png.empty() || !o.bench.empty()) {
@@ -378,6 +411,7 @@ int main(int argc, char** argv) {
   wo.width = 900;
   wo.height = 960 + std::max(0, row_height - 32) * 14;
   wo.resizable = true;
+  wo.borderless = o.titlebar;
   dg::Expected<dg::Window*, dg::AppError> made = app.value().create_window(wo);
   if (!made) {
     return 1;
@@ -387,7 +421,7 @@ int main(int argc, char** argv) {
   if (!o.bench.empty()) {
     return bench_scroll(app.value(), window, o.icon_dir, o.bench == "icons");
   }
-  Gallery gallery(app.value(), window, o.icon_dir, row_height);
+  Gallery gallery(app.value(), window, o.icon_dir, row_height, o.titlebar);
   gallery.build();
   example::Driver driver(app.value(), window);
   driver.pump(4);

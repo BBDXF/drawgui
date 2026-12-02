@@ -41,6 +41,14 @@ ControlStyle control_style_from_theme(const Theme& theme, ThemeVariant variant) 
   read_color(theme, variant, DG_TOKEN_COLOR_SELECTED, style.selected);
   read_color(theme, variant, DG_TOKEN_COLOR_ON_SURFACE_MUTED, style.muted);
   read_color(theme, variant, DG_TOKEN_COLOR_SHADOW, style.shadow);
+  read_color(theme, variant, DG_TOKEN_COLOR_TITLEBAR, style.titlebar);
+  read_color(theme, variant, DG_TOKEN_COLOR_WINDOW_BORDER, style.window_border);
+  read_color(theme, variant, DG_TOKEN_COLOR_WINDOW_BORDER_INACTIVE, style.window_border_inactive);
+  read_color(theme, variant, DG_TOKEN_COLOR_CAPTION_HOVER, style.caption_hover);
+  read_color(theme, variant, DG_TOKEN_COLOR_CAPTION_PRESSED, style.caption_pressed);
+  read_color(theme, variant, DG_TOKEN_COLOR_CAPTION_CLOSE_HOVER, style.caption_close_hover);
+  read_int(theme, DG_TOKEN_SIZE_TITLEBAR_HEIGHT, style.titlebar_height);
+  read_int(theme, DG_TOKEN_SIZE_CAPTION_WIDTH, style.caption_width);
   read_int(theme, DG_TOKEN_RADIUS_SM, style.radius);
   read_int(theme, DG_TOKEN_SPACE_MD, style.padding);
   int cell_pad = 12;
@@ -325,7 +333,8 @@ TabsNodes build_tabs(ControlContext& ctx, NodeId parent, const TabsSpec& spec) {
     BoxStyle tab_box;
     tab_box.kind = LayoutKind::kColumn;
     tab_box.cross_align = CrossAlign::kStretch;
-    tab_box.width = text_width(ctx, style.font_size, item.label) + (2 * style.padding);
+    tab_box.width = text_width(ctx, style.font_size, item.label) + (2 * style.padding) +
+                    (item.icon.is_valid() ? style.icon + style.icon_gap : 0);
     NodeStyle tab;
     tab.fill = style.surface;
     tab.disabled = item.disabled;
@@ -342,6 +351,11 @@ TabsNodes build_tabs(ControlContext& ctx, NodeId parent, const TabsSpec& spec) {
     label_box.grow = 1;
     NodeStyle label;
     label.text = text_style(ctx, item.label, style.on_surface, TextAlign::kCenter);
+    if (item.icon.is_valid()) {
+      label.icon.source = item.icon;
+      label.icon.size = style.icon;
+      label.icon.gap = style.icon_gap;
+    }
     nodes.labels.push_back(ctx.layout.add_child(node, label_box, label));
 
     BoxStyle bar_box;

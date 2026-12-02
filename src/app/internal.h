@@ -33,6 +33,25 @@ void emit(AppState& app, const dg::Event& event);
 // its default box and composed children, and records it.
 dg::NodeId attach_new(WinState& window, NodeKind kind, dg::NodeId parent_id);
 
+// -- chrome.cpp: borderless windows, title bar, window outline ----------------------
+
+// After a borderless window opened: hit test, native frame.
+void chrome_install(WinState& window);
+// Once per pump, before painting: maximize glyph, caption hover colours, focus.
+void chrome_tick(WinState& window);
+// The theme changed: title bar colours.
+void chrome_restyle(WinState& window);
+// After repaint(): (re)draws the 1px outline; adds the device rects it touched.
+void chrome_paint_ring(WinState& window, bool damaged, std::vector<dg::PixelRect>& device_rects);
+// Whether the ring needs drawing/presenting even though the tree did not change.
+[[nodiscard]] bool chrome_ring_stale(const WinState& window);
+// A completed click on a caption button: runs its action. True = it was one.
+bool chrome_caption_click(WinState& window, dg::NodeId node);
+// A press on a drag region: two quick ones toggle maximize.
+void chrome_title_press(WinState& window);
+[[nodiscard]] bool chrome_is_drag_point(WinState& window, dg::PixelPoint logical);
+void chrome_before_remove(WinState& window, const std::vector<dg::NodeId>& subtree);
+
 // -- theme.cpp ------------------------------------------------------------------
 
 // The app's active theme and variant, else the builtin theme (dark).
@@ -90,6 +109,10 @@ bool insert_into_editor(WinState& window, dg::NodeId editor, const std::string& 
 void refresh_editor_text(WinState& window, const NodeRecord& record);
 // Shows/hides and places an editor's placeholder (empty text, not composing).
 void sync_placeholder(WinState& window, const NodeRecord& record);
+// A text field's prefix / suffix icons (Window::set_item_icon()): creates the
+// icon nodes, widens the text inset, and (place_) positions them after layout.
+void apply_editor_icons(WinState& window, NodeRecord& record);
+void place_editor_icons(WinState& window, NodeRecord& record);
 // DG_PROP_PADDING_* on a text editor: its symmetric text inset.
 dg::Status set_editor_padding(WinState& window, const NodeRecord& record,
                               const dg::PropValue& value);

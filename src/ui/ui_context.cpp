@@ -58,6 +58,8 @@ PopupStyle popup_style_from_theme(const Theme& theme, ThemeVariant variant) {
   read_int(theme, DG_TOKEN_SIZE_BORDER_WIDTH, style.border_width);
   read_int(theme, DG_TOKEN_SIZE_FOCUS_WIDTH, style.focus_width);
   read_int(theme, DG_TOKEN_SIZE_MENU_ITEM_HEIGHT, style.item_height);
+  read_int(theme, DG_TOKEN_SIZE_ICON, style.icon);
+  read_int(theme, DG_TOKEN_SPACE_ICON_GAP, style.icon_gap);
   int px = 0;
   px = static_cast<int>(style.font_size);
   read_int(theme, DG_TOKEN_SIZE_FONT, px);

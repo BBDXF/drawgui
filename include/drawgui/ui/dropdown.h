@@ -11,6 +11,8 @@
 #pragma once
 
 #include <optional>
+#include <utility>
+#include <vector>
 
 #include "drawgui/ui/menu.h"
 
@@ -41,6 +43,8 @@ class Dropdown {
   // Opens below the anchor (flipping above when it does not fit).
   DropdownResult open(UiContext& ctx);
   void close(UiContext& ctx);
+  // One leading icon per option (invalid = none), shown in the open menu.
+  void set_icons(std::vector<ImageId> icons) { icons_ = std::move(icons); }
 
   // Open: routed to the Menu. Closed: a primary kDown on the anchor opens.
   DropdownResult handle_pointer(UiContext& ctx, const PointerEvent& event);
@@ -54,6 +58,7 @@ class Dropdown {
 
   NodeId anchor_;
   Menu menu_;
+  std::vector<ImageId> icons_;
 };
 
 }  // namespace dg

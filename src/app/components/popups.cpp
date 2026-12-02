@@ -172,6 +172,7 @@ dg::MenuSpec menu_spec_of(const std::vector<dg::MenuEntry>& entries) {
     item.disabled = entry.disabled;
     item.checked = entry.checked;
     item.shortcut = entry.shortcut_label;
+    item.icon = entry.icon;
     spec.items.push_back(std::move(item));
   }
   return spec;
@@ -501,6 +502,7 @@ void before_remove(WinState& window, const std::vector<dg::NodeId>& subtree) {
   const auto inside = [&subtree](dg::NodeId id) {
     return std::find(subtree.begin(), subtree.end(), id) != subtree.end();
   };
+  chrome_before_remove(window, subtree);
   dg::UiContext ctx = ui(window);
   const std::optional<dg::NodeId> shown = window.tooltip.shown_for();
   if (shown.has_value() && inside(*shown)) {

@@ -31,6 +31,7 @@
 #include <vector>
 
 #include "drawgui/layout/box.h"
+#include "drawgui/render/image_catalog.h"
 #include "drawgui/ui/control_context.h"
 #include "drawgui/window/window_manager.h"
 
@@ -39,6 +40,8 @@ namespace dg {
 struct TabItem {
   std::string label;
   bool disabled = false;
+  // A leading icon in the tab's text colour (selected / disabled aware).
+  ImageId icon{};
 };
 
 struct TabsSpec {

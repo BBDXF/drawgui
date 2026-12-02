@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include <functional>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -78,6 +79,10 @@ struct WindowSpec {
   // Whether the user may resize the window by dragging its frame. False, the
   // default, is what every window was before this field existed.
   bool resizable = false;
+
+  // No system title bar and frame (SDL_WINDOW_BORDERLESS). The app draws its own
+  // and tells the platform where it may be dragged through set_hit_test().
+  bool borderless = false;
 
   // Size limits, in the same logical units as width/height. Zero on either
   // axis means "no limit on that axis" - the default.
@@ -419,6 +424,26 @@ struct WindowState {
   bool resizable = false;
 };
 
+// What a point of a borderless window means to the OS (SDL_HitTestResult): the
+// platform then does the move / resize / snap itself.
+enum class WindowHit : std::uint8_t {
+  kNormal,
+  kDraggable,
+  kResizeTopLeft,
+  kResizeTop,
+  kResizeTopRight,
+  kResizeRight,
+  kResizeBottomRight,
+  kResizeBottom,
+  kResizeBottomLeft,
+  kResizeLeft,
+};
+
+// Asked for a point in DEVICE pixels inside the window. Runs on the thread that
+// pumps events (and, on Windows, possibly inside the OS's move/size loop), so it
+// must only read.
+using WindowHitTest = std::function<WindowHit(int x, int y)>;
+
 // A file/text drop (SDL_EVENT_DROP_*). x/y are DEVICE pixels inside the
 // window (0 for kBegin/kComplete when the platform gives none). `data` is the
 // UTF-8 path (kFile) or dropped text (kText); empty otherwise.
@@ -487,6 +512,11 @@ struct PumpResult {
   // again and draw a frame at it. Assuming the old size is still valid is
   // how a resize turns into a torn frame or a heap overflow.
   std::vector<WindowId> needs_repaint;
+
+  // Windows where the platform took a press on a drag region (set_hit_test()
+  // kDraggable) for a window move, so no pointer event arrives for it. The
+  // runtime counts two quick ones as a double-click (maximize / restore).
+  std::vector<WindowId> drag_presses;
 
   // In the order they happened, which is the whole of what makes them usable:
   // a press and the release that ends it are only a click if nothing was
@@ -910,6 +940,14 @@ class WindowManager {
   [[nodiscard]] Expected<void, WindowError> restore(WindowId id);
   [[nodiscard]] Expected<void, WindowError> set_fullscreen(WindowId id, bool fullscreen);
   [[nodiscard]] Expected<void, WindowError> set_resizable(WindowId id, bool resizable);
+
+  // Installs the hit test of a borderless window (an empty function removes it).
+  [[nodiscard]] Expected<void, WindowError> set_hit_test(WindowId id, WindowHitTest test);
+
+  // Windows 11: asks DWM for rounded corners and a shadow on a borderless window.
+  // True when it did (false everywhere else - the caller then draws a square
+  // border itself).
+  [[nodiscard]] bool apply_native_frame(WindowId id);
 
   // Logical units; 0 on an axis removes that axis's limit. Negative values,
   // or a minimum larger than an already-set maximum (or the reverse), fail.

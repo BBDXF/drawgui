@@ -188,5 +188,33 @@ inline constexpr dg_token_id DG_TOKEN_SIZE_ICON = 45;  // "size.icon"
 // type=int
 inline constexpr dg_token_id DG_TOKEN_SPACE_ICON_GAP = 46;  // "space.icon-gap"
 
-inline constexpr std::uint16_t kDgTokenMaxId = 46;
-inline constexpr std::uint16_t kDgTokenCount = 46;
+// -- color -------------------------------------------------------
+// Fill of the built-in title bar (dg_titlebar_create).
+// type=color
+inline constexpr dg_token_id DG_TOKEN_COLOR_TITLEBAR = 47;  // "color.titlebar"
+// 1px outline of a borderless window while it is focused; opaque, so it shows against a same-coloured desktop.
+// type=color
+inline constexpr dg_token_id DG_TOKEN_COLOR_WINDOW_BORDER = 48;  // "color.window-border"
+// The same outline while the window is not focused (dimmer).
+// type=color
+inline constexpr dg_token_id DG_TOKEN_COLOR_WINDOW_BORDER_INACTIVE = 49;  // "color.window-border-inactive"
+// Fill of a minimize / maximize button under the pointer (translucent).
+// type=color
+inline constexpr dg_token_id DG_TOKEN_COLOR_CAPTION_HOVER = 50;  // "color.caption-hover"
+// Fill of a minimize / maximize button while pressed (translucent).
+// type=color
+inline constexpr dg_token_id DG_TOKEN_COLOR_CAPTION_PRESSED = 51;  // "color.caption-pressed"
+// Fill of the close button under the pointer (Fluent: red); its glyph turns white.
+// type=color
+inline constexpr dg_token_id DG_TOKEN_COLOR_CAPTION_CLOSE_HOVER = 52;  // "color.caption-close-hover"
+
+// -- size --------------------------------------------------------
+// Height of the built-in title bar.
+// type=int
+inline constexpr dg_token_id DG_TOKEN_SIZE_TITLEBAR_HEIGHT = 53;  // "size.titlebar-height"
+// Width of the minimize / maximize / close buttons.
+// type=int
+inline constexpr dg_token_id DG_TOKEN_SIZE_CAPTION_WIDTH = 54;  // "size.caption-width"
+
+inline constexpr std::uint16_t kDgTokenMaxId = 54;
+inline constexpr std::uint16_t kDgTokenCount = 54;

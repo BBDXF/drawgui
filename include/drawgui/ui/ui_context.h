@@ -63,6 +63,8 @@ struct PopupStyle {
   int focus_width = 2;
 
   int item_height = 30;      // one menu item row
+  int icon = 16;             // size.icon: a menu item's leading icon
+  int icon_gap = 8;          // space.icon-gap: icon to label
   int separator_height = 9;  // one menu separator row (a 1px line, centred)
   int padding = 8;           // inner padding of menus, tooltips, dialog panels
   int radius = 6;

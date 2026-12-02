@@ -26,6 +26,8 @@ struct MenuEntry {
   std::string shortcut_label{};
   // Echoed in MenuEvent::command when chosen; 0 = none.
   std::int32_t command = 0;
+  // A leading icon in the text colour (invalid = none).
+  ImageId icon{};
 };
 
 // One menu of MenuBarRef::set_menus().

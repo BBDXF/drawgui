@@ -90,6 +90,8 @@ export function createWindow(app, opts = {}) {
     min_height: opts.minHeight ?? 0,
     max_width: opts.maxWidth ?? 0,
     max_height: opts.maxHeight ?? 0,
+    // ABI 0.6: DG_WINDOW_FLAG_BORDERLESS - no system frame; see dg_titlebar_create().
+    flags: opts.borderless ? 1 : 0,
   });
   if (w === null) throw new Error(`dg_window_create failed: ${dg.dg_last_error()}`);
   return w;

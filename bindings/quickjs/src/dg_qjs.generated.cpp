@@ -35,6 +35,7 @@ bool read_dg_window_opts([[maybe_unused]] dgq::Call& c, [[maybe_unused]] JSValue
   if (!c.field_i32(obj, pname, "min_height", &out->min_height)) return false;
   if (!c.field_i32(obj, pname, "max_width", &out->max_width)) return false;
   if (!c.field_i32(obj, pname, "max_height", &out->max_height)) return false;
+  if (!c.field_u32(obj, pname, "flags", &out->flags)) return false;
   return true;
 }
 
@@ -881,6 +882,74 @@ JSValue js_dg_node_set_icon(JSContext* ctx, JSValueConst, int argc, JSValueConst
   int32_t image_id = 0;
   if (!c.i32(1, "image_id", &image_id)) return JS_EXCEPTION;
   const auto r_ = dg_node_set_icon(node, image_id);
+  return JS_NewInt32(ctx, r_);
+}
+
+JSValue js_dg_titlebar_create(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_titlebar_create");
+  dg_window_t* window = nullptr;
+  if (!c.handle(0, "window", dgq::kWindow, reinterpret_cast<void**>(&window))) return JS_EXCEPTION;
+  dg_node_t* parent = nullptr;
+  if (!c.handle(1, "parent", dgq::kNode, reinterpret_cast<void**>(&parent))) return JS_EXCEPTION;
+  const char* title = nullptr;
+  if (!c.str(2, "title", &title, nullptr)) return JS_EXCEPTION;
+  int32_t icon_image = 0;
+  if (!c.i32(3, "icon_image", &icon_image)) return JS_EXCEPTION;
+  uint32_t flags = 0;
+  if (!c.u32(4, "flags", &flags)) return JS_EXCEPTION;
+  const auto r_ = dg_titlebar_create(window, parent, title, icon_image, flags);
+  return dgq::handle_to_js(ctx, dgq::kNode, r_);
+}
+
+JSValue js_dg_titlebar_slot(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_titlebar_slot");
+  dg_node_t* titlebar = nullptr;
+  if (!c.handle(0, "titlebar", dgq::kNode, reinterpret_cast<void**>(&titlebar))) return JS_EXCEPTION;
+  const auto r_ = dg_titlebar_slot(titlebar);
+  return dgq::handle_to_js(ctx, dgq::kNode, r_);
+}
+
+JSValue js_dg_titlebar_set_title(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_titlebar_set_title");
+  dg_node_t* titlebar = nullptr;
+  if (!c.handle(0, "titlebar", dgq::kNode, reinterpret_cast<void**>(&titlebar))) return JS_EXCEPTION;
+  const char* utf8 = nullptr;
+  if (!c.str(1, "utf8", &utf8, nullptr)) return JS_EXCEPTION;
+  const auto r_ = dg_titlebar_set_title(titlebar, utf8);
+  return JS_NewInt32(ctx, r_);
+}
+
+JSValue js_dg_titlebar_set_icon(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_titlebar_set_icon");
+  dg_node_t* titlebar = nullptr;
+  if (!c.handle(0, "titlebar", dgq::kNode, reinterpret_cast<void**>(&titlebar))) return JS_EXCEPTION;
+  int32_t image_id = 0;
+  if (!c.i32(1, "image_id", &image_id)) return JS_EXCEPTION;
+  const auto r_ = dg_titlebar_set_icon(titlebar, image_id);
+  return JS_NewInt32(ctx, r_);
+}
+
+JSValue js_dg_node_set_item_icon(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_node_set_item_icon");
+  dg_node_t* node = nullptr;
+  if (!c.handle(0, "node", dgq::kNode, reinterpret_cast<void**>(&node))) return JS_EXCEPTION;
+  int32_t index = 0;
+  if (!c.i32(1, "index", &index)) return JS_EXCEPTION;
+  int32_t image_id = 0;
+  if (!c.i32(2, "image_id", &image_id)) return JS_EXCEPTION;
+  const auto r_ = dg_node_set_item_icon(node, index, image_id);
+  return JS_NewInt32(ctx, r_);
+}
+
+JSValue js_dg_app_set_command_icon(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_app_set_command_icon");
+  dg_app_t* app = nullptr;
+  if (!c.handle(0, "app", dgq::kApp, reinterpret_cast<void**>(&app))) return JS_EXCEPTION;
+  int32_t command = 0;
+  if (!c.i32(1, "command", &command)) return JS_EXCEPTION;
+  int32_t image_id = 0;
+  if (!c.i32(2, "image_id", &image_id)) return JS_EXCEPTION;
+  const auto r_ = dg_app_set_command_icon(app, command, image_id);
   return JS_NewInt32(ctx, r_);
 }
 
@@ -1780,6 +1849,12 @@ const FunctionEntry kFunctions[] = {
     {"dg_dropdown_set_selected", js_dg_dropdown_set_selected, 2},
     {"dg_node_set_tooltip", js_dg_node_set_tooltip, 2},
     {"dg_node_set_icon", js_dg_node_set_icon, 2},
+    {"dg_titlebar_create", js_dg_titlebar_create, 5},
+    {"dg_titlebar_slot", js_dg_titlebar_slot, 1},
+    {"dg_titlebar_set_title", js_dg_titlebar_set_title, 2},
+    {"dg_titlebar_set_icon", js_dg_titlebar_set_icon, 2},
+    {"dg_node_set_item_icon", js_dg_node_set_item_icon, 3},
+    {"dg_app_set_command_icon", js_dg_app_set_command_icon, 3},
     {"dg_node_set_user_data", js_dg_node_set_user_data, 2},
     {"dg_node_get_user_data", js_dg_node_get_user_data, 1},
     {"dg_app_set_tooltip_delay", js_dg_app_set_tooltip_delay, 2},
@@ -1841,7 +1916,7 @@ const size_t kFunctionCount = sizeof(kFunctions) / sizeof(kFunctions[0]);
 
 const ConstEntry kConstants[] = {
     {"DG_ABI_VERSION_MAJOR", 0.0},
-    {"DG_ABI_VERSION_MINOR", 5.0},
+    {"DG_ABI_VERSION_MINOR", 6.0},
     {"DG_NODE_TYPE_BOX", 1.0},
     {"DG_NODE_TYPE_BUTTON", 2.0},
     {"DG_NODE_TYPE_LABEL", 3.0},
@@ -1916,6 +1991,9 @@ const ConstEntry kConstants[] = {
     {"DG_POINTER_BUTTON_PRIMARY", 1.0},
     {"DG_POINTER_BUTTON_SECONDARY", 2.0},
     {"DG_POINTER_BUTTON_MIDDLE", 3.0},
+    {"DG_WINDOW_FLAG_BORDERLESS", 1.0},
+    {"DG_TITLEBAR_NO_MINIMIZE", 1.0},
+    {"DG_TITLEBAR_NO_MAXIMIZE", 2.0},
     {"DG_MENU_ITEM_DISABLED", 1.0},
     {"DG_MENU_ITEM_CHECKED", 2.0},
     {"DG_MENU_ITEM_SEPARATOR", 4.0},
@@ -2034,6 +2112,7 @@ const ConstEntry kConstants[] = {
     {"DG_PROP_ROW_HEIGHT", 71.0},
     {"DG_PROP_FONT_WEIGHT", 72.0},
     {"DG_PROP_FONT_FAMILY", 73.0},
+    {"DG_PROP_WINDOW_DRAG", 74.0},
     {"DG_OVERFLOW_VISIBLE", 0.0},
     {"DG_OVERFLOW_CLIP", 1.0},
     {"DG_DIRECTION_ROW", 0.0},
@@ -2138,6 +2217,14 @@ const ConstEntry kConstants[] = {
     {"DG_TOKEN_SPACE_CONTROL_X", 44.0},
     {"DG_TOKEN_SIZE_ICON", 45.0},
     {"DG_TOKEN_SPACE_ICON_GAP", 46.0},
+    {"DG_TOKEN_COLOR_TITLEBAR", 47.0},
+    {"DG_TOKEN_COLOR_WINDOW_BORDER", 48.0},
+    {"DG_TOKEN_COLOR_WINDOW_BORDER_INACTIVE", 49.0},
+    {"DG_TOKEN_COLOR_CAPTION_HOVER", 50.0},
+    {"DG_TOKEN_COLOR_CAPTION_PRESSED", 51.0},
+    {"DG_TOKEN_COLOR_CAPTION_CLOSE_HOVER", 52.0},
+    {"DG_TOKEN_SIZE_TITLEBAR_HEIGHT", 53.0},
+    {"DG_TOKEN_SIZE_CAPTION_WIDTH", 54.0},
     {"DG_ACTION_INVALID", 0.0},
     {"DG_ACTION_COPY", 1.0},
     {"DG_ACTION_CUT", 2.0},
@@ -2227,6 +2314,7 @@ const PropEntry kProps[] = {
     {"row_height", 71.0, "float", ""},
     {"font_weight", 72.0, "float", ""},
     {"font_family", 73.0, "text", ""},
+    {"window_drag", 74.0, "bool", ""},
 };
 const size_t kPropCount = sizeof(kProps) / sizeof(kProps[0]);
 
@@ -2277,6 +2365,14 @@ const ConstEntry kTokens[] = {
     {"space.control-x", 44.0},
     {"size.icon", 45.0},
     {"space.icon-gap", 46.0},
+    {"color.titlebar", 47.0},
+    {"color.window-border", 48.0},
+    {"color.window-border-inactive", 49.0},
+    {"color.caption-hover", 50.0},
+    {"color.caption-pressed", 51.0},
+    {"color.caption-close-hover", 52.0},
+    {"size.titlebar-height", 53.0},
+    {"size.caption-width", 54.0},
 };
 const size_t kTokenCount = sizeof(kTokens) / sizeof(kTokens[0]);
 }  // namespace dgq

@@ -1160,6 +1160,100 @@ extern "C" DG_EXPORT int32_t dg_node_set_icon(dg_node_t* node, int32_t image_id)
   }
 }
 
+extern "C" DG_EXPORT dg_node_t* dg_titlebar_create(dg_window_t* window, dg_node_t* parent,
+                                                   const char* title, int32_t icon_image,
+                                                   uint32_t flags) {
+  try {
+    return dg::abi::titlebar_create(window, parent, title, icon_image, flags);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_titlebar_create: out of memory");
+    return nullptr;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_titlebar_create: ") + e.what());
+    return nullptr;
+  } catch (...) {
+    dg::abi::set_last_error("dg_titlebar_create: unknown exception");
+    return nullptr;
+  }
+}
+
+extern "C" DG_EXPORT dg_node_t* dg_titlebar_slot(dg_node_t* titlebar) {
+  try {
+    return dg::abi::titlebar_slot(titlebar);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_titlebar_slot: out of memory");
+    return nullptr;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_titlebar_slot: ") + e.what());
+    return nullptr;
+  } catch (...) {
+    dg::abi::set_last_error("dg_titlebar_slot: unknown exception");
+    return nullptr;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_titlebar_set_title(dg_node_t* titlebar, const char* utf8) {
+  try {
+    return dg::abi::titlebar_set_title(titlebar, utf8);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_titlebar_set_title: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_titlebar_set_title: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_titlebar_set_title: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_titlebar_set_icon(dg_node_t* titlebar, int32_t image_id) {
+  try {
+    return dg::abi::titlebar_set_icon(titlebar, image_id);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_titlebar_set_icon: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_titlebar_set_icon: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_titlebar_set_icon: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_node_set_item_icon(dg_node_t* node, int32_t index,
+                                                   int32_t image_id) {
+  try {
+    return dg::abi::node_set_item_icon(node, index, image_id);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_node_set_item_icon: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_node_set_item_icon: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_node_set_item_icon: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_app_set_command_icon(dg_app_t* app, int32_t command,
+                                                     int32_t image_id) {
+  try {
+    return dg::abi::app_set_command_icon(app, command, image_id);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_app_set_command_icon: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_app_set_command_icon: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_app_set_command_icon: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
 extern "C" DG_EXPORT int32_t dg_node_set_user_data(dg_node_t* node, uint64_t value) {
   try {
     return dg::abi::node_set_user_data(node, value);

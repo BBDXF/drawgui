@@ -37,13 +37,13 @@
 extern "C" {
 #endif
 
-/* MAJOR<<16 | MINOR. Current build: 0.5
+/* MAJOR<<16 | MINOR. Current build: 0.6
  * (design.md section 5.8 decision 4). Compare dg_abi_version() against
  * this at link time if the two might disagree (a plugin scenario);
  * this project's own examples do not, because they always link the
  * library they were built against. */
 #define DG_ABI_VERSION_MAJOR 0u
-#define DG_ABI_VERSION_MINOR 5u
+#define DG_ABI_VERSION_MINOR 6u
 
 /* -- Opaque handle types --------------------------------------------------- */
 
@@ -110,6 +110,9 @@ typedef struct dg_window_opts {
   int32_t max_width;
   /* ABI 0.2: maximum height; 0 = no limit. */
   int32_t max_height;
+  /* ABI 0.6: DG_WINDOW_FLAG_*. Read only when `size` covers it; an older, shorter */
+  /* struct gets 0 (a system-decorated window, what every window was before). */
+  uint32_t flags;
 } dg_window_opts;
 
 /* One entry of dg_poll_events() - the C shape of dg::PumpResult, flattened to */
@@ -616,6 +619,20 @@ typedef struct dg_theme_err {
 /* The middle button. */
 #define DG_POINTER_BUTTON_MIDDLE 3
 
+/* ABI 0.6: bits of dg_window_opts::flags. */
+/* No system title bar or frame. The app draws its own (dg_titlebar_create(), or */
+/* any node marked DG_PROP_WINDOW_DRAG) while the OS still moves, resizes (when */
+/* `resizable`; edges are automatic) and snaps the window; drawgui outlines it */
+/* with the theme's color.window-border (dimmer when unfocused, none when */
+/* maximized) and, on Windows 11, asks DWM for rounded corners and a shadow. */
+#define DG_WINDOW_FLAG_BORDERLESS 1u
+
+/* ABI 0.6: dg_titlebar_create()'s `flags`. */
+/* Leave out the minimize button. */
+#define DG_TITLEBAR_NO_MINIMIZE 1u
+/* Leave out the maximize / restore button (use for a non-resizable window). */
+#define DG_TITLEBAR_NO_MAXIMIZE 2u
+
 /* ABI 0.2 phase B: bits of dg_menu_open()'s per-item `flags`. */
 /* Shown dimmed; never highlighted or activated. */
 #define DG_MENU_ITEM_DISABLED 1u
@@ -922,6 +939,8 @@ typedef uint16_t dg_prop_id;
 #define DG_PROP_FONT_WEIGHT 72
 /* TextStyle::family: a family name, or a comma-separated list tried in order (any family the app's font directory or the system offers); the first one found wins. An empty string, or no name found, keeps the app's default family. Dedicated setter, not a scalar: dg_node_set_text(DG_PROP_FONT_FAMILY). */
 #define DG_PROP_FONT_FAMILY 73
+/* Marks the node (and its subtree) as a window drag region (a custom title bar) in a borderless window: pressing and dragging empty space inside it moves the window - the OS handles move, snap and double-click maximize. Buttons, inputs and every other interactive node inside the region stay clickable. Widget state: the runtime (dg::Window / dg_node_set_prop()) applies it. */
+#define DG_PROP_WINDOW_DRAG 74
 
 /* Enum property values (ABI 0.2): the ordinal dg_value::bits carries for
  * a DG_VALUE_ENUM write - the same DG_<PROP>_<VALUE> names
@@ -1125,6 +1144,24 @@ typedef uint16_t dg_token_id;
 #define DG_TOKEN_SIZE_ICON 45
 /* Space between a button's icon and its label. */
 #define DG_TOKEN_SPACE_ICON_GAP 46
+/* Fill of the built-in title bar (dg_titlebar_create). */
+#define DG_TOKEN_COLOR_TITLEBAR 47
+/* 1px outline of a borderless window while it is focused; opaque, so it shows */
+/* against a same-coloured desktop. */
+#define DG_TOKEN_COLOR_WINDOW_BORDER 48
+/* The same outline while the window is not focused (dimmer). */
+#define DG_TOKEN_COLOR_WINDOW_BORDER_INACTIVE 49
+/* Fill of a minimize / maximize button under the pointer (translucent). */
+#define DG_TOKEN_COLOR_CAPTION_HOVER 50
+/* Fill of a minimize / maximize button while pressed (translucent). */
+#define DG_TOKEN_COLOR_CAPTION_PRESSED 51
+/* Fill of the close button under the pointer (Fluent: red); its glyph turns */
+/* white. */
+#define DG_TOKEN_COLOR_CAPTION_CLOSE_HOVER 52
+/* Height of the built-in title bar. */
+#define DG_TOKEN_SIZE_TITLEBAR_HEIGHT 53
+/* Width of the minimize / maximize / close buttons. */
+#define DG_TOKEN_SIZE_CAPTION_WIDTH 54
 
 #endif /* !__cplusplus */
 
@@ -1741,6 +1778,65 @@ DG_EXPORT int32_t dg_node_set_tooltip(dg_node_t* node, const char* utf8);
 /* dg_node_set_tooltip(). DG_ERR_UNSUPPORTED for another node type, */
 /* DG_ERR_INVALID_ARGUMENT for an unknown image id. */
 DG_EXPORT int32_t dg_node_set_icon(dg_node_t* node, int32_t image_id);
+
+/* ABI 0.6: adds the built-in title bar as the FIRST child of the live */
+/* DG_NODE_TYPE_BOX `parent` (null = the window's root node; make that a column */
+/* so the bar spans the top) and returns it: a DG_NODE_TYPE_BOX row marked */
+/* DG_PROP_WINDOW_DRAG, size.titlebar-height tall and as wide as its parent, */
+/* painted color.titlebar, holding the app icon (`icon_image` from */
+/* dg_app_load_image(), 0 = none; drawn in its own colours), the `title` text */
+/* (copied), a slot box (dg_titlebar_slot()) and the minimize / maximize-restore */
+/* / close buttons (size.caption-width wide, Fluent glyphs in the text colour, */
+/* hover fills color.caption-hover, close hovers color.caption-close-hover with */
+/* a white glyph). The buttons act by themselves: minimize, toggle maximize, and */
+/* close through the normal path - so DG_EVENT_WINDOW_CLOSED still arrives, and */
+/* dg_window_set_close_confirmation() is honoured; they queue no DG_EVENT_CLICK. */
+/* Double-clicking empty bar space toggles maximize (the OS does it on Windows, */
+/* drawgui on Linux). Meant for a DG_WINDOW_FLAG_BORDERLESS window but works in */
+/* any. One title bar per window: DG_ERR_UNSUPPORTED for a second. Null on */
+/* failure (dg_last_error() says why). */
+DG_EXPORT dg_node_t* dg_titlebar_create(dg_window_t* window, dg_node_t* parent,
+                                        const char* title, int32_t icon_image, uint32_t flags);
+
+/* ABI 0.6: the title bar's slot: a live transparent row DG_NODE_TYPE_BOX that */
+/* takes the free width between the title and the caption buttons and packs its */
+/* children to the right - put the app's own buttons (theme toggle, open */
+/* folder...) here with dg_node_create(). Empty space in it still drags the */
+/* window; buttons and other interactive nodes stay clickable. Null when */
+/* `titlebar` is not a live dg_titlebar_create() result. */
+DG_EXPORT dg_node_t* dg_titlebar_slot(dg_node_t* titlebar);
+
+/* ABI 0.6: changes the title bar's text (copied). This does not touch the OS */
+/* window title (dg_window_set_title(), shown in the taskbar). */
+/* DG_ERR_UNSUPPORTED when `titlebar` is not a live dg_titlebar_create() result. */
+DG_EXPORT int32_t dg_titlebar_set_title(dg_node_t* titlebar, const char* utf8);
+
+/* ABI 0.6: the title bar's app icon: `image_id` from */
+/* dg_app_load_image()/dg_app_load_image_file() (the bar keeps its own */
+/* reference); 0 removes it. DG_ERR_UNSUPPORTED when `titlebar` is not a live */
+/* dg_titlebar_create() result, DG_ERR_INVALID_ARGUMENT for an unknown image id. */
+DG_EXPORT int32_t dg_titlebar_set_icon(dg_node_t* titlebar, int32_t image_id);
+
+/* ABI 0.6: a leading icon on one item of a LIVE node, drawn in the item's text */
+/* colour (so it follows the theme, the selected / disabled look and light/dark) */
+/* at size.icon with a space.icon-gap gap. DG_NODE_TYPE_TABS: tab `index`. */
+/* DG_NODE_TYPE_DROPDOWN: option `index` (in the open menu and, when selected, */
+/* in the closed box) - set it after dg_dropdown_set_items(), which clears */
+/* icons. DG_NODE_TYPE_TEXT_FIELD: index 0 is a prefix icon at the left of the */
+/* field, index 1 a suffix icon at the right (e.g. a search glyph); the text */
+/* shifts to make room. `image_id` comes from dg_app_load_image(); the node */
+/* keeps its own reference; 0 removes the icon. DG_ERR_UNSUPPORTED for another */
+/* node type, DG_ERR_INVALID_ARGUMENT for an out-of-range index or unknown image */
+/* id. */
+DG_EXPORT int32_t dg_node_set_item_icon(dg_node_t* node, int32_t index, int32_t image_id);
+
+/* ABI 0.6: gives every menu entry whose command is `command` */
+/* (dg_menu_open_ex(), dg_menubar_set_menus()) a leading icon in the text */
+/* colour; entries without a command cannot have one. Applies to menus opened or */
+/* set AFTER this call. The app keeps its own reference; 0 removes the icon; */
+/* `command` 0 is DG_ERR_INVALID_ARGUMENT. Menus size themselves to fit the icon */
+/* column. */
+DG_EXPORT int32_t dg_app_set_command_icon(dg_app_t* app, int32_t command, int32_t image_id);
 
 /* ABI 0.2: stores an opaque 64-bit value on a node (an index or a pointer cast */
 /* to an integer) for the caller's own bookkeeping; drawgui never reads or */

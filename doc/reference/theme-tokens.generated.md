@@ -57,3 +57,11 @@ on every change, never edited directly.
 | 44 | `space.control-x` | int | space | Horizontal padding inside a button, text field or dropdown. |
 | 45 | `size.icon` | int | size | Edge of an icon inside a button (Fluent 16, Material 20-24). |
 | 46 | `space.icon-gap` | int | space | Space between a button's icon and its label. |
+| 47 | `color.titlebar` | color | color | Fill of the built-in title bar (dg_titlebar_create). |
+| 48 | `color.window-border` | color | color | 1px outline of a borderless window while it is focused; opaque, so it shows against a same-coloured desktop. |
+| 49 | `color.window-border-inactive` | color | color | The same outline while the window is not focused (dimmer). |
+| 50 | `color.caption-hover` | color | color | Fill of a minimize / maximize button under the pointer (translucent). |
+| 51 | `color.caption-pressed` | color | color | Fill of a minimize / maximize button while pressed (translucent). |
+| 52 | `color.caption-close-hover` | color | color | Fill of the close button under the pointer (Fluent: red); its glyph turns white. |
+| 53 | `size.titlebar-height` | int | size | Height of the built-in title bar. |
+| 54 | `size.caption-width` | int | size | Width of the minimize / maximize / close buttons. |

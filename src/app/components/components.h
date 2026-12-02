@@ -262,6 +262,7 @@ template <class S>
 void tick_state(WinState& /*window*/, NodeRecord& /*record*/, S& /*state*/,
                 dg::AnimTime /*now*/) {}
 void tick_state(WinState& window, NodeRecord& record, ProgressState& state, dg::AnimTime now);
+void tick_state(WinState& window, NodeRecord& record, DropdownState& state, dg::AnimTime now);
 
 // Whether this state wants an animation frame (clamp_timeout()).
 template <class S>

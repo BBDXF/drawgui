@@ -23,6 +23,7 @@
 #include <utility>
 #include <vector>
 
+#include "drawgui/render/image_catalog.h"
 #include "drawgui/ui/ui_context.h"
 
 namespace dg {
@@ -37,6 +38,9 @@ struct MenuItem {
   // Accelerator text drawn right-aligned and dimmed (e.g. "Ctrl+S");
   // display only. Any item with one widens the menu by the widest.
   std::string shortcut;
+  // A leading icon drawn in the text colour (invalid = none); the menu widens
+  // for it. See PopupStyle::icon.
+  ImageId icon{};
 };
 
 // Builders, so callers need not spell every field (aggregate init with

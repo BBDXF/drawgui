@@ -48,6 +48,12 @@
 #include <utility>
 #include <vector>
 
+#ifdef _WIN32
+#define NOMINMAX
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#endif
+
 namespace dg {
 namespace {
 
@@ -111,7 +117,26 @@ struct OwnedWindow {
   std::optional<Cursor> cursor_override;
 
   [[nodiscard]] Cursor effective_cursor() const { return cursor_override.value_or(cursor); }
+
+  // set_hit_test(); read by sdl_hit_test() below.
+  WindowHitTest hit_test;
 };
+
+SDL_HitTestResult to_sdl_hit(WindowHit hit) {
+  switch (hit) {
+    case WindowHit::kNormal: return SDL_HITTEST_NORMAL;
+    case WindowHit::kDraggable: return SDL_HITTEST_DRAGGABLE;
+    case WindowHit::kResizeTopLeft: return SDL_HITTEST_RESIZE_TOPLEFT;
+    case WindowHit::kResizeTop: return SDL_HITTEST_RESIZE_TOP;
+    case WindowHit::kResizeTopRight: return SDL_HITTEST_RESIZE_TOPRIGHT;
+    case WindowHit::kResizeRight: return SDL_HITTEST_RESIZE_RIGHT;
+    case WindowHit::kResizeBottomRight: return SDL_HITTEST_RESIZE_BOTTOMRIGHT;
+    case WindowHit::kResizeBottom: return SDL_HITTEST_RESIZE_BOTTOM;
+    case WindowHit::kResizeBottomLeft: return SDL_HITTEST_RESIZE_BOTTOMLEFT;
+    case WindowHit::kResizeLeft: return SDL_HITTEST_RESIZE_LEFT;
+  }
+  return SDL_HITTEST_NORMAL;
+}
 
 SDL_SystemCursor to_system_cursor(Cursor cursor) {
   switch (cursor) {
@@ -469,7 +494,8 @@ Expected<SDL_Window*, WindowError> create_sdl_window(const WindowSpec& spec) {
   // upscales a 1x framebuffer, which is what makes text blurry on a scaled
   // display. With it the window surface is in device pixels.
   const SDL_WindowFlags flags =
-      SDL_WINDOW_HIGH_PIXEL_DENSITY | (spec.resizable ? SDL_WINDOW_RESIZABLE : 0);
+      SDL_WINDOW_HIGH_PIXEL_DENSITY | (spec.resizable ? SDL_WINDOW_RESIZABLE : 0) |
+      (spec.borderless ? SDL_WINDOW_BORDERLESS : 0);
   SDL_Window* window = with_utf8_ctype(
       [&] { return SDL_CreateWindow(spec.title.c_str(), spec.width, spec.height, flags); });
   if (window == nullptr) {
@@ -743,6 +769,13 @@ struct WindowManager::Impl {
       case SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED:
         dispatch_repaint(event, result);
         break;
+      case SDL_EVENT_WINDOW_HIT_TEST: {
+        const auto entry = find(event.window.windowID);
+        if (entry != windows.end()) {
+          result.drag_presses.push_back(WindowId{entry->sdl_id});
+        }
+        break;
+      }
       case SDL_EVENT_WINDOW_MOVED:
       case SDL_EVENT_WINDOW_MINIMIZED:
       case SDL_EVENT_WINDOW_MAXIMIZED:
@@ -1081,7 +1114,8 @@ Expected<WindowId, WindowError> WindowManager::open(const WindowSpec& spec) {
                                        .cancellable_close = spec.cancellable_close,
                                        .reported_size = pixel_size_of(window),
                                        .cursor = Cursor::kDefault,
-                                       .cursor_override = std::nullopt});
+                                       .cursor_override = std::nullopt,
+                                       .hit_test = {}});
   apply_initial_scale(impl_->windows.back(), spec);
   paint(impl_->windows.back());
   return WindowId{sdl_id};
@@ -1130,7 +1164,8 @@ Expected<WindowId, WindowError> WindowManager::open_dialog(const WindowSpec& spe
                                        .cancellable_close = spec.cancellable_close,
                                        .reported_size = pixel_size_of(window),
                                        .cursor = Cursor::kDefault,
-                                       .cursor_override = std::nullopt});
+                                       .cursor_override = std::nullopt,
+                                       .hit_test = {}});
   paint(impl_->windows.back());
   return WindowId{sdl_id};
 }
@@ -1769,6 +1804,72 @@ Expected<void, WindowError> WindowManager::set_resizable(WindowId id, bool resiz
     return Unexpected{WindowError{"no such window"}};
   }
   return sdl_result(SDL_SetWindowResizable(entry->window, resizable), "SDL_SetWindowResizable");
+}
+
+Expected<void, WindowError> WindowManager::set_hit_test(WindowId id, WindowHitTest test) {
+  const auto entry = impl_->find(id.value);
+  if (entry == impl_->windows.end()) {
+    return Unexpected{WindowError{"no such window"}};
+  }
+  entry->hit_test = std::move(test);
+  if (!entry->hit_test) {
+    return sdl_result(SDL_SetWindowHitTest(entry->window, nullptr, nullptr), "SDL_SetWindowHitTest");
+  }
+  // The callback gets the manager's state, not the entry: windows move around in
+  // the vector, so it looks its entry up by SDL window id each time.
+  const auto callback = [](SDL_Window* window, const SDL_Point* area,
+                           void* data) -> SDL_HitTestResult {
+    auto* impl = static_cast<WindowManager::Impl*>(data);
+    const auto found = impl->find(SDL_GetWindowID(window));
+    if (found == impl->windows.end() || !found->hit_test || area == nullptr) {
+      return SDL_HITTEST_NORMAL;
+    }
+    // SDL gives window coordinates; the tree wants device pixels.
+    const float density = density_of(window);
+    return to_sdl_hit(found->hit_test(static_cast<int>(std::lround(static_cast<float>(area->x) * density)),
+                                      static_cast<int>(std::lround(static_cast<float>(area->y) * density))));
+  };
+  return sdl_result(SDL_SetWindowHitTest(entry->window, callback, impl_.get()),
+                    "SDL_SetWindowHitTest");
+}
+
+bool WindowManager::apply_native_frame(WindowId id) {
+  const auto entry = impl_->find(id.value);
+  if (entry == impl_->windows.end()) {
+    return false;
+  }
+#ifdef _WIN32
+  void* hwnd = SDL_GetPointerProperty(SDL_GetWindowProperties(entry->window),
+                                      SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr);
+  if (hwnd == nullptr) {
+    return false;
+  }
+  // dwmapi is loaded by hand so drawgui needs no extra import library, and a
+  // Windows without the attributes (before 11) simply reports failure.
+  HMODULE dwm = LoadLibraryW(L"dwmapi.dll");
+  if (dwm == nullptr) {
+    return false;
+  }
+  using SetAttr = HRESULT(WINAPI*)(HWND, DWORD, LPCVOID, DWORD);
+  using Extend = HRESULT(WINAPI*)(HWND, const void*);
+  const auto set_attr = reinterpret_cast<SetAttr>(reinterpret_cast<void*>(GetProcAddress(dwm, "DwmSetWindowAttribute")));
+  const auto extend = reinterpret_cast<Extend>(reinterpret_cast<void*>(GetProcAddress(dwm, "DwmExtendFrameIntoClientArea")));
+  bool rounded = false;
+  if (set_attr != nullptr) {
+    const int round = 2;  // DWMWCP_ROUND
+    rounded = SUCCEEDED(set_attr(static_cast<HWND>(hwnd), 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &round, sizeof(round)));
+  }
+  if (extend != nullptr) {
+    // One pixel of frame is what makes DWM draw the drop shadow of a window
+    // that has no system frame.
+    const int margins[4] = {0, 0, 0, 1};
+    (void)extend(static_cast<HWND>(hwnd), margins);
+  }
+  FreeLibrary(dwm);
+  return rounded;
+#else
+  return false;
+#endif
 }
 
 Expected<void, WindowError> WindowManager::set_min_size(WindowId id, int width, int height) {

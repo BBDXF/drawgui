@@ -21,7 +21,7 @@ dg_theme_t
 [struct]
 dg_value: size:uint32_t,type:uint32_t,number:float,bits:uint32_t
 dg_app_opts: size:uint32_t
-dg_window_opts: size:uint32_t,title:const char*,width:int32_t,height:int32_t,background_argb:uint32_t,resizable:int32_t,min_width:int32_t,min_height:int32_t,max_width:int32_t,max_height:int32_t
+dg_window_opts: size:uint32_t,title:const char*,width:int32_t,height:int32_t,background_argb:uint32_t,resizable:int32_t,min_width:int32_t,min_height:int32_t,max_width:int32_t,max_height:int32_t,flags:uint32_t
 dg_event: size:uint32_t,kind:uint32_t,window:dg_window_t*,node:dg_node_t*,x:int32_t,y:int32_t,action_id:uint16_t,clicks:uint16_t,item:int32_t,column:int32_t,command:int32_t,item_key:uint64_t
 dg_theme_err: size:uint32_t,status:uint32_t
 
@@ -100,6 +100,9 @@ length_unit.AUTO=2
 pointer_button.PRIMARY=1
 pointer_button.SECONDARY=2
 pointer_button.MIDDLE=3
+window_flag.BORDERLESS=1
+titlebar_flag.NO_MINIMIZE=1
+titlebar_flag.NO_MAXIMIZE=2
 menu_item_flag.DISABLED=1
 menu_item_flag.CHECKED=2
 menu_item_flag.SEPARATOR=4
@@ -220,6 +223,12 @@ dg_dropdown_get_selected: int32_t(dg_node_t*)
 dg_dropdown_set_selected: int32_t(dg_node_t*,int32_t)
 dg_node_set_tooltip: int32_t(dg_node_t*,const char*)
 dg_node_set_icon: int32_t(dg_node_t*,int32_t)
+dg_titlebar_create: dg_node_t*(dg_window_t*,dg_node_t*,const char*,int32_t,uint32_t)
+dg_titlebar_slot: dg_node_t*(dg_node_t*)
+dg_titlebar_set_title: int32_t(dg_node_t*,const char*)
+dg_titlebar_set_icon: int32_t(dg_node_t*,int32_t)
+dg_node_set_item_icon: int32_t(dg_node_t*,int32_t,int32_t)
+dg_app_set_command_icon: int32_t(dg_app_t*,int32_t,int32_t)
 dg_node_set_user_data: int32_t(dg_node_t*,uint64_t)
 dg_node_get_user_data: int32_t(dg_node_t*,uint64_t*)
 dg_app_set_tooltip_delay: int32_t(dg_app_t*,int32_t)

@@ -76,6 +76,8 @@ struct ListState {
 struct DropdownState {
   std::optional<dg::Dropdown> dropdown;
   std::string placeholder;
+  // Window::set_item_icon(): one per option (invalid = none).
+  std::vector<dg::ImageId> icons;
 };
 
 struct ProgressState {
@@ -153,6 +155,12 @@ struct NodeRecord {
   // NodeKind::kButton: the icon Window::set_icon() set (size/gap/tint come
   // from the theme).
   dg::ImageId icon{};
+  // NodeKind::kTextField: the suffix icon, its composed icon nodes, and how
+  // many px of text_inset the icons added (Window::set_item_icon()).
+  dg::ImageId suffix_icon{};
+  std::optional<dg::NodeId> icon_node;
+  std::optional<dg::NodeId> suffix_node;
+  int icon_extra = 0;
   // Colour properties the caller wrote or token-bound on this node: the
   // runtime's own theme styling (buttons, checkboxes, radios) leaves them
   // alone. A caller BACKGROUND_COLOR becomes the widget's normal fill (as a
@@ -166,6 +174,10 @@ struct NodeRecord {
   std::string placeholder_text;
   // Window::set_user_data(): opaque to the runtime, never dereferenced.
   std::uint64_t user_data = 0;
+  // Window chrome: DG_PROP_WINDOW_DRAG, and which caption button this is
+  // (0 none, 1 minimize, 2 maximize / restore, 3 close).
+  bool drag = false;
+  std::uint8_t caption = 0;
 };
 
 struct NodeIdHash {
@@ -269,6 +281,30 @@ struct WinState {
   std::optional<dg::PixelPoint> pointer;
   std::optional<dg::NodeId> reported_focus;
 
+  // Window chrome (chrome.cpp). `borderless`: the app draws the frame, so the
+  // runtime outlines the window; `native_rounded`: DWM rounds its corners.
+  bool borderless = false;
+  bool native_rounded = false;
+  bool resizable = false;
+  bool chrome_maximized = false;
+  bool chrome_focused = true;
+  // What the outline was last painted as (colour, surface size), so a change
+  // repaints just the ring.
+  std::uint32_t ring_argb = 0;
+  int ring_width = 0;
+  int ring_height = 0;
+  bool ring_shown = false;
+  std::int64_t drag_press_ms = 0;
+  struct Titlebar {
+    bool present = false;
+    dg::NodeId root{};
+    dg::NodeId icon{};
+    dg::NodeId title{};
+    dg::NodeId slot{};
+    dg::NodeId buttons[3]{};  // minimize, maximize / restore, close
+    bool has_button[3] = {false, false, false};
+  } titlebar;
+
   std::unordered_map<dg::NodeId, NodeRecord, NodeIdHash> records;
   std::vector<dg::NodeId> order;
   std::function<void(dg::NodeId)> on_removed;
@@ -315,6 +351,9 @@ struct AppState {
   // Every image a node shows, shared by all of this app's windows (each
   // TreeSpec gets a copy of this handle).
   dg::ImageCatalog images;
+  // The caption-button glyphs, decoded once on the first title bar (chrome.cpp):
+  // minimize, maximize, restore, close.
+  dg::ImageId caption_icons[4]{};
 
   // App::add_shortcut() bindings (router level 4; UserShortcut::scope none).
   std::vector<dg::UserShortcut> user_shortcuts;

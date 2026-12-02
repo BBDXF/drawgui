@@ -29,6 +29,7 @@ export interface dg_window_opts {
   min_height?: number;
   max_width?: number;
   max_height?: number;
+  flags?: number;
 }
 
 export interface dg_event {
@@ -130,6 +131,12 @@ export function dg_dropdown_get_selected(node: dg_node_t | null): number;
 export function dg_dropdown_set_selected(node: dg_node_t | null, index: number): number;
 export function dg_node_set_tooltip(node: dg_node_t | null, utf8: string | null): number;
 export function dg_node_set_icon(node: dg_node_t | null, image_id: number): number;
+export function dg_titlebar_create(window: dg_window_t | null, parent: dg_node_t | null, title: string | null, icon_image: number, flags: number): dg_node_t | null;
+export function dg_titlebar_slot(titlebar: dg_node_t | null): dg_node_t | null;
+export function dg_titlebar_set_title(titlebar: dg_node_t | null, utf8: string | null): number;
+export function dg_titlebar_set_icon(titlebar: dg_node_t | null, image_id: number): number;
+export function dg_node_set_item_icon(node: dg_node_t | null, index: number, image_id: number): number;
+export function dg_app_set_command_icon(app: dg_app_t | null, command: number, image_id: number): number;
 export function dg_node_set_user_data(node: dg_node_t | null, value: number | bigint): number;
 export function dg_node_get_user_data(node: dg_node_t | null): { status: number; out_value: number | bigint };
 export function dg_app_set_tooltip_delay(app: dg_app_t | null, delay_ms: number): number;

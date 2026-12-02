@@ -1028,6 +1028,9 @@ dg_window_t* window_create(dg_app_t* app, const dg_window_opts* opts) {
     options.max_width = opts->max_width;
     options.max_height = opts->max_height;
   }
+  if (opts->size >= offsetof(dg_window_opts, flags) + sizeof(opts->flags)) {
+    options.borderless = (opts->flags & DG_WINDOW_FLAG_BORDERLESS) != 0U;
+  }
 
   dg::Expected<dg::Window*, dg::AppError> opened = impl->app.create_window(options);
   if (!opened) {

@@ -14,6 +14,9 @@ DropdownResult Dropdown::open(UiContext& ctx) {
   for (const std::string& option : widgets.dropdown_options(anchor_)) {
     MenuItem item;
     item.text = option;
+    if (spec.items.size() < icons_.size()) {
+      item.icon = icons_[spec.items.size()];
+    }
     spec.items.push_back(item);
   }
   if (selected.has_value() && *selected >= 0 &&

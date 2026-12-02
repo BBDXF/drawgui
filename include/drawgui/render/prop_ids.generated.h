@@ -311,6 +311,11 @@ inline constexpr dg_prop_id DG_PROP_FONT_WEIGHT = 72;
 // type=text optional; applies_to=box
 inline constexpr dg_prop_id DG_PROP_FONT_FAMILY = 73;
 
+// -- interaction -------------------------------------------------
+// Marks the node (and its subtree) as a window drag region (a custom title bar) in a borderless window: pressing and dragging empty space inside it moves the window - the OS handles move, snap and double-click maximize. Buttons, inputs and every other interactive node inside the region stay clickable. Widget state: the runtime (dg::Window / dg_node_set_prop()) applies it.
+// type=bool; applies_to=box
+inline constexpr dg_prop_id DG_PROP_WINDOW_DRAG = 74;
+
 // -- enum property values ----------------------------------------------
 //
 // An enum-typed property travels as an ORDINAL, so the order of each
@@ -397,8 +402,8 @@ inline constexpr std::uint32_t DG_TEXT_ALIGN_RIGHT = 2;
 
 // Highest id currently assigned. Boundary code uses it to reject out of
 // range ids before dispatching; it grows as properties are appended.
-inline constexpr std::uint16_t kDgPropMaxId = 73;
+inline constexpr std::uint16_t kDgPropMaxId = 74;
 
 // Number of properties defined. Not an ABI value - retired ids leave gaps,
 // so this is not the same as kDgPropMaxId.
-inline constexpr std::uint16_t kDgPropCount = 73;
+inline constexpr std::uint16_t kDgPropCount = 74;

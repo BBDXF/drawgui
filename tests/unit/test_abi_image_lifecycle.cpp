@@ -122,3 +122,27 @@ TEST_CASE("abi icon: dg_node_set_icon holds its own image reference, buttons onl
   CHECK(dg_node_set_icon(button, 0) == DG_ERR_OK);  // removes it, drops the button's reference
   CHECK(dg_app_release_image(f.app, id) == DG_ERR_INVALID_ARGUMENT);
 }
+
+TEST_CASE("abi chrome: a borderless window takes one title bar with a slot") {
+  dg::set_dummy_driver();
+  dg_app_t* app = dg_app_create(nullptr);
+  REQUIRE(app != nullptr);
+  dg_window_opts opts{};
+  opts.size = sizeof(opts);
+  opts.title = "chrome";
+  opts.width = 300;
+  opts.height = 200;
+  opts.flags = DG_WINDOW_FLAG_BORDERLESS;
+  dg_window_t* window = dg_window_create(app, &opts);
+  REQUIRE(window != nullptr);
+  dg_node_t* root = dg_node_create(app, DG_NODE_TYPE_BOX);
+  REQUIRE(dg_window_set_root(window, root) == DG_ERR_OK);
+  dg_node_t* bar = dg_titlebar_create(window, nullptr, "Title", 0, 0);
+  REQUIRE(bar != nullptr);
+  CHECK(dg_titlebar_slot(bar) != nullptr);
+  CHECK(dg_titlebar_set_title(bar, "Other") == DG_ERR_OK);
+  CHECK(dg_titlebar_create(window, nullptr, "Again", 0, 0) == nullptr);
+  CHECK(dg_node_set_item_icon(root, 0, 0) == DG_ERR_UNSUPPORTED);
+  CHECK(dg_app_set_command_icon(app, 0, 0) == DG_ERR_INVALID_ARGUMENT);
+  dg_app_destroy(app);
+}

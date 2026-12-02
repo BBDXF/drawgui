@@ -38,7 +38,9 @@ inline constexpr char kBuiltinThemeJson[] = R"DGTHEMEJSON(
     "size.slider-thumb": 20,
     "size.border-width": 1,
     "size.focus-width": 2,
-    "size.shadow-blur": 16
+    "size.shadow-blur": 16,
+    "size.titlebar-height": 36,
+    "size.caption-width": 46
   },
   "variants": {
     "light": {
@@ -64,7 +66,13 @@ inline constexpr char kBuiltinThemeJson[] = R"DGTHEMEJSON(
       "color.pressed": "#E0E0E0FF",
       "color.selected": "#E5F0FAFF",
       "color.on-surface-muted": "#616161FF",
-      "color.shadow": "#00000040"
+      "color.shadow": "#00000040",
+      "color.titlebar": "#F3F3F3FF",
+      "color.window-border": "#B3B3B3FF",
+      "color.window-border-inactive": "#D6D6D6FF",
+      "color.caption-hover": "#0000001A",
+      "color.caption-pressed": "#00000026",
+      "color.caption-close-hover": "#C42B1CFF"
     },
     "dark": {
       "color.surface": "#292929FF",
@@ -89,7 +97,13 @@ inline constexpr char kBuiltinThemeJson[] = R"DGTHEMEJSON(
       "color.pressed": "#292929FF",
       "color.selected": "#0C3B5EFF",
       "color.on-surface-muted": "#ADADADFF",
-      "color.shadow": "#00000080"
+      "color.shadow": "#00000080",
+      "color.titlebar": "#202020FF",
+      "color.window-border": "#5C5C5CFF",
+      "color.window-border-inactive": "#3F3F3FFF",
+      "color.caption-hover": "#FFFFFF1A",
+      "color.caption-pressed": "#FFFFFF26",
+      "color.caption-close-hover": "#C42B1CFF"
     }
   }
 }

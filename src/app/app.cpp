@@ -46,6 +46,7 @@ Expected<Window*, AppError> App::create_window(const WindowOptions& options) {
   spec.height = options.height;
   spec.fill = options.background;
   spec.resizable = options.resizable;
+  spec.borderless = options.borderless;
   spec.min_width = options.min_width;
   spec.min_height = options.min_height;
   spec.max_width = options.max_width;
@@ -88,6 +89,10 @@ Expected<Window*, AppError> App::create_window(const WindowOptions& options) {
   // window.focus.current(), and only when it names an editor).
   app.wm.start_text_input(state->sdl_window, PixelRect{0, 0, 1, 1});
   app_detail::components::init_window(*state);
+  state->resizable = options.resizable;
+  if (options.borderless) {
+    app_detail::chrome_install(*state);
+  }
   app.windows.push_back(std::make_unique<Window>(std::move(state)));
   return app.windows.back().get();
 }

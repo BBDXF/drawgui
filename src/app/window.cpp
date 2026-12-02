@@ -563,6 +563,13 @@ Status Window::set_prop(NodeId node, std::uint16_t prop_id, const PropValue& val
   if (record == nullptr) {
     return Status::kInvalidNode;
   }
+  if (prop_id == DG_PROP_WINDOW_DRAG) {
+    if (value.type() != PropType::k_bool) {
+      return Status::kTypeMismatch;
+    }
+    record->drag = value.ordinal() != 0U;
+    return Status::kOk;
+  }
   if (prop_id == DG_PROP_CHECKED) {
     return app_detail::components::set_checked_prop(window, *record, value);
   }
@@ -731,6 +738,46 @@ Status Window::set_icon(NodeId node, ImageId image) {
   record->icon = image;
   app_detail::components::style_control(*state_, *record);
   return Status::kOk;
+}
+
+Status Window::set_item_icon(NodeId node, int index, ImageId image) {
+  WinState& window = *state_;
+  NodeRecord* record = app_detail::record_of(window, node);
+  if (record == nullptr) {
+    return Status::kInvalidNode;
+  }
+  if (index < 0) {
+    return Status::kValueOutOfRange;
+  }
+  const auto at = static_cast<std::size_t>(index);
+  if (auto* tabs = std::get_if<app_detail::TabsState>(&record->state)) {
+    if (at >= tabs->items.size()) {
+      return Status::kValueOutOfRange;
+    }
+    tabs->items[at].icon = image;
+    app_detail::components::build_tabs(window, *record);
+    return Status::kOk;
+  }
+  if (auto* dropdown = std::get_if<app_detail::DropdownState>(&record->state)) {
+    if (at >= window.widgets.dropdown_options(record->id).size()) {
+      return Status::kValueOutOfRange;
+    }
+    dropdown->icons.resize(std::max(dropdown->icons.size(), at + 1));
+    dropdown->icons[at] = image;
+    if (dropdown->dropdown.has_value()) {
+      dropdown->dropdown->set_icons(dropdown->icons);
+    }
+    return Status::kOk;
+  }
+  if (record->kind == NodeKind::kTextField) {
+    if (index > 1) {
+      return Status::kValueOutOfRange;
+    }
+    (index == 0 ? record->icon : record->suffix_icon) = image;
+    app_detail::apply_editor_icons(window, *record);
+    return Status::kOk;
+  }
+  return Status::kUnsupported;
 }
 
 Status Window::scope_action(NodeId node, std::uint16_t action_id) {

@@ -46,10 +46,15 @@ void repaint_and_present(WinState& window) {
     return;
   }
   relayout(window);
-  if (window.tree.render().damage().is_empty()) {
+  const bool damaged = !window.tree.render().damage().is_empty();
+  if (!damaged && !chrome_ring_stale(window)) {
     return;
   }
-  window.tree.render().repaint(*window.surface);
+  std::vector<dg::PixelRect> device_rects;
+  if (damaged) {
+    window.tree.render().repaint(*window.surface);
+  }
+  chrome_paint_ring(window, damaged, device_rects);
   const dg::PixelView view = window.surface->peek_pixels();
   if (view.pixels == nullptr || !view.is_bgra8888) {
     return;
@@ -58,9 +63,10 @@ void repaint_and_present(WinState& window) {
                             dg::PixelFormat::kBgra8888};
   // painted() is logical; present() copies device pixels.
   const float scale = window.tree.render().scale();
-  std::vector<dg::PixelRect> device_rects;
-  for (const dg::PixelRect& rect : window.tree.render().painted().rects()) {
-    device_rects.push_back(dg::to_device_rect(rect, scale));
+  if (damaged) {
+    for (const dg::PixelRect& rect : window.tree.render().painted().rects()) {
+      device_rects.push_back(dg::to_device_rect(rect, scale));
+    }
   }
   (void)window.app.wm.present(window.sdl_window, image, device_rects);
 }
@@ -169,7 +175,7 @@ void resync_widgets(WinState& window) {
   dg::RenderTree& tree = window.tree.render();
   const bool relaid = window.relaid;
   window.relaid = false;
-  for (const NodeRecord* record : records_in_order(window)) {
+  for (NodeRecord* record : records_in_order(window)) {
     if (!window.widgets.has(record->id)) {
       continue;
     }
@@ -186,6 +192,7 @@ void resync_widgets(WinState& window) {
     }
     if (is_editor_kind(record->kind)) {
       sync_placeholder(window, *record);
+      place_editor_icons(window, *record);
     }
   }
   if (relaid) {
@@ -310,6 +317,14 @@ void process_pump(AppState& app, int timeout_ms) {
 
   queue_drop_and_dialog_events(app, pumped);
 
+  // X11: the platform took a press on a drag region for a window move, so no
+  // pointer event came - two quick ones are a double-click on the title bar.
+  for (const dg::WindowId id : pumped.drag_presses) {
+    if (WinState* window = find_window_by_sdl_id(app, id)) {
+      chrome_title_press(*window);
+    }
+  }
+
   for (const dg::PointerEvent& event : pumped.pointer) {
     WinState* window = find_window_by_sdl_id(app, event.window);
     if (window != nullptr) {
@@ -363,6 +378,7 @@ void process_pump(AppState& app, int timeout_ms) {
       report_focus_drift(window);
       tick_animations(window);
       components::tick(window);
+      chrome_tick(window);
       // A relayout re-places a text area's composed children at its content
       // origin (and may have resized it): re-derive them before painting.
       relayout(window);

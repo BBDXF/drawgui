@@ -48,6 +48,7 @@ export interface dg_window_opts {
   min_height: number;
   max_width: number;
   max_height: number;
+  flags: number;
 }
 
 // One entry of dg_poll_events() - the C shape of dg::PumpResult, flattened to
@@ -182,6 +183,17 @@ export const pointer_button = {
   PRIMARY: 1,
   SECONDARY: 2,
   MIDDLE: 3,
+} as const;
+
+// ABI 0.6: bits of dg_window_opts::flags.
+export const window_flag = {
+  BORDERLESS: 1,
+} as const;
+
+// ABI 0.6: dg_titlebar_create()'s `flags`.
+export const titlebar_flag = {
+  NO_MINIMIZE: 1,
+  NO_MAXIMIZE: 2,
 } as const;
 
 // ABI 0.2 phase B: bits of dg_menu_open()'s per-item `flags`.
@@ -432,6 +444,7 @@ export const prop = {
   row_height: 71,
   font_weight: 72,
   font_family: 73,
+  window_drag: 74,
 } as const;
 
 // Token ids (7-6) - themes/schema.toml, re-emitted (see gen_abi.py).
@@ -482,6 +495,14 @@ export const token = {
   'space.control-x': 44,
   'size.icon': 45,
   'space.icon-gap': 46,
+  'color.titlebar': 47,
+  'color.window-border': 48,
+  'color.window-border-inactive': 49,
+  'color.caption-hover': 50,
+  'color.caption-pressed': 51,
+  'color.caption-close-hover': 52,
+  'size.titlebar-height': 53,
+  'size.caption-width': 54,
 } as const;
 
 export declare namespace DrawguiAbi {
@@ -965,6 +986,58 @@ export declare namespace DrawguiAbi {
   // dg_node_set_tooltip(). DG_ERR_UNSUPPORTED for another node type,
   // DG_ERR_INVALID_ARGUMENT for an unknown image id.
   function dg_node_set_icon(node: dg_node_t | null, image_id: number): number;
+  // ABI 0.6: adds the built-in title bar as the FIRST child of the live
+  // DG_NODE_TYPE_BOX `parent` (null = the window's root node; make that a column
+  // so the bar spans the top) and returns it: a DG_NODE_TYPE_BOX row marked
+  // DG_PROP_WINDOW_DRAG, size.titlebar-height tall and as wide as its parent,
+  // painted color.titlebar, holding the app icon (`icon_image` from
+  // dg_app_load_image(), 0 = none; drawn in its own colours), the `title` text
+  // (copied), a slot box (dg_titlebar_slot()) and the minimize / maximize-restore
+  // / close buttons (size.caption-width wide, Fluent glyphs in the text colour,
+  // hover fills color.caption-hover, close hovers color.caption-close-hover with
+  // a white glyph). The buttons act by themselves: minimize, toggle maximize, and
+  // close through the normal path - so DG_EVENT_WINDOW_CLOSED still arrives, and
+  // dg_window_set_close_confirmation() is honoured; they queue no DG_EVENT_CLICK.
+  // Double-clicking empty bar space toggles maximize (the OS does it on Windows,
+  // drawgui on Linux). Meant for a DG_WINDOW_FLAG_BORDERLESS window but works in
+  // any. One title bar per window: DG_ERR_UNSUPPORTED for a second. Null on
+  // failure (dg_last_error() says why).
+  function dg_titlebar_create(window: dg_window_t | null, parent: dg_node_t | null, title: string | null, icon_image: number, flags: number): dg_node_t | null;
+  // ABI 0.6: the title bar's slot: a live transparent row DG_NODE_TYPE_BOX that
+  // takes the free width between the title and the caption buttons and packs its
+  // children to the right - put the app's own buttons (theme toggle, open
+  // folder...) here with dg_node_create(). Empty space in it still drags the
+  // window; buttons and other interactive nodes stay clickable. Null when
+  // `titlebar` is not a live dg_titlebar_create() result.
+  function dg_titlebar_slot(titlebar: dg_node_t | null): dg_node_t | null;
+  // ABI 0.6: changes the title bar's text (copied). This does not touch the OS
+  // window title (dg_window_set_title(), shown in the taskbar).
+  // DG_ERR_UNSUPPORTED when `titlebar` is not a live dg_titlebar_create() result.
+  function dg_titlebar_set_title(titlebar: dg_node_t | null, utf8: string | null): number;
+  // ABI 0.6: the title bar's app icon: `image_id` from
+  // dg_app_load_image()/dg_app_load_image_file() (the bar keeps its own
+  // reference); 0 removes it. DG_ERR_UNSUPPORTED when `titlebar` is not a live
+  // dg_titlebar_create() result, DG_ERR_INVALID_ARGUMENT for an unknown image id.
+  function dg_titlebar_set_icon(titlebar: dg_node_t | null, image_id: number): number;
+  // ABI 0.6: a leading icon on one item of a LIVE node, drawn in the item's text
+  // colour (so it follows the theme, the selected / disabled look and light/dark)
+  // at size.icon with a space.icon-gap gap. DG_NODE_TYPE_TABS: tab `index`.
+  // DG_NODE_TYPE_DROPDOWN: option `index` (in the open menu and, when selected,
+  // in the closed box) - set it after dg_dropdown_set_items(), which clears
+  // icons. DG_NODE_TYPE_TEXT_FIELD: index 0 is a prefix icon at the left of the
+  // field, index 1 a suffix icon at the right (e.g. a search glyph); the text
+  // shifts to make room. `image_id` comes from dg_app_load_image(); the node
+  // keeps its own reference; 0 removes the icon. DG_ERR_UNSUPPORTED for another
+  // node type, DG_ERR_INVALID_ARGUMENT for an out-of-range index or unknown image
+  // id.
+  function dg_node_set_item_icon(node: dg_node_t | null, index: number, image_id: number): number;
+  // ABI 0.6: gives every menu entry whose command is `command`
+  // (dg_menu_open_ex(), dg_menubar_set_menus()) a leading icon in the text
+  // colour; entries without a command cannot have one. Applies to menus opened or
+  // set AFTER this call. The app keeps its own reference; 0 removes the icon;
+  // `command` 0 is DG_ERR_INVALID_ARGUMENT. Menus size themselves to fit the icon
+  // column.
+  function dg_app_set_command_icon(app: dg_app_t | null, command: number, image_id: number): number;
   // ABI 0.2: stores an opaque 64-bit value on a node (an index or a pointer cast
   // to an integer) for the caller's own bookkeeping; drawgui never reads or
   // dereferences it, and events do not carry it. Works on a pending node too

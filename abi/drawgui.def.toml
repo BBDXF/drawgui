@@ -281,9 +281,17 @@ schema_version = 1
 #        theme; the builtin theme is Fluent 2.
 #   0.5  dg_node_set_icon() (a leading icon on a button, tinted from the theme);
 #        theme tokens 45..46 (size.icon, space.icon-gap).
+#   0.6  Window chrome: dg_window_opts::flags (DG_WINDOW_FLAG_BORDERLESS),
+#        DG_PROP_WINDOW_DRAG (drag regions; the OS moves/resizes/snaps),
+#        dg_titlebar_create()/_slot()/_set_title()/_set_icon() (built-in title
+#        bar with minimize / maximize / close), theme tokens 47..54
+#        (color.titlebar, color.window-border[-inactive], color.caption-*,
+#        size.titlebar-height, size.caption-width); icons on more controls:
+#        dg_node_set_item_icon() (tabs, dropdown items, text field prefix/
+#        suffix) and dg_app_set_command_icon() (menu items by command).
 [meta]
 abi_major = 0
-abi_minor = 5
+abi_minor = 6
 
 # --- Opaque handle types -----------------------------------------------------
 #
@@ -351,6 +359,7 @@ fields = [
   { name = "min_height", type = "int32_t", summary = "ABI 0.2: minimum height; 0 = no limit." },
   { name = "max_width", type = "int32_t", summary = "ABI 0.2: maximum width; 0 = no limit." },
   { name = "max_height", type = "int32_t", summary = "ABI 0.2: maximum height; 0 = no limit." },
+  { name = "flags", type = "uint32_t", summary = "ABI 0.6: DG_WINDOW_FLAG_*. Read only when `size` covers it; an older, shorter struct gets 0 (a system-decorated window, what every window was before)." },
 ]
 
 [[struct]]
@@ -526,6 +535,25 @@ values = [
   { name = "PRIMARY", id = 1, summary = "The primary (usually left) button." },
   { name = "SECONDARY", id = 2, summary = "The secondary (usually right) button." },
   { name = "MIDDLE", id = 3, summary = "The middle button." },
+]
+
+[[constant_group]]
+name = "window_flag"
+prefix = "DG_WINDOW_FLAG_"
+c_type = "uint32_t"
+summary = "ABI 0.6: bits of dg_window_opts::flags."
+values = [
+  { name = "BORDERLESS", id = 1, summary = "No system title bar or frame. The app draws its own (dg_titlebar_create(), or any node marked DG_PROP_WINDOW_DRAG) while the OS still moves, resizes (when `resizable`; edges are automatic) and snaps the window; drawgui outlines it with the theme's color.window-border (dimmer when unfocused, none when maximized) and, on Windows 11, asks DWM for rounded corners and a shadow." },
+]
+
+[[constant_group]]
+name = "titlebar_flag"
+prefix = "DG_TITLEBAR_"
+c_type = "uint32_t"
+summary = "ABI 0.6: dg_titlebar_create()'s `flags`."
+values = [
+  { name = "NO_MINIMIZE", id = 1, summary = "Leave out the minimize button." },
+  { name = "NO_MAXIMIZE", id = 2, summary = "Leave out the maximize / restore button (use for a non-resizable window)." },
 ]
 
 [[constant_group]]
@@ -1182,6 +1210,48 @@ ret = "int32_t"
 impl = "node_set_icon"
 params = [{ name = "node", type = "dg_node_t*" }, { name = "image_id", type = "int32_t" }]
 summary = "ABI 0.5: gives a LIVE DG_NODE_TYPE_BUTTON a leading icon: `image_id` comes from dg_app_load_image()/dg_app_load_image_file() (PNG, JPEG, WebP or SVG; the button keeps its own reference, so the caller may release its handle at once); 0 removes the icon. The icon is drawn before the label (centred alone when the button has no text), painted in the button's text colour - so it follows color.on-primary / color.on-surface, the disabled look and light/dark switches - at the size.icon token with a space.icon-gap gap. Give an icon-only button a width (e.g. its height) and, ideally, dg_node_set_tooltip(). DG_ERR_UNSUPPORTED for another node type, DG_ERR_INVALID_ARGUMENT for an unknown image id."
+
+[[function]]
+name = "dg_titlebar_create"
+ret = "dg_node_t*"
+impl = "titlebar_create"
+params = [{ name = "window", type = "dg_window_t*" }, { name = "parent", type = "dg_node_t*" }, { name = "title", type = "const char*" }, { name = "icon_image", type = "int32_t" }, { name = "flags", type = "uint32_t" }]
+summary = "ABI 0.6: adds the built-in title bar as the FIRST child of the live DG_NODE_TYPE_BOX `parent` (null = the window's root node; make that a column so the bar spans the top) and returns it: a DG_NODE_TYPE_BOX row marked DG_PROP_WINDOW_DRAG, size.titlebar-height tall and as wide as its parent, painted color.titlebar, holding the app icon (`icon_image` from dg_app_load_image(), 0 = none; drawn in its own colours), the `title` text (copied), a slot box (dg_titlebar_slot()) and the minimize / maximize-restore / close buttons (size.caption-width wide, Fluent glyphs in the text colour, hover fills color.caption-hover, close hovers color.caption-close-hover with a white glyph). The buttons act by themselves: minimize, toggle maximize, and close through the normal path - so DG_EVENT_WINDOW_CLOSED still arrives, and dg_window_set_close_confirmation() is honoured; they queue no DG_EVENT_CLICK. Double-clicking empty bar space toggles maximize (the OS does it on Windows, drawgui on Linux). Meant for a DG_WINDOW_FLAG_BORDERLESS window but works in any. One title bar per window: DG_ERR_UNSUPPORTED for a second. Null on failure (dg_last_error() says why)."
+
+[[function]]
+name = "dg_titlebar_slot"
+ret = "dg_node_t*"
+impl = "titlebar_slot"
+params = [{ name = "titlebar", type = "dg_node_t*" }]
+summary = "ABI 0.6: the title bar's slot: a live transparent row DG_NODE_TYPE_BOX that takes the free width between the title and the caption buttons and packs its children to the right - put the app's own buttons (theme toggle, open folder...) here with dg_node_create(). Empty space in it still drags the window; buttons and other interactive nodes stay clickable. Null when `titlebar` is not a live dg_titlebar_create() result."
+
+[[function]]
+name = "dg_titlebar_set_title"
+ret = "int32_t"
+impl = "titlebar_set_title"
+params = [{ name = "titlebar", type = "dg_node_t*" }, { name = "utf8", type = "const char*" }]
+summary = "ABI 0.6: changes the title bar's text (copied). This does not touch the OS window title (dg_window_set_title(), shown in the taskbar). DG_ERR_UNSUPPORTED when `titlebar` is not a live dg_titlebar_create() result."
+
+[[function]]
+name = "dg_titlebar_set_icon"
+ret = "int32_t"
+impl = "titlebar_set_icon"
+params = [{ name = "titlebar", type = "dg_node_t*" }, { name = "image_id", type = "int32_t" }]
+summary = "ABI 0.6: the title bar's app icon: `image_id` from dg_app_load_image()/dg_app_load_image_file() (the bar keeps its own reference); 0 removes it. DG_ERR_UNSUPPORTED when `titlebar` is not a live dg_titlebar_create() result, DG_ERR_INVALID_ARGUMENT for an unknown image id."
+
+[[function]]
+name = "dg_node_set_item_icon"
+ret = "int32_t"
+impl = "node_set_item_icon"
+params = [{ name = "node", type = "dg_node_t*" }, { name = "index", type = "int32_t" }, { name = "image_id", type = "int32_t" }]
+summary = "ABI 0.6: a leading icon on one item of a LIVE node, drawn in the item's text colour (so it follows the theme, the selected / disabled look and light/dark) at size.icon with a space.icon-gap gap. DG_NODE_TYPE_TABS: tab `index`. DG_NODE_TYPE_DROPDOWN: option `index` (in the open menu and, when selected, in the closed box) - set it after dg_dropdown_set_items(), which clears icons. DG_NODE_TYPE_TEXT_FIELD: index 0 is a prefix icon at the left of the field, index 1 a suffix icon at the right (e.g. a search glyph); the text shifts to make room. `image_id` comes from dg_app_load_image(); the node keeps its own reference; 0 removes the icon. DG_ERR_UNSUPPORTED for another node type, DG_ERR_INVALID_ARGUMENT for an out-of-range index or unknown image id."
+
+[[function]]
+name = "dg_app_set_command_icon"
+ret = "int32_t"
+impl = "app_set_command_icon"
+params = [{ name = "app", type = "dg_app_t*" }, { name = "command", type = "int32_t" }, { name = "image_id", type = "int32_t" }]
+summary = "ABI 0.6: gives every menu entry whose command is `command` (dg_menu_open_ex(), dg_menubar_set_menus()) a leading icon in the text colour; entries without a command cannot have one. Applies to menus opened or set AFTER this call. The app keeps its own reference; 0 removes the icon; `command` 0 is DG_ERR_INVALID_ARGUMENT. Menus size themselves to fit the icon column."
 
 [[function]]
 name = "dg_node_set_user_data"

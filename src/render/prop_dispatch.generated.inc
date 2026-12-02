@@ -276,6 +276,10 @@ switch (prop_id) {
   case DG_PROP_FONT_FAMILY:
     DG_PROP_ASSIGN_COMPLEX(font_family, text);
     break;
+  // -- interaction -----------------------------------------------
+  case DG_PROP_WINDOW_DRAG:
+    DG_PROP_ASSIGN(window_drag, bool);
+    break;
   // No implicit fall-through: an unhandled id is reported, never dropped.
   case DG_PROP_INVALID:
   default:

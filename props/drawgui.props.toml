@@ -74,7 +74,7 @@ schema_version = 1
 
 [meta]
 # The id the next new property must take. Bump it when appending.
-next_id = 74
+next_id = 75
 node_kinds = ["box", "flex", "wrap", "stack"]
 
 # ---------------------------------------------------------------------------
@@ -927,3 +927,16 @@ field = "font_family"
 applies_to = ["box"]
 optional = true
 summary = "TextStyle::family: a family name, or a comma-separated list tried in order (any family the app's font directory or the system offers); the first one found wins. An empty string, or no name found, keeps the app's default family. Dedicated setter, not a scalar: dg_node_set_text(DG_PROP_FONT_FAMILY)."
+
+# ---------------------------------------------------------------------------
+# Window chrome (ABI 0.6). Id 74.
+# ---------------------------------------------------------------------------
+
+[[property]]
+name = "window_drag"
+id = 74
+type = "bool"
+group = "interaction"
+field = "window_drag"
+applies_to = ["box"]
+summary = "Marks the node (and its subtree) as a window drag region (a custom title bar) in a borderless window: pressing and dragging empty space inside it moves the window - the OS handles move, snap and double-click maximize. Buttons, inputs and every other interactive node inside the region stay clickable. Widget state: the runtime (dg::Window / dg_node_set_prop()) applies it."

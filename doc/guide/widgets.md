@@ -676,3 +676,31 @@ widgets.text_area_click(tree.render(), fonts, area_node, pointer, /*extend=*/dra
 - `examples/25_showcase` —— 运行时把上面大多数控件放进一个窗口（含主题切换、tooltip、菜单、对话框）
 - `examples/29_enterprise` —— 运行时的完整桌面应用：富行与行键、行尾操作、切换按钮、图标按钮、
   行高切换、`visible` 收起面板、行右键菜单
+
+## Borderless windows and the title bar (ABI 0.6)
+
+A window created with `dg_window_opts.flags = DG_WINDOW_FLAG_BORDERLESS`
+(`WindowOptions::borderless`) has no system title bar or frame. The OS still
+moves, resizes and snaps it: drawgui installs an `SDL_SetWindowHitTest` callback
+that answers from the node tree.
+
+- **Drag regions.** Set `DG_PROP_WINDOW_DRAG` on a node: empty space inside it
+  drags the window. Buttons, inputs and every other interactive node inside stay
+  clickable. Resize zones along the edges are automatic when the window is
+  `resizable` and not maximized.
+- **Built-in title bar.** `dg_titlebar_create(window, parent, title, icon, flags)`
+  builds a row with the app icon, the title, a slot for your own buttons
+  (`dg_titlebar_slot()`) and minimize / maximize-restore / close buttons. They
+  act by themselves; close goes through the normal close path, so
+  `DG_EVENT_WINDOW_CLOSED` and `dg_window_set_close_confirmation()` keep working.
+  Colours and sizes come from `color.titlebar`, `color.caption-hover/-pressed/
+  -close-hover`, `size.titlebar-height` and `size.caption-width`.
+- **Window border.** A 1px `color.window-border` outline (dimmer with
+  `color.window-border-inactive` when unfocused, none when maximized) keeps the
+  window visible on a same-coloured desktop. On Windows 11 drawgui also asks DWM
+  for rounded corners and a shadow; elsewhere the corners stay square.
+- **Icons.** `dg_node_set_item_icon()` gives a tab, a dropdown option or a text
+  field (index 0 prefix / 1 suffix) an icon; `dg_app_set_command_icon()` gives
+  menu entries with a given `command` one. All are drawn in the text colour.
+
+Gallery: `drawgui_theme_gallery --titlebar 1`.

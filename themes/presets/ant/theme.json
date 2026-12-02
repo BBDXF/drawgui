@@ -24,7 +24,9 @@
     "size.slider-thumb": 14,
     "size.border-width": 1,
     "size.focus-width": 2,
-    "size.shadow-blur": 12
+    "size.shadow-blur": 12,
+    "size.titlebar-height": 40,
+    "size.caption-width": 46
   },
   "variants": {
     "light": {
@@ -50,7 +52,13 @@
       "color.pressed": "#E6E6E6FF",
       "color.selected": "#E6F4FFFF",
       "color.on-surface-muted": "#737373FF",
-      "color.shadow": "#00000038"
+      "color.shadow": "#00000038",
+      "color.titlebar": "#FAFAFAFF",
+      "color.window-border": "#BFBFBFFF",
+      "color.window-border-inactive": "#D9D9D9FF",
+      "color.caption-hover": "#0000001A",
+      "color.caption-pressed": "#00000029",
+      "color.caption-close-hover": "#FF4D4FFF"
     },
     "dark": {
       "color.surface": "#141414FF",
@@ -75,7 +83,13 @@
       "color.pressed": "#303030FF",
       "color.selected": "#111A2CFF",
       "color.on-surface-muted": "#A6A6A6FF",
-      "color.shadow": "#00000080"
+      "color.shadow": "#00000080",
+      "color.titlebar": "#1F1F1FFF",
+      "color.window-border": "#595959FF",
+      "color.window-border-inactive": "#3A3A3AFF",
+      "color.caption-hover": "#FFFFFF1F",
+      "color.caption-pressed": "#FFFFFF2E",
+      "color.caption-close-hover": "#D9363EFF"
     }
   }
 }

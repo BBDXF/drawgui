@@ -84,6 +84,29 @@ void paint_dropdown(WinState& window, NodeRecord& record) {
   window.widgets.refresh(tree, record.id, window.interaction.state_of(record.id));
 }
 
+// The closed box shows the selected option's icon, in the label's text colour.
+void tick_state(WinState& window, NodeRecord& record, DropdownState& state, dg::AnimTime /*now*/) {
+  if (!window.widgets.has(record.id)) {
+    return;
+  }
+  const dg::Widget& widget = window.widgets.at(record.id);
+  dg::ImageId icon{};
+  if (widget.selected_index.has_value() && *widget.selected_index >= 0 &&
+      static_cast<std::size_t>(*widget.selected_index) < state.icons.size()) {
+    icon = state.icons[static_cast<std::size_t>(*widget.selected_index)];
+  }
+  dg::RenderTree& tree = window.tree.render();
+  dg::NodeStyle style = tree.style(widget.label);
+  const int size = icon.is_valid() ? control_style(window.app).icon : 0;
+  if (style.icon.source == icon && style.icon.size == size) {
+    return;
+  }
+  style.icon.source = icon;
+  style.icon.size = size;
+  style.icon.gap = control_style(window.app).icon_gap;
+  tree.set_style(widget.label, style);
+}
+
 void restyle_state(WinState& window, NodeRecord& record, DropdownState& /*state*/) {
   paint_dropdown(window, record);
 }
@@ -120,6 +143,10 @@ Status DropdownRef::set_items(std::vector<std::string> items) {
   dg::Widget widget = win.widgets.at(record.id);
   widget.options = items;
   widget.selected_index.reset();
+  found.state->icons.clear();
+  if (found.state->dropdown.has_value()) {
+    found.state->dropdown->set_icons({});
+  }
   win.widgets.attach(record.id, widget);
   if (const dg::FontCatalog* fonts = app_detail::components::fonts_of(win.app)) {
     win.widgets.dropdown_set_options(win.tree.render(), *fonts, record.id, std::move(items));
