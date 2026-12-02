@@ -103,6 +103,30 @@ bool is_ancestor_or_self(const dg::RenderTree& tree, dg::NodeId ancestor, dg::No
   }
 }
 
+void scroll_container_by_impl(WinState& window, dg::NodeId id, int dx, int dy) {
+  dg::RenderTree& tree = window.tree.render();
+  if (window.widgets.at(id).kind == dg::WidgetKind::kList) {
+    const std::vector<dg::ListSlot> rows =
+        window.widgets.list_scroll_by(tree, id, viewport_extent(window, id), dx, dy);
+    apply_scroll_result(window, id, dg::ScrollResult{true, rows});
+  } else if (is_text_area(window, id)) {
+    const dg::PixelRect bounds = tree.local_bounds(id);
+    window.widgets.scroll_by(tree, id, dg::PixelRect{0, 0, bounds.width, bounds.height}, 0, dy);
+  } else {
+    window.widgets.scroll_by(tree, id, window.tree.content_bounds(id), dx, dy);
+  }
+}
+
+void wheel_notify(WinState& window, dg::NodeId scroller) {
+  window.scroll_anims.erase(
+      std::remove_if(window.scroll_anims.begin(), window.scroll_anims.end(),
+                     [scroller](const WinState::ScrollAnim& a) { return a.node == scroller; }),
+      window.scroll_anims.end());
+  const dg::PixelPoint offset = window.tree.render().scroll_offset(scroller);
+  emit(window.app, dg::events::ScrollEvent{window.sdl_window, nearest_node(window, scroller),
+                                           offset.x, offset.y});
+}
+
 // The wheel scrolls the nearest list, scroll view or text area under the
 // pointer; a text area's caret stays where it is.
 void wheel_scroll(WinState& window, const dg::PointerEvent& event) {
@@ -124,21 +148,15 @@ void wheel_scroll(WinState& window, const dg::PointerEvent& event) {
     if (dg::is_disabled(tree, *list)) {
       return;
     }
-    const std::vector<dg::ListSlot> rows =
-        window.widgets.list_scroll_by(tree, *list, viewport_extent(window, *list), dx, dy);
-    apply_scroll_result(window, *list, dg::ScrollResult{true, rows});
+    scroll_container_by_impl(window, *list, dx, dy);
+    wheel_notify(window, *list);
     return;
   }
   if (!view.has_value() || dg::is_disabled(tree, *view)) {
     return;
   }
-  if (is_text_area(window, *view)) {
-    const dg::PixelRect bounds = tree.local_bounds(*view);
-    window.widgets.scroll_by(tree, *view, dg::PixelRect{0, 0, bounds.width, bounds.height}, 0,
-                             dy);
-  } else {
-    window.widgets.scroll_by(tree, *view, window.tree.content_bounds(*view), dx, dy);
-  }
+  scroll_container_by_impl(window, *view, dx, dy);
+  wheel_notify(window, *view);
 }
 
 // A secondary-button press: a ContextClickEvent on the nearest created node
@@ -199,6 +217,12 @@ bool is_scroller(const WinState& window, dg::NodeId id) {
   const dg::WidgetKind kind = window.widgets.at(id).kind;
   return kind == dg::WidgetKind::kScrollView || kind == dg::WidgetKind::kList ||
          kind == dg::WidgetKind::kTextArea;
+}
+
+void scroll_container_by(WinState& window, dg::NodeId id, int dx, int dy) {
+  if (window.widgets.has(id)) {
+    scroll_container_by_impl(window, id, dx, dy);
+  }
 }
 
 // The visible length along `owner`'s scroll axis - what scroll_by()/

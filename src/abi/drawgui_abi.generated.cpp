@@ -817,6 +817,22 @@ extern "C" DG_EXPORT int32_t dg_window_clear_focus(dg_window_t* window) {
   }
 }
 
+extern "C" DG_EXPORT int32_t dg_node_scroll_to(dg_node_t* node, int32_t x, int32_t y,
+                                               int32_t duration_ms) {
+  try {
+    return dg::abi::node_scroll_to(node, x, y, duration_ms);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_node_scroll_to: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_node_scroll_to: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_node_scroll_to: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
 extern "C" DG_EXPORT int32_t dg_node_get_rect(dg_node_t* node, int32_t* x, int32_t* y,
                                               int32_t* w, int32_t* h) {
   try {

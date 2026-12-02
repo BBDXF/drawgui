@@ -124,6 +124,8 @@ void paint_list_rows(WinState& window, const NodeRecord& record,
 void repaint_list(WinState& window, const NodeRecord& record);
 void restyle_list_frame(WinState& window, const NodeRecord& record);
 void apply_scroll_result(WinState& window, dg::NodeId owner, const dg::ScrollResult& result);
+// Scrolls a scroll view / list / text area by (dx, dy) device pixels, clamped.
+void scroll_container_by(WinState& window, dg::NodeId id, int dx, int dy);
 bool press_list_row(WinState& window, dg::PixelPoint at, int clicks);
 // The enabled runtime List under `at` (any part of it), or nothing.
 [[nodiscard]] std::optional<dg::NodeId> list_at(WinState& window, dg::PixelPoint at);

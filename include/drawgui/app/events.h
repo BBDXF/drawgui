@@ -80,6 +80,15 @@ struct EditorEvent {
   Kind kind = Kind::kSubmit;
 };
 
+// ABI 0.7: the mouse wheel was applied to a scroll view / list / text area
+// (even when it was already at its end). `x`/`y` = its offset afterwards.
+struct ScrollEvent {
+  WindowId window;
+  std::optional<NodeId> node;
+  int x = 0;
+  int y = 0;
+};
+
 // Keyboard focus moved; `node` = the newly focused node (none = blurred).
 struct FocusChangedEvent {
   WindowId window;
@@ -253,7 +262,7 @@ using Event = std::variant<events::ClickEvent, events::ContextClickEvent, events
                            events::WindowClosedEvent, events::TimerEvent, events::UserEvent,
                            events::SliderEvent, events::RowPartEvent,
                            events::CloseRequestedEvent, events::AnimationFinishedEvent,
-                           events::DropEvent, events::FileDialogEvent, events::EditorEvent>;
+                           events::DropEvent, events::FileDialogEvent, events::EditorEvent, events::ScrollEvent>;
 
 // std::visit(Overloaded{[](const events::ClickEvent& e) {...}, [](const auto&) {}}, event)
 template <class... F>

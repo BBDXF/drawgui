@@ -249,6 +249,15 @@ struct WinState {
   // Window::animate() ids still running, and the next one to hand out.
   std::unordered_map<dg::AnimationId, dg::AnimHandle> animations;
   dg::AnimationId next_animation = 1;
+  // Window::scroll_to() animations (ABI 0.7).
+  struct ScrollAnim {
+    dg::NodeId node;
+    dg::PixelPoint from;
+    dg::PixelPoint to;
+    std::int64_t start_ms = 0;
+    int duration_ms = 0;
+  };
+  std::vector<ScrollAnim> scroll_anims;
   // Window::set_close_confirmation().
   bool close_confirmation = false;
 

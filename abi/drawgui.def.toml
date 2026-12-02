@@ -292,7 +292,7 @@ schema_version = 1
 #   0.7  DG_ROW_ACCENT (row highlight in dg_table_set_cells_ex()), dg_app_load_image_ex()/
 #        dg_app_load_image_file_ex() (max_dimension downscale, DG_IMAGE_LOAD_KEEP_COLORS,
 #        async decode to an image id), dg_node_get_rect(), DG_EVENT_SUBMIT/DG_EVENT_BLUR
-#        for text fields; dg_table_set_cells() keeps the selection; more Fluent icons.
+#        for text fields; dg_node_scroll_to() (animated) and DG_EVENT_SCROLL (wheel); dg_table_set_cells() keeps the selection; more Fluent icons.
 [meta]
 abi_major = 0
 abi_minor = 7
@@ -489,6 +489,7 @@ values = [
   { name = "FILE_DIALOG", id = 39, summary = "ABI 0.2: a native file dialog (dg_window_show_*_dialog()) finished. `x` is the request id it returned (below 2^31), `y` a DG_FILE_DIALOG_* status, `window` the parent window (null if it closed meanwhile), `item` the number of paths (DG_FILE_DIALOG_ERROR: 1 = a message; -1 on cancel). `item_key` is a text token: path i is dg_event_get_text(app, item_key, i, ...)." },
   { name = "SUBMIT", id = 40, summary = "ABI 0.7: Enter was pressed in a DG_NODE_TYPE_TEXT_FIELD (read the text with dg_node_get_text()). `node` is the field. The key is otherwise handled as before; a DG_NODE_TYPE_TEXT_AREA inserts a newline and queues none." },
   { name = "BLUR", id = 41, summary = "ABI 0.7: a DG_NODE_TYPE_TEXT_FIELD or DG_NODE_TYPE_TEXT_AREA lost keyboard focus (click elsewhere, Tab, dg_node_focus() on another node, dg_window_clear_focus()). `node` is the editor that was blurred; it is followed by the usual DG_EVENT_FOCUS_CHANGED for the newly focused node when focus moved to a node with a handle or was cleared.  Not queued when the editor is removed." },
+  { name = "SCROLL", id = 42, summary = "ABI 0.7: the user's mouse wheel was applied to a scroll view, list or text area (also when it was already at its end): `node` is that container, `x`/`y` its scroll offset afterwards (device pixels). Lets an app pause auto-scrolling while the user scrolls. Scrollbar drags, keyboard scrolling and dg_node_scroll_to() queue nothing. The wheel also cancels a running dg_node_scroll_to() animation of that node." },
 ]
 
 [[constant_group]]
@@ -1064,6 +1065,13 @@ ret = "int32_t"
 impl = "window_clear_focus"
 params = [{ name = "window", type = "dg_window_t*" }]
 summary = "ABI 0.2: blurs whatever has focus in `window` (DG_EVENT_FOCUS_CHANGED with a null node, if something had it). DG_ERR_INVALID_HANDLE for a closed/unknown window."
+
+[[function]]
+name = "dg_node_scroll_to"
+ret = "int32_t"
+impl = "node_scroll_to"
+params = [{ name = "node", type = "dg_node_t*" }, { name = "x", type = "int32_t" }, { name = "y", type = "int32_t" }, { name = "duration_ms", type = "int32_t" }]
+summary = "ABI 0.7: scrolls a LIVE DG_NODE_TYPE_SCROLL_VIEW, DG_NODE_TYPE_LIST or DG_NODE_TYPE_TEXT_AREA to the offset (x, y) in device pixels - the unit dg_node_get_scroll_offset() reads - clamped to what there is to scroll (a vertical list or scroll view ignores x). `duration_ms` 0 jumps now; > 0 eases there (ease-out) over that many ms, driven by the dg_wait_events()/dg_poll_events() pump (it wakes about every 16 ms meanwhile); a newer dg_node_scroll_to() for the node, or the user's mouse wheel over it, replaces a running one. Queues no DG_EVENT_SCROLL. Read the position with dg_node_get_scroll_offset(). To centre row r of a list of fixed row height h in a viewport of height H: y = r*h - (H - h)/2 (the clamp handles the ends). DG_ERR_UNSUPPORTED for another node type, DG_ERR_VALUE_OUT_OF_RANGE for a negative x/y/duration."
 
 [[function]]
 name = "dg_node_get_rect"

@@ -109,6 +109,7 @@ export function dg_debug_get_cursor(window: dg_window_t | null): number;
 export function dg_node_focus(node: dg_node_t | null): number;
 export function dg_window_get_focus(window: dg_window_t | null): dg_node_t | null;
 export function dg_window_clear_focus(window: dg_window_t | null): number;
+export function dg_node_scroll_to(node: dg_node_t | null, x: number, y: number, duration_ms: number): number;
 export function dg_node_get_rect(node: dg_node_t | null): { status: number; x: number; y: number; w: number; h: number };
 export function dg_node_get_scroll_offset(node: dg_node_t | null): { status: number; x: number; y: number };
 export function dg_list_set_items(node: dg_node_t | null, items: string[] | null, item_height: number): number;

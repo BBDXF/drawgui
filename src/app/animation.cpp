@@ -3,6 +3,7 @@
 // step process_pump() drives it with.
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <limits>
 #include <memory>
@@ -54,7 +55,39 @@ std::optional<PropWrite> transition_write(WinState& window, NodeId target,
   return window.animation.set_value(window.tree, target, prop_id, value);
 }
 
+// Window::scroll_to() animations: ease-out cubic towards the target; the
+// container's own clamping applies each frame.
+void tick_scroll_animations(WinState& window) {
+  if (window.scroll_anims.empty()) {
+    return;
+  }
+  const std::int64_t now = anim_now(window.app).ms;
+  std::vector<WinState::ScrollAnim> live;
+  const std::vector<WinState::ScrollAnim> current = std::move(window.scroll_anims);
+  window.scroll_anims.clear();
+  for (const WinState::ScrollAnim& anim : current) {
+    if (!window.tree.render().is_valid(anim.node) || !window.widgets.has(anim.node)) {
+      continue;
+    }
+    const double t = std::min(1.0, static_cast<double>(now - anim.start_ms) /
+                                       static_cast<double>(std::max(1, anim.duration_ms)));
+    const double e = 1.0 - ((1.0 - t) * (1.0 - t) * (1.0 - t));
+    const auto lerp = [e](int a, int b) {
+      return a + static_cast<int>(std::lround(static_cast<double>(b - a) * e));
+    };
+    const dg::PixelPoint cur = window.tree.render().scroll_offset(anim.node);
+    scroll_container_by(window, anim.node, lerp(anim.from.x, anim.to.x) - cur.x,
+                        lerp(anim.from.y, anim.to.y) - cur.y);
+    if (t < 1.0) {
+      live.push_back(anim);
+    }
+  }
+  // A scroll_to() issued by nobody during the loop: keep only still-running ones.
+  window.scroll_anims.insert(window.scroll_anims.end(), live.begin(), live.end());
+}
+
 void tick_animations(WinState& window) {
+  tick_scroll_animations(window);
   window.animation.tick(window.tree, anim_now(window.app));
   for (const AnimEvent& event : window.animation.poll_events()) {
     const auto found =
@@ -75,7 +108,8 @@ int clamp_animation_timeout(const AppState& app, int timeout_ms) {
   const bool active = std::any_of(app.windows.begin(), app.windows.end(),
                                   [](const std::unique_ptr<Window>& window) {
                                     return !window->impl().closed &&
-                                           window->impl().animation.has_active();
+                                           (window->impl().animation.has_active() ||
+                                            !window->impl().scroll_anims.empty());
                                   });
   if (!active) {
     return timeout_ms;
@@ -157,7 +191,36 @@ Status Window::cancel_animation(AnimationId animation) {
 }
 
 bool Window::animating() const {
-  return state_->animation.has_active();
+  return state_->animation.has_active() || !state_->scroll_anims.empty();
+}
+
+Status Window::scroll_to(NodeId node, PixelPoint offset, int duration_ms) {
+  app_detail::WinState& window = *state_;
+  const app_detail::NodeRecord* record = app_detail::record_of(window, node);
+  if (record == nullptr) {
+    return Status::kInvalidNode;
+  }
+  if ((record->kind != NodeKind::kScrollView && record->kind != NodeKind::kList &&
+       record->kind != NodeKind::kTextArea) ||
+      !window.widgets.has(record->id)) {
+    return Status::kUnsupported;
+  }
+  if (duration_ms < 0 || offset.x < 0 || offset.y < 0) {
+    return Status::kValueOutOfRange;
+  }
+  const NodeId id = record->id;
+  window.scroll_anims.erase(
+      std::remove_if(window.scroll_anims.begin(), window.scroll_anims.end(),
+                     [id](const app_detail::WinState::ScrollAnim& a) { return a.node == id; }),
+      window.scroll_anims.end());
+  const PixelPoint cur = window.tree.render().scroll_offset(id);
+  if (duration_ms == 0) {
+    app_detail::scroll_container_by(window, id, offset.x - cur.x, offset.y - cur.y);
+  } else {
+    window.scroll_anims.push_back(app_detail::WinState::ScrollAnim{
+        id, cur, offset, app_detail::anim_now(window.app).ms, duration_ms});
+  }
+  return Status::kOk;
 }
 
 }  // namespace dg

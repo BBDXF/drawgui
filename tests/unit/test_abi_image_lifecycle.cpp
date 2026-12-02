@@ -174,5 +174,9 @@ TEST_CASE("abi 0.7: async app image id, node rect") {
   std::int32_t w = -1;
   std::int32_t h = -1;
   CHECK(dg_node_get_rect(f.image, &x, &y, &w, &h) == DG_ERR_OK);
+  CHECK(dg_node_scroll_to(f.image, 0, 10, 0) == DG_ERR_UNSUPPORTED);
+  dg_node_t* list = dg_node_create(f.app, DG_NODE_TYPE_LIST);
+  REQUIRE(list != nullptr);
+  CHECK(dg_node_scroll_to(list, 0, 10, 0) < 0);
   CHECK(dg_node_get_rect(nullptr, &x, &y, &w, &h) != DG_ERR_OK);
 }

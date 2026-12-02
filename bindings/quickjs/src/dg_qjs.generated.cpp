@@ -617,6 +617,20 @@ JSValue js_dg_window_clear_focus(JSContext* ctx, JSValueConst, int argc, JSValue
   return JS_NewInt32(ctx, r_);
 }
 
+JSValue js_dg_node_scroll_to(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_node_scroll_to");
+  dg_node_t* node = nullptr;
+  if (!c.handle(0, "node", dgq::kNode, reinterpret_cast<void**>(&node))) return JS_EXCEPTION;
+  int32_t x = 0;
+  if (!c.i32(1, "x", &x)) return JS_EXCEPTION;
+  int32_t y = 0;
+  if (!c.i32(2, "y", &y)) return JS_EXCEPTION;
+  int32_t duration_ms = 0;
+  if (!c.i32(3, "duration_ms", &duration_ms)) return JS_EXCEPTION;
+  const auto r_ = dg_node_scroll_to(node, x, y, duration_ms);
+  return JS_NewInt32(ctx, r_);
+}
+
 JSValue js_dg_node_get_rect(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   dgq::Call c(ctx, argc, argv, "dg_node_get_rect");
   dg_node_t* node = nullptr;
@@ -1880,6 +1894,7 @@ const FunctionEntry kFunctions[] = {
     {"dg_node_focus", js_dg_node_focus, 1},
     {"dg_window_get_focus", js_dg_window_get_focus, 1},
     {"dg_window_clear_focus", js_dg_window_clear_focus, 1},
+    {"dg_node_scroll_to", js_dg_node_scroll_to, 4},
     {"dg_node_get_rect", js_dg_node_get_rect, 1},
     {"dg_node_get_scroll_offset", js_dg_node_get_scroll_offset, 1},
     {"dg_list_set_items", js_dg_list_set_items, 3},
@@ -2037,6 +2052,7 @@ const ConstEntry kConstants[] = {
     {"DG_EVENT_FILE_DIALOG", 39.0},
     {"DG_EVENT_SUBMIT", 40.0},
     {"DG_EVENT_BLUR", 41.0},
+    {"DG_EVENT_SCROLL", 42.0},
     {"DG_FILE_DIALOG_OK", 0.0},
     {"DG_FILE_DIALOG_CANCELED", 1.0},
     {"DG_FILE_DIALOG_ERROR", 2.0},

@@ -157,6 +157,11 @@ class Window {
   // chord that does not parse or an id below kUserActionBase.
   Status add_shortcut(NodeId scope, std::string_view chord, std::uint16_t action_id);
   [[nodiscard]] Expected<PixelPoint, Status> scroll_offset(NodeId node) const;
+  // ABI 0.7: scrolls a scroll view / list / text area to `offset` (device
+  // pixels, clamped to what there is to scroll). duration_ms 0 jumps; > 0
+  // eases there over that time (a newer call, or the user's wheel, replaces
+  // it). kUnsupported for other nodes, kValueOutOfRange for a negative value.
+  Status scroll_to(NodeId node, PixelPoint offset, int duration_ms = 0);
   // The node's laid-out rectangle in logical window pixels (as of the last
   // layout pass; zero before the first).
   [[nodiscard]] Expected<PixelRect, Status> node_bounds(NodeId node) const;

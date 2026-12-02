@@ -95,6 +95,8 @@ std::int32_t debug_post_text_field_key(dg_window_t* window, std::int32_t down,
 std::int32_t node_focus(dg_node_t* node);
 dg_node_t* window_get_focus(dg_window_t* window);
 std::int32_t window_clear_focus(dg_window_t* window);
+std::int32_t node_scroll_to(dg_node_t* node, std::int32_t x, std::int32_t y,
+                            std::int32_t duration_ms);
 std::int32_t node_get_rect(dg_node_t* node, std::int32_t* x, std::int32_t* y, std::int32_t* w,
                            std::int32_t* h);
 std::int32_t node_get_scroll_offset(dg_node_t* node, std::int32_t* x, std::int32_t* y);

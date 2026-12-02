@@ -502,6 +502,12 @@ dg_event to_dg_event(AppImpl& impl, const dg::Event& event) {
             on_window(e.window);
             out.node = node(e.node);
           },
+          [&](const dg::events::ScrollEvent& e) {
+            on_window(e.window);
+            out.node = node(e.node);
+            out.x = e.x;
+            out.y = e.y;
+          },
           [&](const dg::events::EditorEvent& e) {
             on_window(e.window);
             out.node = node(e.node);
@@ -790,6 +796,7 @@ std::uint32_t dg_event_kind(const dg::Event& event) {
           [](const dg::events::FocusChangedEvent&) -> std::uint32_t {
             return DG_EVENT_FOCUS_CHANGED;
           },
+          [](const dg::events::ScrollEvent&) -> std::uint32_t { return DG_EVENT_SCROLL; },
           [](const dg::events::EditorEvent& e) -> std::uint32_t {
             return e.kind == dg::events::EditorEvent::Kind::kSubmit ? DG_EVENT_SUBMIT
                                                                     : DG_EVENT_BLUR;
@@ -2103,6 +2110,16 @@ std::int32_t node_get_scroll_offset(dg_node_t* node_h, std::int32_t* x, std::int
     *y = offset.value().y;
   }
   return DG_ERR_OK;
+}
+
+std::int32_t node_scroll_to(dg_node_t* node_h, std::int32_t x, std::int32_t y,
+                            std::int32_t duration_ms) {
+  const LiveNode live = resolve_live(node_h);
+  if (live.status != DG_ERR_OK) {
+    return live.status;
+  }
+  return to_error_code(
+      live.window->scroll_to(live.slot->node_id, dg::PixelPoint{x, y}, duration_ms));
 }
 
 std::int32_t node_get_rect(dg_node_t* node_h, std::int32_t* x, std::int32_t* y, std::int32_t* w,

@@ -585,6 +585,13 @@ typedef struct dg_theme_err {
 /* focus moved to a node with a handle or was cleared. Not queued when the */
 /* editor is removed. */
 #define DG_EVENT_BLUR 41u
+/* ABI 0.7: the user's mouse wheel was applied to a scroll view, list or text */
+/* area (also when it was already at its end): `node` is that container, `x`/`y` */
+/* its scroll offset afterwards (device pixels). Lets an app pause */
+/* auto-scrolling while the user scrolls. Scrollbar drags, keyboard scrolling */
+/* and dg_node_scroll_to() queue nothing. The wheel also cancels a running */
+/* dg_node_scroll_to() animation of that node. */
+#define DG_EVENT_SCROLL 42u
 
 /* ABI 0.2: DG_EVENT_FILE_DIALOG's `y`. */
 /* The user chose one or more paths. */
@@ -1616,6 +1623,20 @@ DG_EXPORT dg_node_t* dg_window_get_focus(dg_window_t* window);
 /* null node, if something had it). DG_ERR_INVALID_HANDLE for a closed/unknown */
 /* window. */
 DG_EXPORT int32_t dg_window_clear_focus(dg_window_t* window);
+
+/* ABI 0.7: scrolls a LIVE DG_NODE_TYPE_SCROLL_VIEW, DG_NODE_TYPE_LIST or */
+/* DG_NODE_TYPE_TEXT_AREA to the offset (x, y) in device pixels - the unit */
+/* dg_node_get_scroll_offset() reads - clamped to what there is to scroll (a */
+/* vertical list or scroll view ignores x). `duration_ms` 0 jumps now; > 0 eases */
+/* there (ease-out) over that many ms, driven by the */
+/* dg_wait_events()/dg_poll_events() pump (it wakes about every 16 ms */
+/* meanwhile); a newer dg_node_scroll_to() for the node, or the user's mouse */
+/* wheel over it, replaces a running one. Queues no DG_EVENT_SCROLL. Read the */
+/* position with dg_node_get_scroll_offset(). To centre row r of a list of fixed */
+/* row height h in a viewport of height H: y = r*h - (H - h)/2 (the clamp */
+/* handles the ends). DG_ERR_UNSUPPORTED for another node type, */
+/* DG_ERR_VALUE_OUT_OF_RANGE for a negative x/y/duration. */
+DG_EXPORT int32_t dg_node_scroll_to(dg_node_t* node, int32_t x, int32_t y, int32_t duration_ms);
 
 /* ABI 0.7: the laid-out rectangle of a LIVE node in LOGICAL window pixels */
 /* (origin at the window's top-left, the coordinates pointer events use), as of */
