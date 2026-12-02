@@ -509,3 +509,9 @@ if(TARGET drawgui_shared)
       ENVIRONMENT_MODIFICATION "${_dg_env}")
   endif()
 endif()
+
+# P0 prototype measurement (doc/design/redesign.md, "Cache strategy"): SkPicture
+# vs raster-tile caching of scrolled content. Not a test; built on demand
+# (`ninja drawgui_cache_bench`).
+add_executable(drawgui_cache_bench EXCLUDE_FROM_ALL bench/cache_bench.cpp)
+target_link_libraries(drawgui_cache_bench PRIVATE skia2::skia2 drawgui_sanitizers)
