@@ -318,6 +318,7 @@ if(DRAWGUI_HAVE_SDL3)
   set(DRAWGUI_ABI_SOURCES
     src/abi/abi_components.cpp
     src/abi/abi_enterprise.cpp
+    src/abi/abi_experimental.cpp
     src/abi/abi_impl.cpp
     src/abi/drawgui_abi.generated.cpp)
 endif()

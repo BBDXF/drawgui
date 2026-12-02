@@ -464,8 +464,22 @@ dg_event to_dg_event(AppImpl& impl, const dg::Event& event) {
     }
   };
   const auto node = [&](std::optional<dg::NodeId> id) -> dg_node_t* {
-    return id.has_value() && out.window != nullptr ? find_node_handle(impl, window_index, *id)
-                                                   : nullptr;
+    if (!id.has_value() || out.window == nullptr) {
+      return nullptr;
+    }
+    dg_node_t* found = find_node_handle(impl, window_index, *id);
+    if (found == nullptr) {
+      // EXPERIMENTAL: a control inside a template list row has no handle until
+      // an event names it.
+      WindowImpl& w = *impl.windows[window_index];
+      if (w.window->row_context(*id).has_value()) {
+        if (const auto kind = w.window->kind_of(*id); kind.has_value()) {
+          found = handle_of_clone(out.window->app, impl, window_index, *id,
+                                  static_cast<std::uint16_t>(*kind));
+        }
+      }
+    }
+    return found;
   };
   std::visit(
       Overloaded{
@@ -511,6 +525,12 @@ dg_event to_dg_event(AppImpl& impl, const dg::Event& event) {
           [&](const dg::events::EditorEvent& e) {
             on_window(e.window);
             out.node = node(e.node);
+          },
+          [&](const dg::events::RowBindEvent& e) {
+            on_window(e.window);
+            out.node = node(e.node);
+            out.x = e.row;
+            out.item = e.row;
           },
           [&](const dg::events::ListSelectEvent& e) {
             on_window(e.window);
@@ -801,6 +821,7 @@ std::uint32_t dg_event_kind(const dg::Event& event) {
             return e.kind == dg::events::EditorEvent::Kind::kSubmit ? DG_EVENT_SUBMIT
                                                                     : DG_EVENT_BLUR;
           },
+          [](const dg::events::RowBindEvent&) -> std::uint32_t { return 0x7001u; },
           [](const dg::events::ListSelectEvent&) -> std::uint32_t {
             return DG_EVENT_LIST_SELECT;
           },

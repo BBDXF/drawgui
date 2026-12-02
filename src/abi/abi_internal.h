@@ -35,4 +35,9 @@ void drain_events(AppImpl& impl);
 dg_node_t* adopt_node(dg_app_t* app, std::size_t window_index, dg::NodeId id,
                       std::uint16_t type_id);
 
+// EXPERIMENTAL (abi_experimental.cpp): the handle of a runtime-created node
+// (a template clone), adopted on first use.
+dg_node_t* handle_of_clone(dg_app_t* app, AppImpl& impl, std::size_t window_index,
+                           dg::NodeId id, std::uint16_t type_id);
+
 }  // namespace dg::abi

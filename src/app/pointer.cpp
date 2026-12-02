@@ -287,6 +287,13 @@ void process_pointer_event(WinState& window, const dg::PointerEvent& event) {
         break;
       }
       std::optional<dg::NodeId> new_focus = hit_is_focusable ? hit : std::nullopt;
+      if (hit.has_value()) {
+        // EXPERIMENTAL: a press on a control inside a template list row keeps
+        // the keyboard on the list (Up/Down keep moving the selection).
+        if (const auto row = template_row_of(window, *hit); row.has_value()) {
+          new_focus = row->first;
+        }
+      }
       if (!hit.has_value()) {
         new_focus = list_at(window, at);  // a press on a list's empty area
       }
@@ -342,9 +349,14 @@ void process_pointer_event(WinState& window, const dg::PointerEvent& event) {
   if (change.clicked.has_value()) {
     // The release carries no count of its own; the press that started this
     // click did, and Interaction only clicks on a release after a press.
-    emit(window.app,
-         dg::events::ClickEvent{window.sdl_window, exact_node(window, *change.clicked), event.x,
-                                event.y, window.last_press_clicks});
+    dg::events::ClickEvent click{window.sdl_window, exact_node(window, *change.clicked), event.x,
+                                 event.y, window.last_press_clicks};
+    // EXPERIMENTAL: a click inside a template list row bubbles to the list.
+    if (const auto row = template_row_of(window, *change.clicked); row.has_value()) {
+      click.container = row->first;
+      click.item = row->second;
+    }
+    emit(window.app, click);
   }
 }
 

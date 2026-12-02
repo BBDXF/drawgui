@@ -41,6 +41,9 @@ struct ClickEvent {
   // The row's app key (RowItem/TreeEntry::key, TableRef::set_row_keys());
   // 0 = none.
   std::uint64_t item_key = 0;
+  // EXPERIMENTAL (composition prototype): a click on a node inside a template
+  // list row bubbles to the list - `container` is the list and `item` the row.
+  std::optional<NodeId> container = std::nullopt;
 };
 
 // A secondary-button press on the nearest created node under the pointer.
@@ -93,6 +96,15 @@ struct ScrollEvent {
 struct FocusChangedEvent {
   WindowId window;
   std::optional<NodeId> node;
+};
+
+// EXPERIMENTAL (composition prototype): the template list `node` wants its
+// row `row` filled - the row now sits in a (recycled) pool slot whose cloned
+// children still show the previous row's data.
+struct RowBindEvent {
+  WindowId window;
+  NodeId node;
+  int row = -1;
 };
 
 struct ListSelectEvent {
@@ -262,7 +274,8 @@ using Event = std::variant<events::ClickEvent, events::ContextClickEvent, events
                            events::WindowClosedEvent, events::TimerEvent, events::UserEvent,
                            events::SliderEvent, events::RowPartEvent,
                            events::CloseRequestedEvent, events::AnimationFinishedEvent,
-                           events::DropEvent, events::FileDialogEvent, events::EditorEvent, events::ScrollEvent>;
+                           events::DropEvent, events::FileDialogEvent, events::EditorEvent, events::ScrollEvent,
+                           events::RowBindEvent>;
 
 // std::visit(Overloaded{[](const events::ClickEvent& e) {...}, [](const auto&) {}}, event)
 template <class... F>

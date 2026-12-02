@@ -120,7 +120,12 @@ dg::Status set_editor_padding(WinState& window, const NodeRecord& record,
 // -- components/list.cpp ----------------------------------------------------------
 
 void paint_list_rows(WinState& window, const NodeRecord& record,
-                     const std::vector<dg::ListSlot>& rows);
+                     const std::vector<dg::ListSlot>& rows, bool bind = false);
+// EXPERIMENTAL: clones the row template into pool row `row`.
+void clone_template_row(WinState& window, NodeRecord& record, dg::NodeId row);
+// EXPERIMENTAL (template lists): the template list and row `node` sits in.
+[[nodiscard]] std::optional<std::pair<dg::NodeId, int>> template_row_of(const WinState& window,
+                                                                        dg::NodeId node);
 void repaint_list(WinState& window, const NodeRecord& record);
 void restyle_list_frame(WinState& window, const NodeRecord& record);
 void apply_scroll_result(WinState& window, dg::NodeId owner, const dg::ScrollResult& result);

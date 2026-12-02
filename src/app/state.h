@@ -53,8 +53,27 @@ namespace dg::app_detail {
 
 // NodeKind::kList: the rows list_set_items() copied, and the selected row -
 // the data the recycled pool rows are painted from.
+// EXPERIMENTAL (composition prototype): one node of a row template, snapshot
+// at ListRef::set_row_template() so the app may delete the template again.
+// `parent` = index into RowTemplate::nodes of the parent, -1 = the row itself.
+struct RowTemplateNode {
+  NodeKind kind = NodeKind::kBox;
+  int parent = -1;
+  dg::BoxStyle box;
+  dg::NodeStyle style;
+};
+struct RowTemplate {
+  dg::BoxStyle row_box;  // layout of the row (direction, gap, padding, align)
+  std::vector<RowTemplateNode> nodes;  // pre-order
+};
+
 struct ListState {
   std::vector<std::string> items;
+  // EXPERIMENTAL: template mode - every pool row holds clones of `tmpl`
+  // (clones[slot][i] = the clone of tmpl.nodes[i] in pool slot `slot`).
+  bool templated = false;
+  RowTemplate tmpl;
+  std::vector<std::vector<dg::NodeId>> clones;
   int selected = -1;
   // The themed frame colours last written to the list node; a theme change
   // only replaces a colour that still equals these (an app's own

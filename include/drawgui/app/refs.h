@@ -75,6 +75,25 @@ class ListRef : public ComponentRef {
   [[nodiscard]] Expected<int, Status> index_of(std::uint64_t key) const;
   Status select_key(std::uint64_t key);
 
+  // -- EXPERIMENTAL (doc/design/composition.md): template rows ---------------
+  // Turns the list into a virtual container of real subtrees: `row` (a live
+  // box with children, built by the caller) is the row template. Its
+  // children (kBox/kLabel/kButton/kCheckbox/kImage, nested) and its own
+  // layout (direction, gap, padding, align) are snapshot and cloned into
+  // every recycled pool row; the template itself is then free to be removed.
+  // Returns the number of cloned descendants (the index space of row_child()).
+  // Replaces the rows with `count` blank ones; every visible row is then
+  // announced with a RowBindEvent.
+  Expected<int, Status> set_row_template(NodeId row, int row_height, int count);
+  // The row count of a template list; announces the visible rows.
+  Status set_row_count(int count);
+  // Announces every visible row again (the app's data changed).
+  Status rebind_rows();
+  // The clone of template descendant `index` (pre-order, 0-based) inside
+  // the pool row currently showing `row`; kNotApplicable when `row` is not
+  // currently materialised.
+  [[nodiscard]] Expected<NodeId, Status> row_child(int row, int index) const;
+
  private:
   friend class Window;
   using ComponentRef::ComponentRef;
