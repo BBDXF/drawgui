@@ -1045,10 +1045,10 @@ JSValue js_dg_table_set_cells(JSContext* ctx, JSValueConst, int argc, JSValueCon
   std::vector<const char*> cells__v;
   bool cells__p = false;
   if (!c.str_array(1, "cells", &cells__v, &cells__p)) return JS_EXCEPTION;
+  const uint32_t count = static_cast<uint32_t>(cells__v.size());
   uint32_t rows = 0;
   if (!c.u32(2, "rows", &rows)) return JS_EXCEPTION;
-  if (!c.rows_check(cells__v.size(), rows)) return JS_EXCEPTION;
-  const auto r_ = dg_table_set_cells(node, (cells__p ? cells__v.data() : nullptr), rows);
+  const auto r_ = dg_table_set_cells(node, (cells__p ? cells__v.data() : nullptr), count, rows);
   return JS_NewInt32(ctx, r_);
 }
 
@@ -1288,12 +1288,12 @@ JSValue js_dg_table_set_cells_ex(JSContext* ctx, JSValueConst, int argc, JSValue
   std::vector<uint32_t> flags__v;
   bool flags__p = false;
   if (!c.num_array_u32(3, "flags", &flags__v, &flags__p)) return JS_EXCEPTION;
+  const uint32_t count = static_cast<uint32_t>(cells__v.size());
+  if (!c.same_len(icons__p, icons__v.size(), count, "icons", "cells")) return JS_EXCEPTION;
+  if (!c.same_len(flags__p, flags__v.size(), count, "flags", "cells")) return JS_EXCEPTION;
   uint32_t rows = 0;
   if (!c.u32(4, "rows", &rows)) return JS_EXCEPTION;
-  if (!c.same_len(icons__p, icons__v.size(), cells__v.size(), "icons", "cells")) return JS_EXCEPTION;
-  if (!c.same_len(flags__p, flags__v.size(), cells__v.size(), "flags", "cells")) return JS_EXCEPTION;
-  if (!c.rows_check(cells__v.size(), rows)) return JS_EXCEPTION;
-  const auto r_ = dg_table_set_cells_ex(node, (cells__p ? cells__v.data() : nullptr), (icons__p ? icons__v.data() : nullptr), (flags__p ? flags__v.data() : nullptr), rows);
+  const auto r_ = dg_table_set_cells_ex(node, (cells__p ? cells__v.data() : nullptr), (icons__p ? icons__v.data() : nullptr), (flags__p ? flags__v.data() : nullptr), count, rows);
   return JS_NewInt32(ctx, r_);
 }
 
@@ -1830,7 +1830,7 @@ const size_t kFunctionCount = sizeof(kFunctions) / sizeof(kFunctions[0]);
 
 const ConstEntry kConstants[] = {
     {"DG_ABI_VERSION_MAJOR", 0.0},
-    {"DG_ABI_VERSION_MINOR", 2.0},
+    {"DG_ABI_VERSION_MINOR", 3.0},
     {"DG_NODE_TYPE_BOX", 1.0},
     {"DG_NODE_TYPE_BUTTON", 2.0},
     {"DG_NODE_TYPE_LABEL", 3.0},

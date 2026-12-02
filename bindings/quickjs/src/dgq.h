@@ -20,6 +20,8 @@ enum HandleKind { kApp = 0, kWindow = 1, kNode = 2, kTheme = 3, kHandleKinds = 4
 // it out (wrappers are never freed - drawgui.def.toml - so the set only grows).
 void register_handle(HandleKind kind, const void* p);
 bool known_handle(HandleKind kind, uintptr_t value);
+// Every handle of `kind` handed out so far (the host destroys leaked apps at exit).
+std::vector<const void*> issued_handles(HandleKind kind);
 JSValue handle_to_js(JSContext* ctx, HandleKind kind, const void* p);  // null -> JS_NULL
 
 JSValue str_or_null(JSContext* ctx, const char* s);

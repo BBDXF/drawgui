@@ -175,7 +175,8 @@ std::int32_t tree_set_expanded(dg_node_t* node, std::int32_t index, std::int32_t
 std::int32_t table_set_columns(dg_node_t* node, const char* const* titles, const float* widths,
                                const std::uint32_t* units, const std::uint32_t* flags,
                                std::uint32_t count);
-std::int32_t table_set_cells(dg_node_t* node, const char* const* cells, std::uint32_t rows);
+std::int32_t table_set_cells(dg_node_t* node, const char* const* cells, std::uint32_t count,
+                              std::uint32_t rows);
 std::int32_t table_get_selected(dg_node_t* node);
 std::int32_t table_set_selected(dg_node_t* node, std::int32_t row);
 std::int32_t table_set_sort_indicator(dg_node_t* node, std::int32_t column,
@@ -207,7 +208,7 @@ std::int32_t tree_set_items_ex(dg_node_t* node, const char* const* labels,
 std::int32_t tree_row_checked(dg_node_t* node, std::int32_t index);
 std::int32_t table_set_cells_ex(dg_node_t* node, const char* const* cells,
                                 const std::uint32_t* icons, const std::uint32_t* flags,
-                                std::uint32_t rows);
+                                std::uint32_t count, std::uint32_t rows);
 std::int32_t list_set_row_keys(dg_node_t* node, const std::uint64_t* keys, std::uint32_t count);
 std::int32_t tree_set_item_keys(dg_node_t* node, const std::uint64_t* keys, std::uint32_t count);
 std::int32_t table_set_row_keys(dg_node_t* node, const std::uint64_t* keys, std::uint32_t count);

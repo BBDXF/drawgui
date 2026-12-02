@@ -250,7 +250,11 @@ TEST_SUITE("abi rows") {
     const std::uint32_t cell_icons[] = {0, icon, 0, icon};
     const std::uint32_t cell_flags[] = {DG_ROW_CHECKABLE, 0, DG_ROW_CHECKABLE | DG_ROW_CHECKED,
                                         0};
-    REQUIRE(dg_table_set_cells_ex(table, cells, cell_icons, cell_flags, 2) == DG_ERR_OK);
+    REQUIRE(dg_table_set_cells_ex(table, cells, cell_icons, cell_flags, 4, 2) == DG_ERR_OK);
+    CHECK(dg_table_set_cells_ex(table, cells, cell_icons, cell_flags, 3, 2) ==
+          DG_ERR_INVALID_ARGUMENT);
+    CHECK(dg_table_set_cells_ex(table, cells, cell_icons, cell_flags, 4, 1) ==
+          DG_ERR_INVALID_ARGUMENT);
     CHECK(dg_table_cell_checked(table, 0, 0) == 0);
     CHECK(dg_table_cell_checked(table, 1, 0) == 1);
     CHECK(dg_table_cell_checked(table, 1, 1) == DG_ERR_NOT_APPLICABLE);

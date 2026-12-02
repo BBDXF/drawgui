@@ -87,6 +87,18 @@ test("string arrays and lists (10k items)", () => {
   eq(dg.dg_list_set_items(list, [], 28), 0, "empty list");
 });
 
+test("table cells: the array length is passed, a wrong count is rejected", () => {
+  const t = live(K.DG_NODE_TYPE_TABLE);
+  eq(dg.dg_table_set_columns(t, ["A", "B"], null, null, null), 0, "table_set_columns");
+  eq(dg.dg_table_set_cells(t, ["1", "2", "3", "4"], 2), 0, "2 rows x 2 cols");
+  eq(dg.dg_table_set_cells(t, ["1", "2", "3"], 2), K.DG_ERR_INVALID_ARGUMENT, "too few cells");
+  eq(dg.dg_table_set_cells(t, ["1", "2", "3", "4", "5"], 2), K.DG_ERR_INVALID_ARGUMENT, "too many cells");
+  eq(dg.dg_table_set_cells(t, ["1", "2", "3", "4"], 1), K.DG_ERR_INVALID_ARGUMENT, "rows mismatch");
+  eq(dg.dg_table_set_cells_ex(t, ["1", "2"], null, [0, 0], 1), 0, "_ex 1 row");
+  eq(dg.dg_table_set_cells_ex(t, ["1", "2"], null, [0, 0], 2), K.DG_ERR_INVALID_ARGUMENT, "_ex rows mismatch");
+  throwsType(() => dg.dg_table_set_cells_ex(t, ["1", "2"], null, [0, 0, 0], 1), "_ex flags length differs from cells");
+});
+
 test("derived counts: parallel arrays must agree", () => {
   const bar = live(K.DG_NODE_TYPE_MENUBAR);
   eq(dg.dg_menubar_set_menus(bar, ["File", "Edit"], [1, 2], ["Open", "Cut", "Copy"], ["Ctrl+O", "Ctrl+X", "Ctrl+C"], [0, 0, 0], [1, 2, 3]), 0, "menubar_set_menus");

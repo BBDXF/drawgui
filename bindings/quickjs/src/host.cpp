@@ -564,8 +564,33 @@ int main(int argc, char** argv) {
 
   for (auto& t : host.threads) t.join();
   const int code = host.exit_code;
-  // Deliberately no JS_FreeRuntime: app handles/timers may still reference
-  // values; the process is exiting and the OS reclaims everything.
+
+  // Teardown (the exit code is already decided). Destroy every app the script
+  // created and did not destroy itself - dg_app_destroy() on an already
+  // destroyed handle is a harmless no-op - then release all JS state.
+  for (const void* app : dgq::issued_handles(dgq::kApp)) {
+    dg_app_destroy(static_cast<dg_app_t*>(const_cast<void*>(app)));
+  }
+  host.app = nullptr;
+  host.quit = true;  // drain_jobs() below only reports, it cannot change `code`
+  for (;;) {
+    JSContext* jc = nullptr;
+    if (JS_ExecutePendingJob(host.rt, &jc) <= 0) break;
+  }
+  for (Timer& t : host.timers) free_timer(host, t);
+  host.timers.clear();
+  for (auto& pr : host.rejected) {
+    JS_FreeValue(ctx, pr.first);
+    JS_FreeValue(ctx, pr.second);
+  }
+  host.rejected.clear();
+  JS_FreeValue(ctx, host.handler);
+  JS_FreeValue(ctx, host.main_promise);
+  host.handler = JS_UNDEFINED;
+  host.main_promise = JS_UNDEFINED;
+  JS_FreeContext(host.ctx);
+  JS_FreeRuntime(host.rt);
+  g_host = nullptr;
   std::fflush(stdout);
   std::fflush(stderr);
   return code;
