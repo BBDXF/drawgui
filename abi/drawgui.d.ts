@@ -78,6 +78,23 @@ export interface dg_theme_err {
   status: number;
 }
 
+// ABI 0.9: synchronous row provider of a template list. Called on the UI
+// thread, from inside the layout / scroll step and BEFORE the frame is painted,
+// each time a pool slot is assigned `row` (and for visible rows when set /
+// dg_list_template_set_count() / dg_list_template_rebind() run); fill the row
+// with dg_list_template_row_child(list, row, i) and the usual setters.
+// REENTRANCY: only nodes of that row's own subtree may be read or written
+// (property / text / checked / image setters); every other node handle,
+// structural changes (dg_node_remove(), dg_node_insert_before()),
+// dg_wait_events()/dg_poll_events(), dg_window_close(), dg_app_destroy() and
+// dg_list_template_*() other than dg_list_template_row_child() return
+// DG_ERR_REENTRANT (or NULL / DG_ERR_INVALID_HANDLE for calls whose result
+// cannot carry it, with dg_last_error() set). It must not block and must not
+// longjmp or throw out. `user` is the pointer given to
+// dg_list_template_set_provider() and must stay valid until the provider is
+// replaced or the list is removed.
+export type dg_list_provider_fn = unknown;
+
 // dg_node_create()'s type_id - the minimum vocabulary the acceptance criterion
 // needs.
 export const node_type = {
@@ -153,6 +170,7 @@ export const event_kind = {
   FILE_DIALOG: 39,
   SUBMIT: 40,
   BLUR: 41,
+  ROW_BIND: 43,
   SCROLL: 42,
 } as const;
 
@@ -273,6 +291,7 @@ export const error = {
   ALREADY_ATTACHED: -10,
   NO_WINDOW: -11,
   NO_ACTIVE_THEME: -12,
+  REENTRANT: -14,
   NOT_FOUND: -13,
 } as const;
 
@@ -1392,4 +1411,45 @@ export declare namespace DrawguiAbi {
   // dialog callback would (from any thread, via the wake mechanism); `window` may
   // be null. For ERROR, paths[0] is the message.
   function dg_debug_post_file_dialog_result(app: dg_app_t | null, window: dg_window_t | null, request_id: number, status: number, paths: BigUint64Array | null, count: number): number;
+  // ABI 0.9: makes `list` (DG_NODE_TYPE_LIST) a template list of `count` rows of
+  // `row_height` px whose rows are real subtrees. `row_template` is a live BOX:
+  // its layout props become the row's, its descendants
+  // (BOX/LABEL/BUTTON/CHECKBOX/IMAGE, any nesting) are cloned into every recycled
+  // pool row (a snapshot - the template may be removed afterwards). *out_clones
+  // (may be NULL) = the number of cloned descendants, the index space of
+  // dg_list_template_row_child(). Visible rows are then announced
+  // (DG_EVENT_ROW_BIND, or the provider). Clone fidelity today: box/layout props
+  // and style; user props, token bindings, tooltip, icon/image and checked are
+  // NOT copied (the provider model builds per-row content in the callback instead
+  // - see doc/design/redesign.md).
+  function dg_list_template_set(list: dg_node_t | null, row_template: dg_node_t | null, row_height: number, count: number, out_clones: Int32Array | null): number;
+  // ABI 0.9: the new row count of a template list (data added/removed); visible
+  // rows are announced again. DG_ERR_NOT_APPLICABLE on a list that is not a
+  // template list, DG_ERR_INVALID_ARGUMENT for count < 0.
+  function dg_list_template_set_count(list: dg_node_t | null, count: number): number;
+  // ABI 0.9: announces every visible row of a template list again (the app's data
+  // changed): DG_EVENT_ROW_BIND each, or the provider callback.
+  function dg_list_template_rebind(list: dg_node_t | null): number;
+  // ABI 0.9: the handle of cloned descendant `index` (pre-order, 0-based) inside
+  // the pool row currently showing `row`; NULL when the row is not materialised
+  // right now. Usable from inside the provider callback. In event mode, asking
+  // for a row's clones counts as binding it for dg_list_template_get_stats().
+  function dg_list_template_row_child(list: dg_node_t | null, row: number, index: number): dg_node_t | null;
+  // ABI 0.9: the template list and row a node inside a row lives in (either out
+  // may be NULL). DG_ERR_NOT_APPLICABLE outside a template list. Events from
+  // cloned controls (DG_EVENT_CLICK on a cloned button) carry the ROW in
+  // dg_event.item.
+  function dg_node_get_row(node: dg_node_t | null, out_list: dg_node_t | null, out_row: Int32Array | null): number;
+  // ABI 0.9: installs (or, with fn NULL, removes) the synchronous provider of a
+  // template list (see dg_list_provider_fn for the reentrancy rules); the
+  // currently visible rows are provided at once. While a provider is set no
+  // DG_EVENT_ROW_BIND is queued. DG_ERR_NOT_APPLICABLE before
+  // dg_list_template_set(); DG_ERR_REENTRANT from inside a provider callback.
+  function dg_list_template_set_provider(list: dg_node_t | null, fn: dg_list_provider_fn, user: unknown): number;
+  // ABI 0.9 (diagnostic): counters of a template list since
+  // dg_list_template_set(): damaged frames painted, of which painted while a
+  // visible row was still unbound (the provider had not run / in event mode the
+  // app had not asked for the row's clones yet), provider calls, ROW_BIND events
+  // queued. Any out may be NULL.
+  function dg_list_template_get_stats(list: dg_node_t | null, out_frames: BigUint64Array | null, out_stale_frames: BigUint64Array | null, out_provider_calls: BigUint64Array | null, out_bind_events: BigUint64Array | null): number;
 }

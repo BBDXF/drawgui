@@ -119,6 +119,10 @@ dg::Status set_editor_padding(WinState& window, const NodeRecord& record,
 
 // -- components/list.cpp ----------------------------------------------------------
 
+// Fills/announces `row` of a templated list: provider call or RowBindEvent.
+void bind_row(WinState& window, const NodeRecord& record, int row);
+// Per damaged frame: counts frames / frames with an unbound visible row.
+void count_template_frame(WinState& window);
 void paint_list_rows(WinState& window, const NodeRecord& record,
                      const std::vector<dg::ListSlot>& rows, bool bind = false);
 // EXPERIMENTAL: clones the row template into pool row `row`.

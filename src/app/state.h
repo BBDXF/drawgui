@@ -67,8 +67,24 @@ struct RowTemplate {
   std::vector<RowTemplateNode> nodes;  // pre-order
 };
 
+// EXPERIMENTAL: what a templated list counted (see dg_list_template_get_stats()).
+struct TemplateStats {
+  std::uint64_t frames = 0;        // damaged frames painted while the list was templated
+  std::uint64_t stale_frames = 0;  // ...of which a visible row was still unbound
+  std::uint64_t provider_calls = 0;
+  std::uint64_t bind_events = 0;
+};
+
 struct ListState {
   std::vector<std::string> items;
+  // Synchronous provider (dg_list_template_set_provider): called on the UI
+  // thread the moment a pool slot is assigned a row, before paint. Empty =
+  // announce with RowBindEvent instead. `bound_row[slot]` = the row the slot's
+  // clones were last filled for (provider ran, or - event mode - the app asked
+  // for the row's clones); -1 = never. Both feed the stale-frame statistic.
+  mutable std::function<void(dg::NodeId, int)> provider;
+  mutable std::vector<int> bound_row;
+  mutable TemplateStats stats;
   // EXPERIMENTAL: template mode - every pool row holds clones of `tmpl`
   // (clones[slot][i] = the clone of tmpl.nodes[i] in pool slot `slot`).
   bool templated = false;

@@ -101,6 +101,18 @@ std::int32_t debug_post_text_input(dg_window_t* window, const char* utf8);
 std::int32_t debug_post_text_field_key(dg_window_t* window, std::int32_t down,
                                        const char* key_name, std::int32_t shift);
 
+std::int32_t list_template_set(dg_node_t* list, dg_node_t* row_template, std::int32_t row_height,
+                               std::int32_t count, std::int32_t* out_clones);
+std::int32_t list_template_set_count(dg_node_t* list, std::int32_t count);
+std::int32_t list_template_rebind(dg_node_t* list);
+dg_node_t* list_template_row_child(dg_node_t* list, std::int32_t row, std::int32_t index);
+std::int32_t node_get_row(dg_node_t* node, dg_node_t** out_list, std::int32_t* out_row);
+std::int32_t list_template_set_provider(dg_node_t* list, dg_list_provider_fn fn, void* user);
+std::int32_t list_template_get_stats(dg_node_t* list, std::uint64_t* out_frames,
+                                     std::uint64_t* out_stale_frames,
+                                     std::uint64_t* out_provider_calls,
+                                     std::uint64_t* out_bind_events);
+
 std::int32_t node_focus(dg_node_t* node);
 dg_node_t* window_get_focus(dg_window_t* window);
 std::int32_t window_clear_focus(dg_window_t* window);

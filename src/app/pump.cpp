@@ -52,6 +52,7 @@ void repaint_and_present(WinState& window) {
   }
   std::vector<dg::PixelRect> device_rects;
   if (damaged) {
+    count_template_frame(window);
     window.tree.render().repaint(*window.surface);
   }
   chrome_paint_ring(window, damaged, device_rects);

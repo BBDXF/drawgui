@@ -1930,6 +1930,72 @@ JSValue js_dg_debug_post_file_dialog_result(JSContext* ctx, JSValueConst, int ar
   return JS_NewInt32(ctx, r_);
 }
 
+JSValue js_dg_list_template_set(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_list_template_set");
+  dg_node_t* list = nullptr;
+  if (!c.handle(0, "list", dgq::kNode, reinterpret_cast<void**>(&list))) return JS_EXCEPTION;
+  dg_node_t* row_template = nullptr;
+  if (!c.handle(1, "row_template", dgq::kNode, reinterpret_cast<void**>(&row_template))) return JS_EXCEPTION;
+  int32_t row_height = 0;
+  if (!c.i32(2, "row_height", &row_height)) return JS_EXCEPTION;
+  int32_t count = 0;
+  if (!c.i32(3, "count", &count)) return JS_EXCEPTION;
+  int32_t out_clones = 0;
+  const auto r_ = dg_list_template_set(list, row_template, row_height, count, &out_clones);
+  JSValue o_ = JS_NewObject(ctx);
+  JS_SetPropertyStr(ctx, o_, "status", JS_NewInt32(ctx, r_));
+  JS_SetPropertyStr(ctx, o_, "out_clones", dgq::num_i32(ctx, out_clones));
+  return o_;
+}
+
+JSValue js_dg_list_template_set_count(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_list_template_set_count");
+  dg_node_t* list = nullptr;
+  if (!c.handle(0, "list", dgq::kNode, reinterpret_cast<void**>(&list))) return JS_EXCEPTION;
+  int32_t count = 0;
+  if (!c.i32(1, "count", &count)) return JS_EXCEPTION;
+  const auto r_ = dg_list_template_set_count(list, count);
+  return JS_NewInt32(ctx, r_);
+}
+
+JSValue js_dg_list_template_rebind(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_list_template_rebind");
+  dg_node_t* list = nullptr;
+  if (!c.handle(0, "list", dgq::kNode, reinterpret_cast<void**>(&list))) return JS_EXCEPTION;
+  const auto r_ = dg_list_template_rebind(list);
+  return JS_NewInt32(ctx, r_);
+}
+
+JSValue js_dg_list_template_row_child(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_list_template_row_child");
+  dg_node_t* list = nullptr;
+  if (!c.handle(0, "list", dgq::kNode, reinterpret_cast<void**>(&list))) return JS_EXCEPTION;
+  int32_t row = 0;
+  if (!c.i32(1, "row", &row)) return JS_EXCEPTION;
+  int32_t index = 0;
+  if (!c.i32(2, "index", &index)) return JS_EXCEPTION;
+  const auto r_ = dg_list_template_row_child(list, row, index);
+  return dgq::handle_to_js(ctx, dgq::kNode, r_);
+}
+
+JSValue js_dg_list_template_get_stats(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_list_template_get_stats");
+  dg_node_t* list = nullptr;
+  if (!c.handle(0, "list", dgq::kNode, reinterpret_cast<void**>(&list))) return JS_EXCEPTION;
+  uint64_t out_frames = 0;
+  uint64_t out_stale_frames = 0;
+  uint64_t out_provider_calls = 0;
+  uint64_t out_bind_events = 0;
+  const auto r_ = dg_list_template_get_stats(list, &out_frames, &out_stale_frames, &out_provider_calls, &out_bind_events);
+  JSValue o_ = JS_NewObject(ctx);
+  JS_SetPropertyStr(ctx, o_, "status", JS_NewInt32(ctx, r_));
+  JS_SetPropertyStr(ctx, o_, "out_frames", dgq::num_u64(ctx, out_frames));
+  JS_SetPropertyStr(ctx, o_, "out_stale_frames", dgq::num_u64(ctx, out_stale_frames));
+  JS_SetPropertyStr(ctx, o_, "out_provider_calls", dgq::num_u64(ctx, out_provider_calls));
+  JS_SetPropertyStr(ctx, o_, "out_bind_events", dgq::num_u64(ctx, out_bind_events));
+  return o_;
+}
+
 }  // namespace
 
 namespace dgq {
@@ -2082,12 +2148,17 @@ const FunctionEntry kFunctions[] = {
     {"dg_app_set_clipboard_text", js_dg_app_set_clipboard_text, 2},
     {"dg_app_get_clipboard_text", js_dg_app_get_clipboard_text, 1},
     {"dg_debug_post_file_dialog_result", js_dg_debug_post_file_dialog_result, 5},
+    {"dg_list_template_set", js_dg_list_template_set, 4},
+    {"dg_list_template_set_count", js_dg_list_template_set_count, 2},
+    {"dg_list_template_rebind", js_dg_list_template_rebind, 1},
+    {"dg_list_template_row_child", js_dg_list_template_row_child, 3},
+    {"dg_list_template_get_stats", js_dg_list_template_get_stats, 1},
 };
 const size_t kFunctionCount = sizeof(kFunctions) / sizeof(kFunctions[0]);
 
 const ConstEntry kConstants[] = {
     {"DG_ABI_VERSION_MAJOR", 0.0},
-    {"DG_ABI_VERSION_MINOR", 8.0},
+    {"DG_ABI_VERSION_MINOR", 9.0},
     {"DG_NODE_TYPE_BOX", 1.0},
     {"DG_NODE_TYPE_BUTTON", 2.0},
     {"DG_NODE_TYPE_LABEL", 3.0},
@@ -2152,6 +2223,7 @@ const ConstEntry kConstants[] = {
     {"DG_EVENT_FILE_DIALOG", 39.0},
     {"DG_EVENT_SUBMIT", 40.0},
     {"DG_EVENT_BLUR", 41.0},
+    {"DG_EVENT_ROW_BIND", 43.0},
     {"DG_EVENT_SCROLL", 42.0},
     {"DG_FILE_DIALOG_OK", 0.0},
     {"DG_FILE_DIALOG_CANCELED", 1.0},
@@ -2205,6 +2277,7 @@ const ConstEntry kConstants[] = {
     {"DG_ERR_ALREADY_ATTACHED", -10.0},
     {"DG_ERR_NO_WINDOW", -11.0},
     {"DG_ERR_NO_ACTIVE_THEME", -12.0},
+    {"DG_ERR_REENTRANT", -14.0},
     {"DG_ERR_NOT_FOUND", -13.0},
     {"DG_THEME_ERR_PARSE_ERROR", 1.0},
     {"DG_THEME_ERR_MISSING_FIELD", 2.0},

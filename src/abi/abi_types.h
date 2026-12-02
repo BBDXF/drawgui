@@ -146,6 +146,47 @@ class AppImpl {
   std::vector<std::unique_ptr<WindowImpl>> windows;
   std::vector<NodeSlot> nodes;
 
+  // (window_index, NodeId) -> index into `nodes` for every LIVE slot: the O(1)
+  // reverse lookup event conversion and clone adoption use (it was a linear
+  // scan over `nodes`). Maintained by index_live()/unindex_live() only.
+  struct LiveKey {
+    std::size_t window = 0;
+    std::uint32_t index = 0;
+    std::uint32_t generation = 0;
+    friend bool operator==(const LiveKey&, const LiveKey&) = default;
+  };
+  struct LiveKeyHash {
+    std::size_t operator()(const LiveKey& k) const noexcept {
+      std::uint64_t h = (static_cast<std::uint64_t>(k.index) << 32) | k.generation;
+      h ^= (static_cast<std::uint64_t>(k.window) + 0x9e3779b97f4a7c15ULL) * 0xff51afd7ed558ccdULL;
+      h ^= h >> 33;
+      h *= 0xc4ceb9fe1a85ec53ULL;
+      h ^= h >> 29;
+      return static_cast<std::size_t>(h);
+    }
+  };
+  std::unordered_map<LiveKey, std::size_t, LiveKeyHash> live_nodes;
+
+  // Set while a dg_list_provider_fn runs: the ONLY row subtree (and list) the
+  // callback may touch; every other node handle / teardown / pump call fails
+  // with DG_ERR_REENTRANT (resolve_node_slot(), reentrant()).
+  struct ProviderCall {
+    bool active = false;
+    std::size_t window = 0;
+    dg::NodeId list{};
+    int row = -1;
+  } provider_call;
+  void index_live(std::size_t window, dg::NodeId id, std::size_t slot_index) {
+    live_nodes[LiveKey{window, id.index, id.generation}] = slot_index;
+  }
+  void unindex_live(std::size_t window, dg::NodeId id) {
+    live_nodes.erase(LiveKey{window, id.index, id.generation});
+  }
+  NodeSlot* find_live(std::size_t window, dg::NodeId id) {
+    const auto it = live_nodes.find(LiveKey{window, id.index, id.generation});
+    return it == live_nodes.end() ? nullptr : &nodes[it->second];
+  }
+
   // 7-6: every dg_theme_t this app has ever loaded (append-only, the same
   // shape `nodes`/`windows` already are), and which one (if any) is
   // currently active - dg_app_set_theme()'s own state. A theme that is

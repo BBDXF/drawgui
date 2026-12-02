@@ -10,6 +10,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <string>
 #include <vector>
@@ -41,6 +42,15 @@ class ComponentRef {
 };
 
 // NodeKind::kList: a virtualised list of text rows.
+// EXPERIMENTAL: counters of a template list (frames painted, of which with an
+// unbound visible row, provider calls, ROW_BIND events queued).
+struct ListTemplateStats {
+  std::uint64_t frames = 0;
+  std::uint64_t stale_frames = 0;
+  std::uint64_t provider_calls = 0;
+  std::uint64_t bind_events = 0;
+};
+
 class ListRef : public ComponentRef {
  public:
   // Replaces every row and clears the selection. `item_height` > 0 changes
@@ -85,6 +95,10 @@ class ListRef : public ComponentRef {
   // Replaces the rows with `count` blank ones; every visible row is then
   // announced with a RowBindEvent.
   Expected<int, Status> set_row_template(NodeId row, int row_height, int count);
+  // Synchronous provider: `fn(list, row)` runs on the UI thread when a pool
+  // row is (re)assigned `row`, before paint (empty fn = back to RowBindEvent).
+  Status set_row_provider(std::function<void(NodeId, int)> provider);
+  [[nodiscard]] Expected<ListTemplateStats, Status> template_stats() const;
   // The row count of a template list; announces the visible rows.
   Status set_row_count(int count);
   // Announces every visible row again (the app's data changed).

@@ -5,7 +5,7 @@
  *   (a) a 10 000-row virtual list whose rows are REAL subtrees cloned from one
  *       template: [Checkbox] [Box [Label title, Label subtitle]] [Button];
  *       drawgui materialises only the visible rows, recycles them on scroll and
- *       asks the app to fill each with DG_EXP_EVENT_ROW_BIND (poll-based);
+ *       asks the app to fill each with DG_EVENT_ROW_BIND (poll-based);
  *       clicks on the checkbox / button bubble up carrying the row index;
  *   (b) a Button whose content is an Image + two Labels (no new API: a Button
  *       was already a row container).
@@ -28,7 +28,6 @@
 #include <time.h>
 
 #include "drawgui/abi/drawgui.h"
-#include "drawgui/abi/drawgui_experimental.h"
 
 #define ROWS 10000
 #define ROW_H 44
@@ -47,6 +46,8 @@ typedef struct {
   dg_node_t* status;
   unsigned char checked[ROWS];
   int binds;
+  int violation_rc; /* provider tried to touch a node outside its row */
+  int violation_done;
   int use_template;
   char last[96];
 } Scene;
@@ -142,9 +143,9 @@ static dg_node_t* build_template(Scene* s, dg_node_t* parent) {
 /* What the app does for one ROW_BIND: fill the clones of that row. */
 static void bind_row(Scene* s, int row) {
   char text[64];
-  dg_node_t* check = dg_exp_vlist_row_child(s->list, row, C_CHECK);
-  dg_node_t* title = dg_exp_vlist_row_child(s->list, row, C_TITLE);
-  dg_node_t* sub = dg_exp_vlist_row_child(s->list, row, C_SUB);
+  dg_node_t* check = dg_list_template_row_child(s->list, row, C_CHECK);
+  dg_node_t* title = dg_list_template_row_child(s->list, row, C_TITLE);
+  dg_node_t* sub = dg_list_template_row_child(s->list, row, C_SUB);
   if (check == NULL || title == NULL || sub == NULL) {
     return;
   }
@@ -156,20 +157,32 @@ static void bind_row(Scene* s, int row) {
   ++s->binds;
 }
 
+/* The synchronous provider: runs during layout/scroll, before paint. */
+static void provider_cb(dg_node_t* list, int32_t row, void* user) {
+  Scene* s = (Scene*)user;
+  (void)list;
+  if (!s->violation_done && s->status != NULL) {
+    /* reentrancy rule: a node outside this row must be refused */
+    s->violation_rc = dg_node_set_text(s->status, DG_PROP_TEXT, "illegal", 7);
+    s->violation_done = 1;
+  }
+  bind_row(s, row);
+}
+
 static int react(Scene* s, const dg_event* e) {
   switch (e->kind) {
     case DG_EVENT_WINDOW_CLOSED:
       return 0;
-    case DG_EXP_EVENT_ROW_BIND:
+    case DG_EVENT_ROW_BIND:
       bind_row(s, e->x);
       break;
     case DG_EVENT_CLICK: {
       dg_node_t* list = NULL;
       int32_t row = -1;
-      if (dg_exp_node_row(e->node, &list, &row) == DG_ERR_OK && list == s->list) {
+      if (dg_node_get_row(e->node, &list, &row) == DG_ERR_OK && list == s->list) {
         /* bubbled: which control inside which row */
-        dg_node_t* check = dg_exp_vlist_row_child(list, row, C_CHECK);
-        dg_node_t* button = dg_exp_vlist_row_child(list, row, C_BUTTON);
+        dg_node_t* check = dg_list_template_row_child(list, row, C_CHECK);
+        dg_node_t* button = dg_list_template_row_child(list, row, C_BUTTON);
         if (e->node == check) {
           s->checked[row] = (unsigned char)dg_node_get_checked(check);
           snprintf(s->last, sizeof s->last, "row %d: checkbox -> %d", (int)row, s->checked[row]);
@@ -276,9 +289,13 @@ static int build(Scene* s, int use_template) {
   if (use_template) {
     int32_t clones = 0;
     tmpl = build_template(s, left);
-    if (dg_exp_vlist_set_template(s->list, tmpl, ROW_H, ROWS, &clones) != DG_ERR_OK ||
+    if (dg_list_template_set(s->list, tmpl, ROW_H, ROWS, &clones) != DG_ERR_OK ||
         clones != C_COUNT) {
       fprintf(stderr, "set_template failed: %s (clones %d)\n", dg_last_error(), (int)clones);
+      return 0;
+    }
+    if (use_template == 2 && dg_list_template_set_provider(s->list, provider_cb, s) != DG_ERR_OK) {
+      fprintf(stderr, "set_provider failed: %s\n", dg_last_error());
       return 0;
     }
     (void)dg_node_remove(tmpl); /* a snapshot was taken: the template is not needed */
@@ -363,6 +380,8 @@ static void shot(Scene* s, const char* path) {
 #define CHECK_X 40
 #define BUTTON_X 440
 
+static uint64_t scroll_stale(int mode, int* rc_violation);
+
 static int run_verify(void) {
   Scene s;
   dg_event e;
@@ -406,8 +425,8 @@ static int run_verify(void) {
   key(&s, "End");
   (void)pump(&s, DG_EVENT_LIST_SELECT, &e);
   check(e.x == ROWS - 1, "End selects the last of 10 000 rows");
-  check(dg_exp_vlist_row_child(s.list, ROWS - 1, C_TITLE) != NULL, "the last row is bound");
-  check(dg_exp_vlist_row_child(s.list, 0, C_TITLE) == NULL, "row 0 is no longer materialised");
+  check(dg_list_template_row_child(s.list, ROWS - 1, C_TITLE) != NULL, "the last row is bound");
+  check(dg_list_template_row_child(s.list, 0, C_TITLE) == NULL, "row 0 is no longer materialised");
 
   /* (b) a click on the image/labels inside the fancy button reaches the button */
   click(&s, 20 + LIST_W + 20 + 150, 20 + 36);
@@ -415,6 +434,16 @@ static int run_verify(void) {
         "a click on the Button's own content clicks the Button");
 
   dg_app_destroy(s.app);
+
+  {
+    int violation = 0;
+    uint64_t ev = scroll_stale(1, NULL);
+    uint64_t pr = scroll_stale(2, &violation);
+    check(pr == 0, "provider mode: no frame painted with an unbound row");
+    check(ev > 0, "event mode (control): frames with unbound rows are painted");
+    check(violation == DG_ERR_REENTRANT || violation == DG_ERR_INVALID_HANDLE,
+          "provider touching a node outside its row is refused");
+  }
   printf(g_failures == 0 ? "PASS\n" : "FAIL\n");
   return g_failures == 0 ? 0 : 1;
 }
@@ -439,6 +468,46 @@ static long rss_kb(void) {
   }
   fclose(f);
   return kb;
+}
+
+static void print_stats(Scene* s) {
+  uint64_t frames = 0, stale = 0, calls = 0, events = 0;
+  (void)dg_list_template_get_stats(s->list, &frames, &stale, &calls, &events);
+  printf("  stats: frames painted %llu, with unbound rows %llu, provider calls %llu, "
+         "ROW_BIND events %llu\n",
+         (unsigned long long)frames, (unsigned long long)stale, (unsigned long long)calls,
+         (unsigned long long)events);
+}
+
+/* Fast scroll with `mode` (1 = events, 2 = provider); returns the stale-frame count. */
+static uint64_t scroll_stale(int mode, int* rc_violation) {
+  Scene s;
+  uint64_t frames = 0, stale = 0;
+  int i;
+  if (!build(&s, mode)) {
+    return (uint64_t)-1;
+  }
+  (void)pump(&s, 0, NULL);
+  (void)dg_debug_warp_pointer(s.window, 200, 200);
+  for (i = 0; i < 200; ++i) {
+    dg_event events[64];
+    int32_t n, k;
+    (void)dg_debug_post_wheel(s.window, 0, i < 100 ? -25.0F : 25.0F);
+    (void)dg_wait_events(s.app, 0);
+    n = dg_poll_events(s.app, events, 64);
+    for (k = 0; k < n; ++k) {
+      (void)react(&s, &events[k]);
+    }
+  }
+  (void)dg_list_template_get_stats(s.list, &frames, &stale, NULL, NULL);
+  printf("  %s: 200 fast-scroll steps: %llu frames painted, %llu with unbound rows\n",
+         mode == 2 ? "provider" : "events  ", (unsigned long long)frames,
+         (unsigned long long)stale);
+  if (rc_violation != NULL) {
+    *rc_violation = s.violation_rc;
+  }
+  dg_app_destroy(s.app);
+  return stale;
 }
 
 static int run_bench(int use_template, int frames) {
@@ -473,9 +542,12 @@ static int run_bench(int use_template, int frames) {
   qsort(t, (size_t)frames, sizeof(double), cmp_double);
   printf("%s: %d scroll frames (wheel + pump/paint + app bind), 10000 rows: "
          "avg %.0f us, p50 %.0f, p95 %.0f, max %.0f; nodes %d; binds %d; rss %ld kB\n",
-         use_template ? "template-list" : "plain-LIST    ", frames, sum / frames,
+         use_template == 2 ? "provider-list" : use_template ? "template-list" : "plain-LIST    ", frames, sum / frames,
          t[frames / 2], t[(frames * 95) / 100], t[frames - 1], nodes, s.binds, rss_kb());
   free(t);
+  if (use_template) {
+    print_stats(&s);
+  }
   dg_app_destroy(s.app);
   return 0;
 }
@@ -517,7 +589,8 @@ int main(int argc, char** argv) {
     return run_verify();
   }
   if (argc > 2 && strcmp(argv[1], "--bench") == 0) {
-    return run_bench(strcmp(argv[2], "vlist") == 0, argc > 3 ? atoi(argv[3]) : 400);
+    return run_bench(strcmp(argv[2], "provider") == 0 ? 2 : strcmp(argv[2], "vlist") == 0,
+                     argc > 3 ? atoi(argv[3]) : 400);
   }
   if (argc > 2 && strcmp(argv[1], "--shot") == 0) {
     return run_shot(argv[2]);

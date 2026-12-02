@@ -59,27 +59,24 @@
 # WHAT IS DELIBERATELY NOT HERE, named rather than silently absent
 # (reasoning for each below):
 #
-#   dg_set_event_callback     - DECIDED AGAINST, not merely deferred: the ABI
-#                               stays POLL-BASED (no C callbacks, no ABI
-#                               break). A QuickJS host now exists
-#                               (bindings/quickjs, `drawgui_qjs`) and it gets
-#                               its event-callback API WITHOUT a C callback:
-#                               the host pumps dg_wait_events()/
-#                               dg_poll_events() on the main thread and
-#                               dispatches each event to a JS handler
-#                               registered per node/event kind
-#                               (on(node, kind, fn) in bindings/quickjs/js/
-#                               drawgui.js). JS runs on the main thread only;
-#                               worker threads (libmpv, curl) wake it with
-#                               dg_wake()/dg_post_user_event(), tested from a
-#                               native thread in bindings/quickjs/tests/
-#                               unit.js. A C callback would add re-entrancy
-#                               (JS called from inside the pump), lifetime and
-#                               thread-affinity rules to every function in
-#                               this file for no capability polling lacks.
-#                               REVISIT ONLY IF MEASUREMENTS SHOW A NEED
-#                               (e.g. event-dispatch latency or per-event
-#                               marshalling cost that polling cannot meet).
+#   dg_set_event_callback     - still not provided: EVENTS stay POLL-BASED
+#                               (dg_wait_events()/dg_poll_events(); the QuickJS
+#                               host dispatches them to JS handlers on the main
+#                               thread, bindings/quickjs/js/drawgui.js).
+#                               ABI 0.9 REVERSES the old blanket "no C
+#                               callbacks" rule for ONE case, decided in
+#                               doc/design/redesign.md: a synchronous PROVIDER
+#                               callback (dg_list_provider_fn,
+#                               dg_list_template_set_provider()). Lazy
+#                               containers must bind row content before the
+#                               frame is painted; an event round trip paints a
+#                               stale (unbound) frame on fast scrolls. The
+#                               provider runs on the UI thread, inside the
+#                               layout/scroll step, with the reentrancy rules
+#                               in its [[callback]] entry (only the given row's
+#                               subtree may be touched; anything else returns
+#                               DG_ERR_REENTRANT). Everything else - events,
+#                               timers, dialogs - remains polled.
 #   dg_custom_paint_set_cmds  - decision 3's escape hatch. Not on the
 #                               two-window-plus-click acceptance path.
 #   dg_animate /
@@ -295,9 +292,13 @@ schema_version = 1
 #        dg_app_load_image_file_ex() (max_dimension downscale, DG_IMAGE_LOAD_KEEP_COLORS,
 #        async decode to an image id), dg_node_get_rect(), DG_EVENT_SUBMIT/DG_EVENT_BLUR
 #        for text fields; dg_node_scroll_to() (animated) and DG_EVENT_SCROLL (wheel); dg_table_set_cells() keeps the selection; more Fluent icons.
+#   0.9  Composition: template lists (dg_list_template_*), the synchronous
+#        provider callback (dg_list_provider_fn), DG_EVENT_ROW_BIND,
+#        dg_node_get_row(), DG_ERR_REENTRANT. Folded in from the former
+#        hand-written dg_exp_* experimental header (no compatibility kept).
 [meta]
 abi_major = 0
-abi_minor = 8
+abi_minor = 9
 
 # --- Opaque handle types -----------------------------------------------------
 #
@@ -491,6 +492,7 @@ values = [
   { name = "FILE_DIALOG", id = 39, summary = "ABI 0.2: a native file dialog (dg_window_show_*_dialog()) finished. `x` is the request id it returned (below 2^31), `y` a DG_FILE_DIALOG_* status, `window` the parent window (null if it closed meanwhile), `item` the number of paths (DG_FILE_DIALOG_ERROR: 1 = a message; -1 on cancel). `item_key` is a text token: path i is dg_event_get_text(app, item_key, i, ...)." },
   { name = "SUBMIT", id = 40, summary = "ABI 0.7: Enter was pressed in a DG_NODE_TYPE_TEXT_FIELD (read the text with dg_node_get_text()). `node` is the field. The key is otherwise handled as before; a DG_NODE_TYPE_TEXT_AREA inserts a newline and queues none." },
   { name = "BLUR", id = 41, summary = "ABI 0.7: a DG_NODE_TYPE_TEXT_FIELD or DG_NODE_TYPE_TEXT_AREA lost keyboard focus (click elsewhere, Tab, dg_node_focus() on another node, dg_window_clear_focus()). `node` is the editor that was blurred; it is followed by the usual DG_EVENT_FOCUS_CHANGED for the newly focused node when focus moved to a node with a handle or was cleared.  Not queued when the editor is removed." },
+  { name = "ROW_BIND", id = 43, summary = "ABI 0.9: the template list `node` now shows row `x` (also in `item`) in a pool slot whose cloned children hold stale data - fill them (dg_list_template_row_child()). Queued only while no provider is set (dg_list_template_set_provider()); with one the callback runs instead, before paint." },
   { name = "SCROLL", id = 42, summary = "ABI 0.7: the user's mouse wheel was applied to a scroll view, list or text area (also when it was already at its end): `node` is that container, `x`/`y` its scroll offset afterwards (device pixels). Lets an app pause auto-scrolling while the user scrolls. Scrollbar drags, keyboard scrolling and dg_node_scroll_to() queue nothing. The wheel also cancels a running dg_node_scroll_to() animation of that node." },
 ]
 
@@ -672,6 +674,7 @@ values = [
   { name = "ALREADY_ATTACHED", id = -10, summary = "dg_window_set_root() on a node that is already live, or on a window that already has a root; dg_node_insert_before() of a node live in a DIFFERENT window." },
   { name = "NO_WINDOW", id = -11, summary = "An operation needs a node to be live under a window, and it is still pending." },
   { name = "NO_ACTIVE_THEME", id = -12, summary = "7-6: dg_node_set_prop() with a DG_VALUE_TOKEN value, but dg_app_set_theme() was never called for this node's app - there is no theme to resolve the token against yet." },
+  { name = "REENTRANT", id = -14, summary = "ABI 0.9: called from inside a dg_list_provider_fn callback on something the callback may not touch: a node outside the row subtree it was given, structural changes (dg_node_remove(), dg_node_insert_before()), the event pump, window/app teardown, or another dg_list_template_*() call. dg_last_error() says which." },
   { name = "NOT_FOUND", id = -13, summary = "ABI 0.8: a resource (dg_res_read(), dg_app_load_icon(), dg_theme_load_pack()) exists in no mounted pack and not in the builtin pack." },
 ]
 
@@ -1732,3 +1735,58 @@ ret = "int32_t"
 impl = "debug_post_file_dialog_result"
 params = [{ name = "app", type = "dg_app_t*" }, { name = "window", type = "dg_window_t*" }, { name = "request_id", type = "uint32_t" }, { name = "status", type = "int32_t" }, { name = "paths", type = "const char* const*" }, { name = "count", type = "uint32_t" }]
 summary = "TEST-ONLY. ABI 0.2: delivers a DG_EVENT_FILE_DIALOG exactly as the platform's dialog callback would (from any thread, via the wake mechanism); `window` may be null. For ERROR, paths[0] is the message."
+
+[[callback]]
+name = "dg_list_provider_fn"
+ret = "void"
+params = [{ name = "list", type = "dg_node_t*" }, { name = "row", type = "int32_t" }, { name = "user", type = "void*" }]
+summary = "ABI 0.9: synchronous row provider of a template list. Called on the UI thread, from inside the layout / scroll step and BEFORE the frame is painted, each time a pool slot is assigned `row` (and for visible rows when set / dg_list_template_set_count() / dg_list_template_rebind() run); fill the row with dg_list_template_row_child(list, row, i) and the usual setters. REENTRANCY: only nodes of that row's own subtree may be read or written (property / text / checked / image setters); every other node handle, structural changes (dg_node_remove(), dg_node_insert_before()), dg_wait_events()/dg_poll_events(), dg_window_close(), dg_app_destroy() and dg_list_template_*() other than dg_list_template_row_child() return DG_ERR_REENTRANT (or NULL / DG_ERR_INVALID_HANDLE for calls whose result cannot carry it, with dg_last_error() set). It must not block and must not longjmp or throw out. `user` is the pointer given to dg_list_template_set_provider() and must stay valid until the provider is replaced or the list is removed."
+
+[[function]]
+name = "dg_list_template_set"
+ret = "int32_t"
+impl = "list_template_set"
+params = [{ name = "list", type = "dg_node_t*" }, { name = "row_template", type = "dg_node_t*" }, { name = "row_height", type = "int32_t" }, { name = "count", type = "int32_t" }, { name = "out_clones", type = "int32_t*" }]
+summary = "ABI 0.9: makes `list` (DG_NODE_TYPE_LIST) a template list of `count` rows of `row_height` px whose rows are real subtrees. `row_template` is a live BOX: its layout props become the row's, its descendants (BOX/LABEL/BUTTON/CHECKBOX/IMAGE, any nesting) are cloned into every recycled pool row (a snapshot - the template may be removed afterwards). *out_clones (may be NULL) = the number of cloned descendants, the index space of dg_list_template_row_child(). Visible rows are then announced (DG_EVENT_ROW_BIND, or the provider). Clone fidelity today: box/layout props and style; user props, token bindings, tooltip, icon/image and checked are NOT copied (the provider model builds per-row content in the callback instead - see doc/design/redesign.md)."
+
+[[function]]
+name = "dg_list_template_set_count"
+ret = "int32_t"
+impl = "list_template_set_count"
+params = [{ name = "list", type = "dg_node_t*" }, { name = "count", type = "int32_t" }]
+summary = "ABI 0.9: the new row count of a template list (data added/removed); visible rows are announced again. DG_ERR_NOT_APPLICABLE on a list that is not a template list, DG_ERR_INVALID_ARGUMENT for count < 0."
+
+[[function]]
+name = "dg_list_template_rebind"
+ret = "int32_t"
+impl = "list_template_rebind"
+params = [{ name = "list", type = "dg_node_t*" }]
+summary = "ABI 0.9: announces every visible row of a template list again (the app's data changed): DG_EVENT_ROW_BIND each, or the provider callback."
+
+[[function]]
+name = "dg_list_template_row_child"
+ret = "dg_node_t*"
+impl = "list_template_row_child"
+params = [{ name = "list", type = "dg_node_t*" }, { name = "row", type = "int32_t" }, { name = "index", type = "int32_t" }]
+summary = "ABI 0.9: the handle of cloned descendant `index` (pre-order, 0-based) inside the pool row currently showing `row`; NULL when the row is not materialised right now. Usable from inside the provider callback. In event mode, asking for a row's clones counts as binding it for dg_list_template_get_stats()."
+
+[[function]]
+name = "dg_node_get_row"
+ret = "int32_t"
+impl = "node_get_row"
+params = [{ name = "node", type = "dg_node_t*" }, { name = "out_list", type = "dg_node_t**" }, { name = "out_row", type = "int32_t*" }]
+summary = "ABI 0.9: the template list and row a node inside a row lives in (either out may be NULL). DG_ERR_NOT_APPLICABLE outside a template list. Events from cloned controls (DG_EVENT_CLICK on a cloned button) carry the ROW in dg_event.item."
+
+[[function]]
+name = "dg_list_template_set_provider"
+ret = "int32_t"
+impl = "list_template_set_provider"
+params = [{ name = "list", type = "dg_node_t*" }, { name = "fn", type = "dg_list_provider_fn" }, { name = "user", type = "void*" }]
+summary = "ABI 0.9: installs (or, with fn NULL, removes) the synchronous provider of a template list (see dg_list_provider_fn for the reentrancy rules); the currently visible rows are provided at once. While a provider is set no DG_EVENT_ROW_BIND is queued. DG_ERR_NOT_APPLICABLE before dg_list_template_set(); DG_ERR_REENTRANT from inside a provider callback."
+
+[[function]]
+name = "dg_list_template_get_stats"
+ret = "int32_t"
+impl = "list_template_get_stats"
+params = [{ name = "list", type = "dg_node_t*" }, { name = "out_frames", type = "uint64_t*" }, { name = "out_stale_frames", type = "uint64_t*" }, { name = "out_provider_calls", type = "uint64_t*" }, { name = "out_bind_events", type = "uint64_t*" }]
+summary = "ABI 0.9 (diagnostic): counters of a template list since dg_list_template_set(): damaged frames painted, of which painted while a visible row was still unbound (the provider had not run / in event mode the app had not asked for the row's clones yet), provider calls, ROW_BIND events queued. Any out may be NULL."

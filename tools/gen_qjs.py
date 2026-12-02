@@ -169,12 +169,19 @@ def ts_scalar(t):
     return "number | bigint" if t == "uint64_t" else "number"
 
 
+def c_only(defs, fn):
+    """Functions taking a C callback (dg_*_fn) have no QuickJS binding: the JS host wires provider
+    callbacks by hand (dgq_manual.cpp) once it needs them."""
+    names = {c.name for c in defs.callbacks}
+    return any(p.type in names or p.type == 'void*' or p.type.endswith('**') for p in fn.params)
+
+
 def build_all(defs):
     opaque = {o.name for o in defs.opaque_types}
     structs = {s.name: s for s in defs.structs}
     sigs = {}
     for fn in defs.functions:
-        if fn.name in MANUAL:
+        if fn.name in MANUAL or c_only(defs, fn):
             continue
         sigs[fn.name] = classify(fn, opaque, structs)
     return opaque, structs, sigs
@@ -396,6 +403,8 @@ def render_cpp(defs):
 
     table = []
     for fn in defs.functions:
+        if c_only(defs, fn):
+            continue
         if fn.name in MANUAL:
             L.append(f"// {fn.name}: hand-written ({MANUAL[fn.name][1]}), see dgq_manual.cpp")
             L.append("")
@@ -526,6 +535,8 @@ def render_dts(defs):
     L.append("export const token: { readonly [name: string]: number };")
     L.append("")
     for fn in defs.functions:
+        if c_only(defs, fn):
+            continue
         if fn.name in MANUAL:
             L.append(f"export function {fn.name}{MANUAL[fn.name][0]};")
             continue

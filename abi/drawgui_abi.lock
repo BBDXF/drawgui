@@ -90,6 +90,7 @@ event_kind.DROP_COMPLETE=38
 event_kind.FILE_DIALOG=39
 event_kind.SUBMIT=40
 event_kind.BLUR=41
+event_kind.ROW_BIND=43
 event_kind.SCROLL=42
 file_dialog_status.OK=0
 file_dialog_status.CANCELED=1
@@ -143,6 +144,7 @@ error.UNSUPPORTED=-9
 error.ALREADY_ATTACHED=-10
 error.NO_WINDOW=-11
 error.NO_ACTIVE_THEME=-12
+error.REENTRANT=-14
 error.NOT_FOUND=-13
 theme_err.PARSE_ERROR=1
 theme_err.MISSING_FIELD=2
@@ -302,4 +304,11 @@ dg_event_get_text: int32_t(dg_app_t*,uint64_t,uint32_t,char*,uint32_t,uint32_t*)
 dg_app_set_clipboard_text: int32_t(dg_app_t*,const char*)
 dg_app_get_clipboard_text: int32_t(dg_app_t*,char*,uint32_t,uint32_t*)
 dg_debug_post_file_dialog_result: int32_t(dg_app_t*,dg_window_t*,uint32_t,int32_t,const char* const*,uint32_t)
+dg_list_template_set: int32_t(dg_node_t*,dg_node_t*,int32_t,int32_t,int32_t*)
+dg_list_template_set_count: int32_t(dg_node_t*,int32_t)
+dg_list_template_rebind: int32_t(dg_node_t*)
+dg_list_template_row_child: dg_node_t*(dg_node_t*,int32_t,int32_t)
+dg_node_get_row: int32_t(dg_node_t*,dg_node_t**,int32_t*)
+dg_list_template_set_provider: int32_t(dg_node_t*,dg_list_provider_fn,void*)
+dg_list_template_get_stats: int32_t(dg_node_t*,uint64_t*,uint64_t*,uint64_t*,uint64_t*)
 

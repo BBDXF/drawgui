@@ -116,6 +116,16 @@ class Function:
 
 
 @dataclass(frozen=True)
+class Callback:
+    """A C function-pointer typedef a function may take (ABI 0.9 provider callbacks)."""
+
+    name: str
+    ret: str
+    summary: str
+    params: tuple[Param, ...] = dataclass_field(default=())
+
+
+@dataclass(frozen=True)
 class Definitions:
     schema_version: int
     abi_major: int
@@ -124,6 +134,7 @@ class Definitions:
     structs: tuple[Struct, ...]
     constant_groups: tuple[ConstantGroup, ...]
     functions: tuple[Function, ...]
+    callbacks: tuple[Callback, ...]
     props: gen_props.Definitions
     tokens: gen_theme.Definitions
     actions: gen_shortcuts.Definitions
@@ -172,6 +183,8 @@ C_PRIMITIVE_TYPES = frozenset(
         "float*",
         # ABI 0.2: dg_node_get_user_data()'s scalar out-param.
         "uint64_t*",
+        # ABI 0.9: a callback's opaque user pointer.
+        "void*",
     }
 )
 
@@ -180,6 +193,7 @@ def _known_type_names(defs_opaque: list[OpaqueType], defs_structs: list[Struct])
     names = set(C_PRIMITIVE_TYPES)
     for opaque in defs_opaque:
         names.add(opaque.name + "*")
+        names.add(opaque.name + "**")
         names.add("const " + opaque.name + "*")
     for struct in defs_structs:
         names.add(struct.name)
@@ -314,6 +328,21 @@ def _parse_function(entry: dict, index: int, known_types: set[str]) -> Function:
     return Function(name=name, ret=ret, impl=impl, summary=summary, params=params)
 
 
+def _parse_callback(entry: dict, index: int, known_types: set[str]) -> Callback:
+    where = f"[[callback]] #{index + 1}"
+    name = entry.get("name")
+    if not isinstance(name, str) or not NAME_PATTERN.match(name) or not name.startswith("dg_"):
+        raise GenError(f"{where}: 'name' must be snake_case starting with 'dg_'")
+    ret = entry.get("ret")
+    if not isinstance(ret, str) or ret not in known_types:
+        raise GenError(f"{where}: 'ret' {ret!r} is not a known ABI type")
+    summary = entry.get("summary")
+    if not isinstance(summary, str) or not summary:
+        raise GenError(f"{where}: missing 'summary'")
+    params = tuple(_parse_param(p, name, i, known_types) for i, p in enumerate(entry.get("params", [])))
+    return Callback(name=name, ret=ret, summary=summary, params=params)
+
+
 def load_definitions(
     toml_path: Path, props_toml_path: Path, theme_toml_path: Path, shortcuts_toml_path: Path
 ) -> Definitions:
@@ -362,6 +391,8 @@ def load_definitions(
     functions_raw = raw.get("function", [])
     if not isinstance(functions_raw, list) or not functions_raw:
         raise GenError(f"{toml_path}: no [[function]] entries found")
+    callbacks = tuple(_parse_callback(e, i, known_types) for i, e in enumerate(raw.get("callback", [])))
+    known_types = known_types | {c.name for c in callbacks}
     functions = tuple(_parse_function(e, i, known_types) for i, e in enumerate(functions_raw))
 
     _reject_duplicate_names("opaque_type", [t.name for t in opaque_types])
@@ -381,6 +412,7 @@ def load_definitions(
         structs=structs,
         constant_groups=constant_groups,
         functions=functions,
+        callbacks=callbacks,
         props=props_defs,
         tokens=theme_defs,
         actions=shortcuts_defs,
@@ -576,6 +608,16 @@ def render_header(defs: Definitions) -> str:
             lines.append(f"  {f.type} {f.name};")
         lines.append(f"}} {struct.name};")
         lines.append("")
+
+    if defs.callbacks:
+        lines.append("/* -- Callback types " + "-" * 54 + " */")
+        lines.append("")
+        for cb in defs.callbacks:
+            for wrapped in _wrap(cb.summary):
+                lines.append(f"/* {wrapped} */")
+            plist = ", ".join(f"{p.type} {p.name}" for p in cb.params) or "void"
+            lines.append(f"typedef {cb.ret} (*{cb.name})({plist});")
+            lines.append("")
 
     lines.append("/* -- Constants " + "-" * 61 + " */")
     lines.append("")
@@ -782,6 +824,7 @@ _C_TO_TS = {
     "const float*": "Float32Array | null",
     "float*": "Float32Array | null",
     "uint64_t*": "BigUint64Array | null",
+    "void*": "unknown",
 }
 
 
@@ -799,6 +842,7 @@ def _ts_type(c_type: str, opaque_names: set[str], struct_names: set[str]) -> str
 def render_dts(defs: Definitions) -> str:
     opaque_names = {t.name for t in defs.opaque_types}
     struct_names = {s.name for s in defs.structs}
+    struct_names |= {c.name for c in defs.callbacks}
 
     lines = [
         "// " + "=" * 74,
@@ -825,6 +869,12 @@ def render_dts(defs: Definitions) -> str:
         for f in struct.fields:
             lines.append(f"  {f.name}: {_ts_type(f.type, opaque_names, struct_names)};")
         lines.append("}")
+        lines.append("")
+
+    for cb in defs.callbacks:
+        for wrapped in _wrap(cb.summary):
+            lines.append(f"// {wrapped}")
+        lines.append(f"export type {cb.name} = unknown;")
         lines.append("")
 
     for group in defs.constant_groups:

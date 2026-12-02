@@ -158,6 +158,50 @@ std::pair<int, int> paint_row_parts(WinState& window, dg::ControlContext& ctx,
 
 }  // namespace
 
+void bind_row(WinState& window, const NodeRecord& record, int row) {
+  const ListState& state = std::get<ListState>(record.state);
+  if (!state.provider) {
+    ++state.stats.bind_events;
+    emit(window.app, dg::events::RowBindEvent{window.sdl_window, record.id, row});
+    return;
+  }
+  ++state.stats.provider_calls;
+  state.provider(record.id, row);
+  const dg::Widget& widget = window.widgets.at(record.id);
+  state.bound_row.resize(widget.list_assigned.size(), -1);
+  for (std::size_t i = 0; i < widget.list_assigned.size(); ++i) {
+    if (widget.list_assigned[i] == row) {
+      state.bound_row[i] = row;
+    }
+  }
+}
+
+void count_template_frame(WinState& window) {
+  for (auto& entry : window.records) {
+    NodeRecord& record = entry.second;
+    if (record.kind != NodeKind::kList) {
+      continue;
+    }
+    const ListState& state = std::get<ListState>(record.state);
+    if (!state.templated || !window.widgets.has(record.id)) {
+      continue;
+    }
+    const dg::Widget& widget = window.widgets.at(record.id);
+    ++state.stats.frames;
+    bool stale = false;
+    for (std::size_t i = 0; i < widget.list_assigned.size(); ++i) {
+      const int row = widget.list_assigned[i];
+      if (row >= 0 && static_cast<std::size_t>(row) < state.items.size() &&
+          (i >= state.bound_row.size() || state.bound_row[i] != row)) {
+        stale = true;
+      }
+    }
+    if (stale) {
+      ++state.stats.stale_frames;
+    }
+  }
+}
+
 // Paints recycled list rows with the items they now show.
 void paint_list_rows(WinState& window, const NodeRecord& record,
                      const std::vector<dg::ListSlot>& rows, bool bind) {
@@ -177,8 +221,7 @@ void paint_list_rows(WinState& window, const NodeRecord& record,
       tree.set_fill(row.node, in_range && row.logical_index == list.selected ? palette.selection
                                                                              : dg::Color{});
       if (bind && in_range) {
-        emit(window.app,
-             dg::events::RowBindEvent{window.sdl_window, record.id, row.logical_index});
+        bind_row(window, record, row.logical_index);
       }
       continue;
     }
@@ -481,8 +524,7 @@ void resync_list(WinState& window, const NodeRecord& record) {
       const auto at = static_cast<std::size_t>(std::find(pool.begin(), pool.end(), slot.node) -
                                                pool.begin());
       if (at >= before.size() || before[at] != slot.logical_index) {
-        emit(window.app,
-             dg::events::RowBindEvent{window.sdl_window, record.id, slot.logical_index});
+        bind_row(window, record, slot.logical_index);
       }
     }
   }
@@ -966,7 +1008,7 @@ void bind_visible(WinState& window, const NodeRecord& record) {
   }
   std::sort(rows.begin(), rows.end());
   for (const int row : rows) {
-    emit(window.app, dg::events::RowBindEvent{window.sdl_window, record.id, row});
+    bind_row(window, record, row);
   }
 }
 
@@ -1020,6 +1062,29 @@ Expected<int, Status> ListRef::set_row_template(NodeId row, int row_height, int 
   return static_cast<int>(state.tmpl.nodes.size());
 }
 
+Status ListRef::set_row_provider(std::function<void(NodeId, int)> provider) {
+  app_detail::WinState& win = window();
+  const auto found = component_of<ListState>(win, node());
+  if (found.status != Status::kOk) {
+    return found.status;
+  }
+  if (!found.state->templated) {
+    return Status::kNotApplicable;
+  }
+  found.state->provider = std::move(provider);
+  app_detail::bind_visible(win, *found.record);
+  return Status::kOk;
+}
+
+Expected<ListTemplateStats, Status> ListRef::template_stats() const {
+  const auto found = component_of<ListState>(std::as_const(window()), node());
+  if (found.status != Status::kOk) {
+    return Unexpected(found.status);
+  }
+  const auto& st = found.state->stats;
+  return ListTemplateStats{st.frames, st.stale_frames, st.provider_calls, st.bind_events};
+}
+
 Status ListRef::set_row_count(int count) {
   app_detail::WinState& win = window();
   const auto found = component_of<ListState>(win, node());
@@ -1062,6 +1127,8 @@ Expected<NodeId, Status> ListRef::row_child(int row, int index) const {
   const dg::Widget& widget = window().widgets.at(found.record->id);
   for (std::size_t i = 0; i < widget.list_assigned.size() && i < state.clones.size(); ++i) {
     if (widget.list_assigned[i] == row) {
+      state.bound_row.resize(widget.list_assigned.size(), -1);
+      state.bound_row[i] = row;  // event mode: asking for the clones = filling them
       return state.clones[i][static_cast<std::size_t>(index)];
     }
   }

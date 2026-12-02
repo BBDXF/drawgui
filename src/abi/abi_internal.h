@@ -18,6 +18,9 @@ namespace dg::abi {
 AppImpl* app_of(dg_app_t* handle);
 WindowImpl* window_of(dg_window_t* handle);
 NodeSlot* slot_of(dg_node_t* handle);
+// Like slot_of() but without the provider-callback row restriction (the list
+// itself, for dg_list_template_row_child()).
+NodeSlot* slot_of_unrestricted(dg_node_t* handle);
 
 // The DG_ERR_* a runtime Status means.
 [[nodiscard]] std::int32_t to_error_code(dg::Status status);
