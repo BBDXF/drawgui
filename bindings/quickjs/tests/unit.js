@@ -1,0 +1,353 @@
+// QuickJS host unit tests: marshalling, errors, timers, Promise jobs, event
+// dispatch (including dg_post_user_event from a native thread).
+// Run by ctest as `drawgui_qjs tests/unit.js` (SDL_VIDEODRIVER=dummy).
+import * as dg from "dg";
+import * as ui from "drawgui";
+import * as host from "host";
+
+const K = dg.constants;
+const PNG = new Uint8Array([137,80,78,71,13,10,26,10,0,0,0,13,73,72,68,82,0,0,0,2,0,0,0,2,8,6,0,0,0,114,182,13,36,0,0,0,17,73,68,65,84,120,156,99,248,207,192,240,31,132,65,8,12,1,69,204,7,249,202,39,25,207,0,0,0,0,73,69,78,68,174,66,96,130]);
+
+let passed = 0;
+const failures = [];
+function ok(cond, msg) {
+  if (cond) passed++;
+  else {
+    failures.push(msg);
+    console.log("  FAIL: " + msg);
+  }
+}
+function eq(a, b, msg) {
+  ok(Object.is(a, b) || a === b, `${msg}: got ${String(a)}, want ${String(b)}`);
+}
+function throwsType(fn, msg) {
+  try {
+    fn();
+    ok(false, `${msg}: did not throw`);
+  } catch (e) {
+    ok(e instanceof TypeError, `${msg}: threw ${e && e.name}: ${e && e.message}`);
+  }
+}
+
+const tests = [];
+const test = (name, fn) => tests.push([name, fn]);
+
+// --- fixture -----------------------------------------------------------------------------------
+const fontDir = ui.env("DG_FONT_DIR");
+const fontFamily = ui.env("DG_FONT_FAMILY");
+const app = ui.createApp(fontFamily ? { fontDir, fontFamily } : {});
+const window = ui.createWindow(app, { title: "unit", width: 320, height: 240 });
+const root = dg.dg_node_create(app, K.DG_NODE_TYPE_BOX);
+ui.check(dg.dg_window_set_root(window, root), "set_root");
+function live(type) {
+  const n = dg.dg_node_create(app, type);
+  ui.check(dg.dg_node_insert_before(root, n, null), "insert");
+  return n;
+}
+
+// --- surface ---------------------------------------------------------------------------------------
+test("surface: every ABI function is exported", () => {
+  const fns = Object.keys(dg).filter((k) => k.startsWith("dg_"));
+  eq(fns.length, 129, "dg_* function count");
+  eq(dg.dg_abi_version(), (K.DG_ABI_VERSION_MAJOR << 16) | K.DG_ABI_VERSION_MINOR, "abi version");
+  eq(K.DG_EVENT_CLICK, 2, "DG_EVENT_CLICK");
+  eq(K.DG_ERR_OK, 0, "DG_ERR_OK");
+  ok(K.DG_PROP_WIDTH > 0 && dg.prop.width === K.DG_PROP_WIDTH, "prop table");
+  eq(dg.prop_info.width.type, "length", "prop_info type");
+  ok(dg.prop_info.direction.values.includes("row"), "prop_info enum values");
+  ok(Object.keys(dg.token).length > 10, "token table");
+});
+
+test("strings: UTF-8 round trip incl. CJK, emoji, long text", () => {
+  const f = live(K.DG_NODE_TYPE_TEXT_FIELD);
+  for (const s of ["", "hello", "你好，世界", "日本語テキスト", "🎵 music 🎶", "a".repeat(5000) + "终"]) {
+    eq(dg.dg_node_set_text(f, K.DG_PROP_TEXT, s), 0, "set_text status");
+    const r = dg.dg_node_get_text(f);
+    eq(r.status, 0, "get_text status");
+    eq(r.text, s, `text round trip (${s.length} chars)`);
+  }
+  const t = dg.dg_window_set_title(window, "窗口 ✓");
+  eq(t, 0, "set_title");
+  const g = dg.dg_window_get_title(window);
+  eq(g.text, "窗口 ✓", "window title round trip");
+  eq(dg.dg_chord_label(app, "ctrl+c") !== undefined, true, "dg_chord_label returns string|null");
+});
+
+test("string arrays and lists (10k items)", () => {
+  const list = live(K.DG_NODE_TYPE_LIST);
+  const items = [];
+  for (let i = 0; i < 10000; i++) items.push(`曲 ${i}`);
+  eq(dg.dg_list_set_items(list, items, 28), 0, "list_set_items");
+  eq(dg.dg_list_update_items(list, 0, items.slice(0, 5), 7), 0, "update_items shrink");
+  eq(dg.dg_list_set_selected(list, 3), 0, "set_selected");
+  eq(dg.dg_list_get_selected(list), 3, "get_selected");
+  eq(dg.dg_list_set_selected(list, 7), K.DG_ERR_VALUE_OUT_OF_RANGE, "set_selected out of range -> status");
+  throwsType(() => dg.dg_list_set_items(list, ["a", 5], 28), "non-string array element");
+  throwsType(() => dg.dg_list_set_items(list, "abc", 28), "string instead of array");
+  eq(dg.dg_list_set_items(list, [], 28), 0, "empty list");
+});
+
+test("derived counts: parallel arrays must agree", () => {
+  const bar = live(K.DG_NODE_TYPE_MENUBAR);
+  eq(dg.dg_menubar_set_menus(bar, ["File", "Edit"], [1, 2], ["Open", "Cut", "Copy"], ["Ctrl+O", "Ctrl+X", "Ctrl+C"], [0, 0, 0], [1, 2, 3]), 0, "menubar_set_menus");
+  throwsType(() => dg.dg_menubar_set_menus(bar, ["File"], [1, 2], ["Open"], null, null, null), "menu_count mismatch");
+  throwsType(() => dg.dg_menubar_set_menus(bar, ["File"], [1], ["Open"], ["a", "b"], null, null), "entry_total mismatch");
+  const d = live(K.DG_NODE_TYPE_DROPDOWN);
+  eq(dg.dg_dropdown_set_items(d, ["一", "二", "三"]), 0, "dropdown_set_items");
+  eq(dg.dg_dropdown_set_selected(d, 2), 0, "dropdown_set_selected");
+  eq(dg.dg_dropdown_get_selected(d), 2, "dropdown_get_selected");
+  const keys = live(K.DG_NODE_TYPE_LIST);
+  eq(dg.dg_list_set_items(keys, ["a", "b"], 28), 0, "items");
+  eq(dg.dg_list_set_row_keys(keys, [1, 2n ** 40n]), 0, "u64 keys (number + BigInt)");
+});
+
+test("buffers: ArrayBuffer, typed array views, errors", () => {
+  const img = live(K.DG_NODE_TYPE_IMAGE);
+  eq(dg.dg_node_set_image_data(img, PNG, 0), 0, "set_image_data (Uint8Array)");
+  eq(dg.dg_node_set_image_data(img, PNG.buffer.slice(PNG.byteOffset, PNG.byteOffset + PNG.length), 0), 0, "set_image_data (ArrayBuffer)");
+  const padded = new Uint8Array(PNG.length + 10);
+  padded.set(PNG, 7);
+  eq(dg.dg_node_set_image_data(img, padded.subarray(7, 7 + PNG.length), 0), 0, "set_image_data (offset view)");
+  ok(dg.dg_node_set_image_data(img, new Uint8Array([1, 2, 3, 4]), 0) < 0, "garbage bytes -> error status, no crash");
+  eq(typeof dg.dg_node_set_image_data(img, null, 0), "number", "null buffer is allowed by the binding (library decides)");
+  const id = dg.dg_app_load_image(app, PNG, 0);
+  ok(id > 0, `dg_app_load_image id ${id}`);
+  throwsType(() => dg.dg_node_set_image_data(img, "not bytes", 0), "string as buffer");
+  throwsType(() => dg.dg_node_set_image_data(img, {}, 0), "object as buffer");
+  // set_icon validates row_bytes * height against the buffer instead of reading past it
+  throwsType(() => dg.dg_window_set_icon(window, new Uint8Array(16), 4, 4, 16, K.DG_PIXEL_FORMAT_RGBA8888), "icon buffer too small");
+  eq(dg.dg_window_set_icon(window, new Uint8Array(4 * 4 * 4), 4, 4, 16, K.DG_PIXEL_FORMAT_RGBA8888) <= 0, true, "icon ok/unsupported headless");
+});
+
+test("out-params: returned as {status, ...} objects", () => {
+  const sz = dg.dg_window_get_size(window);
+  eq(sz.status, 0, "get_size status");
+  ok(sz.width > 0 && sz.height > 0, `size ${sz.width}x${sz.height}`);
+  eq(dg.dg_window_set_size(window, 400, 300), 0, "set_size");
+  const pos = dg.dg_window_get_position(window);
+  eq(pos.status, 0, "get_position status");
+  const sc = dg.dg_window_get_scale(window);
+  ok(sc.scale > 0, "scale");
+  const sl = live(K.DG_NODE_TYPE_SLIDER);
+  ui.setProp(sl, "min_value", 0);
+  ui.setProp(sl, "max_value", 10);
+  ui.setProp(sl, "value", 4.5);
+  const v = dg.dg_slider_get_value(sl);
+  eq(v.status, 0, "slider status");
+  eq(v.out_value, 4.5, "slider value");
+  // uint64 out-param: number when safe, BigInt above 2^53
+  eq(dg.dg_node_set_user_data(sl, 12345), 0, "set_user_data");
+  eq(dg.dg_node_get_user_data(sl).out_value, 12345, "user_data number");
+  eq(dg.dg_node_set_user_data(sl, 2n ** 60n + 5n), 0, "set_user_data big");
+  eq(dg.dg_node_get_user_data(sl).out_value, 2n ** 60n + 5n, "user_data BigInt");
+  // struct out-param + pointer return
+  const bad = dg.dg_theme_load_memory(app, "{ not json", null);
+  eq(bad.value, null, "theme_load_memory value null on bad json");
+  ok(bad.err.status !== 0, "theme err.status set");
+  ok(typeof dg.dg_last_error() === "string", "dg_last_error string");
+  // text out-param on a node that has no text
+  const lbl = live(K.DG_NODE_TYPE_LABEL);
+  ok(dg.dg_node_get_text(lbl).status < 0, "get_text on a label is an error status");
+  eq(dg.dg_node_get_text(lbl).text, "", "text empty on error");
+});
+
+test("errors: bad arguments throw TypeError; library errors are statuses", () => {
+  throwsType(() => dg.dg_window_set_title(window, 123), "number as string");
+  throwsType(() => dg.dg_window_set_title(12345, "x"), "never-issued handle");
+  throwsType(() => dg.dg_window_set_title(app, "x"), "app handle where window expected");
+  throwsType(() => dg.dg_node_create(app, 70000), "u16 out of range");
+  throwsType(() => dg.dg_node_create(app, 1.5), "non-integer");
+  throwsType(() => dg.dg_node_create(app, "1"), "string as number");
+  throwsType(() => dg.dg_node_set_prop(root, K.DG_PROP_WIDTH, 5), "number as struct");
+  throwsType(() => dg.dg_node_set_prop(root, K.DG_PROP_WIDTH, { type: "x" }), "string field in struct");
+  throwsType(() => dg.dg_post_user_event(app, -1), "negative u64");
+  eq(dg.dg_window_set_title(null, "x"), K.DG_ERR_INVALID_HANDLE, "null window -> INVALID_HANDLE status");
+  const n = live(K.DG_NODE_TYPE_BOX);
+  eq(dg.dg_node_remove(n), 0, "remove");
+  eq(dg.dg_node_focus(n), K.DG_ERR_INVALID_HANDLE, "stale handle -> status, not a crash");
+  for (const kind of [1, 2, 3]) ok(dg.dg_debug_trigger_exception(kind) < 0, `C++ exception kind ${kind} stays behind the ABI`);
+  // helpers
+  let threw = false;
+  try {
+    ui.check(dg.dg_node_focus(n), "focus");
+  } catch (e) {
+    threw = e instanceof ui.DrawguiError && e.status === K.DG_ERR_INVALID_HANDLE;
+  }
+  ok(threw, "ui.check throws DrawguiError");
+  throwsType(() => dg.dg_window_create(app, { title: 5 }), "title must be a string");
+});
+
+test("struct params and property helpers", () => {
+  const b = live(K.DG_NODE_TYPE_BOX);
+  eq(dg.dg_node_set_prop(b, K.DG_PROP_WIDTH, { type: K.DG_VALUE_LENGTH, number: 50, bits: K.DG_LENGTH_UNIT_PERCENT }), 0, "raw struct");
+  ui.setProp(b, "width", 120);
+  ui.setProp(b, "height", "50%");
+  ui.setProp(b, "width", "auto");
+  ui.setProp(b, "background_color", "#336699");
+  ui.setProp(b, "direction", "column");
+  ui.setProp(b, "gap", 4);
+  throwsType(() => dg.dg_node_set_prop(b, K.DG_PROP_WIDTH, "oops"), "string as struct");
+  let msg = "";
+  try { ui.setProp(b, "direction", "diagonal"); } catch (e) { msg = e.message; }
+  ok(msg.includes("diagonal"), "bad enum name reported");
+  eq(ui.color("#f00"), 0xffff0000, "color #rgb");
+  eq(ui.color("#80112233"), 0x80112233, "color #aarrggbb");
+});
+
+test("declarative mount/patch: keyed reorder keeps node identity", () => {
+  const w2 = ui.createWindow(app, { title: "mount" });
+  const m = ui.mount(app, w2, {
+    type: "box", props: { direction: "column" },
+    children: [
+      { type: "box", key: "a", props: { width: 10 } },
+      { type: "box", key: "b", props: { width: 20 } },
+      { type: "box", key: "c", props: { width: 30 } },
+    ],
+  });
+  const [a, b, c] = m.children.map((x) => x.node);
+  ui.patch(m, { type: "box", props: { direction: "column" }, children: [
+    { type: "box", key: "c", props: { width: 30 } },
+    { type: "box", key: "a", props: { width: 11 } },
+    { type: "box", key: "d", props: { width: 5 } },
+  ] });
+  eq(m.children.length, 3, "child count after patch");
+  eq(m.children[0].node, c, "c moved to the front, same handle");
+  eq(m.children[1].node, a, "a kept, same handle");
+  ok(m.children[2].node !== b && m.children[2].key === "d", "d is new");
+  eq(dg.dg_node_focus(b), K.DG_ERR_INVALID_HANDLE, "b was removed");
+  eq(dg.dg_debug_node_count(w2) > 0, true, "node count");
+});
+
+// --- timers & promise jobs (no app loop running yet) --------------------------------------------------------
+test("timers: ordering, FIFO ties, clear, interval", async () => {
+  const log = [];
+  setTimeout(() => log.push("t10"), 10);
+  setTimeout(() => log.push("t0"), 0);
+  setTimeout(() => log.push("t5"), 5);
+  setTimeout(() => log.push("t5b"), 5);
+  const cancelled = setTimeout(() => log.push("CANCELLED"), 1);
+  clearTimeout(cancelled);
+  setTimeout((a, b) => log.push(`args:${a}${b}`), 2, "x", "y");
+  await ui.sleep(60);
+  eq(log.join(","), "t0,args:xy,t5,t5b,t10", "timer order");
+  let n = 0;
+  await new Promise((resolve) => {
+    const id = setInterval(() => { if (++n === 3) { clearInterval(id); resolve(); } }, 5);
+  });
+  eq(n, 3, "interval ticked 3 times then stopped");
+  await ui.sleep(30);
+  eq(n, 3, "interval stays cleared");
+  throwsType(() => setTimeout("code", 1), "setTimeout needs a function");
+});
+
+test("promise jobs run before timers; async/await chains", async () => {
+  const log = [];
+  setTimeout(() => log.push("timer"), 0);
+  Promise.resolve().then(() => log.push("then1")).then(() => log.push("then2"));
+  queueMicrotask(() => log.push("micro"));
+  log.push("sync");
+  await 0;
+  log.push("after-await");
+  await ui.sleep(20);
+  eq(log.join(","), "sync,then1,micro,after-await,then2,timer", "job order");
+  const v = await (async () => { await null; return await Promise.all([1, Promise.resolve(2), ui.sleep(1).then(() => 3)]); })();
+  eq(v.join(), "1,2,3", "Promise.all across a timer");
+  let caught = null;
+  try { await Promise.reject(new Error("boom")); } catch (e) { caught = e.message; }
+  eq(caught, "boom", "rejection caught by await");
+});
+
+// --- events -------------------------------------------------------------------------------------------------------
+test("events: dispatch by node, window and global; once()", async () => {
+  ui.run(app);
+  const btn = live(K.DG_NODE_TYPE_BUTTON);
+  ui.setProp(btn, "width", 80);
+  ui.setProp(btn, "height", 30);
+  const got = { node: 0, window: 0, any: 0, text: 0 };
+  const off = ui.on(btn, "click", (e) => { got.node++; eq(e.node, btn, "event.node"); eq(e.window, window, "event.window"); });
+  ui.on(window, EV("click"), () => got.window++);
+  ui.on(null, "click", () => got.any++);
+  const f = live(K.DG_NODE_TYPE_TEXT_FIELD);
+  ui.on(f, "text_changed", () => got.text++);
+  await ui.sleep(50);
+  // the button is the second child of root: find its position from a pointer sweep via layout is
+  // overkill - dispatch directly instead, which is what the host does with polled events
+  ui.dispatch({ kind: K.DG_EVENT_CLICK, node: btn, window, x: 1, y: 2, item: -1, column: -1, command: 0, clicks: 1, action_id: 0, item_key: 0 });
+  eq(got.node + got.window + got.any, 3, "one click reached node, window and global handlers");
+  off();
+  ui.dispatch({ kind: K.DG_EVENT_CLICK, node: btn, window, x: 1, y: 2 });
+  eq(got.node, 1, "unsubscribed node handler no longer fires");
+  eq(got.window + got.any, 4, "window/global still fire");
+  // real path: focus + committed text -> DG_EVENT_TEXT_CHANGED through dg_wait_events -> host loop -> on()
+  ui.check(dg.dg_node_focus(f), "focus");
+  ui.check(dg.dg_debug_post_text_input(window, "日本"), "post text");
+  const e = await ui.once(f, "text_changed");
+  eq(e.kind, K.DG_EVENT_TEXT_CHANGED, "text_changed kind");
+  eq(ui.getText(f), "日本", "text arrived");
+  ok(got.text >= 1, "persistent handler also ran");
+  let unknown = false;
+  try { ui.on(null, "no_such_event", () => {}); } catch { unknown = true; }
+  ok(unknown, "unknown event name throws");
+  function EV(n) { return ui.EVENT[n]; }
+});
+
+test("events: dg_post_user_event / dg_wake / dg_timer_add reach JS", async () => {
+  // from JS (same thread)
+  eq(dg.dg_post_user_event(app, 41), 0, "post_user_event");
+  const u = await ui.once(null, "user");
+  eq(u.x, 41, "user payload low 32 bits");
+  // a big payload keeps its high bits in y
+  dg.dg_post_user_event(app, 2n ** 32n * 7n + 9n);
+  const u2 = await ui.once(null, "user");
+  eq(u2.x, 9, "payload low");
+  eq(u2.y, 7, "payload high");
+  // from a native thread: what a libmpv / curl worker does
+  host.test_post_from_thread(app, 1000, 30, 3);
+  const seen = [];
+  await new Promise((resolve) => {
+    const off = ui.on(null, "user", (e) => { seen.push(e.x); if (seen.length === 3) { off(); resolve(); } });
+  });
+  eq(seen.join(), "1000,1001,1002", "three events posted from a C++ thread, in order");
+  // the wait must have been woken by the post, not by a poll timeout: with no JS timer pending the
+  // loop blocks in dg_wait_events(-1); posting from the thread after 40 ms has to wake it
+  host.test_post_from_thread(app, 5, 40, 1);
+  const t0 = host.now();
+  const w = await ui.once(null, "user");
+  eq(w.x, 5, "woken by thread post");
+  ok(host.now() - t0 < 2000, "wake latency sane");
+  // dg_timer_add -> DG_EVENT_TIMER
+  const id = dg.dg_timer_add(app, 10, 0);
+  ok(id > 0, "timer id");
+  const te = await ui.once(null, "timer");
+  eq(te.x, id, "DG_EVENT_TIMER carries the timer id");
+  // window close request path
+  eq(dg.dg_wake(app), 0, "dg_wake");
+});
+
+test("capture: PNG bytes arrive as an ArrayBuffer", async () => {
+  await ui.sleep(30);
+  const png = dg.dg_debug_capture_png(window);
+  ok(png instanceof ArrayBuffer && png.byteLength === dg.dg_debug_capture_png_len(), "ArrayBuffer length matches");
+  const sig = new Uint8Array(png, 0, 4);
+  eq(sig.join(), "137,80,78,71", "PNG signature");
+  eq(dg.dg_poll_events(app).length >= 0, true, "poll_events returns an array");
+  let range = false;
+  try { dg.dg_poll_events(app, 100000); } catch (e) { range = e instanceof RangeError; }
+  ok(range, "poll_events max out of range -> RangeError");
+});
+
+// --- runner -----------------------------------------------------------------------------------------------------------
+(async () => {
+  for (const [name, fn] of tests) {
+    const before = failures.length;
+    try {
+      await fn();
+    } catch (e) {
+      failures.push(`${name}: uncaught ${e}`);
+      console.log(`  EXCEPTION in ${name}: ${e}\n${e && e.stack}`);
+    }
+    console.log(`${failures.length === before ? "ok  " : "FAIL"} ${name}`);
+  }
+  console.log(`${passed} checks passed, ${failures.length} failures`);
+  ui.quit(failures.length === 0 ? 0 : 1);
+})();

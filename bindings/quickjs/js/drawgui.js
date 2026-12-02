@@ -1,0 +1,366 @@
+// drawgui.js - the JS helper library of the drawgui QuickJS host.
+//
+//   import * as ui from "drawgui";
+//
+// Everything here is plain JS on top of the generated `dg` module (one
+// function per C ABI function) and the host's `host` module. The C ABI is
+// poll-based: the host loop (bindings/quickjs/src/host.cpp) pumps
+// dg_wait_events()/dg_poll_events() on the main thread and calls the one
+// handler registered by run() with an array of events; this file dispatches
+// them to handlers registered with on(). JS never runs on another thread.
+import * as dg from "dg";
+import * as host from "host";
+
+export { dg, host };
+
+const K = dg.constants;
+
+// --- constants ----------------------------------------------------------------
+
+function group(prefix) {
+  const out = {};
+  for (const name of Object.keys(K)) {
+    if (name.startsWith(prefix)) out[name.slice(prefix.length).toLowerCase()] = K[name];
+  }
+  return Object.freeze(out);
+}
+
+/** Event kinds by short name: EVENT.click === DG_EVENT_CLICK. */
+export const EVENT = group("DG_EVENT_");
+/** Node types by short name: NODE.button === DG_NODE_TYPE_BUTTON. */
+export const NODE = group("DG_NODE_TYPE_");
+export const ERR = group("DG_ERR_");
+
+const eventNameToKind = EVENT;
+
+function kindOf(kind) {
+  if (typeof kind === "number") return kind;
+  const k = eventNameToKind[String(kind).toLowerCase()];
+  if (k === undefined) throw new Error(`unknown event kind '${kind}'`);
+  return k;
+}
+
+function nodeTypeOf(t) {
+  if (typeof t === "number") return t;
+  const v = NODE[String(t).toLowerCase()];
+  if (v === undefined) throw new Error(`unknown node type '${t}'`);
+  return v;
+}
+
+// --- errors ---------------------------------------------------------------------
+
+export class DrawguiError extends Error {
+  constructor(what, status) {
+    super(`${what}: status ${status}: ${dg.dg_last_error() ?? ""}`);
+    this.name = "DrawguiError";
+    this.status = status;
+  }
+}
+
+/** Throws DrawguiError when a status-returning ABI call failed (status < 0). */
+export function check(status, what = "drawgui call") {
+  if (typeof status === "object" && status !== null) status = status.status;
+  if (status < 0) throw new DrawguiError(what, status);
+  return status;
+}
+
+// --- app / window -------------------------------------------------------------------
+
+/**
+ * createApp({fontDir, fontFamily}) - dg_app_create + (optionally) the one font
+ * family the app draws text with.
+ */
+export function createApp(opts = {}) {
+  const app = dg.dg_app_create(null);
+  if (app === null) throw new Error(`dg_app_create failed: ${dg.dg_last_error()}`);
+  if (opts.fontFamily) {
+    check(dg.dg_app_add_font(app, opts.fontDir ?? "", opts.fontFamily), "dg_app_add_font");
+  }
+  return app;
+}
+
+export function createWindow(app, opts = {}) {
+  const w = dg.dg_window_create(app, {
+    title: opts.title ?? "drawgui",
+    width: opts.width ?? 640,
+    height: opts.height ?? 480,
+    background_argb: opts.background ?? 0xff202020,
+    resizable: opts.resizable === false ? 0 : 1,
+    min_width: opts.minWidth ?? 0,
+    min_height: opts.minHeight ?? 0,
+    max_width: opts.maxWidth ?? 0,
+    max_height: opts.maxHeight ?? 0,
+  });
+  if (w === null) throw new Error(`dg_window_create failed: ${dg.dg_last_error()}`);
+  return w;
+}
+
+// --- properties -------------------------------------------------------------------------
+
+/** 0xAARRGGBB number, or "#rgb" / "#rrggbb" / "#aarrggbb". */
+export function color(v) {
+  if (typeof v === "number") return v >>> 0;
+  const m = /^#([0-9a-f]+)$/i.exec(v);
+  if (m) {
+    let h = m[1];
+    if (h.length === 3) h = [...h].map((c) => c + c).join("");
+    if (h.length === 6) return (0xff000000 | parseInt(h, 16)) >>> 0;
+    if (h.length === 8) return parseInt(h, 16) >>> 0;
+  }
+  throw new Error(`bad color '${v}'`);
+}
+
+/**
+ * setProp(node, "width", 120) - writes one property, picking the dg_value
+ * shape from the property's type (dg.prop_info):
+ *   float   number            length  number (px) | "50%" | "auto"
+ *   color   see color()       enum    value name ("row") or ordinal
+ *   bool    boolean           text    string (dg_node_set_text)
+ * gradient/shadow/transform/image properties have dedicated ABI setters and
+ * are not reachable through this helper.
+ */
+export function setProp(node, name, v) {
+  const info = dg.prop_info[name];
+  if (!info) throw new Error(`unknown property '${name}'`);
+  let r;
+  switch (info.type) {
+    case "float":
+      r = dg.dg_node_set_prop(node, info.id, { type: K.DG_VALUE_FLOAT, number: v });
+      break;
+    case "length":
+      if (v === "auto") {
+        r = dg.dg_node_set_prop(node, info.id, { type: K.DG_VALUE_LENGTH, bits: K.DG_LENGTH_UNIT_AUTO });
+      } else if (typeof v === "string" && v.endsWith("%")) {
+        r = dg.dg_node_set_prop(node, info.id, {
+          type: K.DG_VALUE_LENGTH,
+          number: parseFloat(v),
+          bits: K.DG_LENGTH_UNIT_PERCENT,
+        });
+      } else {
+        r = dg.dg_node_set_prop(node, info.id, { type: K.DG_VALUE_LENGTH, number: v, bits: K.DG_LENGTH_UNIT_PX });
+      }
+      break;
+    case "color":
+      r = dg.dg_node_set_prop(node, info.id, { type: K.DG_VALUE_COLOR, bits: color(v) });
+      break;
+    case "enum": {
+      const ord = typeof v === "string" ? info.values.indexOf(v) : v;
+      if (ord < 0) throw new Error(`'${v}' is not a value of ${name} (${info.values.join("|")})`);
+      r = dg.dg_node_set_prop(node, info.id, { type: K.DG_VALUE_ENUM, bits: ord });
+      break;
+    }
+    case "bool":
+      r = dg.dg_node_set_prop(node, info.id, { type: K.DG_VALUE_BOOL, bits: v ? 1 : 0 });
+      break;
+    case "text":
+      r = dg.dg_node_set_text(node, info.id, String(v));
+      break;
+    default:
+      throw new Error(`property '${name}' (${info.type}) is not settable through setProp`);
+  }
+  return check(r, `set ${name}`);
+}
+
+/** Text of a TEXT_FIELD / TEXT_AREA. */
+export function getText(node) {
+  const r = dg.dg_node_get_text(node);
+  check(r, "dg_node_get_text");
+  return r.text;
+}
+
+export function setText(node, text) {
+  return check(dg.dg_node_set_text(node, K.DG_PROP_TEXT, String(text)), "dg_node_set_text");
+}
+
+export function getSlider(node) {
+  const r = dg.dg_slider_get_value(node);
+  check(r, "dg_slider_get_value");
+  return r.out_value;
+}
+
+// --- declarative mounting + keyed reconciler -----------------------------------------------
+//
+// A spec is {type, key?, props?, text?, children?, ref?}. The C ABI has no
+// reconciler of its own - dg_node_insert_before() MOVES a live node, which is
+// the primitive a keyed reconciler needs, and this is that reconciler in JS:
+// patch() matches old and new children by key (or by position when unkeyed),
+// reuses the node when the type matches, writes only changed props, removes
+// leftovers with dg_node_remove() and orders with dg_node_insert_before().
+
+const STRUCTURAL = new Set(["type", "key", "children", "ref"]);
+
+function specProps(spec) {
+  const p = { ...(spec.props ?? {}) };
+  if (spec.text !== undefined) p.text = spec.text;
+  return p;
+}
+
+function applyProps(node, next, prev) {
+  for (const name of Object.keys(next)) {
+    if (prev && Object.is(prev[name], next[name])) continue;
+    if (name === "text") setText(node, next[name]);
+    else setProp(node, name, next[name]);
+  }
+}
+
+function createNode(app, spec) {
+  const node = dg.dg_node_create(app, nodeTypeOf(spec.type));
+  if (node === null) throw new Error(`dg_node_create(${spec.type}) failed: ${dg.dg_last_error()}`);
+  return node;
+}
+
+function mountChildren(app, m, specs) {
+  m.children = [];
+  for (const s of specs ?? []) {
+    const c = mountInto(app, m.node, null, s);
+    m.children.push(c);
+  }
+}
+
+function mountInto(app, parent, ref, spec) {
+  const node = createNode(app, spec);
+  // attach FIRST: set_text/set_prop on text-ish widgets need a live node
+  check(dg.dg_node_insert_before(parent, node, ref), "dg_node_insert_before");
+  const props = specProps(spec);
+  applyProps(node, props, null);
+  const m = { node, spec, props, key: spec.key, type: spec.type, children: [] };
+  if (spec.ref) spec.ref(node);
+  mountChildren(app, m, spec.children);
+  return m;
+}
+
+/** Mounts `spec` as the root of `window`. Returns the mounted tree for patch(). */
+export function mount(app, window, spec) {
+  const node = createNode(app, spec);
+  check(dg.dg_window_set_root(window, node), "dg_window_set_root");
+  const props = specProps(spec);
+  applyProps(node, props, null);
+  const m = { node, spec, props, key: spec.key, type: spec.type, children: [] };
+  if (spec.ref) spec.ref(node);
+  mountChildren(app, m, spec.children);
+  m.app = app;
+  return m;
+}
+
+function patchChildren(app, m, specs) {
+  specs = specs ?? [];
+  const old = m.children;
+  const byKey = new Map();
+  old.forEach((c, i) => {
+    if (c.key !== undefined) byKey.set(c.key, c);
+  });
+  const used = new Set();
+  const next = [];
+  specs.forEach((s, i) => {
+    let cand;
+    if (s.key !== undefined) cand = byKey.get(s.key);
+    else if (i < old.length && old[i].key === undefined) cand = old[i];
+    if (cand && !used.has(cand) && cand.type === s.type) {
+      used.add(cand);
+      patchNode(app, cand, s);
+      next.push(cand);
+    } else {
+      next.push({ spec: s, fresh: true });
+    }
+  });
+  for (const c of old) {
+    if (!used.has(c)) check(dg.dg_node_remove(c.node), "dg_node_remove");
+  }
+  // order: walk from the end so each insert has a settled `ref` (a node already in place)
+  let ref = null;
+  for (let i = next.length - 1; i >= 0; --i) {
+    let c = next[i];
+    if (c.fresh) {
+      c = mountInto(app, m.node, ref, c.spec);
+      next[i] = c;
+    } else {
+      check(dg.dg_node_insert_before(m.node, c.node, ref), "dg_node_insert_before");
+    }
+    ref = c.node;
+  }
+  m.children = next;
+}
+
+function patchNode(app, m, spec) {
+  const props = specProps(spec);
+  applyProps(m.node, props, m.props);
+  m.props = props;
+  m.spec = spec;
+  if (spec.ref) spec.ref(m.node);
+  patchChildren(app, m, spec.children);
+}
+
+/** Re-renders `mounted` (from mount()) to `spec` (same root type) in place. */
+export function patch(mounted, spec) {
+  if (mounted.type !== spec.type) throw new Error("patch(): root type changed; mount() again");
+  patchNode(mounted.app, mounted, spec);
+}
+
+// --- events -----------------------------------------------------------------------------------
+
+// handlers: target (node / window handle number, or "*") -> kind -> [fn]
+const handlers = new Map();
+
+/**
+ * on(target, kind, fn) - target is a node handle, a window handle, or null for
+ * "any". kind is a DG_EVENT_* number or its short name ("click", "slider_changed").
+ * fn receives the event object. Returns an unsubscribe function.
+ */
+export function on(target, kind, fn) {
+  const k = kindOf(kind);
+  const t = target ?? "*";
+  let byKind = handlers.get(t);
+  if (!byKind) handlers.set(t, (byKind = new Map()));
+  let list = byKind.get(k);
+  if (!list) byKind.set(k, (list = []));
+  list.push(fn);
+  return () => {
+    const i = list.indexOf(fn);
+    if (i >= 0) list.splice(i, 1);
+  };
+}
+
+/** Promise that resolves with the next matching event (then unsubscribes). */
+export function once(target, kind) {
+  return new Promise((resolve) => {
+    const off = on(target, kind, (e) => {
+      off();
+      resolve(e);
+    });
+  });
+}
+
+function fire(t, e) {
+  const byKind = handlers.get(t);
+  const list = byKind && byKind.get(e.kind);
+  if (!list) return false;
+  for (const fn of [...list]) fn(e);
+  return list.length > 0;
+}
+
+/** Dispatches one event: node handlers, then window handlers, then "*" handlers. */
+export function dispatch(e) {
+  if (e.node !== null) fire(e.node, e);
+  if (e.window !== null) fire(e.window, e);
+  fire("*", e);
+}
+
+/** Registers `app` with the host loop; events reach on() handlers from now on. */
+export function run(app) {
+  host.set_app(app);
+  host.set_event_handler((events) => {
+    for (const e of events) dispatch(e);
+  });
+}
+
+export function quit(code = 0) {
+  host.quit(code);
+}
+
+/** Promise-based sleep on the host's timers. */
+export function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+export const env = host.env;
+export const argv = host.argv;
