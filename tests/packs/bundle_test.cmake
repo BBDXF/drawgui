@@ -1,5 +1,5 @@
 # Consumer test: build a pack (with bytecode), bundle it into drawgui_qjs, run it.
-#   -DPACK_TOOL= -DQJS= -DSRC=<tests/packs> -DWORK=<dir> -DREPO=<repo root>
+#   -DEXE_SUFFIX= -DPACK_TOOL= -DQJS= -DSRC=<tests/packs> -DWORK=<dir> -DREPO=<repo root>
 file(REMOVE_RECURSE "${WORK}")
 file(MAKE_DIRECTORY "${WORK}")
 file(COPY "${SRC}/app" DESTINATION "${WORK}")
@@ -12,6 +12,8 @@ function(run)
   endif()
 endfunction()
 set(ENV{SDL_VIDEODRIVER} dummy)
+# bundled exes live next to drawgui_qjs so they find drawgui(.js).dll/.so the same way
+get_filename_component(QJS_DIR "${QJS}" DIRECTORY)
 foreach(mode plain bytecode)
   set(flag "")
   if(mode STREQUAL "bytecode")
@@ -19,8 +21,8 @@ foreach(mode plain bytecode)
   endif()
   run("${PACK_TOOL}" build "${WORK}/app" -o "${WORK}/app-${mode}.dgpack" ${flag})
   run("${QJS}" --pack "${WORK}/app-${mode}.dgpack")
-  run("${PACK_TOOL}" bundle --runtime "${QJS}" --pack "${WORK}/app-${mode}.dgpack" -o "${WORK}/app-${mode}")
-  run("${WORK}/app-${mode}")
+  run("${PACK_TOOL}" bundle --runtime "${QJS}" --pack "${WORK}/app-${mode}.dgpack" -o "${QJS_DIR}/pack_test_app-${mode}${EXE_SUFFIX}")
+  run("${QJS_DIR}/pack_test_app-${mode}${EXE_SUFFIX}")
 endforeach()
 # dev mode: a plain directory
 run("${QJS}" --pack "${WORK}/app")
