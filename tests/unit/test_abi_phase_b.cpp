@@ -505,7 +505,7 @@ TEST_SUITE("abi phase b") {
     for (const std::string& cell : storage) {
       cells.push_back(cell.c_str());
     }
-    REQUIRE(dg_table_set_cells(table, cells.data(), 100) == DG_ERR_OK);
+    REQUIRE(dg_table_set_cells(table, cells.data(), 300, 100) == DG_ERR_OK);
     (void)a.pump(1);
     const int built = a.count();
 
@@ -539,7 +539,12 @@ TEST_SUITE("abi phase b") {
     App::set(table, DG_PROP_HEIGHT, length(120));
     (void)a.pump(1);
     CHECK(a.count() < built);  // a shorter viewport needs fewer pooled rows
-    CHECK(dg_table_set_cells(table, nullptr, 1) == DG_ERR_INVALID_ARGUMENT);
+    CHECK(dg_table_set_cells(table, nullptr, 3, 1) == DG_ERR_INVALID_ARGUMENT);
+    // ABI 0.3: the explicit count must equal rows x columns (3 here).
+    CHECK(dg_table_set_cells(table, cells.data(), 299, 100) == DG_ERR_INVALID_ARGUMENT);
+    CHECK(dg_table_set_cells(table, cells.data(), 301, 100) == DG_ERR_INVALID_ARGUMENT);
+    CHECK(dg_table_set_cells(table, cells.data(), 3, 2) == DG_ERR_INVALID_ARGUMENT);
+    CHECK(dg_table_set_cells(table, cells.data(), 0, 0) == DG_ERR_OK);
     CHECK(dg_table_set_columns(table, titles, widths, units, flags, 0) ==
           DG_ERR_INVALID_ARGUMENT);
     REQUIRE(dg_node_remove(table) == DG_ERR_OK);

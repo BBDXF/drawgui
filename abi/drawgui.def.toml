@@ -270,9 +270,11 @@ schema_version = 1
 #        DG_CURVE_*, DG_EVENT_ANIMATION_FINISHED, dg_app_set_reduced_motion()).
 #        dg_menu_open()/dg_menu_open_ex() are allowed while a dialog is open
 #        (the menu stacks above it; previously DG_ERR_UNSUPPORTED).
+#   0.3  dg_table_set_cells()/dg_table_set_cells_ex() take an explicit `count`
+#        (cells in the array) before `rows`, validated against rows x columns.
 [meta]
 abi_major = 0
-abi_minor = 2
+abi_minor = 3
 
 # --- Opaque handle types -----------------------------------------------------
 #
@@ -1260,8 +1262,8 @@ summary = "ABI 0.2 phase B: defines a LIVE DG_NODE_TYPE_TABLE's `count` columns 
 name = "dg_table_set_cells"
 ret = "int32_t"
 impl = "table_set_cells"
-params = [{ name = "node", type = "dg_node_t*" }, { name = "cells", type = "const char* const*" }, { name = "rows", type = "uint32_t" }]
-summary = "ABI 0.2 phase B: replaces a LIVE DG_NODE_TYPE_TABLE's rows with `rows` rows of the current column count, read row-major from `cells` (rows x columns strings, copied; a null cell is empty). Clears the selection; the scroll offset is clamped. DG_ERR_INVALID_ARGUMENT for null cells with rows > 0, no columns yet with rows > 0, or rows x columns above 2^24."
+params = [{ name = "node", type = "dg_node_t*" }, { name = "cells", type = "const char* const*" }, { name = "count", type = "uint32_t" }, { name = "rows", type = "uint32_t" }]
+summary = "ABI 0.2 phase B: replaces a LIVE DG_NODE_TYPE_TABLE's rows with `rows` rows of the current column count, read row-major from `cells` (copied; a null cell is empty). ABI 0.3: `count` is the number of entries in `cells` and must equal rows x the current column count, otherwise DG_ERR_INVALID_ARGUMENT (nothing is read). Clears the selection; the scroll offset is clamped. DG_ERR_INVALID_ARGUMENT also for null cells with count > 0, no columns yet with rows > 0, or rows x columns above 2^24."
 
 [[function]]
 name = "dg_table_get_selected"
@@ -1386,8 +1388,8 @@ summary = "ABI 0.2: 1/0 for a dg_tree_set_items_ex() item's check box, or a nega
 name = "dg_table_set_cells_ex"
 ret = "int32_t"
 impl = "table_set_cells_ex"
-params = [{ name = "node", type = "dg_node_t*" }, { name = "cells", type = "const char* const*" }, { name = "icons", type = "const uint32_t*" }, { name = "flags", type = "const uint32_t*" }, { name = "rows", type = "uint32_t" }]
-summary = "ABI 0.2: dg_table_set_cells() plus row-major icons (image ids, 0 = none) and flags (DG_ROW_*) per cell; either may be null."
+params = [{ name = "node", type = "dg_node_t*" }, { name = "cells", type = "const char* const*" }, { name = "icons", type = "const uint32_t*" }, { name = "flags", type = "const uint32_t*" }, { name = "count", type = "uint32_t" }, { name = "rows", type = "uint32_t" }]
+summary = "ABI 0.2: dg_table_set_cells() plus row-major icons (image ids, 0 = none) and flags (DG_ROW_*) per cell; either may be null, otherwise each holds `count` entries (ABI 0.3: `count` must equal rows x the column count, as for dg_table_set_cells())."
 
 [[function]]
 name = "dg_table_cell_checked"

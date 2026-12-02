@@ -87,7 +87,7 @@ static void push_rows(dg_node_t* table, TableData* data) {
     cells[(i * COLUMNS) + 0] = data->name[data->order[i]];
     cells[(i * COLUMNS) + 1] = data->size[data->order[i]];
   }
-  (void)dg_table_set_cells(table, cells, ROWS);
+  (void)dg_table_set_cells(table, cells, ROWS * COLUMNS, ROWS);
 }
 
 static void sort_rows(dg_node_t* table, TableData* data, int column) {

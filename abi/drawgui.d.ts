@@ -998,11 +998,13 @@ export declare namespace DrawguiAbi {
   // count 0 or above 64, a non-finite width or an unknown unit.
   function dg_table_set_columns(node: dg_node_t | null, titles: BigUint64Array | null, widths: Float32Array | null, units: Uint32Array | null, flags: Uint32Array | null, count: number): number;
   // ABI 0.2 phase B: replaces a LIVE DG_NODE_TYPE_TABLE's rows with `rows` rows
-  // of the current column count, read row-major from `cells` (rows x columns
-  // strings, copied; a null cell is empty). Clears the selection; the scroll
-  // offset is clamped. DG_ERR_INVALID_ARGUMENT for null cells with rows > 0, no
-  // columns yet with rows > 0, or rows x columns above 2^24.
-  function dg_table_set_cells(node: dg_node_t | null, cells: BigUint64Array | null, rows: number): number;
+  // of the current column count, read row-major from `cells` (copied; a null cell
+  // is empty). ABI 0.3: `count` is the number of entries in `cells` and must
+  // equal rows x the current column count, otherwise DG_ERR_INVALID_ARGUMENT
+  // (nothing is read). Clears the selection; the scroll offset is clamped.
+  // DG_ERR_INVALID_ARGUMENT also for null cells with count > 0, no columns yet
+  // with rows > 0, or rows x columns above 2^24.
+  function dg_table_set_cells(node: dg_node_t | null, cells: BigUint64Array | null, count: number, rows: number): number;
   // ABI 0.2 phase B: the selected row of a LIVE DG_NODE_TYPE_TABLE, -1 when none,
   // or a DG_ERR_* below -1.
   function dg_table_get_selected(node: dg_node_t | null): number;
@@ -1073,8 +1075,10 @@ export declare namespace DrawguiAbi {
   // DG_ERR_*.
   function dg_tree_row_checked(node: dg_node_t | null, index: number): number;
   // ABI 0.2: dg_table_set_cells() plus row-major icons (image ids, 0 = none) and
-  // flags (DG_ROW_*) per cell; either may be null.
-  function dg_table_set_cells_ex(node: dg_node_t | null, cells: BigUint64Array | null, icons: Uint32Array | null, flags: Uint32Array | null, rows: number): number;
+  // flags (DG_ROW_*) per cell; either may be null, otherwise each holds `count`
+  // entries (ABI 0.3: `count` must equal rows x the column count, as for
+  // dg_table_set_cells()).
+  function dg_table_set_cells_ex(node: dg_node_t | null, cells: BigUint64Array | null, icons: Uint32Array | null, flags: Uint32Array | null, count: number, rows: number): number;
   // ABI 0.2: 1/0 for a dg_table_set_cells_ex() cell's check box, or a negative
   // DG_ERR_*.
   function dg_table_cell_checked(node: dg_node_t | null, row: number, column: number): number;

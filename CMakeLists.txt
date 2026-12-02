@@ -495,6 +495,19 @@ if(DRAWGUI_HAVE_SDL3 AND DRAWGUI_IS_TOP_LEVEL)
     endforeach()
   endif()
 
+  # QuickJS host: bin/drawgui_qjs, the JS example, dg.d.ts and the README (the
+  # drawgui.js helper is embedded in the executable).
+  if(TARGET drawgui_qjs)
+    if(UNIX AND NOT APPLE)
+      set_target_properties(drawgui_qjs PROPERTIES INSTALL_RPATH "$ORIGIN/../lib")
+    endif()
+    install(TARGETS drawgui_qjs RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+    install(FILES examples/40_js_minimal/main.js
+      DESTINATION ${CMAKE_INSTALL_DATADIR}/drawgui/examples/40_js_minimal)
+    install(FILES bindings/quickjs/dg.d.ts bindings/quickjs/README.md
+      DESTINATION ${CMAKE_INSTALL_DATADIR}/drawgui/quickjs)
+  endif()
+
   if(DRAWGUI_INSTALL_SDL3_RUNTIME)
     if(WIN32)
       if(NOT TARGET SDL3::SDL3)

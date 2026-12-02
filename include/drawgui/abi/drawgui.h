@@ -37,13 +37,13 @@
 extern "C" {
 #endif
 
-/* MAJOR<<16 | MINOR. Current build: 0.2
+/* MAJOR<<16 | MINOR. Current build: 0.3
  * (design.md section 5.8 decision 4). Compare dg_abi_version() against
  * this at link time if the two might disagree (a plugin scenario);
  * this project's own examples do not, because they always link the
  * library they were built against. */
 #define DG_ABI_VERSION_MAJOR 0u
-#define DG_ABI_VERSION_MINOR 2u
+#define DG_ABI_VERSION_MINOR 3u
 
 /* -- Opaque handle types --------------------------------------------------- */
 
@@ -1762,11 +1762,14 @@ DG_EXPORT int32_t dg_table_set_columns(dg_node_t* node, const char* const* title
                                        const uint32_t* flags, uint32_t count);
 
 /* ABI 0.2 phase B: replaces a LIVE DG_NODE_TYPE_TABLE's rows with `rows` rows */
-/* of the current column count, read row-major from `cells` (rows x columns */
-/* strings, copied; a null cell is empty). Clears the selection; the scroll */
-/* offset is clamped. DG_ERR_INVALID_ARGUMENT for null cells with rows > 0, no */
-/* columns yet with rows > 0, or rows x columns above 2^24. */
-DG_EXPORT int32_t dg_table_set_cells(dg_node_t* node, const char* const* cells, uint32_t rows);
+/* of the current column count, read row-major from `cells` (copied; a null cell */
+/* is empty). ABI 0.3: `count` is the number of entries in `cells` and must */
+/* equal rows x the current column count, otherwise DG_ERR_INVALID_ARGUMENT */
+/* (nothing is read). Clears the selection; the scroll offset is clamped. */
+/* DG_ERR_INVALID_ARGUMENT also for null cells with count > 0, no columns yet */
+/* with rows > 0, or rows x columns above 2^24. */
+DG_EXPORT int32_t dg_table_set_cells(dg_node_t* node, const char* const* cells, uint32_t count,
+                                     uint32_t rows);
 
 /* ABI 0.2 phase B: the selected row of a LIVE DG_NODE_TYPE_TABLE, -1 when none, */
 /* or a DG_ERR_* below -1. */
@@ -1866,10 +1869,12 @@ DG_EXPORT int32_t dg_tree_set_items_ex(dg_node_t* node, const char* const* label
 DG_EXPORT int32_t dg_tree_row_checked(dg_node_t* node, int32_t index);
 
 /* ABI 0.2: dg_table_set_cells() plus row-major icons (image ids, 0 = none) and */
-/* flags (DG_ROW_*) per cell; either may be null. */
+/* flags (DG_ROW_*) per cell; either may be null, otherwise each holds `count` */
+/* entries (ABI 0.3: `count` must equal rows x the column count, as for */
+/* dg_table_set_cells()). */
 DG_EXPORT int32_t dg_table_set_cells_ex(dg_node_t* node, const char* const* cells,
                                         const uint32_t* icons, const uint32_t* flags,
-                                        uint32_t rows);
+                                        uint32_t count, uint32_t rows);
 
 /* ABI 0.2: 1/0 for a dg_table_set_cells_ex() cell's check box, or a negative */
 /* DG_ERR_*. */

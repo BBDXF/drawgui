@@ -416,7 +416,8 @@ std::int32_t table_set_columns(dg_node_t* node_h, const char* const* titles,
   return to_error_code(r.window->table(r.slot->node_id).value().set_columns(std::move(columns)));
 }
 
-std::int32_t table_set_cells(dg_node_t* node_h, const char* const* cells, std::uint32_t rows) {
+std::int32_t table_set_cells(dg_node_t* node_h, const char* const* cells, std::uint32_t count,
+                          std::uint32_t rows) {
   const Resolved r = resolve(node_h, DG_NODE_TYPE_TABLE);
   if (r.status != DG_ERR_OK) {
     return r.status;
@@ -427,8 +428,8 @@ std::int32_t table_set_cells(dg_node_t* node_h, const char* const* cells, std::u
     return to_error_code(column_count.error());
   }
   const auto columns = static_cast<std::size_t>(column_count.value());
-  if (rows > 0 && (cells == nullptr || columns == 0 ||
-                   static_cast<std::uint64_t>(rows) * columns > kMaxItems)) {
+  if ((rows > 0 && columns == 0) || static_cast<std::uint64_t>(rows) * columns != count ||
+      (count > 0 && (cells == nullptr || static_cast<std::uint64_t>(count) > kMaxItems))) {
     return DG_ERR_INVALID_ARGUMENT;
   }
   std::vector<std::vector<std::string>> data(rows);

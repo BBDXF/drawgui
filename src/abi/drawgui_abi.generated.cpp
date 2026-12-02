@@ -1350,9 +1350,9 @@ extern "C" DG_EXPORT int32_t dg_table_set_columns(dg_node_t* node, const char* c
 }
 
 extern "C" DG_EXPORT int32_t dg_table_set_cells(dg_node_t* node, const char* const* cells,
-                                                uint32_t rows) {
+                                                uint32_t count, uint32_t rows) {
   try {
-    return dg::abi::table_set_cells(node, cells, rows);
+    return dg::abi::table_set_cells(node, cells, count, rows);
   } catch (const std::bad_alloc&) {
     dg::abi::set_last_error("dg_table_set_cells: out of memory");
     return DG_ERR_OOM;
@@ -1637,9 +1637,9 @@ extern "C" DG_EXPORT int32_t dg_tree_row_checked(dg_node_t* node, int32_t index)
 
 extern "C" DG_EXPORT int32_t dg_table_set_cells_ex(dg_node_t* node, const char* const* cells,
                                                    const uint32_t* icons, const uint32_t* flags,
-                                                   uint32_t rows) {
+                                                   uint32_t count, uint32_t rows) {
   try {
-    return dg::abi::table_set_cells_ex(node, cells, icons, flags, rows);
+    return dg::abi::table_set_cells_ex(node, cells, icons, flags, count, rows);
   } catch (const std::bad_alloc&) {
     dg::abi::set_last_error("dg_table_set_cells_ex: out of memory");
     return DG_ERR_OOM;

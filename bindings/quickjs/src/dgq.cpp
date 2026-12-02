@@ -22,6 +22,12 @@ void register_handle(HandleKind kind, const void* p) {
 
 bool known_handle(HandleKind kind, uintptr_t value) { return handles(kind).count(value) != 0; }
 
+std::vector<const void*> issued_handles(HandleKind kind) {
+  std::vector<const void*> out;
+  for (uintptr_t v : handles(kind)) out.push_back(reinterpret_cast<const void*>(v));
+  return out;
+}
+
 JSValue handle_to_js(JSContext* ctx, HandleKind kind, const void* p) {
   if (p == nullptr) return JS_NULL;
   register_handle(kind, p);
