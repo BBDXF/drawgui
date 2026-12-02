@@ -48,6 +48,19 @@ struct PopupStyle {
   Color on_disabled = Color::from_argb(0xFF6E757D);
   Color focus_ring = Color::from_argb(0xFFFFA733);
   Color scrim = Color::from_argb(0x99000000);  // dims the window behind a dialog
+  Color hover = Color::from_argb(0xFF353B48);   // neutral hover (menu item, secondary button)
+  Color pressed = Color::from_argb(0xFF414857);
+  Color control = Color::from_argb(0xFF2B303B);  // secondary button fill
+  Color border_strong = Color::from_argb(0xFF5A6272);
+  Color muted = Color::from_argb(0xFF9AA1AD);
+  Color shadow = Color::from_argb(0x80000000);
+  int control_height = 32;  // dialog buttons
+  int control_x = 12;
+  int radius_control = 4;
+  int radius_large = 8;     // dialog panel
+  int shadow_blur = 0;      // 0: no shadow
+  int border_width = 1;
+  int focus_width = 2;
 
   int item_height = 30;      // one menu item row
   int separator_height = 9;  // one menu separator row (a 1px line, centred)

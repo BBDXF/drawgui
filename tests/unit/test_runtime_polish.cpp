@@ -99,11 +99,11 @@ TEST_SUITE("runtime polish") {
     CHECK(t.win->widgets().at(button).fill_hover ==
           token(*theme, DG_TOKEN_COLOR_PRIMARY_HOVER, light));
     CHECK(tree.style(button).text.color == token(*theme, DG_TOKEN_COLOR_ON_PRIMARY, light));
-    CHECK(tree.style(check).fill == token(*theme, DG_TOKEN_COLOR_SURFACE, light));
-    CHECK(tree.style(check).border_color == token(*theme, DG_TOKEN_COLOR_BORDER, light));
+    CHECK(tree.style(check).fill == token(*theme, DG_TOKEN_COLOR_CONTROL, light));
+    CHECK(tree.style(check).border_color == token(*theme, DG_TOKEN_COLOR_BORDER_STRONG, light));
     const dg::NodeId indicator = t.win->widgets().at(check).indicator;
     CHECK(tree.style(indicator).radii.top_left > 0.0F);
-    CHECK(t.win->widgets().at(check).indicator_on ==
+    CHECK(t.win->widgets().at(check).fill_checked ==
           token(*theme, DG_TOKEN_COLOR_PRIMARY, light));
 
     // A caller's own background colour wins and survives a switch; the
@@ -115,7 +115,7 @@ TEST_SUITE("runtime polish") {
     const auto dark = dg::ThemeVariant::kDark;
     CHECK(t.win->widgets().at(button).fill_normal ==
           token(*theme, DG_TOKEN_COLOR_PRIMARY, dark));
-    CHECK(tree.style(check).fill == token(*theme, DG_TOKEN_COLOR_SURFACE, dark));
+    CHECK(tree.style(check).fill == token(*theme, DG_TOKEN_COLOR_CONTROL, dark));
     CHECK(t.win->widgets().at(radio).fill_normal == mine);
     CHECK(t.win->widgets().at(radio).fill_hover != mine);
 
@@ -141,8 +141,8 @@ TEST_SUITE("runtime polish") {
     const std::optional<dg::NodeId> hint = node_with_text(tree, field, "Your name");
     REQUIRE(hint.has_value());
     const dg::NodeId content = t.win->widgets().at(field).content;
-    CHECK(tree.style(*hint).text.color.alpha() < tree.style(content).text.color.alpha());
-    CHECK(tree.local_bounds(*hint).x == 10);
+    CHECK(tree.style(*hint).text.color != tree.style(content).text.color);
+    CHECK(tree.local_bounds(*hint).x == 12);
     CHECK(node_with_text(tree, area, "Notes").has_value());
     CHECK(tree.style(*node_with_text(tree, area, "Notes")).text.wrap);
 
@@ -154,14 +154,14 @@ TEST_SUITE("runtime polish") {
     CHECK(node_with_text(tree, field, "Your name").has_value());
   }
 
-  TEST_CASE("text field: a 10px default text inset, moved by the padding properties") {
+  TEST_CASE("text field: a 12px default text inset, moved by the padding properties") {
     Rt t;
     const dg::NodeId field = t.add(dg::NodeKind::kTextField);
     REQUIRE(t.win->set_text(field, DG_PROP_TEXT, "hello") == dg::Status::kOk);
     (void)t.pump(1);
     const dg::RenderTree& tree = t.win->layout().render();
     const dg::NodeId content = t.win->widgets().at(field).content;
-    CHECK(tree.local_bounds(content).x == 10);
+    CHECK(tree.local_bounds(content).x == 12);
     REQUIRE(t.win->set_prop(field, DG_PROP_PADDING_L, dg::PropValue::number(4)) ==
             dg::Status::kOk);
     (void)t.pump(1);

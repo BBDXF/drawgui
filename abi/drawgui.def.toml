@@ -272,9 +272,16 @@ schema_version = 1
 #        (the menu stacks above it; previously DG_ERR_UNSUPPORTED).
 #   0.3  dg_table_set_cells()/dg_table_set_cells_ex() take an explicit `count`
 #        (cells in the array) before `rows`, validated against rows x columns.
+#   0.4  Theme tokens 21..44 (append-only, no function changes): neutral state
+#        colours (color.surface-alt/border-strong/control/hover/pressed/selected/
+#        on-surface-muted/shadow), control metrics (size.control-height/font/
+#        font-small/row-height/tab-height/menu-item-height/indicator/slider-*/
+#        border-width/focus-width/shadow-blur, radius.control/lg, space.lg/
+#        control-x). Control defaults (heights, font size, radii) now follow the
+#        theme; the builtin theme is Fluent 2.
 [meta]
 abi_major = 0
-abi_minor = 3
+abi_minor = 4
 
 # --- Opaque handle types -----------------------------------------------------
 #

@@ -25,7 +25,8 @@ void set_editor_focus(WinState& window, dg::NodeId id, bool focused) {
   } else {
     window.widgets.text_field_set_focus(tree, *app.fonts, id, focused);
   }
-  set_text_field_box_style(editor_palette_for(app), tree, id, focused);
+  set_text_field_box_style(editor_palette_for(app), tree, id, focused,
+                           is_text_area(window, id));
 }
 
 // After a popup (the dialog) moved Focus itself: the editor side effects

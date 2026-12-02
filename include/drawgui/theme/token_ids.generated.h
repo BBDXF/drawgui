@@ -99,6 +99,84 @@ inline constexpr dg_token_id DG_TOKEN_SIZE_SCROLLBAR = 19;  // "size.scrollbar"
 // The translucent layer a modal dialog lays over the window behind it (PopupStyle::scrim).
 // type=color
 inline constexpr dg_token_id DG_TOKEN_COLOR_SCRIM = 20;  // "color.scrim"
+// Page / chrome background one step off color.surface - the window behind cards, table header, menu bar, tab strip.
+// type=color
+inline constexpr dg_token_id DG_TOKEN_COLOR_SURFACE_ALT = 21;  // "color.surface-alt"
+// Outline of an interactive control (input, checkbox, secondary button); color.border stays the quiet divider/card stroke.
+// type=color
+inline constexpr dg_token_id DG_TOKEN_COLOR_BORDER_STRONG = 22;  // "color.border-strong"
+// Resting fill of an input or secondary control (text field, dropdown, checkbox box, secondary button).
+// type=color
+inline constexpr dg_token_id DG_TOKEN_COLOR_CONTROL = 23;  // "color.control"
+// Neutral hover fill of a control, list row, menu item or tab.
+// type=color
+inline constexpr dg_token_id DG_TOKEN_COLOR_HOVER = 24;  // "color.hover"
+// Neutral pressed fill of a control, list row or menu item.
+// type=color
+inline constexpr dg_token_id DG_TOKEN_COLOR_PRESSED = 25;  // "color.pressed"
+// Fill of a selected list/tree/table row and of a selected menu or toggle state.
+// type=color
+inline constexpr dg_token_id DG_TOKEN_COLOR_SELECTED = 26;  // "color.selected"
+// Secondary text (placeholders, captions, secondary list text, table header text).
+// type=color
+inline constexpr dg_token_id DG_TOKEN_COLOR_ON_SURFACE_MUTED = 27;  // "color.on-surface-muted"
+// Shadow tint of menus, tooltips and dialogs (see size.shadow-blur).
+// type=color
+inline constexpr dg_token_id DG_TOKEN_COLOR_SHADOW = 28;  // "color.shadow"
 
-inline constexpr std::uint16_t kDgTokenMaxId = 20;
-inline constexpr std::uint16_t kDgTokenCount = 20;
+// -- size --------------------------------------------------------
+// Height of a button, text field and dropdown.
+// type=int
+inline constexpr dg_token_id DG_TOKEN_SIZE_CONTROL_HEIGHT = 29;  // "size.control-height"
+// Body text size in px.
+// type=int
+inline constexpr dg_token_id DG_TOKEN_SIZE_FONT = 30;  // "size.font"
+// Small text size in px (tooltips, captions).
+// type=int
+inline constexpr dg_token_id DG_TOKEN_SIZE_FONT_SMALL = 31;  // "size.font-small"
+// Height of a list, tree and table row (and the table header).
+// type=int
+inline constexpr dg_token_id DG_TOKEN_SIZE_ROW_HEIGHT = 32;  // "size.row-height"
+// Height of the tab strip.
+// type=int
+inline constexpr dg_token_id DG_TOKEN_SIZE_TAB_HEIGHT = 33;  // "size.tab-height"
+// Height of one menu item, and of a menu-bar title.
+// type=int
+inline constexpr dg_token_id DG_TOKEN_SIZE_MENU_ITEM_HEIGHT = 34;  // "size.menu-item-height"
+// Edge of the checkbox box / diameter of the radio ring, in px.
+// type=int
+inline constexpr dg_token_id DG_TOKEN_SIZE_INDICATOR = 35;  // "size.indicator"
+// Thickness of the slider track.
+// type=int
+inline constexpr dg_token_id DG_TOKEN_SIZE_SLIDER_TRACK = 36;  // "size.slider-track"
+// Diameter of the slider thumb.
+// type=int
+inline constexpr dg_token_id DG_TOKEN_SIZE_SLIDER_THUMB = 37;  // "size.slider-thumb"
+// Width of control and card outlines.
+// type=int
+inline constexpr dg_token_id DG_TOKEN_SIZE_BORDER_WIDTH = 38;  // "size.border-width"
+// Thickness of the keyboard focus ring.
+// type=int
+inline constexpr dg_token_id DG_TOKEN_SIZE_FOCUS_WIDTH = 39;  // "size.focus-width"
+// Blur radius of popup shadows; 0 turns shadows off.
+// type=int
+inline constexpr dg_token_id DG_TOKEN_SIZE_SHADOW_BLUR = 40;  // "size.shadow-blur"
+
+// -- radius ------------------------------------------------------
+// Corner radius of buttons, inputs and dropdowns (Material: a pill).
+// type=int
+inline constexpr dg_token_id DG_TOKEN_RADIUS_CONTROL = 41;  // "radius.control"
+// Corner radius of dialogs and large cards.
+// type=int
+inline constexpr dg_token_id DG_TOKEN_RADIUS_LG = 42;  // "radius.lg"
+
+// -- space -------------------------------------------------------
+// A large spacing unit - dialog padding, card padding.
+// type=int
+inline constexpr dg_token_id DG_TOKEN_SPACE_LG = 43;  // "space.lg"
+// Horizontal padding inside a button, text field or dropdown.
+// type=int
+inline constexpr dg_token_id DG_TOKEN_SPACE_CONTROL_X = 44;  // "space.control-x"
+
+inline constexpr std::uint16_t kDgTokenMaxId = 44;
+inline constexpr std::uint16_t kDgTokenCount = 44;

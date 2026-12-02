@@ -20,19 +20,6 @@ void read_int(const Theme& theme, dg_token_id id, int& out) {
   }
 }
 
-// `base` with `over` laid on top at `amount` (0..1) - the tinted highlight
-// and the dimmed body text are derived from existing tokens this way rather
-// than needing tokens of their own.
-Color mix(Color base, Color over, float amount) {
-  const auto channel = [amount](std::uint8_t a, std::uint8_t b) {
-    return static_cast<std::uint8_t>(static_cast<float>(a) +
-                                     ((static_cast<float>(b) - static_cast<float>(a)) * amount) +
-                                     0.5F);
-  };
-  return Color::rgba(channel(base.red(), over.red()), channel(base.green(), over.green()),
-                     channel(base.blue(), over.blue()), base.alpha());
-}
-
 }  // namespace
 
 PopupStyle popup_style_from_theme(const Theme& theme, ThemeVariant variant) {
@@ -52,14 +39,32 @@ PopupStyle popup_style_from_theme(const Theme& theme, ThemeVariant variant) {
   read_color(theme, variant, DG_TOKEN_COLOR_SCRIM, style.scrim);
   read_int(theme, DG_TOKEN_RADIUS_MD, style.radius);
 
-  // A highlighted menu row / hovered secondary button is a soft primary
-  // tint of the surface, not a solid primary block: the text keeps its
-  // normal colour, and a menu's highlight never competes with a dialog's
-  // default button. Dark surfaces need a stronger tint to read.
-  const bool dark = variant == ThemeVariant::kDark;
-  style.item_hover = mix(style.surface, style.accent, dark ? 0.24F : 0.12F);
-  style.item_pressed = mix(style.surface, style.accent, dark ? 0.34F : 0.22F);
+  read_color(theme, variant, DG_TOKEN_COLOR_HOVER, style.hover);
+  read_color(theme, variant, DG_TOKEN_COLOR_PRESSED, style.pressed);
+  read_color(theme, variant, DG_TOKEN_COLOR_CONTROL, style.control);
+  read_color(theme, variant, DG_TOKEN_COLOR_BORDER_STRONG, style.border_strong);
+  read_color(theme, variant, DG_TOKEN_COLOR_ON_SURFACE_MUTED, style.muted);
+  read_color(theme, variant, DG_TOKEN_COLOR_SHADOW, style.shadow);
+  // A highlighted menu row / secondary button uses the neutral hover and
+  // pressed fills; the text keeps its normal colour.
+  style.item_hover = style.hover;
+  style.item_pressed = style.pressed;
   style.on_item_hover = style.on_surface;
+  read_int(theme, DG_TOKEN_SIZE_CONTROL_HEIGHT, style.control_height);
+  read_int(theme, DG_TOKEN_SPACE_CONTROL_X, style.control_x);
+  read_int(theme, DG_TOKEN_RADIUS_CONTROL, style.radius_control);
+  read_int(theme, DG_TOKEN_RADIUS_LG, style.radius_large);
+  read_int(theme, DG_TOKEN_SIZE_SHADOW_BLUR, style.shadow_blur);
+  read_int(theme, DG_TOKEN_SIZE_BORDER_WIDTH, style.border_width);
+  read_int(theme, DG_TOKEN_SIZE_FOCUS_WIDTH, style.focus_width);
+  read_int(theme, DG_TOKEN_SIZE_MENU_ITEM_HEIGHT, style.item_height);
+  int px = 0;
+  px = static_cast<int>(style.font_size);
+  read_int(theme, DG_TOKEN_SIZE_FONT, px);
+  style.font_size = static_cast<float>(px);
+  px = static_cast<int>(style.small_font_size);
+  read_int(theme, DG_TOKEN_SIZE_FONT_SMALL, px);
+  style.small_font_size = static_cast<float>(px);
   read_int(theme, DG_TOKEN_SPACE_MD, style.padding);
   return style;
 }

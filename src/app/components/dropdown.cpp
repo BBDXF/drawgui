@@ -15,8 +15,6 @@ namespace dg::app_detail {
 namespace {
 
 constexpr int kDropdownWidth = 200;
-constexpr int kDropdownHeight = 32;
-constexpr int kDropdownInset = 10;
 
 }  // namespace
 
@@ -26,11 +24,11 @@ void dropdown_defaults(const AppState& app, dg::BoxStyle& box, dg::NodeStyle& st
   const dg::ControlStyle colors = control_style(app);
   box.kind = dg::LayoutKind::kLeaf;
   box.width = kDropdownWidth;
-  box.height = kDropdownHeight;
-  style.fill = colors.surface;
-  style.border_color = colors.border;
-  style.border_width = dg::BorderWidths::all(1.0F);
-  style.radii = dg::Radii::all(static_cast<float>(colors.radius));
+  box.height = colors.control_height;
+  style.fill = colors.control;
+  style.border_color = colors.border_strong;
+  style.border_width = dg::BorderWidths::all(static_cast<float>(colors.border_width));
+  style.radii = dg::Radii::all(static_cast<float>(colors.radius_control));
 }
 
 void compose_dropdown(WinState& window, NodeRecord& record) {
@@ -40,12 +38,19 @@ void compose_dropdown(WinState& window, NodeRecord& record) {
   label_box.percent.height = 100.0F;
   dg::NodeStyle label_style;
   label_style.text.font = window.app.default_font;
-  label_style.text.size = default_text_size();
+  const dg::ControlStyle cs = control_style(window.app);
+  label_style.text.size = cs.font_size;
   label_style.text.align = dg::TextAlign::kLeft;
-  label_style.text.inset = kDropdownInset;
+  label_style.text.inset = cs.control_x;
   dg::Widget widget;
   widget.kind = dg::WidgetKind::kDropdown;
   widget.label = window.tree.add_child(record.id, label_box, label_style);
+  // The chevron on the trailing edge (a second child over the same box).
+  dg::NodeStyle arrow_style = label_style;
+  arrow_style.text.align = dg::TextAlign::kRight;
+  arrow_style.text.text = "\u25BE";
+  arrow_style.text.size = std::max(8.0F, cs.font_size);
+  (void)window.tree.add_child(record.id, label_box, arrow_style);
   window.widgets.attach(record.id, widget);
   state.dropdown.emplace(record.id);
   paint_dropdown(window, record);
@@ -55,12 +60,14 @@ void paint_dropdown(WinState& window, NodeRecord& record) {
   const dg::ControlStyle style = control_style(window.app);
   dg::RenderTree& tree = window.tree.render();
   dg::NodeStyle node_style = tree.style(record.id);
-  node_style.border_color = style.border;
+  if (!user_set_prop(record, DG_PROP_BORDER_COLOR)) {
+    node_style.border_color = style.border_strong;
+  }
   tree.set_style(record.id, node_style);
   dg::Widget widget = window.widgets.at(record.id);
-  widget.fill_normal = style.surface;
-  widget.fill_hover = style.border;
-  widget.fill_pressed = style.border;
+  widget.fill_normal = style.control;
+  widget.fill_hover = style.hover;
+  widget.fill_pressed = style.pressed;
   window.widgets.attach(record.id, widget);
   dg::TextStyle text = tree.style(widget.label).text;
   text.color = style.on_surface;
@@ -68,6 +75,12 @@ void paint_dropdown(WinState& window, NodeRecord& record) {
     text.text = std::get<DropdownState>(record.state).placeholder;
   }
   tree.set_text(widget.label, text);
+  const std::vector<dg::NodeId> parts = tree.children(record.id);
+  if (parts.size() >= 2 && parts[0] == widget.label) {
+    dg::TextStyle arrow = tree.style(parts[1]).text;
+    arrow.color = style.muted;
+    tree.set_text(parts[1], arrow);
+  }
   window.widgets.refresh(tree, record.id, window.interaction.state_of(record.id));
 }
 

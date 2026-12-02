@@ -31,6 +31,25 @@ struct ControlStyle {
   Color accent = Color::from_argb(0xFF6699FF);  // progress fill, selection, active tab
   Color on_accent = Color::from_argb(0xFF0D1117);
   Color on_disabled = Color::from_argb(0xFF6E757D);
+  // Neutral state colours (theme tokens color.surface-alt ... color.shadow).
+  Color surface_alt = Color::from_argb(0xFF252932);   // header / strip / page
+  Color border_strong = Color::from_argb(0xFF5A6272);  // control outlines
+  Color control = Color::from_argb(0xFF2B303B);        // input / secondary fill
+  Color hover = Color::from_argb(0xFF353B48);
+  Color pressed = Color::from_argb(0xFF414857);
+  Color selected = Color::from_argb(0xFF2F3E5E);       // selected row
+  Color muted = Color::from_argb(0xFF9AA1AD);          // secondary text
+  Color shadow = Color::from_argb(0x80000000);
+
+  // Control metrics (size.* / radius.control / space.control-x tokens).
+  int control_height = 32;
+  int control_x = 12;
+  int radius_control = 4;
+  int border_width = 1;
+  int focus_width = 2;
+  int indicator = 16;
+  int slider_track = 4;
+  int slider_thumb = 20;
 
   int row_height = 26;  // one tree/table row, and the table header
   int tab_height = 32;

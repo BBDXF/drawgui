@@ -16,8 +16,6 @@ namespace dg::app_detail {
 namespace {
 
 constexpr int kTextFieldWidth = 260;
-constexpr int kTextFieldHeight = 36;
-constexpr float kTextFieldFontSize = 16.0F;
 
 // NodeKind::kTextArea: the text field's palette and font size above,
 // reused verbatim so the two editors look like one family; only the box is
@@ -26,27 +24,26 @@ constexpr float kTextFieldFontSize = 16.0F;
 // box holds, with room for a host that enlarges it.
 constexpr int kTextAreaWidth = 320;
 constexpr int kTextAreaHeight = 160;
-constexpr int kTextAreaInset = 10;
-// The text field's text keeps the text area's distance from its side edges.
-constexpr int kTextFieldInset = kTextAreaInset;
 constexpr int kTextAreaHighlightPool = 64;
 constexpr int kTextAreaUnderlinePool = 4;
 
 }  // namespace
 
-dg::NodeStyle text_field_box_style(const EditorPalette& palette, bool focused) {
+dg::NodeStyle text_field_box_style(const EditorPalette& palette, bool focused, bool multiline) {
   dg::NodeStyle style;
   style.fill = palette.fill;
   style.border_color = focused ? palette.border_focused : palette.border;
-  style.border_width = dg::BorderWidths::all(1.0F);
-  style.radii = dg::Radii::all(6.0F);
+  style.border_width = dg::BorderWidths::all(palette.border_width);
+  // A pill-shaped field theme still gets a plain rounded rectangle for a
+  // multi-line area.
+  style.radii = dg::Radii::all(multiline ? std::min(palette.radius, 8.0F) : palette.radius);
   style.overflow = dg::Overflow::kClip;
   return style;
 }
 
 void set_text_field_box_style(const EditorPalette& palette, dg::RenderTree& tree, dg::NodeId id,
-                              bool focused) {
-  dg::NodeStyle style = text_field_box_style(palette, focused);
+                              bool focused, bool multiline) {
+  dg::NodeStyle style = text_field_box_style(palette, focused, multiline);
   style.disabled = tree.style(id).disabled;
   tree.set_style(id, style);
 }
@@ -62,16 +59,25 @@ EditorPalette editor_palette_for(const AppState& app) {
       out = *c;
     }
   };
-  pick(DG_TOKEN_COLOR_SURFACE, palette.fill);
-  pick(DG_TOKEN_COLOR_BORDER, palette.border);
+  pick(DG_TOKEN_COLOR_CONTROL, palette.fill);
+  pick(DG_TOKEN_COLOR_BORDER_STRONG, palette.border);
   pick(DG_TOKEN_COLOR_PRIMARY, palette.border_focused);
   pick(DG_TOKEN_COLOR_PRIMARY, palette.caret);
   pick(DG_TOKEN_COLOR_ON_SURFACE, palette.text);
   pick(DG_TOKEN_COLOR_ON_SURFACE, palette.underline);
+  const auto metric = [&](dg_token_id id, int fallback) {
+    return theme->int_value(id).value_or(fallback);
+  };
+  palette.height = metric(DG_TOKEN_SIZE_CONTROL_HEIGHT, palette.height);
+  palette.inset = metric(DG_TOKEN_SPACE_CONTROL_X, palette.inset);
+  palette.font_size = static_cast<float>(metric(DG_TOKEN_SIZE_FONT, 14));
+  palette.radius = static_cast<float>(metric(DG_TOKEN_RADIUS_CONTROL, 4));
+  palette.border_width = static_cast<float>(metric(DG_TOKEN_SIZE_BORDER_WIDTH, 1));
   palette.selection = dg::Color::from_argb((kTextFieldSelectionAlpha << 24U) |
                                            (palette.caret.argb() & 0xFFFFFFU));
   palette.placeholder = dg::Color::from_argb((kTextFieldPlaceholderAlpha << 24U) |
                                              (palette.text.argb() & 0xFFFFFFU));
+  pick(DG_TOKEN_COLOR_ON_SURFACE_MUTED, palette.placeholder);
   return palette;
 }
 
@@ -87,7 +93,8 @@ void restyle_editors(WinState& window) {
       continue;
     }
     const dg::NodeId id = record->id;
-    set_text_field_box_style(palette, tree, id, window.focus.current() == id);
+    set_text_field_box_style(palette, tree, id, window.focus.current() == id,
+                             record->kind == NodeKind::kTextArea);
     // attach() replaces the stored Widget by value; a copy with only the
     // three box fills changed keeps the editing state intact.
     dg::Widget updated = window.widgets.at(id);
@@ -201,12 +208,12 @@ void editor_defaults(const AppState& app, NodeKind kind, dg::BoxStyle& box,
     // examples/12_text_input/text_field_scene.cpp's add_field() box, copied
     // unchanged - starts unfocused (field_style(false)).
     box.width = kTextFieldWidth;
-    box.height = kTextFieldHeight;
+    box.height = editor_palette_for(app).height;
   } else {
     box.width = kTextAreaWidth;
     box.height = kTextAreaHeight;
   }
-  style = text_field_box_style(editor_palette_for(app), false);
+  style = text_field_box_style(editor_palette_for(app), false, kind == NodeKind::kTextArea);
 }
 
 void compose_editor(WinState& window, NodeRecord& record) {
@@ -240,7 +247,7 @@ void compose_editor(WinState& window, NodeRecord& record) {
 
     dg::NodeStyle content_style;
     content_style.text.font = app.default_font;
-    content_style.text.size = kTextFieldFontSize;
+    content_style.text.size = editor.font_size;
     content_style.text.color = editor.text;
     content_style.text.align = dg::TextAlign::kLeft;
     const dg::NodeId content = window.tree.add_child(new_id, placeholder, content_style);
@@ -262,7 +269,7 @@ void compose_editor(WinState& window, NodeRecord& record) {
     widget.caret = caret;
     widget.selection_highlight = highlight;
     widget.composition_underline = underline;
-    widget.text_inset = kTextFieldInset;
+    widget.text_inset = editor.inset;
     window.widgets.attach(new_id, widget);
     if (app.fonts.has_value()) {
       window.widgets.text_field_set_focus(window.tree.render(), *app.fonts, new_id, false);
@@ -285,7 +292,7 @@ void compose_editor(WinState& window, NodeRecord& record) {
   widget.fill_normal = editor.fill;
   widget.fill_hover = widget.fill_normal;
   widget.fill_pressed = widget.fill_normal;
-  widget.text_inset = kTextAreaInset;
+  widget.text_inset = editor.inset;
 
   widget.selection_layer = window.tree.add_child(new_id, placeholder, dg::NodeStyle{});
   dg::NodeStyle highlight_style;
@@ -302,7 +309,7 @@ void compose_editor(WinState& window, NodeRecord& record) {
   }
   dg::NodeStyle content_style;
   content_style.text.font = app.default_font;
-  content_style.text.size = kTextFieldFontSize;
+  content_style.text.size = editor.font_size;
   content_style.text.color = editor.text;
   content_style.text.align = dg::TextAlign::kLeft;
   content_style.text.wrap = true;

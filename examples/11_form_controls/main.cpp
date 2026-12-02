@@ -243,7 +243,7 @@ int expected_thumb_x(float value, float min_value, float max_value, int track_wi
 }
 
 NodeId thumb_of(const dg::Window& w, NodeId slider_node) {
-  return w.layout().render().children(slider_node).front();
+  return w.layout().render().children(slider_node).back();
 }
 
 NodeId dot_of(const dg::Window& w, NodeId toggle) {

@@ -33,8 +33,32 @@ ControlStyle control_style_from_theme(const Theme& theme, ThemeVariant variant) 
   read_color(theme, variant, DG_TOKEN_COLOR_PRIMARY, style.accent);
   read_color(theme, variant, DG_TOKEN_COLOR_ON_PRIMARY, style.on_accent);
   read_color(theme, variant, DG_TOKEN_COLOR_ON_DISABLED, style.on_disabled);
+  read_color(theme, variant, DG_TOKEN_COLOR_SURFACE_ALT, style.surface_alt);
+  read_color(theme, variant, DG_TOKEN_COLOR_BORDER_STRONG, style.border_strong);
+  read_color(theme, variant, DG_TOKEN_COLOR_CONTROL, style.control);
+  read_color(theme, variant, DG_TOKEN_COLOR_HOVER, style.hover);
+  read_color(theme, variant, DG_TOKEN_COLOR_PRESSED, style.pressed);
+  read_color(theme, variant, DG_TOKEN_COLOR_SELECTED, style.selected);
+  read_color(theme, variant, DG_TOKEN_COLOR_ON_SURFACE_MUTED, style.muted);
+  read_color(theme, variant, DG_TOKEN_COLOR_SHADOW, style.shadow);
   read_int(theme, DG_TOKEN_RADIUS_SM, style.radius);
   read_int(theme, DG_TOKEN_SPACE_MD, style.padding);
+  int cell_pad = 12;
+  read_int(theme, DG_TOKEN_SPACE_CONTROL_X, cell_pad);
+  style.padding = std::min(cell_pad, 16);
+  read_int(theme, DG_TOKEN_SIZE_CONTROL_HEIGHT, style.control_height);
+  read_int(theme, DG_TOKEN_SPACE_CONTROL_X, style.control_x);
+  read_int(theme, DG_TOKEN_RADIUS_CONTROL, style.radius_control);
+  read_int(theme, DG_TOKEN_SIZE_BORDER_WIDTH, style.border_width);
+  read_int(theme, DG_TOKEN_SIZE_FOCUS_WIDTH, style.focus_width);
+  read_int(theme, DG_TOKEN_SIZE_INDICATOR, style.indicator);
+  read_int(theme, DG_TOKEN_SIZE_SLIDER_TRACK, style.slider_track);
+  read_int(theme, DG_TOKEN_SIZE_SLIDER_THUMB, style.slider_thumb);
+  read_int(theme, DG_TOKEN_SIZE_ROW_HEIGHT, style.row_height);
+  read_int(theme, DG_TOKEN_SIZE_TAB_HEIGHT, style.tab_height);
+  int font = static_cast<int>(style.font_size);
+  read_int(theme, DG_TOKEN_SIZE_FONT, font);
+  style.font_size = static_cast<float>(font);
   return style;
 }
 
@@ -44,31 +68,10 @@ namespace dg::control_visuals {
 namespace {
 
 constexpr int kFrame = 1;      // tree/table outer border
-constexpr int kIndicator = 3;  // active-tab underline thickness
+constexpr int kIndicator = 2;  // active-tab underline thickness
 constexpr int kIndicatorInset = 8;  // underline is narrower than the tab
 
-// `base` with `over` laid on top at `amount` (0..1); alpha from `base`.
-// Same computation as popup_style_from_theme's soft tint.
-Color mix(Color base, Color over, float amount) {
-  const auto channel = [amount](std::uint8_t a, std::uint8_t b) {
-    return static_cast<std::uint8_t>(static_cast<float>(a) +
-                                     ((static_cast<float>(b) - static_cast<float>(a)) * amount) +
-                                     0.5F);
-  };
-  return Color::rgba(channel(base.red(), over.red()), channel(base.green(), over.green()),
-                     channel(base.blue(), over.blue()), base.alpha());
-}
-
-bool is_dark(const ControlStyle& style) {
-  const Color c = style.surface;
-  return (299 * c.red()) + (587 * c.green()) + (114 * c.blue()) < 128000;
-}
-
-// Neutral hover / header / track shades derived from surface + on-surface.
-Color neutral(const ControlStyle& style, float light, float dark) {
-  return mix(style.surface, style.on_surface, is_dark(style) ? dark : light);
-}
-Color muted_text(const ControlStyle& style) { return mix(style.on_surface, style.surface, 0.30F); }
+Color muted_text(const ControlStyle& style) { return style.muted; }
 
 TextStyle text_style(const ControlContext& ctx, const std::string& text, Color color,
                      TextAlign align) {
@@ -199,10 +202,10 @@ void paint_check(ControlContext& ctx, NodeId node, int x, int height, std::optio
   set_bounds_if(tree, node,
                 PixelRect{x, std::max(0, (height - kCheckSize) / 2), kCheckSize, kCheckSize});
   NodeStyle want = tree.style(node);
-  want.radii = Radii::all(3.0F);
+  want.radii = Radii::all(static_cast<float>(std::min(3, style.radius)));
   want.border_width = BorderWidths::all(1.0F);
   want.fill = *check ? style.accent : style.surface;
-  want.border_color = *check ? style.accent : muted_text(style);
+  want.border_color = *check ? style.accent : style.border_strong;
   want.text = text_style(ctx, *check ? "\u2713" : "", style.on_accent, TextAlign::kCenter);
   want.text.size = std::max(8.0F, style.font_size - 3.0F);
   const NodeStyle& now = tree.style(node);
@@ -248,7 +251,7 @@ void paint_part_text(ControlContext& ctx, NodeId node, const PixelRect& rect,
 
 // A selected row: soft primary tint of the surface, text stays on-surface.
 Color selection_fill(const ControlStyle& style) {
-  return mix(style.surface, style.accent, is_dark(style) ? 0.30F : 0.16F);
+  return style.selected;
 }
 
 int text_width(const ControlContext& ctx, float size, const std::string& text) {
@@ -278,7 +281,7 @@ ProgressNodes build_progress(ControlContext& ctx, NodeId parent, const BoxStyle&
   const float pill =
       box.height.has_value() ? static_cast<float>(*box.height) / 2.0F
                              : static_cast<float>(style.radius);
-  track.fill = neutral(style, 0.12F, 0.14F);
+  track.fill = style.border;
   track.radii = Radii::all(pill);
   track.overflow = Overflow::kClip;
   ProgressNodes nodes;
@@ -325,8 +328,8 @@ TabsNodes build_tabs(ControlContext& ctx, NodeId parent, const TabsSpec& spec) {
     Widget widget;
     widget.kind = WidgetKind::kButton;
     widget.fill_normal = style.surface;
-    widget.fill_hover = neutral(style, 0.05F, 0.07F);
-    widget.fill_pressed = neutral(style, 0.09F, 0.12F);
+    widget.fill_hover = style.hover;
+    widget.fill_pressed = style.pressed;
     widget.fill_disabled = style.surface;
     ctx.tables.widgets.attach(node, widget);
 
@@ -468,7 +471,7 @@ RowListNodes build_table(ControlContext& ctx, NodeId parent, const TableSpec& sp
   header_box.kind = LayoutKind::kRow;
   header_box.height = header_height;
   header_box.padding.right = gutter;
-  const Color header_fill = neutral(style, 0.05F, 0.07F);
+  const Color header_fill = style.surface_alt;
   NodeStyle header;
   header.fill = header_fill;
   header_box.border.bottom = 1;
@@ -493,8 +496,8 @@ RowListNodes build_table(ControlContext& ctx, NodeId parent, const TableSpec& sp
       widget.kind = WidgetKind::kButton;
       widget.tab_index = -1;
       widget.fill_normal = header_fill;
-      widget.fill_hover = neutral(style, 0.10F, 0.13F);
-      widget.fill_pressed = neutral(style, 0.14F, 0.18F);
+      widget.fill_hover = style.hover;
+      widget.fill_pressed = style.pressed;
       ctx.tables.widgets.attach(node, widget);
     }
     nodes.header_cells.push_back(node);

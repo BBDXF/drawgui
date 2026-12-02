@@ -111,7 +111,7 @@ void Dialog::refresh_ring(UiContext& ctx) {
   update_focus_ring(
       ctx.tree, panel_, ring_,
       current.has_value() && is_within(ctx.tree, panel_, *current) ? current : std::nullopt,
-      ctx.style.focus_ring);
+      ctx.style.focus_ring, ctx.style.focus_width);
 }
 
 std::optional<int> Dialog::button_index(NodeId id) const {

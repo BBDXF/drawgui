@@ -23,8 +23,7 @@
 namespace dg::app_detail::components {
 namespace {
 
-constexpr int kBarHeight = 28;
-constexpr int kTitlePad = 10;
+constexpr int kTitleMargin = 3;  // gap above/below a title's highlight
 
 dg::TextStyle title_text(const WinState& window, const dg::PopupStyle& style,
                          const std::string& text) {
@@ -157,10 +156,12 @@ NodeRecord* active_bar(WinState& window) {
 
 }  // namespace
 
-void menubar_defaults(dg::BoxStyle& box, dg::NodeStyle& /*style*/) {
+void menubar_defaults(const AppState& app, dg::BoxStyle& box, dg::NodeStyle& /*style*/) {
   box.kind = dg::LayoutKind::kRow;
-  box.height = kBarHeight;
+  box.height = control_style(app).control_height;
   box.cross_align = dg::CrossAlign::kStretch;
+  box.padding.left = 4;
+  box.padding.right = 4;
 }
 
 void build_menubar(WinState& window, NodeRecord& record) {
@@ -179,7 +180,9 @@ void build_menubar(WinState& window, NodeRecord& record) {
     dg::BoxStyle box;
     box.width = dg::measure_text_width(fonts_of(window.app), window.app.default_font,
                                        style.font_size, menu.title) +
-                (2 * kTitlePad);
+                (2 * style.control_x);
+    box.margin.top = kTitleMargin;
+    box.margin.bottom = kTitleMargin;
     dg::NodeStyle title;
     title.text = title_text(window, style, menu.title);
     title.radii = dg::Radii::all(static_cast<float>(std::max(2, style.radius / 2)));

@@ -509,7 +509,7 @@ TEST_SUITE("abi phase b") {
     (void)a.pump(1);
     const int built = a.count();
 
-    // Header: frame 1px, 26px tall; the Size column starts at half the row.
+    // Header: frame 1px, 32px tall; the Size column starts at half the row.
     a.press(200, 13);
     std::vector<dg_event> events = of_kind(a.pump(), DG_EVENT_TABLE_SORT);
     REQUIRE(events.size() == 1);
@@ -520,7 +520,7 @@ TEST_SUITE("abi phase b") {
     CHECK(dg_table_set_sort_indicator(table, 1, 0) == DG_ERR_OK);
     CHECK(dg_table_set_sort_indicator(table, 3, 0) == DG_ERR_VALUE_OUT_OF_RANGE);
 
-    a.press(60, 1 + 26 + (26 * 3) + 13);  // the fourth row
+    a.press(60, 1 + 32 + (32 * 3) + 16);  // the fourth row
     events = of_kind(a.pump(), DG_EVENT_TABLE_SELECT);
     REQUIRE(events.size() == 1);
     CHECK(events[0].x == 3);
@@ -647,7 +647,7 @@ TEST_SUITE("abi phase b") {
     (void)a.pump(1);
     CHECK(dg_node_get_checked(first) == 0);
 
-    a.press(child_field(a.root, 1, "x") + 16, child_field(a.root, 1, "y") + 16);
+    a.press(child_field(a.root, 1, "x") + 8, child_field(a.root, 1, "y") + 8);
     std::vector<dg_event> clicks = of_kind(a.pump(), DG_EVENT_CLICK);
     REQUIRE(clicks.size() == 1);
     CHECK(clicks[0].node == second);

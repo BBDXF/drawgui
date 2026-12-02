@@ -41,11 +41,11 @@ struct Palette {
 
 Palette palette(dg::ThemeVariant variant) {
   if (variant == dg::ThemeVariant::kDark) {
-    return {argb(0xFF0F1218), argb(0xFF252B37), argb(0xFF8D96A5),
-            argb(0xFF2A2950), argb(0xFF8F8CF6), argb(0xFF171B23)};
+    return {argb(0xFF1F1F1F), argb(0xFF333333), argb(0xFFADADAD),
+            argb(0xFF0C3B5E), argb(0xFF2886DE), argb(0xFF292929)};
   }
-  return {argb(0xFFF3F4F8), argb(0xFFEEF0F5), argb(0xFF5F6775),
-          argb(0xFFE4E3FB), argb(0xFF6D6AE8), argb(0xFFFFFFFF)};
+  return {argb(0xFFF3F3F3), argb(0xFFF5F5F5), argb(0xFF616161),
+          argb(0xFFE5F0FA), argb(0xFF0F6CBD), argb(0xFFFFFFFF)};
 }
 
 const char* const kTabNames[kTabCount] = {"基础控件", "文本", "布局", "数据",
@@ -170,22 +170,6 @@ dg::Window* open_window(dg::App& app) {
 std::shared_ptr<dg::Theme> make_theme() {
   dg::Expected<dg::Theme, dg::ThemeLoadError> loaded = dg::load_builtin_theme();
   auto theme = std::make_shared<dg::Theme>(loaded ? std::move(loaded).value() : dg::Theme{});
-  const auto set = [&](dg_token_id id, std::uint32_t light, std::uint32_t dark) {
-    theme->set_color(id, dg::ThemeVariant::kLight, argb(light));
-    theme->set_color(id, dg::ThemeVariant::kDark, argb(dark));
-  };
-  set(DG_TOKEN_COLOR_SURFACE, 0xFFFFFFFF, 0xFF1A1F29);
-  set(DG_TOKEN_COLOR_ON_SURFACE, 0xFF1C2230, 0xFFE6EAF2);
-  set(DG_TOKEN_COLOR_BORDER, 0xFFDCE0E8, 0xFF323949);
-  set(DG_TOKEN_COLOR_PRIMARY, 0xFF5B57E0, 0xFF8F8CF6);
-  set(DG_TOKEN_COLOR_ON_PRIMARY, 0xFFFFFFFF, 0xFF12131C);
-  set(DG_TOKEN_COLOR_PRIMARY_HOVER, 0xFF6E6AF0, 0xFFA3A0FA);
-  set(DG_TOKEN_COLOR_PRIMARY_PRESSED, 0xFF4743C4, 0xFF7471DE);
-  set(DG_TOKEN_COLOR_FOCUS_RING, 0xFFF59E0B, 0xFFFBBF24);
-  set(DG_TOKEN_COLOR_DISABLED, 0xFFE9EBF0, 0xFF262C38);
-  set(DG_TOKEN_COLOR_ON_DISABLED, 0xFF9AA1AD, 0xFF6B7383);
-  set(DG_TOKEN_COLOR_SCROLLBAR_TRACK, 0xFFF1F2F6, 0xFF1E232D);
-  set(DG_TOKEN_COLOR_SCROLLBAR_THUMB, 0xFFC3C8D2, 0xFF3A4252);
   return theme;
 }
 

@@ -29,3 +29,27 @@
    18  color.scrollbar-thumb-pressed
    19  size.scrollbar
    20  color.scrim
+   21  color.surface-alt
+   22  color.border-strong
+   23  color.control
+   24  color.hover
+   25  color.pressed
+   26  color.selected
+   27  color.on-surface-muted
+   28  color.shadow
+   29  size.control-height
+   30  size.font
+   31  size.font-small
+   32  size.row-height
+   33  size.tab-height
+   34  size.menu-item-height
+   35  size.indicator
+   36  size.slider-track
+   37  size.slider-thumb
+   38  size.border-width
+   39  size.focus-width
+   40  size.shadow-blur
+   41  radius.control
+   42  radius.lg
+   43  space.lg
+   44  space.control-x

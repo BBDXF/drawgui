@@ -620,12 +620,12 @@ static int run_verify(void) {
 
     /* attach_pending_node()'s own DG_NODE_TYPE_CHECKBOX box is 32x32 at
      * (0,0) - the checkbox is this window's sole content root - so its
-     * centre is (16, 16) regardless of window_d's own 64x64 size. */
-    status = dg_debug_warp_pointer(window_d, 16, 16);
+     * centre is (8, 8) regardless of window_d's own 64x64 size. */
+    status = dg_debug_warp_pointer(window_d, 8, 8);
     check(status == DG_ERR_OK, "dg_debug_warp_pointer onto the checkbox succeeds");
-    status = dg_debug_post_pointer_button(window_d, 1, 16, 16);
+    status = dg_debug_post_pointer_button(window_d, 1, 8, 8);
     check(status == DG_ERR_OK, "dg_debug_post_pointer_button(down) on the checkbox succeeds");
-    status = dg_debug_post_pointer_button(window_d, 0, 16, 16);
+    status = dg_debug_post_pointer_button(window_d, 0, 8, 8);
     check(status == DG_ERR_OK, "dg_debug_post_pointer_button(up) on the checkbox succeeds");
 
     got_click = 0;
@@ -648,12 +648,12 @@ static int run_verify(void) {
     checked = dg_node_get_checked(checkbox);
     check(checked == 1, "the click that produced DG_EVENT_CLICK also checked the box");
 
-    status = dg_debug_warp_pointer(window_d, 16, 16);
+    status = dg_debug_warp_pointer(window_d, 8, 8);
     check(status == DG_ERR_OK, "dg_debug_warp_pointer onto the checkbox succeeds again");
-    status = dg_debug_post_pointer_button(window_d, 1, 16, 16);
+    status = dg_debug_post_pointer_button(window_d, 1, 8, 8);
     check(status == DG_ERR_OK,
           "dg_debug_post_pointer_button(down) succeeds on the second click");
-    status = dg_debug_post_pointer_button(window_d, 0, 16, 16);
+    status = dg_debug_post_pointer_button(window_d, 0, 8, 8);
     check(status == DG_ERR_OK, "dg_debug_post_pointer_button(up) succeeds on the second click");
     dg_wait_events(app, 50);
 

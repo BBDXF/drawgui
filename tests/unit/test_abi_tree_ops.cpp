@@ -206,9 +206,9 @@ TEST_SUITE("abi_tree_ops") {
     Fixture::set_width(group, 100);
     Fixture::set_width(keep, 50);
     CHECK(f.child_widths() == std::vector<int>{50, 100});
-    // The button fills the group (100x64) at the root's top-left, past
-    // the checkbox (32x32) and over `keep` (50 wide): (70,50) is its own.
-    CHECK(f.clicked(button, 70, 50));
+    // The button fills the group (100x32) at the root's top-left, past
+    // the checkbox (16x16) and over `keep` (50 wide): (70,20) is its own.
+    CHECK(f.clicked(button, 70, 20));
 
     REQUIRE(dg_node_remove(group) == DG_ERR_OK);
     CHECK(f.child_widths() == std::vector<int>{50});
@@ -271,10 +271,10 @@ TEST_SUITE("abi_tree_ops") {
     dg_node_t* checkbox = dg_node_create(f.app, DG_NODE_TYPE_CHECKBOX);
     REQUIRE(dg_node_insert_before(f.root, checkbox, nullptr) == DG_ERR_OK);
     set_disabled(checkbox, true);
-    CHECK_FALSE(f.clicked(checkbox, 16, 16));
+    CHECK_FALSE(f.clicked(checkbox, 8, 8));
     CHECK(dg_node_get_checked(checkbox) == 0);
     set_disabled(checkbox, false);
-    CHECK(f.clicked(checkbox, 16, 16));
+    CHECK(f.clicked(checkbox, 8, 8));
     CHECK(dg_node_get_checked(checkbox) == 1);
   }
 

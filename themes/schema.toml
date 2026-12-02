@@ -56,7 +56,7 @@ schema_version = 1
 
 [meta]
 # The id the next new token must take. Bump it when appending.
-next_id = 21
+next_id = 45
 
 # ---------------------------------------------------------------------------
 # Colour tokens - variant-dependent (light/dark). design.md section 5.11.4:
@@ -230,3 +230,175 @@ id = 20
 type = "color"
 group = "color"
 summary = "The translucent layer a modal dialog lays over the window behind it (PopupStyle::scrim)."
+
+# ---------------------------------------------------------------------------
+# ABI 0.4: the full control theme - neutral state colours, control metrics.
+# ---------------------------------------------------------------------------
+
+[[token]]
+name = "color.surface-alt"
+id = 21
+type = "color"
+group = "color"
+summary = "Page / chrome background one step off color.surface - the window behind cards, table header, menu bar, tab strip."
+
+[[token]]
+name = "color.border-strong"
+id = 22
+type = "color"
+group = "color"
+summary = "Outline of an interactive control (input, checkbox, secondary button); color.border stays the quiet divider/card stroke."
+
+[[token]]
+name = "color.control"
+id = 23
+type = "color"
+group = "color"
+summary = "Resting fill of an input or secondary control (text field, dropdown, checkbox box, secondary button)."
+
+[[token]]
+name = "color.hover"
+id = 24
+type = "color"
+group = "color"
+summary = "Neutral hover fill of a control, list row, menu item or tab."
+
+[[token]]
+name = "color.pressed"
+id = 25
+type = "color"
+group = "color"
+summary = "Neutral pressed fill of a control, list row or menu item."
+
+[[token]]
+name = "color.selected"
+id = 26
+type = "color"
+group = "color"
+summary = "Fill of a selected list/tree/table row and of a selected menu or toggle state."
+
+[[token]]
+name = "color.on-surface-muted"
+id = 27
+type = "color"
+group = "color"
+summary = "Secondary text (placeholders, captions, secondary list text, table header text)."
+
+[[token]]
+name = "color.shadow"
+id = 28
+type = "color"
+group = "color"
+summary = "Shadow tint of menus, tooltips and dialogs (see size.shadow-blur)."
+
+[[token]]
+name = "size.control-height"
+id = 29
+type = "int"
+group = "size"
+summary = "Height of a button, text field and dropdown."
+
+[[token]]
+name = "size.font"
+id = 30
+type = "int"
+group = "size"
+summary = "Body text size in px."
+
+[[token]]
+name = "size.font-small"
+id = 31
+type = "int"
+group = "size"
+summary = "Small text size in px (tooltips, captions)."
+
+[[token]]
+name = "size.row-height"
+id = 32
+type = "int"
+group = "size"
+summary = "Height of a list, tree and table row (and the table header)."
+
+[[token]]
+name = "size.tab-height"
+id = 33
+type = "int"
+group = "size"
+summary = "Height of the tab strip."
+
+[[token]]
+name = "size.menu-item-height"
+id = 34
+type = "int"
+group = "size"
+summary = "Height of one menu item, and of a menu-bar title."
+
+[[token]]
+name = "size.indicator"
+id = 35
+type = "int"
+group = "size"
+summary = "Edge of the checkbox box / diameter of the radio ring, in px."
+
+[[token]]
+name = "size.slider-track"
+id = 36
+type = "int"
+group = "size"
+summary = "Thickness of the slider track."
+
+[[token]]
+name = "size.slider-thumb"
+id = 37
+type = "int"
+group = "size"
+summary = "Diameter of the slider thumb."
+
+[[token]]
+name = "size.border-width"
+id = 38
+type = "int"
+group = "size"
+summary = "Width of control and card outlines."
+
+[[token]]
+name = "size.focus-width"
+id = 39
+type = "int"
+group = "size"
+summary = "Thickness of the keyboard focus ring."
+
+[[token]]
+name = "size.shadow-blur"
+id = 40
+type = "int"
+group = "size"
+summary = "Blur radius of popup shadows; 0 turns shadows off."
+
+[[token]]
+name = "radius.control"
+id = 41
+type = "int"
+group = "radius"
+summary = "Corner radius of buttons, inputs and dropdowns (Material: a pill)."
+
+[[token]]
+name = "radius.lg"
+id = 42
+type = "int"
+group = "radius"
+summary = "Corner radius of dialogs and large cards."
+
+[[token]]
+name = "space.lg"
+id = 43
+type = "int"
+group = "space"
+summary = "A large spacing unit - dialog padding, card padding."
+
+[[token]]
+name = "space.control-x"
+id = 44
+type = "int"
+group = "space"
+summary = "Horizontal padding inside a button, text field or dropdown."

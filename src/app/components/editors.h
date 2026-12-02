@@ -38,13 +38,20 @@ struct EditorPalette {
   // The placeholder: the text colour at reduced opacity.
   dg::Color placeholder = dg::Color::from_argb((kTextFieldPlaceholderAlpha << 24U) |
                                                (kTextFieldTextColorArgb & 0xFFFFFFU));
+  // Metrics (size.control-height / size.font / radius.control / ...).
+  int height = 32;
+  int inset = 10;
+  float font_size = 14.0F;
+  float radius = 4.0F;
+  float border_width = 1.0F;
 };
 
 [[nodiscard]] EditorPalette editor_palette_for(const AppState& app);
-[[nodiscard]] dg::NodeStyle text_field_box_style(const EditorPalette& palette, bool focused);
+[[nodiscard]] dg::NodeStyle text_field_box_style(const EditorPalette& palette, bool focused,
+                                                bool multiline = false);
 // Re-applies text_field_box_style() without clobbering DG_PROP_DISABLED,
 // which lives in the same NodeStyle this replaces wholesale.
 void set_text_field_box_style(const EditorPalette& palette, dg::RenderTree& tree, dg::NodeId id,
-                              bool focused);
+                              bool focused, bool multiline = false);
 
 }  // namespace dg::app_detail

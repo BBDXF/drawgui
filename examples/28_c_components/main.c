@@ -369,10 +369,10 @@ static int run_verify(const char* font_dir) {
   key(&s, "Home");
   check(pump(&s, DG_EVENT_SLIDER_CHANGED, NULL) == 1, "Home on the focused slider moves it");
 
-  /* The radios (x 640 and 682): a click selects one and clears the other;
+  /* The radios (x 640 and 666): a click selects one and clears the other;
    * Left moves the selection back, reported as a CLICK with clicks = 0. */
   check(dg_node_get_checked(s.radios[0]) == 1, "dg_radio_select chose the first radio");
-  press(&s, 708, 16, DG_POINTER_BUTTON_PRIMARY);
+  press(&s, 674, 8, DG_POINTER_BUTTON_PRIMARY);
   check(pump(&s, DG_EVENT_CLICK, &e) == 1 && e.node == s.radios[1] &&
             dg_node_get_checked(s.radios[1]) == 1 && dg_node_get_checked(s.radios[0]) == 0,
         "a click selects the second radio and clears the first");

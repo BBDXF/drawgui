@@ -13,8 +13,6 @@
 namespace dg::app_detail::components {
 namespace {
 
-constexpr int kProgressHeight = 8;
-
 }  // namespace
 
 void build_progress(WinState& window, NodeRecord& record) {
@@ -25,7 +23,7 @@ void build_progress(WinState& window, NodeRecord& record) {
   state.progress.destroy(ctx);
   dg::ProgressBarSpec spec;
   spec.box.percent.width = 100.0F;
-  spec.box.height = wrapper_height(window, record, kProgressHeight);
+  spec.box.height = wrapper_height(window, record, control_style(window.app).slider_track);
   spec.value = value;
   spec.indeterminate = indeterminate;
   state.progress.build(ctx, record.id, spec, dg::steady_anim_time());

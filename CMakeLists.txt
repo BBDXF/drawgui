@@ -466,6 +466,12 @@ if(DRAWGUI_HAVE_SDL3 AND DRAWGUI_IS_TOP_LEVEL)
     DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/drawgui/abi)
   install(FILES abi/drawgui.d.ts
     DESTINATION ${CMAKE_INSTALL_DATADIR}/drawgui)
+  # Theme files for dg_theme_load_dir(): share/drawgui/themes/<name>/theme.json
+  install(FILES themes/builtin/theme.json
+    DESTINATION ${CMAKE_INSTALL_DATADIR}/drawgui/themes/fluent2)
+  install(DIRECTORY themes/presets/
+    DESTINATION ${CMAKE_INSTALL_DATADIR}/drawgui/themes
+    FILES_MATCHING PATTERN "theme.json")
 
   set(_dg_cmake_dir ${CMAKE_INSTALL_LIBDIR}/cmake/drawgui)
   install(EXPORT drawguiTargets

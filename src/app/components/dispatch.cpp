@@ -70,14 +70,14 @@ void defaults(const WinState& window, NodeKind kind, dg::BoxStyle& box, dg::Node
     case NodeKind::kTabs:
     case NodeKind::kTree:
     case NodeKind::kTable:
-      control_defaults(kind, box);
+      control_defaults(window.app, kind, box);
       return;
     case NodeKind::kSlider:
     case NodeKind::kRadio:
-      slider_radio_defaults(kind, box, style);
+      slider_radio_defaults(window.app, kind, box, style);
       return;
     case NodeKind::kMenuBar:
-      menubar_defaults(box, style);
+      menubar_defaults(window.app, box, style);
       return;
     case NodeKind::kBox:
     case NodeKind::kButton:
@@ -160,6 +160,7 @@ void restyle(WinState& window) {
     if (record->kind == NodeKind::kButton || record->kind == NodeKind::kCheckbox) {
       style_control(window, *record);
     }
+    restyle_plain(window, *record);
     std::visit([&](auto& state) { restyle_state(window, *record, state); }, record->state);
   }
 }

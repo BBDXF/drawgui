@@ -206,6 +206,16 @@ struct Widget {
   // to DisabledPalette::on (theme `color.on-disabled`), then `indicator_on`.
   // An unchecked disabled indicator keeps `indicator_off`.
   std::optional<Color> indicator_disabled;
+  // kCheckbox only, all optional. A checked box paints `fill_checked`
+  // instead of the three fills above and `border_checked` instead of
+  // `border_normal` (a filled, accent-outlined box). `check_text`, when its
+  // text is not empty, is a mark (a tick) drawn on the indicator child in
+  // `indicator_on` while checked and hidden otherwise - instead of filling
+  // the indicator.
+  std::optional<Color> fill_checked;
+  std::optional<Color> border_normal;
+  std::optional<Color> border_checked;
+  TextStyle check_text;
 
   bool checked = false;
 
@@ -248,6 +258,9 @@ struct Widget {
   // already implemented: a representation is not added
   // before the code that consumes it exists.
   NodeId thumb;
+  // Optional: the part of the track left of the thumb. Resized with the
+  // value (default-constructed NodeId = none).
+  NodeId slider_fill;
   float min_value = 0.0F;
   float max_value = 1.0F;
   float step = 0.0F;

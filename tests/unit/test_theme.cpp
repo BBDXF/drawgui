@@ -41,6 +41,7 @@
 #include "drawgui/theme/theme.h"
 #include "drawgui/theme/theme_bindings.h"
 #include "drawgui/theme/theme_loader.h"
+#include "drawgui/theme/theme_package.h"
 
 namespace {
 
@@ -117,12 +118,12 @@ TEST_CASE("load_builtin_theme: the embedded theme.json parses and covers this te
   const dg::Expected<Theme, dg::ThemeLoadError> loaded = dg::load_builtin_theme();
   REQUIRE(loaded.has_value());
   const Theme& theme = loaded.value();
-  CHECK(theme.name() == "drawgui-builtin");
+  CHECK(theme.name() == "Fluent 2");
   CHECK(theme.int_value(DG_TOKEN_RADIUS_MD) == 8);
   CHECK(theme.color_value(DG_TOKEN_COLOR_SURFACE, ThemeVariant::kLight) ==
         Color::rgba(0xFF, 0xFF, 0xFF, 0xFF));
   CHECK(theme.color_value(DG_TOKEN_COLOR_SURFACE, ThemeVariant::kDark) ==
-        Color::rgba(0x1E, 0x1E, 0x1E, 0xFF));
+        Color::rgba(0x29, 0x29, 0x29, 0xFF));
 }
 
 TEST_CASE("load_theme: an unknown token name fails and reports its location") {
@@ -398,4 +399,24 @@ TEST_CASE(
   REQUIRE_FALSE(loaded.has_value());
   CHECK(loaded.error().status == ThemeLoadStatus::kTypeMismatch);
   CHECK(loaded.error().message.find("base.color.surface") != std::string::npos);
+}
+
+TEST_CASE("shipped themes: the Fluent 2 default and every preset load and define every token") {
+  for (const char* dir : {"builtin", "presets/material3", "presets/ant", "presets/shadcn"}) {
+    CAPTURE(dir);
+    dg::Expected<dg::ThemePackage, dg::ThemeLoadError> package =
+        dg::ThemePackage::open(std::string(DG_TEST_FIXTURE_DIR "/../../themes/") + dir);
+    REQUIRE(package.has_value());
+    dg::Expected<dg::Theme, dg::ThemeLoadError> theme = package.value().load_theme_json();
+    REQUIRE(theme.has_value());
+    for (dg_token_id id = 1; id <= kDgTokenMaxId; ++id) {
+      CAPTURE(id);
+      if (dg::token_type(id) == dg::TokenType::k_int) {
+        CHECK(theme.value().int_value(id).has_value());
+      } else {
+        CHECK(theme.value().color_value(id, dg::ThemeVariant::kLight).has_value());
+        CHECK(theme.value().color_value(id, dg::ThemeVariant::kDark).has_value());
+      }
+    }
+  }
 }

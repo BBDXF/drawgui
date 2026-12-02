@@ -307,3 +307,33 @@ if (reloaded) {
 - `examples/18_theme` — 内置主题、`$token` 绑定、light/dark 切换、颜色 vs
   整数 token 的开销对比。
 - `examples/24_theme_package` — 外部主题包加载、热重载、路径穿越防护实测。
+
+## Default theme and presets (ABI 0.4)
+
+The built-in theme is **Fluent 2** (Windows 11 style), light and dark: 32 px
+controls, 14 px text, 4 px control radius / 8 px popups and cards, 1 px
+borders. Every base control takes its size, colours and radius from tokens, so
+a theme file restyles a whole UI without code changes.
+
+Tokens 21..44 added in 0.4 (see `doc/reference/theme-tokens.generated.md`):
+
+- colours: `color.surface-alt`, `border-strong`, `control`, `hover`, `pressed`,
+  `selected`, `on-surface-muted`, `shadow`
+- sizes: `size.control-height`, `font`, `font-small`, `row-height`,
+  `tab-height`, `menu-item-height`, `indicator`, `slider-track`,
+  `slider-thumb`, `border-width`, `focus-width`, `shadow-blur`
+- `radius.control`, `radius.lg`, `space.lg`, `space.control-x`
+
+Presets live in `themes/presets/<name>/theme.json` (installed to
+`share/drawgui/themes/<name>/`): `material3` (touch-sized), `ant`, `shadcn`,
+plus `fluent2` (the default). Load one with `dg_theme_load_dir()` /
+`dg_theme_load_memory()` and `dg_app_set_theme()`.
+
+Size tokens are read when a control is created, so set the theme before
+building the UI. A property you set on a node always wins over the theme.
+Keyboard focus rings in the main window are not drawn yet (dialogs and text
+fields are); `color.focus-ring` / `size.focus-width` drive the ones that exist.
+
+Screenshots of every control under any theme:
+`drawgui_theme_gallery --theme-file themes/presets/ant/theme.json --variant dark --scale 2 --dump-png out.png`
+(`--show menu|dialog|tooltip` opens a popup first).

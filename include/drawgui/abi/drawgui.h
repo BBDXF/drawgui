@@ -37,13 +37,13 @@
 extern "C" {
 #endif
 
-/* MAJOR<<16 | MINOR. Current build: 0.3
+/* MAJOR<<16 | MINOR. Current build: 0.4
  * (design.md section 5.8 decision 4). Compare dg_abi_version() against
  * this at link time if the two might disagree (a plugin scenario);
  * this project's own examples do not, because they always link the
  * library they were built against. */
 #define DG_ABI_VERSION_MAJOR 0u
-#define DG_ABI_VERSION_MINOR 3u
+#define DG_ABI_VERSION_MINOR 4u
 
 /* -- Opaque handle types --------------------------------------------------- */
 
@@ -1068,6 +1068,59 @@ typedef uint16_t dg_token_id;
 /* The translucent layer a modal dialog lays over the window behind it */
 /* (PopupStyle::scrim). */
 #define DG_TOKEN_COLOR_SCRIM 20
+/* Page / chrome background one step off color.surface - the window behind */
+/* cards, table header, menu bar, tab strip. */
+#define DG_TOKEN_COLOR_SURFACE_ALT 21
+/* Outline of an interactive control (input, checkbox, secondary button); */
+/* color.border stays the quiet divider/card stroke. */
+#define DG_TOKEN_COLOR_BORDER_STRONG 22
+/* Resting fill of an input or secondary control (text field, dropdown, checkbox */
+/* box, secondary button). */
+#define DG_TOKEN_COLOR_CONTROL 23
+/* Neutral hover fill of a control, list row, menu item or tab. */
+#define DG_TOKEN_COLOR_HOVER 24
+/* Neutral pressed fill of a control, list row or menu item. */
+#define DG_TOKEN_COLOR_PRESSED 25
+/* Fill of a selected list/tree/table row and of a selected menu or toggle */
+/* state. */
+#define DG_TOKEN_COLOR_SELECTED 26
+/* Secondary text (placeholders, captions, secondary list text, table header */
+/* text). */
+#define DG_TOKEN_COLOR_ON_SURFACE_MUTED 27
+/* Shadow tint of menus, tooltips and dialogs (see size.shadow-blur). */
+#define DG_TOKEN_COLOR_SHADOW 28
+/* Height of a button, text field and dropdown. */
+#define DG_TOKEN_SIZE_CONTROL_HEIGHT 29
+/* Body text size in px. */
+#define DG_TOKEN_SIZE_FONT 30
+/* Small text size in px (tooltips, captions). */
+#define DG_TOKEN_SIZE_FONT_SMALL 31
+/* Height of a list, tree and table row (and the table header). */
+#define DG_TOKEN_SIZE_ROW_HEIGHT 32
+/* Height of the tab strip. */
+#define DG_TOKEN_SIZE_TAB_HEIGHT 33
+/* Height of one menu item, and of a menu-bar title. */
+#define DG_TOKEN_SIZE_MENU_ITEM_HEIGHT 34
+/* Edge of the checkbox box / diameter of the radio ring, in px. */
+#define DG_TOKEN_SIZE_INDICATOR 35
+/* Thickness of the slider track. */
+#define DG_TOKEN_SIZE_SLIDER_TRACK 36
+/* Diameter of the slider thumb. */
+#define DG_TOKEN_SIZE_SLIDER_THUMB 37
+/* Width of control and card outlines. */
+#define DG_TOKEN_SIZE_BORDER_WIDTH 38
+/* Thickness of the keyboard focus ring. */
+#define DG_TOKEN_SIZE_FOCUS_WIDTH 39
+/* Blur radius of popup shadows; 0 turns shadows off. */
+#define DG_TOKEN_SIZE_SHADOW_BLUR 40
+/* Corner radius of buttons, inputs and dropdowns (Material: a pill). */
+#define DG_TOKEN_RADIUS_CONTROL 41
+/* Corner radius of dialogs and large cards. */
+#define DG_TOKEN_RADIUS_LG 42
+/* A large spacing unit - dialog padding, card padding. */
+#define DG_TOKEN_SPACE_LG 43
+/* Horizontal padding inside a button, text field or dropdown. */
+#define DG_TOKEN_SPACE_CONTROL_X 44
 
 #endif /* !__cplusplus */
 

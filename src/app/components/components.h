@@ -12,6 +12,7 @@
 
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
 #include <optional>
 #include <string_view>
@@ -115,6 +116,12 @@ Found<const NodeRecord, const S> component_of(const WinState& window, dg::NodeId
   return out;
 }
 
+// Whether the caller wrote or token-bound `prop_id` on the node.
+inline bool user_set_prop(const NodeRecord& record, std::uint16_t prop_id) {
+  return std::find(record.user_props.begin(), record.user_props.end(), prop_id) !=
+         record.user_props.end();
+}
+
 inline int wrapper_height(const WinState& window, const NodeRecord& record, int fallback) {
   return window.tree.box(record.id).height.value_or(fallback);
 }
@@ -136,7 +143,7 @@ void clear_menu_owner(WinState& window);
 // Closes the open menu, reporting the dismissal.
 void dismiss_open_menu(WinState& window);
 
-void menubar_defaults(dg::BoxStyle& box, dg::NodeStyle& style);
+void menubar_defaults(const AppState& app, dg::BoxStyle& box, dg::NodeStyle& style);
 void build_menubar(WinState& window, NodeRecord& record);
 // An open bar menu's own pointer/key hooks (hovering or pressing another
 // title, Left/Right); true = consumed.
@@ -158,6 +165,9 @@ void compose_basic(WinState& window, NodeRecord& record);
 // The theme colours of a button, checkbox or radio (a no-op for other
 // kinds); again after every theme change and caller colour write.
 void style_control(WinState& window, NodeRecord& record);
+// A label's text colour and a plain box's fill follow the theme unless the
+// caller wrote DG_PROP_TEXT_COLOR / DG_PROP_BACKGROUND_COLOR.
+void restyle_plain(WinState& window, NodeRecord& record);
 // DG_PROP_CHECKED: a checkbox's mark, or (on a kButton) makes it a toggle
 // button in that state.
 dg::Status set_checked_prop(WinState& window, NodeRecord& record, const dg::PropValue& value);
@@ -175,7 +185,7 @@ void list_defaults(const WinState& window, dg::BoxStyle& box, dg::NodeStyle& sty
 void compose_list(WinState& window, NodeRecord& record);
 // dropdown.cpp / progress.cpp / tabs.cpp / tree.cpp / table.cpp.
 void dropdown_defaults(const AppState& app, dg::BoxStyle& box, dg::NodeStyle& style);
-void control_defaults(NodeKind kind, dg::BoxStyle& box);
+void control_defaults(const AppState& app, NodeKind kind, dg::BoxStyle& box);
 void compose_dropdown(WinState& window, NodeRecord& record);
 void build_progress(WinState& window, NodeRecord& record);
 void build_tabs(WinState& window, NodeRecord& record);
@@ -187,7 +197,8 @@ void build_table(WinState& window, NodeRecord& record,
 void paint_dropdown(WinState& window, NodeRecord& record);
 // slider_radio.cpp.
 inline constexpr int kRadioGroupLimit = 1 << 24;
-void slider_radio_defaults(NodeKind kind, dg::BoxStyle& box, dg::NodeStyle& style);
+void slider_radio_defaults(const AppState& app, NodeKind kind, dg::BoxStyle& box,
+                           dg::NodeStyle& style);
 void compose_slider(WinState& window, NodeRecord& record);
 void compose_radio(WinState& window, NodeRecord& record);
 // Selects radio `id`, repainting it and the group members it cleared;

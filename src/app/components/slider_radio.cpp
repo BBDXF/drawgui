@@ -20,7 +20,6 @@ namespace dg::app_detail::components {
 namespace {
 
 constexpr int kSliderWidth = 200;
-constexpr int kSliderHeight = 20;
 constexpr float kSliderDefaultMax = 100.0F;
 // Keyboard steps of a continuous slider (step 0): 1/100 of the range per
 // arrow, and 1/10 per PageUp/PageDown for every slider.
@@ -28,8 +27,8 @@ constexpr float kArrowFraction = 0.01F;
 constexpr float kPageFraction = 0.1F;
 
 // The radio button: the checkbox's theme colours (style_control()), round.
-constexpr int kRadioSize = 32;
-constexpr int kRadioDot = 20;
+// A radio is a size.indicator ring with a dot half its size in the middle.
+int radio_dot(const dg::ControlStyle& cs) { return std::max(2, (cs.indicator / 2) & ~1); }
 
 // The track and thumb fills from the active theme (color.border and
 // color.primary through dg::ControlStyle), both fully rounded.
@@ -39,16 +38,33 @@ void paint_slider(WinState& window, const NodeRecord& record) {
   }
   const dg::ControlStyle style = control_style(window.app);
   dg::RenderTree& tree = window.tree.render();
-  const dg::NodeId thumb = window.widgets.at(record.id).thumb;
-  const float radius = static_cast<float>(wrapper_height(window, record, kSliderHeight)) / 2.0F;
-  dg::NodeStyle track_style = tree.style(record.id);
-  track_style.fill = style.border;
-  track_style.radii = dg::Radii::all(radius);
-  tree.set_style(record.id, track_style);
-  dg::NodeStyle thumb_style = tree.style(thumb);
+  const dg::Widget& widget = window.widgets.at(record.id);
+  const int thumb_size = wrapper_height(window, record, style.slider_thumb);
+  const float track_radius = static_cast<float>(style.slider_track) / 2.0F;
+  // The slider node is a transparent hit area; the visible track, its
+  // filled part and the thumb are its children.
+  dg::NodeStyle area = tree.style(record.id);
+  area.fill = dg::Color{};
+  area.radii = dg::Radii::all(0.0F);
+  tree.set_style(record.id, area);
+  const std::vector<dg::NodeId> kids = tree.children(record.id);
+  if (kids.size() >= 3) {
+    dg::NodeStyle track = tree.style(kids[0]);
+    track.fill = style.border_strong;
+    track.radii = dg::Radii::all(track_radius);
+    tree.set_style(kids[0], track);
+    dg::NodeStyle fill = tree.style(kids[1]);
+    fill.fill = style.accent;
+    fill.radii = dg::Radii::all(track_radius);
+    tree.set_style(kids[1], fill);
+  }
+  dg::NodeStyle thumb_style = tree.style(widget.thumb);
   thumb_style.fill = style.accent;
-  thumb_style.radii = dg::Radii::all(radius);
-  tree.set_style(thumb, thumb_style);
+  thumb_style.radii = dg::Radii::all(static_cast<float>(thumb_size) / 2.0F);
+  thumb_style.border_width =
+      dg::BorderWidths::all(static_cast<float>(std::max(2, thumb_size / 5)));
+  thumb_style.border_color = style.control;
+  tree.set_style(widget.thumb, thumb_style);
 }
 
 // A user change: the value, then a SliderEvent when it moved.
@@ -93,34 +109,52 @@ bool select_radio(WinState& window, dg::NodeId id) {
   return !was;
 }
 
-void slider_radio_defaults(NodeKind kind, dg::BoxStyle& box, dg::NodeStyle& style) {
+void slider_radio_defaults(const AppState& app, NodeKind kind, dg::BoxStyle& box,
+                           dg::NodeStyle& style) {
+  const dg::ControlStyle cs = control_style(app);
   if (kind == NodeKind::kSlider) {
     box.width = kSliderWidth;
-    box.height = kSliderHeight;
+    box.height = cs.slider_thumb;
     return;
   }
-  // The checkbox's 32x32 box, padded so the 20x20 dot sits in its centre.
-  box.width = kRadioSize;
-  box.height = kRadioSize;
-  box.padding = dg::EdgeInsets::all((kRadioSize - kRadioDot) / 2);
-  style.border_width = dg::BorderWidths::all(1.0F);
-  style.radii = dg::Radii::all(static_cast<float>(kRadioSize) / 2.0F);
+  // The radio's ring, padded so the dot sits in its centre.
+  box.width = cs.indicator;
+  box.height = cs.indicator;
+  box.padding = dg::EdgeInsets::all((cs.indicator - radio_dot(cs)) / 2);
+  style.border_width = dg::BorderWidths::all(static_cast<float>(cs.border_width));
+  style.radii = dg::Radii::all(static_cast<float>(cs.indicator) / 2.0F);
 }
 
 void compose_slider(WinState& window, NodeRecord& record) {
   record.state.emplace<SliderState>();
+  const dg::ControlStyle cs = control_style(window.app);
+  const int size = wrapper_height(window, record, cs.slider_thumb);
+  const int top = std::max(0, (size - cs.slider_track) / 2);
+  dg::BoxStyle track_box;
+  track_box.percent.width = 100.0F;
+  track_box.height = cs.slider_track;
+  track_box.margin.top = top;
+  (void)window.tree.add_child(record.id, track_box, dg::NodeStyle{});
+  dg::BoxStyle fill_box;
+  fill_box.width = 0;
+  fill_box.height = cs.slider_track;
+  fill_box.margin.top = top;
+  const dg::NodeId fill = window.tree.add_child(record.id, fill_box, dg::NodeStyle{});
   dg::BoxStyle thumb_box;
-  thumb_box.width = kSliderHeight;
-  thumb_box.height = kSliderHeight;
+  thumb_box.width = size;
+  thumb_box.height = size;
   const dg::NodeId thumb = window.tree.add_child(record.id, thumb_box, dg::NodeStyle{});
   dg::Widget widget;
   widget.kind = dg::WidgetKind::kSlider;
   widget.thumb = thumb;
+  widget.slider_fill = fill;
   widget.min_value = 0.0F;
   widget.max_value = kSliderDefaultMax;
   widget.value = 0.0F;
   window.widgets.attach(record.id, widget);
   window.widgets.attach(thumb, dg::Widget{});
+  window.widgets.attach(fill, dg::Widget{});
+  window.widgets.attach(window.tree.render().children(record.id)[0], dg::Widget{});
   paint_slider(window, record);
   window.relaid = true;
 }
@@ -128,17 +162,18 @@ void compose_slider(WinState& window, NodeRecord& record) {
 void compose_radio(WinState& window, NodeRecord& record) {
   record.state.emplace<RadioState>();
   dg::BoxStyle dot_box;
-  dot_box.width = kRadioDot;
-  dot_box.height = kRadioDot;
+  const int dot = radio_dot(control_style(window.app));
+  dot_box.width = dot;
+  dot_box.height = dot;
   dg::NodeStyle dot_style;
-  dot_style.radii = dg::Radii::all(static_cast<float>(kRadioDot) / 2.0F);
-  const dg::NodeId dot = window.tree.add_child(record.id, dot_box, dot_style);
+  dot_style.radii = dg::Radii::all(static_cast<float>(dot) / 2.0F);
+  const dg::NodeId dot_node = window.tree.add_child(record.id, dot_box, dot_style);
   dg::Widget widget;
   widget.kind = dg::WidgetKind::kCheckbox;
-  widget.indicator = dot;
+  widget.indicator = dot_node;
   widget.group = 0;
   window.widgets.attach(record.id, widget);
-  window.widgets.attach(dot, dg::Widget{});
+  window.widgets.attach(dot_node, dg::Widget{});
   style_control(window, record);
 }
 
@@ -355,8 +390,15 @@ void after_prop_state(WinState& window, NodeRecord& record, SliderState& /*state
   if (prop_id != DG_PROP_HEIGHT || !window.widgets.has(record.id)) {
     return;
   }
-  // The thumb stays a circle as tall as the track.
-  const int height = wrapper_height(window, record, kSliderHeight);
+  // The thumb stays a circle as tall as the slider; the track stays centred.
+  const dg::ControlStyle cs = control_style(window.app);
+  const int height = wrapper_height(window, record, cs.slider_thumb);
+  const std::vector<dg::NodeId> parts = window.tree.render().children(record.id);
+  for (std::size_t i = 0; i < 2 && i < parts.size(); ++i) {
+    dg::BoxStyle part = window.tree.box(parts[i]);
+    part.margin.top = std::max(0, (height - cs.slider_track) / 2);
+    window.tree.set_box(parts[i], part);
+  }
   const dg::NodeId thumb = window.widgets.at(record.id).thumb;
   dg::BoxStyle thumb_box = window.tree.box(thumb);
   thumb_box.width = height;

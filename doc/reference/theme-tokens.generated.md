@@ -31,3 +31,27 @@ on every change, never edited directly.
 | 18 | `color.scrollbar-thumb-pressed` | color | color | The scrollbar thumb while it is being dragged (ScrollbarStyle::thumb_pressed). |
 | 19 | `size.scrollbar` | int | size | The scrollbar's thickness in device pixels (ScrollbarStyle::size) - also the gutter a scroll view reserves for it. |
 | 20 | `color.scrim` | color | color | The translucent layer a modal dialog lays over the window behind it (PopupStyle::scrim). |
+| 21 | `color.surface-alt` | color | color | Page / chrome background one step off color.surface - the window behind cards, table header, menu bar, tab strip. |
+| 22 | `color.border-strong` | color | color | Outline of an interactive control (input, checkbox, secondary button); color.border stays the quiet divider/card stroke. |
+| 23 | `color.control` | color | color | Resting fill of an input or secondary control (text field, dropdown, checkbox box, secondary button). |
+| 24 | `color.hover` | color | color | Neutral hover fill of a control, list row, menu item or tab. |
+| 25 | `color.pressed` | color | color | Neutral pressed fill of a control, list row or menu item. |
+| 26 | `color.selected` | color | color | Fill of a selected list/tree/table row and of a selected menu or toggle state. |
+| 27 | `color.on-surface-muted` | color | color | Secondary text (placeholders, captions, secondary list text, table header text). |
+| 28 | `color.shadow` | color | color | Shadow tint of menus, tooltips and dialogs (see size.shadow-blur). |
+| 29 | `size.control-height` | int | size | Height of a button, text field and dropdown. |
+| 30 | `size.font` | int | size | Body text size in px. |
+| 31 | `size.font-small` | int | size | Small text size in px (tooltips, captions). |
+| 32 | `size.row-height` | int | size | Height of a list, tree and table row (and the table header). |
+| 33 | `size.tab-height` | int | size | Height of the tab strip. |
+| 34 | `size.menu-item-height` | int | size | Height of one menu item, and of a menu-bar title. |
+| 35 | `size.indicator` | int | size | Edge of the checkbox box / diameter of the radio ring, in px. |
+| 36 | `size.slider-track` | int | size | Thickness of the slider track. |
+| 37 | `size.slider-thumb` | int | size | Diameter of the slider thumb. |
+| 38 | `size.border-width` | int | size | Width of control and card outlines. |
+| 39 | `size.focus-width` | int | size | Thickness of the keyboard focus ring. |
+| 40 | `size.shadow-blur` | int | size | Blur radius of popup shadows; 0 turns shadows off. |
+| 41 | `radius.control` | int | radius | Corner radius of buttons, inputs and dropdowns (Material: a pill). |
+| 42 | `radius.lg` | int | radius | Corner radius of dialogs and large cards. |
+| 43 | `space.lg` | int | space | A large spacing unit - dialog padding, card padding. |
+| 44 | `space.control-x` | int | space | Horizontal padding inside a button, text field or dropdown. |

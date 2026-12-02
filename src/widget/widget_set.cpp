@@ -533,6 +533,11 @@ void WidgetSet::reposition_slider(RenderTree& tree, NodeId id, const Widget& wid
       std::lround(static_cast<double>(fraction) * static_cast<double>(travel)));
   const int thumb_y = (track.height - thumb.height) / 2;
   tree.set_local_origin(widget.thumb, thumb_x, thumb_y);
+  if (widget.slider_fill != RenderTree::root() && tree.is_valid(widget.slider_fill)) {
+    PixelRect fill = tree.local_bounds(widget.slider_fill);
+    fill.width = std::min(track.width, thumb_x + (thumb.width / 2));
+    tree.set_local_bounds(widget.slider_fill, fill);
+  }
 }
 
 bool WidgetSet::set_slider_value(RenderTree& tree, NodeId id, float value) {
@@ -923,9 +928,14 @@ void WidgetSet::refresh(RenderTree& tree, NodeId id, PointerState state) const {
   // Pressed beats hovered: a widget the pointer is held down on is always
   // hovered too, and reporting it as merely hovered would drop the press
   // feedback exactly while the user is asking for it.
+  const bool off = is_disabled(tree, id);
+  const bool lit = widget.kind == WidgetKind::kCheckbox && widget.checked &&
+                   widget.fill_checked.has_value();
   Color fill = widget.fill_normal;
-  if (is_disabled(tree, id)) {
+  if (off) {
     fill = widget.fill_disabled.value_or(disabled_palette_.fill.value_or(widget.fill_normal));
+  } else if (lit) {
+    fill = *widget.fill_checked;
   } else if (state.pressed) {
     fill = widget.fill_pressed;
   } else if (state.hovered) {
@@ -938,9 +948,30 @@ void WidgetSet::refresh(RenderTree& tree, NodeId id, PointerState state) const {
   if (widget.kind != WidgetKind::kCheckbox || widget.indicator == RenderTree::root()) {
     return;
   }
+  if (!off && widget.border_normal.has_value()) {
+    const Color border = widget.checked && widget.border_checked.has_value()
+                             ? *widget.border_checked
+                             : *widget.border_normal;
+    if (tree.style(id).border_color != border) {
+      NodeStyle next = tree.style(id);
+      next.border_color = border;
+      tree.set_style(id, next);
+    }
+  }
   Color mark = widget.checked ? widget.indicator_on : widget.indicator_off;
-  if (widget.checked && is_disabled(tree, id)) {
+  if (widget.checked && off) {
     mark = widget.indicator_disabled.value_or(disabled_palette_.on.value_or(mark));
+  }
+  if (!widget.check_text.text.empty()) {
+    // A tick mark: the indicator keeps no fill, its text takes the colour.
+    TextStyle want = widget.check_text;
+    want.color = mark;
+    const TextStyle& now = tree.style(widget.indicator).text;
+    if (now.text != want.text || now.color != want.color || now.size != want.size ||
+        now.font != want.font) {
+      tree.set_text(widget.indicator, want);
+    }
+    return;
   }
   if (tree.style(widget.indicator).fill != mark) {
     tree.set_fill(widget.indicator, mark);
@@ -957,11 +988,19 @@ void WidgetSet::refresh_subtree(RenderTree& tree, NodeId root,
   std::optional<Color> fill_target;
   const Widget* widget = find(root);
   if (widget != nullptr && widget->kind == WidgetKind::kSlider) {
-    fill_target = disabled_palette_.fill;
+    // The slider node is a transparent hit area when it has its own track
+    // child (slider_fill set); otherwise it IS the track.
+    if (widget->slider_fill == RenderTree::root()) {
+      fill_target = disabled_palette_.fill;
+    }
   } else if (root != RenderTree::root()) {
     const Widget* parent = find(tree.parent(root));
-    if (parent != nullptr && parent->kind == WidgetKind::kSlider && parent->thumb == root) {
-      fill_target = disabled_palette_.on;
+    if (parent != nullptr && parent->kind == WidgetKind::kSlider) {
+      if (parent->thumb == root || parent->slider_fill == root) {
+        fill_target = disabled_palette_.on;
+      } else if (parent->slider_fill != RenderTree::root()) {
+        fill_target = disabled_palette_.fill;  // the track child
+      }
     }
   }
   apply_disabled_look(tree, root, is_disabled(tree, root), fill_target);

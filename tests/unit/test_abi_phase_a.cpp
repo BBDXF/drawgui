@@ -532,7 +532,7 @@ TEST_SUITE("abi phase a") {
     REQUIRE(dg_tabs_add(tabs, "One", 0) != nullptr);
     (void)a.pump(3);
     const int grown = child_field(a.root, 4, "h");
-    CHECK(grown == 300 - (36 + 32 + 64 + 64 + 60));  // the leftover, not the 240 default
+    CHECK(grown == 300 - (32 + 32 + 64 + 32 + 60));  // the leftover, not the 240 default
     CHECK(child_field(tree, 0, "h") == grown);
     // The strip (the tab root's first child) spans the full 400px.
     const std::string dump = dg_dump_layout_tree(tabs);

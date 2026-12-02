@@ -22,13 +22,13 @@ namespace {
 int thumb_x(const Rt& t, dg::NodeId slider) {
   const dg::RenderTree& tree = t.win->layout().render();
   const std::vector<dg::NodeId> kids = tree.children(slider);
-  REQUIRE(kids.size() == 1);
-  return tree.local_bounds(kids.front()).x;
+  REQUIRE(kids.size() == 3);  // track, filled part, thumb
+  return tree.local_bounds(kids.back()).x;
 }
 
 dg::Color thumb_fill(const Rt& t, dg::NodeId slider) {
   const dg::RenderTree& tree = t.win->layout().render();
-  return tree.style(tree.children(slider).front()).fill;
+  return tree.style(tree.children(slider).back()).fill;
 }
 
 dg::Theme builtin_theme() {
@@ -100,7 +100,7 @@ TEST_SUITE("runtime form controls") {
     t.set(node, DG_PROP_HEIGHT, dg::PropValue::length(30.0F));
     (void)t.pump(1);
     const dg::RenderTree& tree = t.win->layout().render();
-    CHECK(tree.local_bounds(tree.children(node).front()).height == 30);
+    CHECK(tree.local_bounds(tree.children(node).back()).height == 30);
     CHECK(thumb_x(t, node) == 85);  // half of the 170px travel
   }
 
@@ -227,7 +227,7 @@ TEST_SUITE("runtime form controls") {
       CHECK_FALSE(checked(id));
       CHECK(t.win->radio(id).value().group().value() == 0);
     }
-    CHECK(t.bounds(a[0]).width == 32);
+    CHECK(t.bounds(a[0]).width == 16);
 
     // A click selects and reports a ClickEvent; re-clicking keeps it.
     const auto click = [&](dg::NodeId id) {

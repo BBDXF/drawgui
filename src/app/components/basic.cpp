@@ -17,11 +17,7 @@ namespace {
 // Not measured against anything - only large enough to be legible at the
 // default window sizes, and small enough to fit a one-line label inside
 // the 32px-tall default box basic_defaults() gives it.
-constexpr float kDefaultLabelTextSize = 16.0F;
-
-// A checkbox's indicator corner radius (a radio's dot is fully round).
-constexpr float kCheckboxIndicatorRadius = 4.0F;
-constexpr float kControlRadius = 6.0F;
+constexpr float kDefaultLabelTextSize = 14.0F;  // only when no theme is active
 
 // `base` with `over` laid on top at `amount` (0..1); alpha from `base`.
 dg::Color mix(dg::Color base, dg::Color over, float amount) {
@@ -65,12 +61,10 @@ void set_toggle_or_user_fills(dg::Widget& widget, const dg::ControlStyle& cs,
     widget.fill_pressed = shade(base, kPressShade);
     return;
   }
-  const float hover = is_dark(cs.surface) ? 0.10F : 0.06F;
-  const dg::Color base = widget.checked ? dg::control_visuals::selection_fill(cs)
-                                        : mix(cs.surface, cs.on_surface, hover / 2.0F);
+  const dg::Color base = widget.checked ? cs.selected : cs.control;
   widget.fill_normal = base;
-  widget.fill_hover = mix(base, cs.on_surface, hover / 2.0F);
-  widget.fill_pressed = mix(base, cs.on_surface, hover);
+  widget.fill_hover = widget.checked ? mix(base, cs.on_surface, 0.06F) : cs.hover;
+  widget.fill_pressed = widget.checked ? mix(base, cs.on_surface, 0.12F) : cs.pressed;
 }
 
 }  // namespace
@@ -79,59 +73,52 @@ float default_text_size() {
   return kDefaultLabelTextSize;
 }
 
+float default_text_size(const AppState& app) {
+  return control_style(app).font_size;
+}
+
 void basic_defaults(const AppState& app, NodeKind kind, dg::BoxStyle& box,
                     dg::NodeStyle& style) {
+  const dg::ControlStyle cs = control_style(app);
   if (kind == NodeKind::kLabel) {
-    // A label's own box carries NO fill - only the text paints - matching
-    // examples/05_widgets/widget_scene.cpp's own transparent_text() shape,
-    // the precedent this mirrors rather than inventing a second one.
+    // A label's own box carries NO fill - only the text paints. Text size and
+    // colour come from the theme (size.font, color.on-surface); a theme
+    // switch re-colours it unless the caller set DG_PROP_TEXT_COLOR.
     box.width = 240;
-    box.height = 32;
-    // The engine-chosen default shipped instead of font_size/font_family
-    // properties (props/drawgui.props.toml's own comment on `text`):
-    // add_font()'s FIRST successfully added family, at a fixed size, in an
-    // opaque black that is visible against the default window background
-    // (dg_window_opts::background_argb) - TextStyle::color's OWN default is
-    // fully transparent (graphics/types.h's Color{}), so a label with no
-    // default here would draw nothing until a caller also set
-    // DG_PROP_TEXT_COLOR.
+    box.height = cs.control_height;
     style.text.font = app.default_font;
-    style.text.size = kDefaultLabelTextSize;
-    style.text.color = dg::Color::rgba(0x00, 0x00, 0x00);
+    style.text.size = cs.font_size;
+    style.text.color = cs.on_surface;
   } else if (kind == NodeKind::kCheckbox) {
-    // The outer 32x32 box (hover/press feedback on its OWN fill) - the exact
-    // dimensions examples/11_form_controls/form_scene.cpp's add_toggle()
-    // uses for an ungrouped (round == false) checkbox. The indicator CHILD
-    // that paints checked/unchecked is composed by compose_basic(), once
-    // the node exists to parent it under.
-    box.width = 32;
-    box.height = 32;
-    // Padded like the radio, so the 20x20 indicator sits in the centre.
-    box.padding = dg::EdgeInsets::all(6);
-    // Colours: style_control(), once the node exists.
-    style.border_width = dg::BorderWidths::all(1.0F);
-    style.radii = dg::Radii::all(kControlRadius);
+    // The box itself is the visible checkbox (size.indicator square, an
+    // outline of color.border-strong); the tick is composed inside it by
+    // compose_basic(), once the node exists to parent it under.
+    box.width = cs.indicator;
+    box.height = cs.indicator;
+    box.padding = dg::EdgeInsets::all(cs.border_width);
+    style.border_width = dg::BorderWidths::all(static_cast<float>(cs.border_width));
+    style.radii = dg::Radii::all(static_cast<float>(std::min(cs.radius, cs.indicator / 3)));
   } else if (kind == NodeKind::kImage) {
     box.width = kImageSize;
     box.height = kImageSize;
     style.image.fit = dg::ImageFit::kContain;
   } else if (kind == NodeKind::kButton) {
-    box.width = 200;
-    box.height = 64;
+    box.width = std::max(80, cs.control_height * 5 / 2);
+    box.height = cs.control_height;
     // A row that centres what the caller puts inside it (an icon, a label)
     // on both axes; DG_PROP_DIRECTION / JUSTIFY / ALIGN override it.
     box.kind = dg::LayoutKind::kRow;
     box.main_align = dg::MainAlign::kCenter;
     box.cross_align = dg::CrossAlign::kCenter;
-    style.radii = dg::Radii::all(kControlRadius);
+    style.radii = dg::Radii::all(static_cast<float>(cs.radius_control));
     // Ready for set_text(): the label's default font and size. The colours
     // come from style_control(), once the node exists.
     style.text.font = app.default_font;
-    style.text.size = kDefaultLabelTextSize;
+    style.text.size = cs.font_size;
   } else {
     // A plain box: 240x120 (DG_LENGTH_UNIT_AUTO / dg::prop::width_auto()
-    // drops it, back to content-sized).
-    style.fill = dg::Color::rgba(0x2B, 0x2F, 0x3A);
+    // drops it, back to content-sized), painted color.surface.
+    style.fill = cs.surface;
     box.width = 240;
     box.height = 120;
   }
@@ -154,11 +141,13 @@ void compose_basic(WinState& window, NodeRecord& record) {
     // examples/11_form_controls/form_scene.cpp's add_toggle() uses. See
     // the DG_NODE_TYPE_CHECKBOX constant comment (abi/drawgui.def.toml) for
     // why a caller cannot be asked to do this itself.
+    const dg::ControlStyle cs = control_style(window.app);
     dg::BoxStyle indicator_box;
-    indicator_box.width = 20;
-    indicator_box.height = 20;
+    indicator_box.width = cs.indicator - (2 * cs.border_width);
+    indicator_box.height = indicator_box.width;
     dg::NodeStyle indicator_style;
-    indicator_style.radii = dg::Radii::all(kCheckboxIndicatorRadius);
+    indicator_style.radii = dg::Radii::all(
+        static_cast<float>(std::max(0, std::min(cs.radius, cs.indicator / 3) - cs.border_width)));
     const dg::NodeId indicator = window.tree.add_child(new_id, indicator_box, indicator_style);
 
     dg::Widget widget;
@@ -207,26 +196,65 @@ void style_control(WinState& window, NodeRecord& record) {
     widget.fill_hover = token(DG_TOKEN_COLOR_PRIMARY_HOVER, shade(cs.accent, kHoverShade));
     widget.fill_pressed = token(DG_TOKEN_COLOR_PRIMARY_PRESSED, shade(cs.accent, kPressShade));
   } else {
-    const float hover = is_dark(cs.surface) ? 0.10F : 0.06F;
-    widget.fill_normal = cs.surface;
-    widget.fill_hover = mix(cs.surface, cs.on_surface, hover);
-    widget.fill_pressed = mix(cs.surface, cs.on_surface, 2.0F * hover);
+    widget.fill_normal = cs.control;
+    widget.fill_hover = cs.hover;
+    widget.fill_pressed = cs.pressed;
   }
   dg::NodeStyle style = tree.style(record.id);
   if (button) {
     if (!user_set(record, DG_PROP_TEXT_COLOR)) {
       style.text.color = toggle ? cs.on_surface : cs.on_accent;
     }
-  } else {
-    widget.indicator_on = cs.accent;
-    widget.indicator_off = dg::Color{};
-    if (!user_set(record, DG_PROP_BORDER_COLOR)) {
-      style.border_color = cs.border;
+    if (toggle && !record.user_fill.has_value()) {
+      style.border_width = dg::BorderWidths::all(static_cast<float>(cs.border_width));
+      style.border_color = widget.checked ? cs.accent : cs.border_strong;
     }
+  } else {
+    const bool radio = record.kind == NodeKind::kRadio;
+    const dg::Color border = user_set(record, DG_PROP_BORDER_COLOR) ? style.border_color
+                                                                    : cs.border_strong;
+    widget.border_normal = border;
+    widget.border_checked = cs.accent;
+    if (!radio) {
+      // A checked checkbox is a filled accent box with a tick.
+      widget.fill_checked = cs.accent;
+      widget.indicator_on = cs.on_accent;
+      widget.check_text = dg::TextStyle{};
+      widget.check_text.text = "\u2713";
+      widget.check_text.font = window.app.default_font;
+      widget.check_text.size = std::max(8.0F, static_cast<float>(cs.indicator) * 0.75F);
+      widget.check_text.align = dg::TextAlign::kCenter;
+    } else {
+      widget.indicator_on = cs.accent;
+    }
+    widget.indicator_off = dg::Color{};
+    style.border_color = border;
   }
   tree.set_style(record.id, style);
   window.widgets.attach(record.id, widget);
   window.widgets.refresh(tree, record.id, window.interaction.state_of(record.id));
+}
+
+void restyle_plain(WinState& window, NodeRecord& record) {
+  if (record.kind != NodeKind::kLabel && record.kind != NodeKind::kBox) {
+    return;
+  }
+  const dg::ControlStyle cs = control_style(window.app);
+  dg::RenderTree& tree = window.tree.render();
+  dg::NodeStyle style = tree.style(record.id);
+  if (record.kind == NodeKind::kLabel) {
+    if (user_set(record, DG_PROP_TEXT_COLOR) || style.text.color == cs.on_surface) {
+      return;
+    }
+    style.text.color = cs.on_surface;
+  } else {
+    if (user_set(record, DG_PROP_BACKGROUND_COLOR) || record.user_fill.has_value() ||
+        style.fill == cs.surface) {
+      return;
+    }
+    style.fill = cs.surface;
+  }
+  tree.set_style(record.id, style);
 }
 
 bool is_toggle_button(const NodeRecord& record) {

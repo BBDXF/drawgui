@@ -19,7 +19,6 @@ namespace dg::app_detail {
 namespace {
 
 constexpr int kProgressWidth = 200;
-constexpr int kProgressHeight = 8;
 constexpr int kTabsWidth = 320;
 constexpr int kTabsHeight = 240;
 constexpr int kTreeWidth = 240;
@@ -204,13 +203,13 @@ void dismiss_open_menu(WinState& window) {
   menu_result(window, dg::MenuResult{dg::MenuEvent::kDismissed, -1}, false);
 }
 
-void control_defaults(NodeKind kind, dg::BoxStyle& box) {
+void control_defaults(const AppState& app, NodeKind kind, dg::BoxStyle& box) {
   box.kind = dg::LayoutKind::kColumn;
   box.cross_align = dg::CrossAlign::kStretch;
   switch (kind) {
     case NodeKind::kProgress:
       box.width = kProgressWidth;
-      box.height = kProgressHeight;
+      box.height = control_style(app).slider_track;
       break;
     case NodeKind::kTabs:
       box.width = kTabsWidth;

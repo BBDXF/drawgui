@@ -15,9 +15,8 @@ constexpr int kTooltipHeight = 26;
 constexpr int kTooltipPadX = 10;
 constexpr int kTitleHeight = 24;
 constexpr int kTitleGap = 6;     // title baseline area -> body
-constexpr int kButtonHeight = 32;
 constexpr int kButtonMinWidth = 84;
-constexpr float kTitleGrow = 3.0F;  // title is this much larger than body text
+constexpr float kTitleGrow = 4.0F;  // title is this much larger than body text
 constexpr const char* kCheckGlyph = "\u2713";
 constexpr int kShortcutGap = 24;  // label -> shortcut column
 
@@ -30,6 +29,17 @@ Color mix(Color base, Color over, float amount) {
   };
   return Color::rgba(channel(base.red(), over.red()), channel(base.green(), over.green()),
                      channel(base.blue(), over.blue()), base.alpha());
+}
+
+// A soft drop shadow under a popup; style.shadow_blur 0 means none.
+void set_shadow(NodeStyle& node, const PopupStyle& style, float offset_y) {
+  if (style.shadow_blur <= 0) {
+    return;
+  }
+  node.shadow = ShadowStyle{};
+  node.shadow->color = style.shadow;
+  node.shadow->blur_radius = static_cast<float>(style.shadow_blur);
+  node.shadow->offset_y = offset_y;
 }
 
 int row_radius(const PopupStyle& style) { return std::max(2, style.radius / 2); }
@@ -120,6 +130,7 @@ std::vector<NodeId> build_menu(UiContext& ctx, NodeId parent, const MenuSpec& sp
   background.border_color = style.border;
   background.border_width = BorderWidths::all(static_cast<float>(kFrame));
   background.radii = Radii::all(static_cast<float>(style.radius));
+  set_shadow(background, style, 2.0F);
   ctx.tree.add_child(parent, PixelRect{0, 0, width, size.height}, background);
 
   std::vector<NodeId> rows;
@@ -243,7 +254,7 @@ DialogNodes build_dialog(UiContext& ctx, NodeId parent, PixelSize window,
   const int body_text_height = wrapped_height(ctx, body_text, inner);
   const int body_area = body_text_height + spec.body_height;
 
-  const int needed = pad + kTitleHeight + kTitleGap + body_area + pad + kButtonHeight + pad;
+  const int needed = pad + kTitleHeight + kTitleGap + body_area + pad + style.control_height + pad;
   const int height = std::max(spec.panel_size.height, needed);
   const int x = (window.width - width) / 2;
   const int y = std::max(0, (window.height - height) / 2);
@@ -252,11 +263,8 @@ DialogNodes build_dialog(UiContext& ctx, NodeId parent, PixelSize window,
   panel.fill = style.surface;
   panel.border_color = style.border;
   panel.border_width = BorderWidths::all(1.0F);
-  panel.radii = Radii::all(static_cast<float>(style.radius + 4));
-  panel.shadow = ShadowStyle{};
-  panel.shadow->color = Color::from_argb(0x59000000);
-  panel.shadow->blur_radius = 14.0F;
-  panel.shadow->offset_y = 8.0F;
+  panel.radii = Radii::all(static_cast<float>(style.radius_large));
+  set_shadow(panel, style, 4.0F);
   nodes.panel = ctx.tree.add_child(parent, PixelRect{x, y, width, height}, panel);
 
   NodeStyle title;
@@ -285,17 +293,17 @@ DialogNodes build_dialog(UiContext& ctx, NodeId parent, PixelSize window,
   }
   total += style.padding * static_cast<int>(spec.buttons.empty() ? 0 : spec.buttons.size() - 1);
   int bx = width - pad - total;
-  const int by = height - pad - kButtonHeight;
+  const int by = height - pad - style.control_height;
   for (std::size_t i = 0; i < spec.buttons.size(); ++i) {
     const bool is_default = spec.default_button == static_cast<int>(i);
-    const Color normal = is_default ? style.accent : style.surface;
+    const Color normal = is_default ? style.accent : style.control;
     NodeStyle button;
     button.fill = normal;
-    button.border_color = is_default ? style.accent : style.border;
-    button.border_width = BorderWidths::all(1.0F);
-    button.radii = Radii::all(static_cast<float>(style.radius));
+    button.border_color = is_default ? style.accent : style.border_strong;
+    button.border_width = BorderWidths::all(static_cast<float>(style.border_width));
+    button.radii = Radii::all(static_cast<float>(style.radius_control));
     const NodeId node =
-        ctx.tree.add_child(nodes.panel, PixelRect{bx, by, widths[i], kButtonHeight}, button);
+        ctx.tree.add_child(nodes.panel, PixelRect{bx, by, widths[i], style.control_height}, button);
     Widget widget;
     widget.kind = WidgetKind::kButton;
     widget.fill_normal = normal;
@@ -308,7 +316,7 @@ DialogNodes build_dialog(UiContext& ctx, NodeId parent, PixelSize window,
     label.text =
         text_style(ctx, spec.buttons[i], style.font_size,
                    is_default ? style.on_accent : style.on_surface, TextAlign::kCenter);
-    ctx.tree.add_child(node, PixelRect{0, 0, widths[i], kButtonHeight}, label);
+    ctx.tree.add_child(node, PixelRect{0, 0, widths[i], style.control_height}, label);
     nodes.buttons.push_back(node);
     bx += widths[i] + style.padding;
   }
@@ -329,8 +337,8 @@ void paint_dialog_button(UiContext& ctx, NodeId button, bool is_default, bool di
   NodeStyle node = ctx.tree.style(button);
   node.disabled = disabled;
   const bool accent = is_default && !disabled;
-  node.fill = accent ? style.accent : style.surface;
-  node.border_color = accent ? style.accent : style.border;
+  node.fill = accent ? style.accent : style.control;
+  node.border_color = accent ? style.accent : style.border_strong;
   ctx.tree.set_style(button, node);
   const std::vector<NodeId> kids = ctx.tree.children(button);
   if (!kids.empty()) {
