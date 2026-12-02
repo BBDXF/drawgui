@@ -214,6 +214,13 @@ struct ImageStyle {
   // ignores it.
   Color tint;
 
+  // Used only for an SVG that has neither `tint` nor a decode-time tint: such
+  // an icon is drawn in this colour instead of its baked-in fill. List / tree
+  // / table row icons set it from the current theme, so monochrome icons
+  // stay visible on light and dark surfaces and follow a runtime theme
+  // switch. Fully transparent (the default) = keep the SVG's own colours.
+  Color fallback_tint;
+
   friend bool operator==(const ImageStyle&, const ImageStyle&) = default;
 };
 

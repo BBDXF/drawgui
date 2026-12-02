@@ -227,10 +227,13 @@ void paint_icon(ControlContext& ctx, NodeId node, const PixelRect& rect, ImageId
   RenderTree& tree = ctx.tree();
   set_bounds_if(tree, node, rect);
   const NodeStyle& now = tree.style(node);
-  if (now.image.source != image || now.image.fit != ImageFit::kContain) {
+  const Color follow = muted_text(ctx.style);
+  if (now.image.source != image || now.image.fit != ImageFit::kContain ||
+      now.image.fallback_tint != follow) {
     NodeStyle want = now;
     want.image.source = image;
     want.image.fit = ImageFit::kContain;
+    want.image.fallback_tint = follow;
     tree.set_style(node, want);
   }
 }

@@ -287,11 +287,10 @@ jobs:
           cat > notes.md <<'EOF'
           ## drawgui ${{ github.ref_name }}（预览版 / Preview）
 
-          ### 本版新增 / What's new in preview.4
-          - **Fluent 2 默认主题**，并提供 Material 3 / Ant / shadcn 预设（`share/drawgui/themes/`）
-          - 按钮图标 `dg_node_set_icon`（ABI 0.5），新增 `size.icon` / `space.icon-gap` 令牌，附带 40 个 Fluent 图标（`share/drawgui/icons/fluent/`）
-          - 24 个新增主题令牌（ABI 0.4）
-          - *English:* Fluent 2 default theme + Material 3 / Ant / shadcn presets; button icons via `dg_node_set_icon` (ABI 0.5) with `size.icon`/`space.icon-gap` tokens and 40 bundled Fluent icons; 24 new theme tokens (ABI 0.4). Packages include `share/drawgui/themes/` and `share/drawgui/icons/`.
+          ### 本版新增 / What's new in preview.5
+          - 列表 / 树 / 表格行图标：未着色的 SVG 现按当前主题的次要文字色绘制，亮 / 暗主题（含运行时切换）下均清晰可见（新增 `ImageStyle::fallback_tint`）
+          - Fluent 2 默认主题图标尺寸 `size.icon` 16 → 20，与图标 20px 设计网格对齐，线条更清晰
+          - *English:* list / tree / table row icons that are untinted SVGs are now drawn in the current theme's muted text colour, so they stay visible in light and dark and follow runtime theme switches (new `ImageStyle::fallback_tint`); the Fluent 2 theme's `size.icon` is now 20 (the icons' native grid) for crisper strokes.
 
           ### 主要特性
           - Windows / MSVC 支持（CI 构建并测试）

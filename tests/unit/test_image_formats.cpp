@@ -111,7 +111,7 @@ constexpr Color kBackground = Color::rgba(0x11, 0x22, 0x33);
 // One node exactly filling `viewport`, painting `id` from `catalog` under
 // `fit`; returns the painted surface (or nothing on allocation failure).
 std::optional<RasterSurface> paint_scene(ImageCatalog catalog, ImageId id, PixelSize viewport,
-                                         ImageFit fit) {
+                                         ImageFit fit, Color fallback_tint = Color{}) {
   dg::TreeSpec spec;
   spec.viewport = viewport;
   spec.background.fill = kBackground;
@@ -125,6 +125,7 @@ std::optional<RasterSurface> paint_scene(ImageCatalog catalog, ImageId id, Pixel
   NodeStyle style;
   style.image.source = id;
   style.image.fit = fit;
+  style.image.fallback_tint = fallback_tint;
   tree.add_child(LayoutTree::root(), box, style);
   tree.layout_full();
 
@@ -163,7 +164,8 @@ std::vector<std::uint8_t> bytes_of(const std::string& text) {
 // Paints the half-red SVG under kFill at `side` x `side` and samples the
 // left-half centre, the right-half centre and the pixel just left of the
 // half-way edge.
-std::vector<std::uint32_t> svg_samples(int side, std::optional<Color> tint) {
+std::vector<std::uint32_t> svg_samples(int side, std::optional<Color> tint,
+                                       Color fallback_tint = Color{}) {
   ImageCatalog catalog;
   const std::vector<std::uint8_t> bytes = bytes_of(kHalfRedSvg);
   const dg::Expected<ImageId, ImageError> id =
@@ -172,7 +174,7 @@ std::vector<std::uint32_t> svg_samples(int side, std::optional<Color> tint) {
     return {};
   }
   const std::optional<RasterSurface> surface =
-      paint_scene(catalog, id.value(), PixelSize{side, side}, ImageFit::kFill);
+      paint_scene(catalog, id.value(), PixelSize{side, side}, ImageFit::kFill, fallback_tint);
   if (!surface.has_value()) {
     return {};
   }
@@ -252,6 +254,17 @@ TEST_CASE("SVG tint recolours the icon and keeps transparent areas transparent")
   REQUIRE(samples.size() == 3);
   CHECK(samples[0] == 0xFF00FF00U);
   CHECK(samples[1] == kBackground.argb());
+}
+
+TEST_CASE("fallback_tint recolours an untinted SVG but never overrides a decode-time tint") {
+  const Color blue = Color::rgba(0x00, 0x00, 0xFF);
+  const std::vector<std::uint32_t> plain = svg_samples(40, std::nullopt, blue);
+  REQUIRE(plain.size() == 3);
+  CHECK(plain[0] == 0xFF0000FFU);
+  CHECK(plain[1] == kBackground.argb());
+  const std::vector<std::uint32_t> tinted = svg_samples(40, Color::rgba(0x00, 0xFF, 0x00), blue);
+  REQUIRE(tinted.size() == 3);
+  CHECK(tinted[0] == 0xFF00FF00U);
 }
 
 TEST_CASE("decode_any() routes raster bytes to the codecs") {

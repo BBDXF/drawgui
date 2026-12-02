@@ -481,10 +481,14 @@ void paint_image(SkCanvas& canvas, const PixelRect& bounds, const ImageStyle& im
   const std::optional<Color> tint =
       image.tint.alpha() != 0 ? std::optional<Color>(image.tint) : entry->tint;
   if (entry->svg) {
+    const std::optional<Color> svg_tint =
+        (!tint.has_value() && image.fallback_tint.alpha() != 0)
+            ? std::optional<Color>(image.fallback_tint)
+            : tint;
     paint_svg(canvas, *entry,
               image_dst_rect(rect, entry->intrinsic.width(), entry->intrinsic.height(),
                              image.fit),
-              tint);
+              svg_tint);
   } else if (entry->bitmap && entry->bitmap->width() > 0 && entry->bitmap->height() > 0) {
     const auto source_width = static_cast<float>(entry->bitmap->width());
     const auto source_height = static_cast<float>(entry->bitmap->height());
