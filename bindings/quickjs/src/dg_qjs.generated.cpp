@@ -1088,6 +1088,16 @@ JSValue js_dg_node_set_user_data(JSContext* ctx, JSValueConst, int argc, JSValue
   return JS_NewInt32(ctx, r_);
 }
 
+JSValue js_dg_node_set_drag_events(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_node_set_drag_events");
+  dg_node_t* node = nullptr;
+  if (!c.handle(0, "node", dgq::kNode, reinterpret_cast<void**>(&node))) return JS_EXCEPTION;
+  int32_t enabled = 0;
+  if (!c.i32(1, "enabled", &enabled)) return JS_EXCEPTION;
+  const auto r_ = dg_node_set_drag_events(node, enabled);
+  return JS_NewInt32(ctx, r_);
+}
+
 JSValue js_dg_node_get_user_data(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   dgq::Call c(ctx, argc, argv, "dg_node_get_user_data");
   dg_node_t* node = nullptr;
@@ -2132,6 +2142,7 @@ const FunctionEntry kFunctions[] = {
     {"dg_node_set_item_icon", js_dg_node_set_item_icon, 3},
     {"dg_app_set_command_icon", js_dg_app_set_command_icon, 3},
     {"dg_node_set_user_data", js_dg_node_set_user_data, 2},
+    {"dg_node_set_drag_events", js_dg_node_set_drag_events, 2},
     {"dg_node_get_user_data", js_dg_node_get_user_data, 1},
     {"dg_app_set_tooltip_delay", js_dg_app_set_tooltip_delay, 2},
     {"dg_dialog_open", js_dg_dialog_open, 6},
@@ -2269,6 +2280,7 @@ const ConstEntry kConstants[] = {
     {"DG_EVENT_SUBMIT", 40.0},
     {"DG_EVENT_BLUR", 41.0},
     {"DG_EVENT_ROW_BIND", 43.0},
+    {"DG_EVENT_DRAG", 44.0},
     {"DG_EVENT_SCROLL", 42.0},
     {"DG_FILE_DIALOG_OK", 0.0},
     {"DG_FILE_DIALOG_CANCELED", 1.0},

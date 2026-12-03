@@ -626,6 +626,12 @@ typedef int32_t (*dg_lazy_provider_fn)(dg_node_t* list, int32_t row, dg_node_t* 
 /* dg_lazy_row_root(). Queued only while dg_lazy_set() got no provider; with one */
 /* the callback runs instead, before paint. */
 #define DG_EVENT_ROW_BIND 43u
+/* ABI 0.10: a press-drag on a node marked with dg_node_set_drag_events() (a */
+/* table's column divider, a splitter). `node` is that node, `x`/`y` the pointer */
+/* in device pixels, `clicks` the PHASE: 0 = press, 1 = move while the button is */
+/* held (the pointer stays captured by the node even outside it), 2 = release. A */
+/* press on it queues no CLICK-less side effects beyond the usual press/click. */
+#define DG_EVENT_DRAG 44u
 /* ABI 0.7: the user's mouse wheel was applied to a scroll view, list or text */
 /* area (also when it was already at its end): `node` is that container, `x`/`y` */
 /* its scroll offset afterwards (device pixels). Lets an app pause */
@@ -1991,6 +1997,12 @@ DG_EXPORT int32_t dg_app_set_command_icon(dg_app_t* app, int32_t command, int32_
 /* (kept when it is attached). 0 until set; gone with the node. */
 /* DG_ERR_INVALID_HANDLE for a removed or invalid handle. */
 DG_EXPORT int32_t dg_node_set_user_data(dg_node_t* node, uint64_t value);
+
+/* ABI 0.10: makes a LIVE node report press-drags as DG_EVENT_DRAG (phase 0 */
+/* press, 1 moves while held, 2 release; x/y the pointer in device pixels). */
+/* Nodes inside it (a label child) count as it. 0 turns it off. DG_ERR_NO_WINDOW */
+/* for a pending node, DG_ERR_INVALID_HANDLE for a bad one. */
+DG_EXPORT int32_t dg_node_set_drag_events(dg_node_t* node, int32_t enabled);
 
 /* ABI 0.2: writes the value dg_node_set_user_data() stored (0 if never set) to */
 /* `out_value`. Pending or live. DG_ERR_INVALID_ARGUMENT for a null `out_value`; */

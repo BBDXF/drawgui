@@ -303,6 +303,219 @@ export function lazyList(app, list, { rowHeight, count, rowType, types }) {
   };
 }
 
+/**
+ * Table on the lazy container (doc/design/redesign.md, "Table"): a column model shared by a
+ * header row and the lazy body, horizontal scrolling when the columns are wider than the
+ * viewport (the header scrolls with the body, stays fixed vertically), resizable columns
+ * (drag the header divider), sortable headers, arbitrary cell content.
+ *
+ *   const t = table(app, parent, {
+ *     width: 640, height: 400, count: 100000, rowHeight: 40, headerHeight: 32,
+ *     columns: [{ title: "Title", width: 200, min: 60, max: 600, flex: 1, resizable: true,
+ *                 sortable: true, align: "left",
+ *                 build(cellBox, col) { return state },      // once per fresh cell (optional)
+ *                 bind(state, row, col, cellBox) { ... },     // every time it shows `row`
+ *                 text: (row, col) => "..." }],              // default cell: a Label showing text()
+ *     onSort(col, ascending) {}, onResize(col, width) {}, onSelect(row, activated) {},
+ *   });
+ *   t.setCount(n) t.rebind() t.insert/remove/move/setKeys   (as lazyList)
+ *   t.setSort(col, asc)  (indicator)   t.widths()   t.cellOf(e) -> {row, col} | null
+ *   t.stateOf(row) -> {cells: [state per column]}  t.setColumnWidth(col, px)
+ *
+ * With no state to build, a cell is a Label; with build() the cell box is yours (a row
+ * container sized to the column: add an Image, a Button, ...). Events from controls in a cell
+ * carry the row in e.item; t.cellOf(e) names the column. The whole body stays one focus item:
+ * Up/Down/PageUp/PageDown/Home/End select a row, Enter activates it (onSelect(row, true)).
+ * Known limits: the body's vertical scrollbar sits at the body's right edge (off-screen while
+ * horizontally scrolled left, when the columns are wider than the viewport); the wheel scrolls
+ * the body vertically only.
+ */
+export function table(app, parent, opts) {
+  const cols = opts.columns.map((c) => ({
+    title: "",
+    width: 120,
+    min: 24,
+    max: 1e6,
+    flex: 0,
+    resizable: true,
+    sortable: false,
+    align: "left",
+    ...c,
+  }));
+  const H = opts.height;
+  const W = opts.width;
+  const hh = opts.headerHeight ?? 32;
+  const rh = opts.rowHeight ?? 36;
+  const gutter = opts.hscrollGutter ?? 12;
+  const divW = 6;
+  const hdrBg = opts.headerBackground ?? "#2b2b2b";
+  const clampW = (c, w) => Math.max(c.min, Math.min(c.max, Math.round(w)));
+  const eff = cols.map((c) => clampW(c, c.width));
+  let version = 1;
+  const layout = () => {
+    const sum = eff.reduce((a, b) => a + b, 0);
+    const flex = cols.reduce((a, c) => a + c.flex, 0);
+    if (sum < W && flex > 0) {
+      let extra = W - sum;
+      for (let i = 0; i < cols.length; ++i) {
+        if (cols[i].flex > 0) eff[i] = clampW(cols[i], eff[i] + Math.floor((extra * cols[i].flex) / flex));
+      }
+    }
+    ++version;
+  };
+  layout();
+  const total = () => eff.reduce((a, b) => a + b, 0);
+
+  const sv = append(app, parent, { type: "scroll_view", props: { width: W, height: H, scroll_axis: "horizontal" } });
+  const inner = append(app, sv, {
+    type: "box",
+    props: { direction: "column", width: total(), height: H - gutter },
+  });
+  const header = append(app, inner, {
+    type: "box",
+    props: { direction: "row", width: total(), height: hh, background_color: hdrBg },
+  });
+  const hcells = [];
+  const hlabels = [];
+  const dividers = [];
+  cols.forEach((c, i) => {
+    const cell = append(app, header, { type: "box", props: { direction: "row", align: "center", width: eff[i], height: hh } });
+    const label = append(app, cell, {
+      type: "label",
+      props: { grow: 1, height: hh, text_align: c.align, padding_l: 8, padding_r: 8 },
+      text: c.title,
+    });
+    const div = append(app, cell, {
+      type: "box",
+      props: { width: divW, height: hh - 12, background_color: c.resizable ? "#555555" : "#00000000", cursor: c.resizable ? "resize_ew" : "default" },
+    });
+    if (c.resizable) check(dg.dg_node_set_drag_events(div, 1), "dg_node_set_drag_events");
+    hcells.push(cell);
+    hlabels.push(label);
+    dividers.push(div);
+  });
+  const list = append(app, inner, { type: "list", props: { width: total(), height: H - gutter - hh } });
+
+  let sortCol = -1;
+  let sortAsc = true;
+  const paintTitles = () =>
+    cols.forEach((c, i) => setText(hlabels[i], c.title + (i === sortCol ? (sortAsc ? "  \u25B2" : "  \u25BC") : "")));
+  const applyWidths = () => {
+    const t = total();
+    setProp(inner, "width", t);
+    setProp(header, "width", t);
+    setProp(list, "width", t);
+    cols.forEach((_, i) => setProp(hcells[i], "width", eff[i]));
+  };
+
+  const rows = lazyList(app, list, {
+    rowHeight: rh,
+    count: opts.count,
+    types: {
+      row: {
+        build(root) {
+          setProp(root, "direction", "row");
+          setProp(root, "height", rh);
+          const st = { v: 0, boxes: [], cells: [] };
+          cols.forEach((c, i) => {
+            const box = append(app, root, {
+              type: "box",
+              props: { direction: "row", align: "center", width: eff[i], height: rh, padding_l: 8, padding_r: 8 },
+            });
+            st.boxes.push(box);
+            st.cells.push(
+              c.build
+                ? c.build(box, i)
+                : append(app, box, { type: "label", props: { grow: 1, text_align: c.align, height: rh - 8 } }),
+            );
+          });
+          return st;
+        },
+        bind(st, row) {
+          if (st.v !== version) {
+            st.v = version;
+            st.boxes.forEach((b, i) => setProp(b, "width", eff[i]));
+          }
+          cols.forEach((c, i) => {
+            if (c.bind) c.bind(st.cells[i], row, i, st.boxes[i]);
+            else setText(st.cells[i], c.text ? c.text(row, i) : "");
+          });
+        },
+      },
+    },
+  });
+
+  // header: sort on click, resize on divider drag
+  // (a Label is not a widget, so it gets no CLICK: a press + release on it via DRAG events is the click)
+  hlabels.forEach((lab, i) => {
+    if (!cols[i].sortable) return;
+    check(dg.dg_node_set_drag_events(hcells[i], 1), "dg_node_set_drag_events");
+    let down = null;
+    on(hcells[i], "drag", (e) => {
+      if (e.clicks === 0) down = e.x;
+      else if (e.clicks === 2 && down !== null) {
+        const moved = Math.abs(e.x - down) > 4;
+        down = null;
+        if (moved) return;
+        const asc = sortCol === i ? !sortAsc : true;
+        sortCol = i;
+        sortAsc = asc;
+        paintTitles();
+        if (opts.onSort) opts.onSort(i, asc);
+      }
+    });
+  });
+  let drag = null;
+  const setWidth = (i, w) => {
+    const nw = clampW(cols[i], w);
+    if (nw === eff[i]) return false;
+    eff[i] = nw;
+    cols[i].flex = 0;
+    ++version;
+    applyWidths();
+    rows.rebind();
+    return true;
+  };
+  dividers.forEach((div, i) => {
+    on(div, "drag", (e) => {
+      if (e.clicks === 0) drag = { col: i, x: e.x, w: eff[i] };
+      else if (drag && e.clicks === 1) setWidth(drag.col, drag.w + (e.x - drag.x));
+      else if (drag && e.clicks === 2) {
+        if (opts.onResize) opts.onResize(i, eff[i]);
+        drag = null;
+      }
+    });
+  });
+  if (opts.onSelect) on(list, "list_select", (e) => opts.onSelect(e.x, e.clicks === 2));
+
+  return {
+    root: sv,
+    list,
+    header,
+    ...rows,
+    widths: () => [...eff],
+    setColumnWidth: (i, w) => setWidth(i, w),
+    setSort(col, asc = true) {
+      sortCol = col;
+      sortAsc = asc;
+      paintTitles();
+    },
+    cellOf(e) {
+      if (e.item < 0) return null;
+      const st = rows.stateOf(e.item);
+      if (!st) return null;
+      for (let i = 0; i < cols.length; ++i) {
+        const cell = st.cells[i];
+        if (cell === e.node || st.boxes[i] === e.node) return { row: e.item, col: i };
+        if (cell !== null && typeof cell === "object" && Object.values(cell).includes(e.node)) {
+          return { row: e.item, col: i };
+        }
+      }
+      return null;
+    },
+  };
+}
+
 /** Mounts `spec` as the root of `window`. Returns the mounted tree for patch(). */
 export function mount(app, window, spec) {
   const node = createNode(app, spec);

@@ -120,6 +120,8 @@ class Window {
   // integer): the runtime stores it and never reads or dereferences it.
   // 0 until set; gone with the node. Events do not carry it.
   Status set_user_data(NodeId node, std::uint64_t value);
+  // ABI 0.10: press-drag on `node` queues DragEvent (pointer captured).
+  Status set_drag_events(NodeId node, bool enabled);
   [[nodiscard]] Expected<std::uint64_t, Status> user_data(NodeId node) const;
   Status set_image(NodeId node, ImageId image);
   // A leading icon for a DG_NODE_TYPE_BUTTON (an invalid id removes it). The

@@ -210,6 +210,19 @@ std::int32_t node_set_user_data(dg_node_t* node_h, std::uint64_t value) {
       impl.windows[slot->window_index]->window->set_user_data(slot->node_id, value));
 }
 
+std::int32_t node_set_drag_events(dg_node_t* node_h, std::int32_t enabled) {
+  NodeSlot* slot = slot_of(node_h);
+  if (slot == nullptr || slot->state == NodeSlot::State::kRemoved) {
+    return DG_ERR_INVALID_HANDLE;
+  }
+  if (slot->state != NodeSlot::State::kLive) {
+    return DG_ERR_NO_WINDOW;
+  }
+  AppImpl& impl = *app_of(node_h->app);
+  return to_error_code(
+      impl.windows[slot->window_index]->window->set_drag_events(slot->node_id, enabled != 0));
+}
+
 std::int32_t node_get_user_data(dg_node_t* node_h, std::uint64_t* out_value) {
   if (out_value == nullptr) {
     return DG_ERR_INVALID_ARGUMENT;

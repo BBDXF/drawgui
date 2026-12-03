@@ -262,6 +262,10 @@ void process_pointer_event(WinState& window, const dg::PointerEvent& event) {
       change =
           window.interaction.moved_over(window.widgets.widget_at(window.tree.render(), at));
       drag_held(window, at);
+      if (window.drag_node.has_value()) {
+        emit(window.app, dg::events::DragEvent{window.sdl_window, window.drag_node, event.x,
+                                               event.y, 1});
+      }
       hover_list_actions(window, at);
       break;
     }
@@ -272,6 +276,19 @@ void process_pointer_event(WinState& window, const dg::PointerEvent& event) {
       window.last_press_clicks = effective_clicks(window, event.clicks);
       const std::optional<dg::NodeId> hit = window.widgets.widget_at(window.tree.render(), at);
       change = window.interaction.pressed_on(hit);
+      {
+        std::optional<dg::NodeId> cur = window.tree.render().hit_test(at);
+        while (cur.has_value()) {
+          const NodeRecord* rec = record_of(window, *cur);
+          if (rec != nullptr && rec->drag_events) {
+            window.drag_node = cur;
+            emit(window.app, dg::events::DragEvent{window.sdl_window, cur, event.x, event.y, 0});
+            break;
+          }
+          const dg::NodeId parent = window.tree.render().parent(*cur);
+          cur = parent == *cur ? std::nullopt : std::optional<dg::NodeId>(parent);
+        }
+      }
       // 8-3d: a press on a focusable widget focuses it (blurring whatever
       // held focus before), a press anywhere else blurs - the identical
       // rule examples/21_focus/focus_scene.cpp's own dispatch_pointer()
@@ -311,6 +328,11 @@ void process_pointer_event(WinState& window, const dg::PointerEvent& event) {
       change =
           window.interaction.released_on(window.widgets.widget_at(window.tree.render(), at));
       window.widgets.scrollbar_release();
+      if (window.drag_node.has_value()) {
+        emit(window.app, dg::events::DragEvent{window.sdl_window, window.drag_node, event.x,
+                                               event.y, 2});
+        window.drag_node.reset();
+      }
       break;
     case dg::PointerAction::kLeave:
       change = window.interaction.left_window();

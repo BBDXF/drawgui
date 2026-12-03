@@ -676,6 +676,15 @@ Expected<std::string, Status> Window::text(NodeId node) const {
   return state != nullptr ? state->text : std::string();
 }
 
+Status Window::set_drag_events(NodeId node, bool enabled) {
+  NodeRecord* record = app_detail::record_of(*state_, node);
+  if (record == nullptr) {
+    return Status::kInvalidNode;
+  }
+  record->drag_events = enabled;
+  return Status::kOk;
+}
+
 Status Window::set_user_data(NodeId node, std::uint64_t value) {
   NodeRecord* record = app_detail::record_of(*state_, node);
   if (record == nullptr) {

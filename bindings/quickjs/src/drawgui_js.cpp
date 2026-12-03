@@ -321,6 +321,28 @@ JSValue host_read_file(JSContext* ctx, JSValueConst, int argc, JSValueConst* arg
   return JS_NewStringLen(ctx, s.data(), s.size());
 }
 
+// host.write_file(path, string|ArrayBuffer) -> bool (screenshots from a script).
+JSValue host_write_file(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  if (argc < 2) return JS_FALSE;
+  const char* n = JS_ToCString(ctx, argv[0]);
+  if (!n) return JS_EXCEPTION;
+  std::ofstream out(n, std::ios::binary);
+  JS_FreeCString(ctx, n);
+  if (!out) return JS_FALSE;
+  size_t len = 0;
+  uint8_t* buf = JS_GetArrayBuffer(ctx, &len, argv[1]);
+  if (buf) {
+    out.write(reinterpret_cast<const char*>(buf), static_cast<std::streamsize>(len));
+  } else {
+    JS_FreeValue(ctx, JS_GetException(ctx));
+    const char* str = JS_ToCStringLen(ctx, &len, argv[1]);
+    if (!str) return JS_EXCEPTION;
+    out.write(str, static_cast<std::streamsize>(len));
+    JS_FreeCString(ctx, str);
+  }
+  return JS_NewBool(ctx, static_cast<bool>(out));
+}
+
 // Test aid: a native thread posts dg_post_user_event(app, payload) after
 // delay_ms - the same path a libmpv/curl worker thread uses.
 JSValue host_test_post_from_thread(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
@@ -353,6 +375,7 @@ int host_module_init(JSContext* ctx, JSModuleDef* m) {
              {"env", host_env, 1},
              {"now", host_now, 0},
              {"read_file", host_read_file, 1},
+             {"write_file", host_write_file, 2},
              {"test_post_from_thread", host_test_post_from_thread, 4}};
   for (const auto& f : fns) {
     if (JS_SetModuleExport(ctx, m, f.name, JS_NewCFunction(ctx, f.fn, f.name, f.arity)) < 0) return -1;
@@ -367,7 +390,7 @@ int host_module_init(JSContext* ctx, JSModuleDef* m) {
 bool register_host_module(JSContext* ctx) {
   JSModuleDef* m = JS_NewCModule(ctx, "host", host_module_init);
   if (!m) return false;
-  for (const char* n : {"set_app", "set_event_handler", "quit", "env", "now", "read_file",
+  for (const char* n : {"set_app", "set_event_handler", "quit", "env", "now", "read_file", "write_file",
                         "test_post_from_thread", "argv"}) {
     JS_AddModuleExport(ctx, m, n);
   }

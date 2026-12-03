@@ -363,6 +363,7 @@ struct NodeRecord {
   // Window chrome: DG_PROP_WINDOW_DRAG, and which caption button this is
   // (0 none, 1 minimize, 2 maximize / restore, 3 close).
   bool drag = false;
+  bool drag_events = false;  // ABI 0.10: DragEvent on press-drag
   std::uint8_t caption = 0;
 };
 
@@ -405,6 +406,7 @@ struct WinState {
   // count: click_offset is subtracted from PointerEvent::clicks.
   bool key_since_press = false;
   int click_offset = 0;
+  std::optional<dg::NodeId> drag_node;  // DragEvent capture
 
   // Set once by the first parentless create(); a second is kAlreadyAttached.
   std::optional<dg::NodeId> root;

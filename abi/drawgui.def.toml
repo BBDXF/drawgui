@@ -292,6 +292,7 @@ schema_version = 1
 #        dg_app_load_image_file_ex() (max_dimension downscale, DG_IMAGE_LOAD_KEEP_COLORS,
 #        async decode to an image id), dg_node_get_rect(), DG_EVENT_SUBMIT/DG_EVENT_BLUR
 #        for text fields; dg_node_scroll_to() (animated) and DG_EVENT_SCROLL (wheel); dg_table_set_cells() keeps the selection; more Fluent icons.
+#   0.10 DG_EVENT_DRAG, dg_node_set_drag_events() (press-drag with capture; table dividers).
 #   0.9  Composition: lazy containers (dg_lazy_*: arbitrary per-row subtrees,
 #        recycled by row type, LayoutKind kVirtual), the synchronous
 #        provider callback (dg_lazy_provider_fn), DG_EVENT_ROW_BIND,
@@ -494,6 +495,7 @@ values = [
   { name = "SUBMIT", id = 40, summary = "ABI 0.7: Enter was pressed in a DG_NODE_TYPE_TEXT_FIELD (read the text with dg_node_get_text()). `node` is the field. The key is otherwise handled as before; a DG_NODE_TYPE_TEXT_AREA inserts a newline and queues none." },
   { name = "BLUR", id = 41, summary = "ABI 0.7: a DG_NODE_TYPE_TEXT_FIELD or DG_NODE_TYPE_TEXT_AREA lost keyboard focus (click elsewhere, Tab, dg_node_focus() on another node, dg_window_clear_focus()). `node` is the editor that was blurred; it is followed by the usual DG_EVENT_FOCUS_CHANGED for the newly focused node when focus moved to a node with a handle or was cleared.  Not queued when the editor is removed." },
   { name = "ROW_BIND", id = 43, summary = "ABI 0.9: the lazy container `node` materialised row `x` (also in `item`) as an empty placeholder (poll mode, no provider): fill it through dg_lazy_row_root(). Queued only while dg_lazy_set() got no provider; with one the callback runs instead, before paint." },
+  { name = "DRAG", id = 44, summary = "ABI 0.10: a press-drag on a node marked with dg_node_set_drag_events() (a table's column divider, a splitter). `node` is that node, `x`/`y` the pointer in device pixels, `clicks` the PHASE: 0 = press, 1 = move while the button is held (the pointer stays captured by the node even outside it), 2 = release. A press on it queues no CLICK-less side effects beyond the usual press/click." },
   { name = "SCROLL", id = 42, summary = "ABI 0.7: the user's mouse wheel was applied to a scroll view, list or text area (also when it was already at its end): `node` is that container, `x`/`y` its scroll offset afterwards (device pixels). Lets an app pause auto-scrolling while the user scrolls. Scrollbar drags, keyboard scrolling and dg_node_scroll_to() queue nothing. The wheel also cancels a running dg_node_scroll_to() animation of that node." },
 ]
 
@@ -1337,6 +1339,13 @@ ret = "int32_t"
 impl = "node_set_user_data"
 params = [{ name = "node", type = "dg_node_t*" }, { name = "value", type = "uint64_t" }]
 summary = "ABI 0.2: stores an opaque 64-bit value on a node (an index or a pointer cast to an integer) for the caller's own bookkeeping; drawgui never reads or dereferences it, and events do not carry it. Works on a pending node too (kept when it is attached). 0 until set; gone with the node. DG_ERR_INVALID_HANDLE for a removed or invalid handle."
+
+[[function]]
+name = "dg_node_set_drag_events"
+ret = "int32_t"
+impl = "node_set_drag_events"
+params = [{ name = "node", type = "dg_node_t*" }, { name = "enabled", type = "int32_t" }]
+summary = "ABI 0.10: makes a LIVE node report press-drags as DG_EVENT_DRAG (phase 0 press, 1 moves while held, 2 release; x/y the pointer in device pixels). Nodes inside it (a label child) count as it. 0 turns it off. DG_ERR_NO_WINDOW for a pending node, DG_ERR_INVALID_HANDLE for a bad one."
 
 [[function]]
 name = "dg_node_get_user_data"
