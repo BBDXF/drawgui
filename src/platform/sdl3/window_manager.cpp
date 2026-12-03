@@ -34,6 +34,7 @@
 #include <clocale>
 #include <cmath>
 #include <cstddef>
+#include <cstdio>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
@@ -603,9 +604,9 @@ struct WindowManager::Impl {
     for (const OwnedWindow& owned : windows) {
       SDL_DestroyWindow(owned.window);
     }
-    for (SDL_Cursor* cursor : system_cursors) {
-      if (cursor != nullptr) {
-        SDL_DestroyCursor(cursor);
+    for (std::size_t i = 0; i < system_cursors.size(); ++i) {
+      if (system_cursors[i] != nullptr && owned_cursors[i]) {
+        SDL_DestroyCursor(system_cursors[i]);
       }
     }
     SDL_Quit();
@@ -629,6 +630,22 @@ struct WindowManager::Impl {
     windows.erase(entry);
   }
 
+  static bool debug_cursor() {
+    static const bool on = [] {
+      const char* v = std::getenv("DRAWGUI_DEBUG_CURSOR");
+      return v != nullptr && *v != '\0' && *v != '0';
+    }();
+    return on;
+  }
+  // DRAWGUI_CURSOR=off leaves the platform cursor completely alone.
+  static bool cursor_disabled() {
+    static const bool off = [] {
+      const char* v = std::getenv("DRAWGUI_CURSOR");
+      return v != nullptr && (std::strcmp(v, "off") == 0 || std::strcmp(v, "0") == 0);
+    }();
+    return off;
+  }
+
   // Created on first use and kept until shutdown; a shape the platform
   // cannot make is tried once and then remembered as missing, so a driver
   // with no cursors (SDL's dummy one) is not asked again on every move.
@@ -636,7 +653,18 @@ struct WindowManager::Impl {
     const auto index = static_cast<std::size_t>(cursor);
     if (!cursor_tried[index]) {
       cursor_tried[index] = true;
-      system_cursors[index] = SDL_CreateSystemCursor(to_system_cursor(cursor));
+      if (cursor == Cursor::kDefault || cursor == Cursor::kAuto) {
+        // The platform's own arrow; owned by SDL, never destroyed by us.
+        system_cursors[index] = SDL_GetDefaultCursor();
+      } else {
+        system_cursors[index] = SDL_CreateSystemCursor(to_system_cursor(cursor));
+        owned_cursors[index] = system_cursors[index] != nullptr;
+      }
+      if (debug_cursor()) {
+        std::fprintf(stderr, "drawgui cursor: create %zu -> %p (%s)\n", index,
+                     static_cast<void*>(system_cursors[index]),
+                     system_cursors[index] != nullptr ? "ok" : SDL_GetError());
+      }
     }
     return system_cursors[index];
   }
@@ -653,9 +681,20 @@ struct WindowManager::Impl {
     }
     shown_cursor = wanted;
     ++cursor_switches;
+    if (cursor_disabled()) {
+      return;
+    }
     SDL_Cursor* cursor = system_cursor(wanted);
+    if (cursor == nullptr) {
+      cursor = SDL_GetDefaultCursor();  // never leave a blank/unknown shape
+    }
     if (cursor != nullptr) {
-      SDL_SetCursor(cursor);
+      const bool ok = SDL_SetCursor(cursor);
+      if (debug_cursor()) {
+        std::fprintf(stderr, "drawgui cursor: set %p -> %d (%s) visible=%d\n",
+                     static_cast<void*>(cursor), ok ? 1 : 0, ok ? "" : SDL_GetError(),
+                     SDL_CursorVisible() ? 1 : 0);
+      }
     }
   }
 
@@ -1058,6 +1097,7 @@ struct WindowManager::Impl {
   // `shown_cursor` is what the platform was last told to show.
   std::array<SDL_Cursor*, kCursorCount> system_cursors{};
   std::array<bool, kCursorCount> cursor_tried{};
+  std::array<bool, kCursorCount> owned_cursors{};
   SDL_WindowID pointer_window = 0;
   std::optional<Cursor> shown_cursor;
   std::uint64_t cursor_switches = 0;

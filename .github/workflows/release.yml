@@ -346,7 +346,11 @@ jobs:
           cat > notes.md <<'EOF'
           ## drawgui ${{ github.ref_name }}（预览版 / Preview）
 
-          ### 本版新增 / What's new in preview.9 (ABI 0.8)
+          ### preview.10
+          - 修复 WSLg 等环境下鼠标指针不可见：默认箭头改用 `SDL_GetDefaultCursor()`（平台自带），其他形状创建失败时回退到默认光标。环境变量 `DRAWGUI_CURSOR=off` 完全不调用 `SDL_SetCursor`；`DRAWGUI_DEBUG_CURSOR=1` 在 stderr 打印光标创建 / 设置结果
+          - *English:* fix invisible mouse pointer on WSLg-like setups: the arrow now uses SDL's platform default cursor (`SDL_GetDefaultCursor()`), failed shapes fall back to it. `DRAWGUI_CURSOR=off` never calls `SDL_SetCursor`; `DRAWGUI_DEBUG_CURSOR=1` logs cursor create/set results to stderr.
+
+          ### preview.9 (ABI 0.8)
           - 资源包：普通 zip（`.dgpack` / `.zip`，含 `manifest.json`、`themes/`、`icons/<set>/<style>/<name>.svg`、`fonts/`、`images/`、`i18n/`）或开发用目录，通过 `dg_res_mount_file()` / `_memory()` / `_dir()` 挂载（进程级、按优先级查找）；`dg_res_read()`、`dg_app_load_icon(app, name, style, tint)`（按名称取图标，复用图片缓存）、`dg_theme_load_pack()`、`DG_ERR_NOT_FOUND`。libdrawgui 内置最小资源包（fluent2 亮 / 暗主题 + 常用图标），无需挂载；不可信 zip 有大小 / 路径（拒绝 `..`、绝对路径）限制（zip 由 miniz 3.0.2 读取）
           - 完整资源包 `drawgui-resources-<ver>.zip`：四套主题 + 全部 Fluent UI System Icons（regular + filled，20px，MIT，1.1.347）+ LICENSE + 图标索引 `icons/fluent/index.txt`
           - JS + 资源打进 exe：模块加载器从已挂载资源包解析 import；`drawgui_pack build <dir> -o app.dgpack [--bytecode]`（可预编译为 QuickJS 字节码）、`drawgui_pack bundle --runtime drawgui_qjs --pack app.dgpack -o app`（把包追加到 exe 尾部，启动时自动挂载并运行 manifest 的 `main`）、`drawgui_pack embed`；CMake：`drawgui_add_pack(target DIR ... [BYTECODE] [EMBED])`；`drawgui_qjs --pack`。Windows：exe 图标 / 版本资源须在追加之前设置，见 `doc/resource-packs.md`
