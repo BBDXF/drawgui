@@ -17,6 +17,8 @@ namespace dg::app_detail {
 inline constexpr std::uint8_t kBehaviourPressable = 1;  // hover / active / click, focusable
 inline constexpr std::uint8_t kBehaviourToggle = 2;     // a click flips :checked
 inline constexpr std::uint8_t kBehaviourDraggable = 4;  // slider: press/drag sets the value
+inline constexpr std::uint8_t kBehaviourSelectable = 8;  // a click sets :selected (siblings cleared)
+inline constexpr std::uint8_t kBehaviourFocusable = 16;  // Tab order + click focus
 
 // Creates the window's Engine and loads the default + app stylesheets.
 void style_init(WinState& window);

@@ -31,6 +31,8 @@ export const EVENT = group("DG_EVENT_");
 export const NODE = group("DG_NODE_TYPE_");
 export const ERR = group("DG_ERR_");
 export const STYLE_LAYER = group("DG_STYLE_LAYER_");
+/** Behaviour bits for dg.dg_node_set_behaviors(): BEHAVIOR.pressable/toggle/selectable/focusable. */
+export const BEHAVIOR = group("DG_BEHAVIOR_");
 
 const eventNameToKind = EVENT;
 

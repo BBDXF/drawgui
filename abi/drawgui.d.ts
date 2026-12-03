@@ -280,6 +280,14 @@ export const row_part = {
   ACTION: 2,
 } as const;
 
+// ABI 0.16: bits of dg_node_set_behaviors()' `mask`.
+export const behavior = {
+  PRESSABLE: 1,
+  TOGGLE: 2,
+  SELECTABLE: 8,
+  FOCUSABLE: 16,
+} as const;
+
 // ABI 0.2: bits of dg_list_set_rows()' per-row and dg_table_set_cells_ex()'
 // per-cell `flags`.
 export const row_flag = {
@@ -1242,6 +1250,12 @@ export declare namespace DrawguiAbi {
   // Nodes inside it (a label child) count as it. 0 turns it off. DG_ERR_NO_WINDOW
   // for a pending node, DG_ERR_INVALID_HANDLE for a bad one.
   function dg_node_set_drag_events(node: dg_node_t | null, enabled: number): number;
+  // ABI 0.16: adds DG_BEHAVIOR_* bits to a LIVE plain DG_NODE_TYPE_BOX (bits
+  // accumulate; none are removed). The look is the stylesheet's
+  // (:hover/:active/:focus/:checked/:selected). DG_ERR_INVALID_ARGUMENT for
+  // unknown bits, DG_ERR_UNSUPPORTED for a node that is not a plain BOX,
+  // DG_ERR_NO_WINDOW for a pending node.
+  function dg_node_set_behaviors(node: dg_node_t | null, mask: number): number;
   // ABI 0.14: makes a LIVE node report its laid-out size as DG_EVENT_RESIZED
   // (once for the first size, then once per change; x/y = width/height in logical
   // pixels). 0 turns it off. DG_ERR_NO_WINDOW for a pending node,

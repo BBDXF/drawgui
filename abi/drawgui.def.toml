@@ -300,6 +300,10 @@ schema_version = 1
 #        dg_node_set_resize_events(); a percent width/height under an unbounded scrolled axis now
 #        resolves against the viewport.
 #   0.15 dg_node_set_image_id() (show a shared, already-decoded image id on an IMAGE/BOX node).
+#   0.16 dg_node_set_behaviors() + DG_BEHAVIOR_* (pressable/toggle/selectable/focusable on a plain BOX);
+#        Space/Enter activate a focused pressable/toggle node (DG_EVENT_CLICK, clicks = 0).
+#        DG_NODE_TYPE_BUTTON/CHECKBOX/SLIDER are helper constructors (BOX + class + behaviours);
+#        their removal as separate ids lands with the breaking release.
 #   0.12 DG_EVENT_ROW_RELEASED, dg_lazy_get_range(), dg_lazy_scroll_to_row(); lazy row roots
 #        and descendants carry :hover/:selected/:focus; recycled node slots get a
 #        fresh handle (generation bump: stale handles -> DG_ERR_INVALID_HANDLE).
@@ -311,7 +315,7 @@ schema_version = 1
 #        hand-written dg_exp_* experimental header (no compatibility kept).
 [meta]
 abi_major = 0
-abi_minor = 15
+abi_minor = 16
 
 # --- Opaque handle types -----------------------------------------------------
 #
@@ -642,6 +646,18 @@ summary = "ABI 0.2: DG_EVENT_ROW_PART's `x`."
 values = [
   { name = "CHECK", id = 1, summary = "The row's (or cell's) check box." },
   { name = "ACTION", id = 2, summary = "A trailing action button; `y` is its index into dg_list_set_row_actions()." },
+]
+
+[[constant_group]]
+name = "behavior"
+prefix = "DG_BEHAVIOR_"
+c_type = "uint32_t"
+summary = "ABI 0.16: bits of dg_node_set_behaviors()' `mask`."
+values = [
+  { name = "PRESSABLE", id = 1, summary = "Hover/:active/click (DG_EVENT_CLICK); focusable; Space/Enter on the focused node click it (clicks = 0)." },
+  { name = "TOGGLE", id = 2, summary = "A click (or Space/Enter) flips :checked; read it with dg_node_get_checked(). Implies PRESSABLE." },
+  { name = "SELECTABLE", id = 8, summary = "A click sets :selected on the node and clears it on its siblings." },
+  { name = "FOCUSABLE", id = 16, summary = "Joins Tab order and takes focus on click without being pressable." },
 ]
 
 [[constant_group]]
@@ -1427,6 +1443,13 @@ ret = "int32_t"
 impl = "node_set_drag_events"
 params = [{ name = "node", type = "dg_node_t*" }, { name = "enabled", type = "int32_t" }]
 summary = "ABI 0.10: makes a LIVE node report press-drags as DG_EVENT_DRAG (phase 0 press, 1 moves while held, 2 release; x/y the pointer in device pixels). Nodes inside it (a label child) count as it. 0 turns it off. DG_ERR_NO_WINDOW for a pending node, DG_ERR_INVALID_HANDLE for a bad one."
+
+[[function]]
+name = "dg_node_set_behaviors"
+ret = "int32_t"
+impl = "node_set_behaviors"
+params = [{ name = "node", type = "dg_node_t*" }, { name = "mask", type = "uint32_t" }]
+summary = "ABI 0.16: adds DG_BEHAVIOR_* bits to a LIVE plain DG_NODE_TYPE_BOX (bits accumulate; none are removed). The look is the stylesheet's (:hover/:active/:focus/:checked/:selected). DG_ERR_INVALID_ARGUMENT for unknown bits, DG_ERR_UNSUPPORTED for a node that is not a plain BOX, DG_ERR_NO_WINDOW for a pending node."
 
 [[function]]
 name = "dg_node_set_resize_events"

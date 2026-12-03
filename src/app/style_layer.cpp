@@ -238,13 +238,20 @@ void style_disabled_changed(WinState& window, dg::NodeId node) {
 
 void behaviours_attach(WinState& window, NodeRecord& record, std::uint8_t mask) {
   record.behaviours = static_cast<std::uint8_t>(record.behaviours | mask);
-  if ((mask & (kBehaviourPressable | kBehaviourToggle)) != 0) {
+  if ((mask & kBehaviourToggle) != 0) {
+    record.behaviours = static_cast<std::uint8_t>(record.behaviours | kBehaviourPressable);
+  }
+  if ((mask & (kBehaviourPressable | kBehaviourToggle | kBehaviourSelectable |
+               kBehaviourFocusable)) != 0) {
     dg::Widget widget = window.widgets.has(record.id) ? window.widgets.at(record.id) : dg::Widget{};
     if (!window.widgets.has(record.id)) {
       widget.kind = dg::WidgetKind::kControl;
     }
     widget.styled = true;
     widget.toggles = (record.behaviours & kBehaviourToggle) != 0;
+    if ((mask & kBehaviourFocusable) != 0) {
+      widget.focusable = true;
+    }
     window.widgets.attach(record.id, widget);
   }
 }
@@ -260,7 +267,18 @@ bool behaviour_click(WinState& window, dg::NodeId clicked) {
     return false;
   }
   const dg::Widget& widget = window.widgets.at(clicked);
-  if (widget.kind != dg::WidgetKind::kControl || !widget.toggles) {
+  if (widget.kind != dg::WidgetKind::kControl) {
+    return false;
+  }
+  if (const NodeRecord* rec = record_of(window, clicked);
+      rec != nullptr && (rec->behaviours & kBehaviourSelectable) != 0 && window.style != nullptr) {
+    const dg::RenderTree& tree = window.tree.render();
+    const dg::NodeId parent = tree.parent(clicked);
+    for (const dg::NodeId sib : tree.children(parent)) {
+      window.style->set_state(sib, dg::style::kSelected, sib == clicked);
+    }
+  }
+  if (!widget.toggles) {
     return false;
   }
   (void)window.widgets.toggle(clicked);

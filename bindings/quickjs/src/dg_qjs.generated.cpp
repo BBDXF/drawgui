@@ -1169,6 +1169,16 @@ JSValue js_dg_node_set_drag_events(JSContext* ctx, JSValueConst, int argc, JSVal
   return JS_NewInt32(ctx, r_);
 }
 
+JSValue js_dg_node_set_behaviors(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_node_set_behaviors");
+  dg_node_t* node = nullptr;
+  if (!c.handle(0, "node", dgq::kNode, reinterpret_cast<void**>(&node))) return JS_EXCEPTION;
+  uint32_t mask = 0;
+  if (!c.u32(1, "mask", &mask)) return JS_EXCEPTION;
+  const auto r_ = dg_node_set_behaviors(node, mask);
+  return JS_NewInt32(ctx, r_);
+}
+
 JSValue js_dg_node_set_resize_events(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   dgq::Call c(ctx, argc, argv, "dg_node_set_resize_events");
   dg_node_t* node = nullptr;
@@ -2256,6 +2266,7 @@ const FunctionEntry kFunctions[] = {
     {"dg_app_set_command_icon", js_dg_app_set_command_icon, 3},
     {"dg_node_set_user_data", js_dg_node_set_user_data, 2},
     {"dg_node_set_drag_events", js_dg_node_set_drag_events, 2},
+    {"dg_node_set_behaviors", js_dg_node_set_behaviors, 2},
     {"dg_node_set_resize_events", js_dg_node_set_resize_events, 2},
     {"dg_node_get_user_data", js_dg_node_get_user_data, 1},
     {"dg_app_set_tooltip_delay", js_dg_app_set_tooltip_delay, 2},
@@ -2330,7 +2341,7 @@ const size_t kFunctionCount = sizeof(kFunctions) / sizeof(kFunctions[0]);
 
 const ConstEntry kConstants[] = {
     {"DG_ABI_VERSION_MAJOR", 0.0},
-    {"DG_ABI_VERSION_MINOR", 15.0},
+    {"DG_ABI_VERSION_MINOR", 16.0},
     {"DG_NODE_TYPE_BOX", 1.0},
     {"DG_NODE_TYPE_BUTTON", 2.0},
     {"DG_NODE_TYPE_LABEL", 3.0},
@@ -2436,6 +2447,10 @@ const ConstEntry kConstants[] = {
     {"DG_CURVE_EASE_IN_OUT", 4.0},
     {"DG_ROW_PART_CHECK", 1.0},
     {"DG_ROW_PART_ACTION", 2.0},
+    {"DG_BEHAVIOR_PRESSABLE", 1.0},
+    {"DG_BEHAVIOR_TOGGLE", 2.0},
+    {"DG_BEHAVIOR_SELECTABLE", 8.0},
+    {"DG_BEHAVIOR_FOCUSABLE", 16.0},
     {"DG_ROW_CHECKABLE", 1.0},
     {"DG_ROW_CHECKED", 2.0},
     {"DG_ROW_ACCENT", 4.0},

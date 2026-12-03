@@ -790,6 +790,8 @@ Expected<bool, Status> Window::checked(NodeId node) const {
     if (!app_detail::components::is_toggle_button(*record)) {
       return Unexpected(Status::kNotApplicable);
     }
+  } else if (record->kind == NodeKind::kBox && (record->behaviours & 2U) != 0) {
+    // a box with DG_BEHAVIOR_TOGGLE
   } else if (record->kind != NodeKind::kCheckbox && record->kind != NodeKind::kRadio) {
     return Unexpected(Status::kUnsupported);
   }
@@ -833,8 +835,11 @@ Status Window::set_behaviors(NodeId node, std::uint32_t mask) {
   if (record == nullptr) {
     return Status::kInvalidNode;
   }
-  if (mask > 3U || state_->widgets.has(node)) {
-    return mask > 3U ? Status::kInvalidArgument : Status::kUnsupported;
+  if ((mask & ~0x1BU) != 0U) {
+    return Status::kInvalidArgument;
+  }
+  if (record->kind != NodeKind::kBox) {
+    return Status::kUnsupported;
   }
   app_detail::behaviours_attach(*state_, *record, static_cast<std::uint8_t>(mask));
   return Status::kOk;

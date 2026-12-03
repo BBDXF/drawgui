@@ -1445,9 +1445,8 @@ std::int32_t node_get_checked(dg_node_t* node_h) {
   if (live.status != DG_ERR_OK) {
     return live.status;
   }
-  if (live.slot->type_id != DG_NODE_TYPE_CHECKBOX && live.slot->type_id != DG_NODE_TYPE_RADIO) {
-    return DG_ERR_UNSUPPORTED;
-  }
+  // Window::checked() decides which nodes can be asked (checkbox, radio,
+  // toggle button, box with DG_BEHAVIOR_TOGGLE).
   const dg::Expected<bool, dg::Status> checked = live.window->checked(live.slot->node_id);
   if (!checked) {
     return to_error_code(checked.error());

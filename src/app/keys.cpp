@@ -8,6 +8,7 @@
 
 #include "app/components/components.h"
 #include "app/internal.h"
+#include "app/style_layer.h"
 #include "drawgui/anim/clock.h"
 #include "drawgui/shortcuts/chord.h"
 #include "drawgui/shortcuts/clipboard_actions.h"
@@ -200,6 +201,23 @@ bool handle_tab(WinState& window, const dg::KeyEvent& event) {
   return true;
 }
 
+// Space / Enter on a focused pressable (or toggle) node: the keyboard's
+// click - flips :checked for a toggle, then queues a ClickEvent (clicks = 0).
+bool handle_activation_key(WinState& window, dg::NodeId focused, const dg::KeyEvent& event) {
+  const bool space = event.logical_key == dg::LogicalKey::kSpace;
+  if ((!space && event.key != dg::Key::kEnter) || event.mods != dg::Modifier::kNone) {
+    return false;
+  }
+  const NodeRecord* record = record_of(window, focused);
+  if (record == nullptr || (record->behaviours & kBehaviourPressable) == 0 ||
+      dg::is_disabled(window.tree.render(), focused)) {
+    return false;
+  }
+  (void)behaviour_click(window, focused);
+  emit(window.app, dg::events::ClickEvent{window.sdl_window, exact_node(window, focused), 0, 0, 0});
+  return true;
+}
+
 // Menu, or Shift+F10: the keyboard's context click.
 bool is_context_menu_key(const dg::KeyEvent& event) {
   return (event.logical_key == dg::LogicalKey::kMenu && event.mods == dg::Modifier::kNone) ||
@@ -346,6 +364,9 @@ void process_key_event(WinState& window, const dg::KeyEvent& event) {
   // click places a caret instead of selecting a word (effective_clicks()).
   window.key_since_press = true;
   if (handle_tab(window, event)) {
+    return;
+  }
+  if (focused.has_value() && handle_activation_key(window, *focused, event)) {
     return;
   }
   if (focused.has_value() && apply_editor_history_key(window, *focused, event)) {

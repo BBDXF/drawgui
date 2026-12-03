@@ -37,13 +37,13 @@
 extern "C" {
 #endif
 
-/* MAJOR<<16 | MINOR. Current build: 0.15
+/* MAJOR<<16 | MINOR. Current build: 0.16
  * (design.md section 5.8 decision 4). Compare dg_abi_version() against
  * this at link time if the two might disagree (a plugin scenario);
  * this project's own examples do not, because they always link the
  * library they were built against. */
 #define DG_ABI_VERSION_MAJOR 0u
-#define DG_ABI_VERSION_MINOR 15u
+#define DG_ABI_VERSION_MINOR 16u
 
 /* -- Opaque handle types --------------------------------------------------- */
 
@@ -767,6 +767,18 @@ typedef int32_t (*dg_lazy_provider_fn)(dg_node_t* list, int32_t row, dg_node_t* 
 #define DG_ROW_PART_CHECK 1
 /* A trailing action button; `y` is its index into dg_list_set_row_actions(). */
 #define DG_ROW_PART_ACTION 2
+
+/* ABI 0.16: bits of dg_node_set_behaviors()' `mask`. */
+/* Hover/:active/click (DG_EVENT_CLICK); focusable; Space/Enter on the focused */
+/* node click it (clicks = 0). */
+#define DG_BEHAVIOR_PRESSABLE 1u
+/* A click (or Space/Enter) flips :checked; read it with dg_node_get_checked(). */
+/* Implies PRESSABLE. */
+#define DG_BEHAVIOR_TOGGLE 2u
+/* A click sets :selected on the node and clears it on its siblings. */
+#define DG_BEHAVIOR_SELECTABLE 8u
+/* Joins Tab order and takes focus on click without being pressable. */
+#define DG_BEHAVIOR_FOCUSABLE 16u
 
 /* ABI 0.2: bits of dg_list_set_rows()' per-row and dg_table_set_cells_ex()' */
 /* per-cell `flags`. */
@@ -2124,6 +2136,13 @@ DG_EXPORT int32_t dg_node_set_user_data(dg_node_t* node, uint64_t value);
 /* Nodes inside it (a label child) count as it. 0 turns it off. DG_ERR_NO_WINDOW */
 /* for a pending node, DG_ERR_INVALID_HANDLE for a bad one. */
 DG_EXPORT int32_t dg_node_set_drag_events(dg_node_t* node, int32_t enabled);
+
+/* ABI 0.16: adds DG_BEHAVIOR_* bits to a LIVE plain DG_NODE_TYPE_BOX (bits */
+/* accumulate; none are removed). The look is the stylesheet's */
+/* (:hover/:active/:focus/:checked/:selected). DG_ERR_INVALID_ARGUMENT for */
+/* unknown bits, DG_ERR_UNSUPPORTED for a node that is not a plain BOX, */
+/* DG_ERR_NO_WINDOW for a pending node. */
+DG_EXPORT int32_t dg_node_set_behaviors(dg_node_t* node, uint32_t mask);
 
 /* ABI 0.14: makes a LIVE node report its laid-out size as DG_EVENT_RESIZED */
 /* (once for the first size, then once per change; x/y = width/height in logical */

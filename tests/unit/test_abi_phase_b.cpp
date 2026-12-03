@@ -728,4 +728,23 @@ TEST_SUITE("abi phase b") {
     (void)a.pump();
     CHECK(a.count() == baseline);
   }
+
+  TEST_CASE("behaviours on a plain box: toggle by Space/Enter, bad masks") {
+    App a;
+    dg_node_t* box = a.add(DG_NODE_TYPE_BOX);
+    CHECK(dg_node_set_behaviors(box, 0x40) == DG_ERR_INVALID_ARGUMENT);
+    CHECK(dg_node_set_behaviors(box, DG_BEHAVIOR_TOGGLE | DG_BEHAVIOR_FOCUSABLE) == DG_ERR_OK);
+    (void)a.pump(2);
+    int32_t checked = dg_node_get_checked(box);
+    CHECK(checked == 0);
+    REQUIRE(dg_node_focus(box) == DG_ERR_OK);
+    REQUIRE(dg_debug_post_key(a.window, 1, "Space") == DG_ERR_OK);
+    CHECK(of_kind(a.pump(), DG_EVENT_CLICK).size() == 1);
+    CHECK(dg_node_get_checked(box) == 1);
+    REQUIRE(dg_debug_post_key(a.window, 1, "Enter") == DG_ERR_OK);
+    (void)a.pump();
+    CHECK(dg_node_get_checked(box) == 0);
+    dg_node_t* label = a.add(DG_NODE_TYPE_LABEL);
+    CHECK(dg_node_set_behaviors(label, DG_BEHAVIOR_PRESSABLE) == DG_ERR_UNSUPPORTED);
+  }
 }

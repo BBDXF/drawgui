@@ -178,6 +178,7 @@ std::int32_t dropdown_set_selected(dg_node_t* node, std::int32_t index);
 std::int32_t slider_get_value(dg_node_t* node, float* out_value);
 std::int32_t radio_select(dg_node_t* node);
 std::int32_t node_set_tooltip(dg_node_t* node, const char* utf8);
+std::int32_t node_set_behaviors(dg_node_t* node, std::uint32_t mask);
 std::int32_t node_set_class(dg_node_t* node, const char* classes);
 std::int32_t node_set_prop_state(dg_node_t* node, std::uint16_t prop_id, std::uint32_t state,
                                  const dg_value* value);

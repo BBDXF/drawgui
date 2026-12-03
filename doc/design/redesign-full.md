@@ -110,7 +110,7 @@ Verify methods: **U** = unit/ctest, **G** = golden pixel scene (`tests/golden`),
 | **P-A3** | Lazy container: row root `.row` class + `:hover/:selected` bits, selection API (+multi), range/scroll_to_row, `ROW_RELEASED`, handle generation bump; NODE_RESIZED | R2 R3 R5 R11 R12 R1(native) | U (lazy tests, stale-handle test), B (`--vbench` 0 stale frames, slots flat) | slice P1b |
 | **P-A4** | Scroll primitive: overlay 2-axis bars, sticky child, h-wheel; image-by-id on nodes; `append` class | R13 R14 R4 R6 | U + G (scrollbar scene), B | A3 |
 | **P-A5** | `ui.table` v2 on A3/A4 (no `resize`, row classes, selection, sort cycle, pressable header); example 42 updated | R1 R2 R3 R13 R17 R18 | B table (≥ slice B numbers), U qjs example test | A3 A4 |
-| **P-B1** | Behaviour mask ABI (`dg_node_set_behaviors`), Space/Enter activation, keyNav shared; List/ScrollView chrome on sheet; remove BUTTON/CHECKBOX/SLIDER as separate types | R16 R20 | U (key tests), G (existing golden must stay identical or rebaselined once, listed) | A1 |
+| **P-B1** | Behaviour mask ABI (`dg_node_set_behaviors`), Space/Enter activation, keyNav shared; List/ScrollView chrome on sheet; ~~remove BUTTON/CHECKBOX/SLIDER as separate types~~ (moved to D1) | R16 R20 | U (key tests), G (existing golden must stay identical or rebaselined once, listed) | A1 |
 | **P-B2** | Radio, Switch, Progress on sheet; toggle border rule; golden rebaseline | R10 | G, U | B1 |
 | **P-B3** | TextField/TextArea chrome on sheet; IME composition event + ime rect; `cache` prop (auto=picture) incl. bitmap hybrid rule | principle 7 | U (text_edit), B (`cache_bench` re-run on real content: verify picture win) | B1 |
 | **P-C1** | Popup layer; Dropdown/Select, Tabs, Menu/MenuBar/ContextMenu, Tooltip, Dialog, Titlebar as compositions; remove their ABI | R20 | U (each ctest ported), G per control, M (mmplayer titlebar/menus/dialogs) | B1 A3 |
@@ -171,6 +171,8 @@ Add 25% contingency for golden rebaselines/IME on real platforms → plan **~30 
 4. Lazy virtual grid (gallery/cover wall) is in 1.0 → new task **P-A6** (lazy grid mode: auto columns, virtualised rows, reuses lazy provider/pool); lands before first release of B.
 5. Phased merges + releases. `preview.10` is already used (cursor fix): first merge = `preview.11`, then `.12`, `.13`, … (every number in this doc shifts by +1).
 6. IME/popups are tested by the user on WSLg; real Windows machine later.
+7. (Supersedes 5's per-phase releases.) No intermediate releases: B/C/D land on master, one release at the end, before the user's manual acceptance.
+8. `cache` prop: `none|picture|bitmap`, default `none`; manual opt-in only, no auto heuristic. Invalidates on subtree change (bitmap also on scale change). Stats: hits / rebuilds / bytes.
 
 ## 7. Open questions (answered above) (need user decision)
 1. Behaviour-mask ABI (types collapse 17 → 8, removal of BUTTON/CHECKBOX/… node types) vs keeping convenience types as thin aliases (less churn, slightly bigger ABI)?

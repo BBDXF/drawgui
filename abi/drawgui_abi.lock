@@ -131,6 +131,10 @@ curve.EASE_OUT=3
 curve.EASE_IN_OUT=4
 row_part.CHECK=1
 row_part.ACTION=2
+behavior.PRESSABLE=1
+behavior.TOGGLE=2
+behavior.SELECTABLE=8
+behavior.FOCUSABLE=16
 row_flag.CHECKABLE=1
 row_flag.CHECKED=2
 row_flag.ACCENT=4
@@ -267,6 +271,7 @@ dg_node_set_item_icon: int32_t(dg_node_t*,int32_t,int32_t)
 dg_app_set_command_icon: int32_t(dg_app_t*,int32_t,int32_t)
 dg_node_set_user_data: int32_t(dg_node_t*,uint64_t)
 dg_node_set_drag_events: int32_t(dg_node_t*,int32_t)
+dg_node_set_behaviors: int32_t(dg_node_t*,uint32_t)
 dg_node_set_resize_events: int32_t(dg_node_t*,int32_t)
 dg_node_get_user_data: int32_t(dg_node_t*,uint64_t*)
 dg_app_set_tooltip_delay: int32_t(dg_app_t*,int32_t)

@@ -196,6 +196,18 @@ std::int32_t node_set_tooltip(dg_node_t* node_h, const char* utf8) {
       slot->node_id, text_or_empty(utf8)));
 }
 
+std::int32_t node_set_behaviors(dg_node_t* node_h, std::uint32_t mask) {
+  NodeSlot* slot = slot_of(node_h);
+  if (slot == nullptr) {
+    return DG_ERR_INVALID_HANDLE;
+  }
+  if (slot->state != NodeSlot::State::kLive) {
+    return DG_ERR_NO_WINDOW;
+  }
+  AppImpl& impl = *app_of(node_h->app);
+  return to_error_code(impl.windows[slot->window_index]->window->set_behaviors(slot->node_id, mask));
+}
+
 std::int32_t node_set_class(dg_node_t* node_h, const char* classes) {
   NodeSlot* slot = slot_of(node_h);
   if (slot == nullptr) {
