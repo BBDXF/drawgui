@@ -60,3 +60,5 @@
 {"color.caption-close-hover", DG_TOKEN_COLOR_CAPTION_CLOSE_HOVER, TokenType::k_color},
 {"size.titlebar-height", DG_TOKEN_SIZE_TITLEBAR_HEIGHT, TokenType::k_int},
 {"size.caption-width", DG_TOKEN_SIZE_CAPTION_WIDTH, TokenType::k_int},
+{"size.hover-lighten", DG_TOKEN_SIZE_HOVER_LIGHTEN, TokenType::k_int},
+{"size.press-darken", DG_TOKEN_SIZE_PRESS_DARKEN, TokenType::k_int},

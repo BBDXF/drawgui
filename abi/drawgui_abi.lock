@@ -103,6 +103,13 @@ pixel_format.RGBA8888=2
 length_unit.PX=0
 length_unit.PERCENT=1
 length_unit.AUTO=2
+node_state.NORMAL=0
+node_state.HOVER=1
+node_state.ACTIVE=2
+node_state.FOCUS=3
+node_state.CHECKED=4
+node_state.SELECTED=5
+node_state.DISABLED=6
 pointer_button.PRIMARY=1
 pointer_button.SECONDARY=2
 pointer_button.MIDDLE=3
@@ -166,6 +173,7 @@ dg_window_create: dg_window_t*(dg_app_t*,const dg_window_opts*)
 dg_window_set_root: int32_t(dg_window_t*,dg_node_t*)
 dg_node_create: dg_node_t*(dg_app_t*,uint16_t)
 dg_node_set_prop: int32_t(dg_node_t*,uint16_t,const dg_value*)
+dg_node_set_prop_state: int32_t(dg_node_t*,uint16_t,uint32_t,const dg_value*)
 dg_node_set_text: int32_t(dg_node_t*,uint16_t,const char*,uint32_t)
 dg_node_get_checked: int32_t(dg_node_t*)
 dg_node_get_text: int32_t(dg_node_t*,char*,uint32_t,uint32_t*)

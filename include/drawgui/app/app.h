@@ -143,7 +143,9 @@ class App {
   // after the built-in one and restyles every window. Rules with an unknown
   // property or selector are skipped; kInvalidArgument (and `error`) then
   // describe the first one, the valid rules still apply.
-  Status load_stylesheet(std::string_view css, std::string* error = nullptr);
+  // `layer`: 0 default, 1 theme, 2 app (higher always wins; load order only
+  // matters inside a layer).
+  Status load_stylesheet(std::string_view css, std::string* error = nullptr, int layer = 2);
 
   // -- Animation ---------------------------------------------------------
   // Reduced motion (the user's accessibility preference, read by the host):

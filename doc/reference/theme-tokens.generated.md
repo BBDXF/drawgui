@@ -65,3 +65,5 @@ on every change, never edited directly.
 | 52 | `color.caption-close-hover` | color | color | Fill of the close button under the pointer (Fluent: red); its glyph turns white. |
 | 53 | `size.titlebar-height` | int | size | Height of the built-in title bar. |
 | 54 | `size.caption-width` | int | size | Width of the minimize / maximize / close buttons. |
+| 55 | `size.hover-lighten` | int | size | Percent a caller-set fill is mixed toward white to derive its :hover look (default 12). |
+| 56 | `size.press-darken` | int | size | Percent a caller-set fill is mixed toward black to derive its :active look (default 20). |

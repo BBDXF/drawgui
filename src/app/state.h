@@ -530,7 +530,7 @@ struct AppState {
   dg::ThemeVariant variant = dg::ThemeVariant::kLight;
 
   // App::load_stylesheet() texts, replayed into every new window.
-  std::vector<std::string> stylesheets;
+  std::vector<std::pair<dg::style::Layer, std::string>> stylesheets;
   std::vector<dg::Event> pending_events;
   // App::quit() during App::run().
   bool quit_requested = false;

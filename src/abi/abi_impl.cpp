@@ -1281,6 +1281,24 @@ std::int32_t node_set_prop(dg_node_t* node_h, std::uint16_t prop_id, const dg_va
   return to_error_code(live.window->set_prop(live.slot->node_id, prop_id, *prop_value));
 }
 
+std::int32_t node_set_prop_state(dg_node_t* node_h, std::uint16_t prop_id, std::uint32_t state,
+                                 const dg_value* value) {
+  if (node_h == nullptr || value == nullptr || value->size < sizeof(dg_value) ||
+      value->type == DG_VALUE_TOKEN) {
+    return DG_ERR_INVALID_ARGUMENT;
+  }
+  const LiveNode live = resolve_live(node_h);
+  if (live.status != DG_ERR_OK) {
+    return live.status;
+  }
+  const std::optional<dg::PropValue> prop_value = to_prop_value(*value);
+  if (!prop_value.has_value()) {
+    return DG_ERR_INVALID_ARGUMENT;
+  }
+  return to_error_code(live.window->set_prop_state(live.slot->node_id, prop_id,
+                                                   static_cast<int>(state), *prop_value));
+}
+
 std::int32_t node_set_text(dg_node_t* node_h, std::uint16_t prop_id, const char* utf8,
                            std::uint32_t len) {
   if (node_h == nullptr || (utf8 == nullptr && len != 0)) {

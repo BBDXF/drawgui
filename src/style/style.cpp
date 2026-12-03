@@ -623,21 +623,22 @@ void Engine::register_node(NodeId id, std::string_view type) {
   queue(n, id);
 }
 
-void Engine::queue(NodeInfo& n, NodeId id) {
+void Engine::queue(NodeInfo& n, NodeId id, bool rematch) {
+  n.rematch = n.rematch || rematch;
   if (!n.queued) {
     n.queued = true;
     dirty_.push_back(id);
   }
 }
 
-void Engine::invalidate(NodeId id) { queue(info(id), id); }
+void Engine::invalidate(NodeId id) { queue(info(id), id, false); }
 
-void Engine::invalidate_subtree(NodeId id) {
+void Engine::invalidate_subtree(NodeId id, bool rematch) {
   std::vector<NodeId> stack{id};
   while (!stack.empty()) {
     const NodeId cur = stack.back();
     stack.pop_back();
-    queue(info(cur), cur);
+    queue(info(cur), cur, rematch);  // default: disabled flag / inherited values: re-pick only
     for (const NodeId child : host_->children(cur)) {
       stack.push_back(child);
     }
@@ -651,7 +652,7 @@ void Engine::set_classes(NodeId id, std::string_view list) {
     n.classes.push_back(intern(c));
   }
   if (has_combinators_) {
-    invalidate_subtree(id);
+    invalidate_subtree(id, true);
   } else {
     queue(n, id);
   }
@@ -664,7 +665,7 @@ void Engine::add_class(NodeId id, std::string_view cls) {
     return;
   }
   n.classes.push_back(c);
-  has_combinators_ ? invalidate_subtree(id) : queue(n, id);
+  has_combinators_ ? invalidate_subtree(id, true) : queue(n, id);
 }
 
 void Engine::remove_class(NodeId id, std::string_view cls) {
@@ -678,7 +679,7 @@ void Engine::remove_class(NodeId id, std::string_view cls) {
     return;
   }
   n.classes.erase(it);
-  has_combinators_ ? invalidate_subtree(id) : queue(n, id);
+  has_combinators_ ? invalidate_subtree(id, true) : queue(n, id);
 }
 
 std::string Engine::classes_of(NodeId id) const {
@@ -701,8 +702,22 @@ std::string Engine::classes_of(NodeId id) const {
 void Engine::set_name(NodeId id, std::string_view name) {
   NodeInfo& n = info(id);
   n.name = name.empty() ? 0 : intern(name);
-  has_combinators_ ? invalidate_subtree(id) : queue(n, id);
+  has_combinators_ ? invalidate_subtree(id, true) : queue(n, id);
 }
+
+namespace {
+// State bit -> slot.
+std::uint8_t slot_of_bit(std::uint8_t bit) {
+  switch (bit) {
+    case kHover: return kSlotHover;
+    case kActive: return kSlotActive;
+    case kFocus: return kSlotFocus;
+    case kChecked: return kSlotChecked;
+    case kSelected: return kSlotSelected;
+    default: return kSlotDisabled;
+  }
+}
+}  // namespace
 
 void Engine::set_state(NodeId id, std::uint8_t bit, bool on) {
   NodeInfo& n = info(id);
@@ -712,7 +727,20 @@ void Engine::set_state(NodeId id, std::uint8_t bit, bool on) {
     return;
   }
   n.state = next;
-  has_combinators_ ? invalidate_subtree(id) : queue(n, id);
+  // No rule matching: only a node with a slot for this state re-picks.
+  if ((n.slot_mask & (1U << slot_of_bit(bit))) != 0) {
+    queue(n, id, false);
+  }
+  // Composed parts (Slider's thumb, a Checkbox indicator) follow their owner's
+  // state, so `Slider .thumb:hover` reads as the part's own hover slot.
+  if (const auto part = find_interned("Part")) {
+    for (const NodeId child : host_->children(id)) {
+      const NodeInfo* c = find(child);
+      if (c != nullptr && c->type == *part) {
+        set_state(child, bit, on);
+      }
+    }
+  }
 }
 
 std::uint8_t Engine::state_of(NodeId id) const {
@@ -725,6 +753,50 @@ void Engine::mark_inline(NodeId id, std::uint16_t prop) {
   if (std::find(n.inline_props.begin(), n.inline_props.end(), prop) == n.inline_props.end()) {
     n.inline_props.push_back(prop);
   }
+}
+
+bool Engine::inline_eligible(std::uint16_t prop) {
+  switch (prop) {
+    case DG_PROP_BACKGROUND_COLOR: case DG_PROP_TEXT_COLOR: case DG_PROP_BORDER_COLOR:
+    case DG_PROP_BORDER_WIDTH_T: case DG_PROP_BORDER_WIDTH_R: case DG_PROP_BORDER_WIDTH_B:
+    case DG_PROP_BORDER_WIDTH_L: case DG_PROP_BORDER_RADIUS_TL: case DG_PROP_BORDER_RADIUS_TR:
+    case DG_PROP_BORDER_RADIUS_BR: case DG_PROP_BORDER_RADIUS_BL: case DG_PROP_PADDING_T:
+    case DG_PROP_PADDING_R: case DG_PROP_PADDING_B: case DG_PROP_PADDING_L:
+    case DG_PROP_MARGIN_T: case DG_PROP_MARGIN_R: case DG_PROP_MARGIN_B: case DG_PROP_MARGIN_L:
+    case DG_PROP_GAP: case DG_PROP_OPACITY: case DG_PROP_WIDTH: case DG_PROP_HEIGHT:
+    case DG_PROP_MIN_WIDTH: case DG_PROP_MAX_WIDTH: case DG_PROP_MIN_HEIGHT:
+    case DG_PROP_MAX_HEIGHT: case DG_PROP_GROW: case DG_PROP_SHRINK: case DG_PROP_BASIS:
+    case DG_PROP_FONT_SIZE: case DG_PROP_FONT_WEIGHT: case DG_PROP_TEXT_ALIGN:
+    case DG_PROP_DIRECTION: case DG_PROP_JUSTIFY: case DG_PROP_ALIGN: case DG_PROP_ALIGN_SELF:
+    case DG_PROP_CURSOR:
+      return true;
+    default:
+      return false;
+  }
+}
+
+PropType Engine::value_type(std::uint16_t prop) { return initial_value(prop).value.type(); }
+
+namespace {
+constexpr std::uint64_t kInlineKey = 3ULL << 56U;  // above every layer
+template <class V>
+void upsert(V& v, typename V::value_type e) {
+  const auto it = std::find_if(v.begin(), v.end(), [&](const auto& x) {
+    return x.prop == e.prop && x.slot == e.slot;
+  });
+  if (it != v.end()) {
+    *it = std::move(e);
+  } else {
+    v.push_back(std::move(e));
+  }
+}
+}  // namespace
+
+void Engine::set_inline(NodeId id, Slot slot, const Resolved& value, bool written) {
+  NodeInfo& n = info(id);
+  upsert(n.inl, NodeInfo::Entry{value.prop, slot, kInlineKey, nullptr, value});
+  merge(n);
+  apply(id, written ? &value : nullptr);
 }
 
 std::optional<Resolved> Engine::computed(NodeId id, std::uint16_t prop) const {
@@ -755,6 +827,7 @@ bool Engine::parse_selector(std::string_view text, Rule& rule) {
   Compound current;
   bool have = false;
   bool child_next = false;
+  int slot_part = -1;  // index of the compound carrying the pseudo
   const auto flush = [&]() {
     if (!have) {
       return;
@@ -801,24 +874,29 @@ bool Engine::parse_selector(std::string_view text, Rule& rule) {
     } else if (c == ':') {
       ++i;
       const std::string_view n = ident();
-      std::uint8_t bit = 0;
+      std::uint8_t slot = 0;
       if (n == "hover") {
-        bit = kHover;
+        slot = kSlotHover;
       } else if (n == "active") {
-        bit = kActive;
+        slot = kSlotActive;
       } else if (n == "focus") {
-        bit = kFocus;
+        slot = kSlotFocus;
       } else if (n == "checked") {
-        bit = kChecked;
+        slot = kSlotChecked;
       } else if (n == "selected") {
-        bit = kSelected;
+        slot = kSlotSelected;
       } else if (n == "disabled") {
-        bit = kDisabled;
-        uses_disabled_ = true;
+        slot = kSlotDisabled;
       } else {
         return false;
       }
-      current.states = static_cast<std::uint8_t>(current.states | bit);
+      // One trailing pseudo selects the target slot; combos (:checked:hover)
+      // and pseudos on ancestors are not supported.
+      if (slot_part >= 0) {
+        return false;
+      }
+      slot_part = static_cast<int>(rule.parts.size());
+      rule.slot = slot;
       have = true;
     } else if (std::isalpha(static_cast<unsigned char>(c)) != 0 || c == '_') {
       const std::string_view n = ident();
@@ -832,17 +910,18 @@ bool Engine::parse_selector(std::string_view text, Rule& rule) {
   if (rule.parts.empty() || rule.comb.size() + 1 != rule.parts.size()) {
     return false;
   }
+  if (slot_part >= 0 && static_cast<std::size_t>(slot_part) + 1 != rule.parts.size()) {
+    return false;
+  }
   std::uint32_t ids = 0;
   std::uint32_t cls = 0;
   std::uint32_t types = 0;
   for (const Compound& p : rule.parts) {
     ids += p.name != 0 ? 1U : 0U;
     cls += static_cast<std::uint32_t>(p.classes.size());
-    for (std::uint8_t b = p.states; b != 0; b &= static_cast<std::uint8_t>(b - 1)) {
-      ++cls;
-    }
     types += p.type != 0 ? 1U : 0U;
   }
+  cls += rule.slot != kSlotNormal ? 1U : 0U;
   rule.spec = (std::min(ids, 255U) << 16U) | (std::min(cls, 255U) << 8U) | std::min(types, 255U);
   return true;
 }
@@ -868,7 +947,7 @@ void Engine::add_rule(Rule&& rule) {
 }
 
 bool Engine::parse_rule_block(std::string_view selectors, std::string_view body,
-                              std::string* error) {
+                              std::string* error, Layer layer) {
   std::vector<Decl> decls;
   for (const std::string_view decl : split_top(body, ';')) {
     const std::size_t colon = decl.find(':');
@@ -895,13 +974,14 @@ bool Engine::parse_rule_block(std::string_view selectors, std::string_view body,
       return false;
     }
     rule.order = static_cast<std::uint32_t>(rules_.size());
+    rule.layer = layer;
     rule.decls = decls;
     add_rule(std::move(rule));
   }
   return true;
 }
 
-bool Engine::load(std::string_view css, std::string* error) {
+bool Engine::load(std::string_view css, std::string* error, Layer layer) {
   std::string clean;
   clean.reserve(css.size());
   for (std::size_t i = 0; i < css.size(); ++i) {
@@ -928,7 +1008,7 @@ bool Engine::load(std::string_view css, std::string* error) {
     }
     std::string err;
     if (!parse_rule_block(trim(std::string_view(clean).substr(pos, open - pos)),
-                          std::string_view(clean).substr(open + 1, close - open - 1), &err)) {
+                          std::string_view(clean).substr(open + 1, close - open - 1), &err, layer)) {
       if (error != nullptr && ok) {
         *error = err;
       }
@@ -946,17 +1026,15 @@ void Engine::clear_rules() {
   by_type_.clear();
   universal_.clear();
   has_combinators_ = false;
-  uses_disabled_ = false;
 }
 
 // --- matching ---------------------------------------------------------------
 
-bool Engine::match_compound(const Compound& c, NodeId id, std::uint8_t state) const {
+bool Engine::match_compound(const Compound& c, NodeId id) const {
   const NodeInfo* n = find(id);
   const std::uint32_t type = n != nullptr ? n->type : 0;
   const std::uint32_t name = n != nullptr ? n->name : 0;
-  if ((c.type != 0 && c.type != type) || (c.name != 0 && c.name != name) ||
-      (c.states & ~state) != 0) {
+  if ((c.type != 0 && c.type != type) || (c.name != 0 && c.name != name)) {
     return false;
   }
   for (const std::uint32_t cls : c.classes) {
@@ -967,8 +1045,8 @@ bool Engine::match_compound(const Compound& c, NodeId id, std::uint8_t state) co
   return true;
 }
 
-bool Engine::match_from(const Rule& r, std::size_t idx, NodeId id, std::uint8_t state) {
-  if (!match_compound(r.parts[idx], id, state)) {
+bool Engine::match_from(const Rule& r, std::size_t idx, NodeId id) {
+  if (!match_compound(r.parts[idx], id)) {
     return false;
   }
   if (idx == 0) {
@@ -979,12 +1057,7 @@ bool Engine::match_from(const Rule& r, std::size_t idx, NodeId id, std::uint8_t 
     return false;
   }
   while (true) {
-    const NodeInfo* a = find(anc);
-    std::uint8_t astate = a != nullptr ? a->state : 0;
-    if (uses_disabled_ && host_->disabled(anc)) {
-      astate = static_cast<std::uint8_t>(astate | kDisabled);
-    }
-    if (match_from(r, idx - 1, anc, astate)) {
+    if (match_from(r, idx - 1, anc)) {
       return true;
     }
     if (r.comb[idx - 1] == 1) {
@@ -1045,34 +1118,34 @@ std::optional<Resolved> Engine::resolve(const Decl& d) const {
 void Engine::restyle_node(NodeId id) {
   ++stats_.restyled;
   NodeInfo& n = info(id);
-  std::uint8_t state = n.state;
-  if (uses_disabled_ && host_->disabled(id)) {
-    state = static_cast<std::uint8_t>(state | kDisabled);
-  }
   struct Best {
     std::uint64_t key = 0;
     const Decl* decl = nullptr;
   };
-  static thread_local std::array<Best, 128> best{};
-  static thread_local std::vector<std::uint16_t> touched;
+  constexpr std::uint32_t kMaxProps = 128;
+  constexpr std::uint32_t kSlots = kSlotCount;
+  static thread_local std::array<Best, kMaxProps * kSlots> best{};
+  static thread_local std::vector<std::uint32_t> touched;
   touched.clear();
   const auto visit = [&](const std::vector<std::uint32_t>& bucket) {
     for (const std::uint32_t ri : bucket) {
       const Rule& r = rules_[ri];
       ++stats_.rules_tested;
-      if (!match_from(r, r.parts.size() - 1, id, state)) {
+      if (!match_from(r, r.parts.size() - 1, id)) {
         continue;
       }
-      const std::uint64_t key = (static_cast<std::uint64_t>(r.spec) << 32U) | (r.order + 1U);
+      const std::uint64_t key = (static_cast<std::uint64_t>(r.layer) << 56U) |
+                                (static_cast<std::uint64_t>(r.spec) << 32U) | (r.order + 1U);
       for (const Decl& d : r.decls) {
-        if (d.prop >= best.size()) {
+        if (d.prop >= kMaxProps) {
           continue;
         }
-        Best& b = best[d.prop];
+        const std::uint32_t cell = static_cast<std::uint32_t>(d.prop) * kSlots + r.slot;
+        Best& b = best[cell];
         if (b.decl == nullptr) {
-          touched.push_back(d.prop);
+          touched.push_back(cell);
         }
-        if (key >= b.key || b.decl == nullptr) {
+        if (b.decl == nullptr || key >= b.key) {
           b.key = key;
           b.decl = &d;
         }
@@ -1096,15 +1169,140 @@ void Engine::restyle_node(NodeId id) {
   }
   visit(universal_);
 
-  std::vector<Resolved> next;
-  next.reserve(touched.size() + 2);
-  for (const std::uint16_t prop : touched) {
-    if (const std::optional<Resolved> r = resolve(*best[prop].decl)) {
-      next.push_back(*r);
-    }
-    best[prop] = Best{};
+  n.sheet.clear();
+  for (const std::uint32_t cell : touched) {
+    n.sheet.push_back({static_cast<std::uint16_t>(cell / kSlots),
+                       static_cast<std::uint8_t>(cell % kSlots), best[cell].key, best[cell].decl,
+                       Resolved{}});
+    best[cell] = Best{};
   }
-  // Inheritance: text props nobody declared come from the parent.
+  merge(n);
+  apply(id);
+}
+
+namespace {
+std::uint8_t mix8(std::uint8_t a, std::uint8_t b, int pct) {
+  return static_cast<std::uint8_t>((a * (100 - pct) + b * pct + 50) / 100);
+}
+}  // namespace
+
+// sheet + inline (beats the sheet per slot) + derived hover/active.
+void Engine::merge(NodeInfo& n) {
+  std::sort(n.sheet.begin(), n.sheet.end(), [](const NodeInfo::Entry& x, const NodeInfo::Entry& y) {
+    return x.prop != y.prop ? x.prop < y.prop : x.slot < y.slot;
+  });
+  // Common case (default sheet only, no inline): the sheet entries ARE the slots.
+  n.merged = !n.inl.empty();
+  for (const NodeInfo::Entry& e : n.sheet) {
+    n.merged = n.merged || (e.slot == kSlotNormal && (e.key >> 56U) != kLayerDefault &&
+                            (e.prop == DG_PROP_BACKGROUND_COLOR || e.prop == DG_PROP_BORDER_COLOR));
+  }
+  if (!n.merged) {
+    n.slots.clear();
+    n.slot_mask = 0;
+    for (const NodeInfo::Entry& e : n.sheet) {
+      n.slot_mask = static_cast<std::uint8_t>(n.slot_mask | ((1U << e.slot) & ~1U));
+    }
+    return;
+  }
+  n.slots.clear();
+  for (const NodeInfo::Entry& e : n.sheet) {
+    if (const std::optional<Resolved> r = resolve(*e.decl)) {  // theme tokens: now
+      n.slots.push_back({e.prop, e.slot, e.key, nullptr, *r});
+    }
+  }
+  for (const NodeInfo::Entry& e : n.inl) {
+    upsert(n.slots, e);
+  }
+  const auto find_entry = [&](std::uint16_t prop, std::uint8_t slot) {
+    return std::find_if(n.slots.begin(), n.slots.end(), [&](const NodeInfo::Entry& e) {
+      return e.prop == prop && e.slot == slot;
+    });
+  };
+  // Auto-derive: a caller (theme / app / inline) fill with only the DEFAULT
+  // sheet's hover / active look would show the stock colours; derive them from
+  // the caller's fill instead (lighten / darken amounts are theme tokens).
+  for (const std::uint16_t prop : {static_cast<std::uint16_t>(DG_PROP_BACKGROUND_COLOR),
+                                   static_cast<std::uint16_t>(DG_PROP_BORDER_COLOR)}) {
+    const auto normal = find_entry(prop, kSlotNormal);
+    if (normal == n.slots.end() || (normal->key >> 56U) == kLayerDefault ||
+        normal->value.kind != Decl::Kind::kValue || normal->value.value.type() != PropType::k_color) {
+      continue;
+    }
+    const Color base = normal->value.value.as_color();
+    const std::uint64_t base_key = normal->key;
+    for (const std::uint8_t slot : {kSlotHover, kSlotActive}) {
+      const auto it = find_entry(prop, slot);
+      if (it == n.slots.end() || (it->key >> 56U) != kLayerDefault) {
+        continue;
+      }
+      const bool up = slot == kSlotHover;
+      const int pct = std::clamp(
+          host_->token_int(up ? DG_TOKEN_SIZE_HOVER_LIGHTEN : DG_TOKEN_SIZE_PRESS_DARKEN)
+              .value_or(up ? 12 : 20),
+          0, 100);
+      const std::uint8_t target = up ? 255 : 0;
+      it->value.value = PropValue::color(Color::rgba(
+          mix8(base.red(), target, pct), mix8(base.green(), target, pct),
+          mix8(base.blue(), target, pct), base.alpha()));
+      it->key = base_key;
+    }
+  }
+  std::sort(n.slots.begin(), n.slots.end(), [](const NodeInfo::Entry& a, const NodeInfo::Entry& b) {
+    return a.prop != b.prop ? a.prop < b.prop : a.slot < b.slot;
+  });
+  n.slot_mask = 0;
+  for (const NodeInfo::Entry& e : n.slots) {
+    n.slot_mask = static_cast<std::uint8_t>(n.slot_mask | ((1U << e.slot) & ~1U));
+  }
+}
+
+// Picks one slot per prop for the node's current state (priority disabled >
+// active > hover > focus > selected > checked; unset -> normal), inherits the
+// text props nobody set and writes what changed.
+void Engine::apply(NodeId id, const Resolved* already) {
+  NodeInfo& n = info(id);
+  std::uint8_t state = n.state;
+  if ((n.slot_mask & (1U << kSlotDisabled)) != 0 && host_->disabled(id)) {
+    state = static_cast<std::uint8_t>(state | kDisabled);
+  }
+  static constexpr std::array<std::pair<std::uint8_t, std::uint8_t>, 6> kPriority{{
+      {kDisabled, kSlotDisabled}, {kActive, kSlotActive}, {kHover, kSlotHover},
+      {kFocus, kSlotFocus}, {kSelected, kSlotSelected}, {kChecked, kSlotChecked}}};
+  std::vector<Resolved> next;
+  const std::vector<NodeInfo::Entry>& src = n.merged ? n.slots : n.sheet;
+  next.reserve(src.size() + 2);
+  for (std::size_t i = 0; i < src.size();) {
+    const std::uint16_t prop = src[i].prop;
+    std::size_t end = i;
+    while (end < src.size() && src[end].prop == prop) {
+      ++end;
+    }
+    const NodeInfo::Entry* pick = nullptr;
+    for (const auto& [bit, slot] : kPriority) {
+      if ((state & bit) == 0) {
+        continue;
+      }
+      for (std::size_t k = i; k < end && pick == nullptr; ++k) {
+        pick = src[k].slot == slot ? &src[k] : nullptr;
+      }
+      if (pick != nullptr) {
+        break;
+      }
+    }
+    if (pick == nullptr && src[i].slot == kSlotNormal) {
+      pick = &src[i];
+    }
+    if (pick != nullptr) {
+      if (pick->decl == nullptr) {
+        next.push_back(pick->value);
+      } else if (const std::optional<Resolved> r = resolve(*pick->decl)) {
+        next.push_back(*r);
+      }
+    }
+    i = end;
+  }
+  // Inheritance: text props nobody set come from the parent's picked value.
   const NodeId parent = host_->parent(id);
   if (parent != id) {
     if (const NodeInfo* p = find(parent)) {
@@ -1127,29 +1325,29 @@ void Engine::restyle_node(NodeId id) {
             [](const Resolved& a, const Resolved& b) { return a.prop < b.prop; });
 
   // Diff against what this node already has and write only the changes.
-  NodeInfo& self = info(id);  // (re-fetch: host callbacks never resize infos_, but be safe)
+  NodeInfo& self = info(id);
   bool inherited_changed = false;
-  const auto is_inline = [&](std::uint16_t prop) {
+  const auto is_opaque = [&](std::uint16_t prop) {
     return std::find(self.inline_props.begin(), self.inline_props.end(), prop) !=
            self.inline_props.end();
+  };
+  const auto put = [&](const Resolved& r) {
+    if (is_opaque(r.prop) || (already != nullptr && already->prop == r.prop && already->same(r))) {
+      return;
+    }
+    host_->write(id, r);
+    ++stats_.writes;
   };
   std::size_t oi = 0;
   for (const Resolved& r : next) {
     while (oi < self.applied.size() && self.applied[oi].prop < r.prop) {
-      const Resolved init = initial_value(self.applied[oi].prop);
-      if (!is_inline(init.prop)) {
-        host_->write(id, init);
-        ++stats_.writes;
-      }
-      inherited_changed = inherited_changed || inherited(init.prop);
+      put(initial_value(self.applied[oi].prop));
+      inherited_changed = inherited_changed || inherited(self.applied[oi].prop);
       ++oi;
     }
     const bool existed = oi < self.applied.size() && self.applied[oi].prop == r.prop;
     if (!existed || !self.applied[oi].same(r)) {
-      if (!is_inline(r.prop)) {
-        host_->write(id, r);
-        ++stats_.writes;
-      }
+      put(r);
       inherited_changed = inherited_changed || inherited(r.prop);
     }
     if (existed) {
@@ -1157,23 +1355,19 @@ void Engine::restyle_node(NodeId id) {
     }
   }
   for (; oi < self.applied.size(); ++oi) {
-    const Resolved init = initial_value(self.applied[oi].prop);
-    if (!is_inline(init.prop)) {
-      host_->write(id, init);
-      ++stats_.writes;
-    }
-    inherited_changed = inherited_changed || inherited(init.prop);
+    put(initial_value(self.applied[oi].prop));
+    inherited_changed = inherited_changed || inherited(self.applied[oi].prop);
   }
   self.applied = std::move(next);
   if (inherited_changed && !bulk_) {
     for (const NodeId child : host_->children(id)) {
-      queue(info(child), child);
+      queue(info(child), child, false);
     }
   }
 }
 
 void Engine::flush() {
-  // Parents before children where the queue allows; a child that was restyled
+  // Parents before children where the queue allows; a child that was applied
   // before its parent changed an inherited prop is re-queued by the parent.
   std::size_t i = 0;
   while (i < dirty_.size()) {
@@ -1183,7 +1377,14 @@ void Engine::flush() {
     }
     NodeInfo& n = info(id);
     n.queued = false;
-    restyle_node(id);
+    const bool rematch = n.rematch;
+    n.rematch = false;
+    if (rematch) {
+      restyle_node(id);
+    } else {
+      ++stats_.repicked;
+      apply(id);
+    }
   }
   dirty_.clear();
 }
@@ -1192,6 +1393,7 @@ void Engine::restyle_all(NodeId root) {
   dirty_.clear();
   for (NodeInfo& n : infos_) {
     n.queued = false;
+    n.rematch = false;
   }
   bulk_ = true;
   std::vector<NodeId> stack{root};

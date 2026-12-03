@@ -112,49 +112,58 @@ export function color(v) {
   throw new Error(`bad color '${v}'`);
 }
 
+const STATES = ["normal", "hover", "active", "focus", "checked", "selected", "disabled"];
+
 /**
  * setProp(node, "width", 120) - writes one property, picking the dg_value
  * shape from the property's type (dg.prop_info):
  *   float   number            length  number (px) | "50%" | "auto"
  *   color   see color()       enum    value name ("row") or ordinal
  *   bool    boolean           text    string (dg_node_set_text)
+ * Optional 4th argument: a state slot ("hover" | "active" | "focus" | "checked" |
+ * "selected" | "disabled", or a DG_STATE_* number): sets that slot's value
+ * (dg_node_set_prop_state); default "normal". Visual props only.
  * gradient/shadow/transform/image properties have dedicated ABI setters and
  * are not reachable through this helper.
  */
-export function setProp(node, name, v) {
+export function setProp(node, name, v, state) {
   const info = dg.prop_info[name];
   if (!info) throw new Error(`unknown property '${name}'`);
+  const slot = state === undefined ? 0 : typeof state === "string" ? STATES.indexOf(state) : state;
+  if (slot < 0) throw new Error(`unknown state '${state}' (${STATES.join("|")})`);
+  const put = slot === 0 ? dg.dg_node_set_prop : (n, id, val) => dg.dg_node_set_prop_state(n, id, slot, val);
   let r;
   switch (info.type) {
     case "float":
-      r = dg.dg_node_set_prop(node, info.id, { type: K.DG_VALUE_FLOAT, number: v });
+      r = put(node, info.id, { type: K.DG_VALUE_FLOAT, number: v });
       break;
     case "length":
       if (v === "auto") {
-        r = dg.dg_node_set_prop(node, info.id, { type: K.DG_VALUE_LENGTH, bits: K.DG_LENGTH_UNIT_AUTO });
+        r = put(node, info.id, { type: K.DG_VALUE_LENGTH, bits: K.DG_LENGTH_UNIT_AUTO });
       } else if (typeof v === "string" && v.endsWith("%")) {
-        r = dg.dg_node_set_prop(node, info.id, {
+        r = put(node, info.id, {
           type: K.DG_VALUE_LENGTH,
           number: parseFloat(v),
           bits: K.DG_LENGTH_UNIT_PERCENT,
         });
       } else {
-        r = dg.dg_node_set_prop(node, info.id, { type: K.DG_VALUE_LENGTH, number: v, bits: K.DG_LENGTH_UNIT_PX });
+        r = put(node, info.id, { type: K.DG_VALUE_LENGTH, number: v, bits: K.DG_LENGTH_UNIT_PX });
       }
       break;
     case "color":
-      r = dg.dg_node_set_prop(node, info.id, { type: K.DG_VALUE_COLOR, bits: color(v) });
+      r = put(node, info.id, { type: K.DG_VALUE_COLOR, bits: color(v) });
       break;
     case "enum": {
       const ord = typeof v === "string" ? info.values.indexOf(v) : v;
       if (ord < 0) throw new Error(`'${v}' is not a value of ${name} (${info.values.join("|")})`);
-      r = dg.dg_node_set_prop(node, info.id, { type: K.DG_VALUE_ENUM, bits: ord });
+      r = put(node, info.id, { type: K.DG_VALUE_ENUM, bits: ord });
       break;
     }
     case "bool":
-      r = dg.dg_node_set_prop(node, info.id, { type: K.DG_VALUE_BOOL, bits: v ? 1 : 0 });
+      r = put(node, info.id, { type: K.DG_VALUE_BOOL, bits: v ? 1 : 0 });
       break;
     case "text":
+      if (slot !== 0) throw new Error("text properties have no state slots");
       r = dg.dg_node_set_text(node, info.id, String(v));
       break;
     default:

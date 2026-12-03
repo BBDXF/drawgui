@@ -61,8 +61,8 @@ Numbering R1… used by phases. "A"/"B"/"C" = slice source (redesign.md §4a gap
 | R5 (C9) | scroll offset / visible range | `dg_lazy_get_range(list,&first,&last,&offset_y)` + `DG_EVENT_SCROLL` extended for lazy (x=first, y=last); `dg_lazy_scroll_to_row(list,row,align,duration)` (key-anchored). Replaces covers.js hack | 2 calls |
 | R6 (C8) | class in `append()` specs | JS `append(parent,{type,class:"a b",name,...})` → `dg_node_set_class` before insert; same for `classes:[...]` | JS only |
 | R7 (C5, A) | app palette vs theme tokens; (C10) sheet order | **Cascade layers, fixed order, low→high**: 1 `engine` default sheet (per control, loaded lazily) → 2 `theme` sheet (+tokens) → 3 `app` sheets (load order) → 4 inline. Within a layer: specificity then order. `dg_app_load_stylesheet(app, css, layer)` with `DG_STYLE_LAYER_{DEFAULT,THEME,APP}`; engine default sheets always sit in DEFAULT regardless of when loaded, so app overrides never depend on first-`table()` timing. App palette is expressed as `dg_app_set_tokens(map)` (token overrides above theme, below nothing else) → `var(--x)`; `paint()` hard-coded colours in mmplayer become tokens/rules | layer arg on load; token override layer |
-| R8 (A1) | inline text props don't inherit | Engine reads inline values back: node store keeps a per-prop `inline` bit (already) and the inheritance pass takes `value(parent)` from the *computed* store, not only from sheet results; so inline `color` on a container reaches `Label` children unless they have own rule/inline. Re-propagate on `set_prop` of inherited props (mark subtree dirty) | engine only |
-| R9 (A2) | Button inline bg kills derived hover/press | Derive states from vars, not props: stylesheet `.button{--bg:var(--color-primary); background:var(--bg)} .button:hover{background:color-mix(in srgb,var(--bg) 92%,white)} :active …88% black`. Add `color-mix()` and per-node custom props (`--x`) to the subset; `Button.background` setter becomes "set `--bg`" (inline custom prop), so states keep deriving. Plain `background` inline stays literal override (documented) | parser: `--*` props, `var()` with node scope, `color-mix(srgb)`. No `calc()`, no `@media` |
+| R8 (A1) | inline text props don't inherit | Inline values live in the node's slot table (normal slot), so children inherit `color`/`font-*` through the ordinary resolve path including inline values; a changed inherited prop re-picks the children | engine only |
+| R9 (A2) | Button inline bg kills derived hover/press | **Per-state value slots instead of pseudo-class restyle**: every (node, prop) has sparse slots normal/hover/active/focus/checked/selected/disabled; paint picks by fixed priority `disabled > active > hover > focus > selected > checked > normal`, unset falls back to normal. A trailing pseudo in a selector (`Button:hover`) just selects the slot; compound pseudo combos (`:checked:hover`) are a parse error. `set_prop` = normal slot; `dg_node_set_prop_state(node,prop,state,value)` sets another slot; inline beats the sheet per slot. **Auto-derive**: a caller (theme/app/inline) background/border colour whose hover/active slot would only come from the DEFAULT sheet gets hover = lighten, active = darken of the caller's colour (theme tokens `size.hover-lighten` 12 / `size.press-darken` 20, percent mix toward white/black). No `color-mix()`, no `--custom` props, no `var()` ancestor lookup; `var(--token)` stays and follows theme switches | engine; ABI `dg_node_set_prop_state`, `DG_STATE_*`, 2 theme tokens |
 | R10 (A3) | toggle border layout | Checkbox/Radio/Switch borders always participate in layout (box-sizing: border-box, border widths are layout props) – define as the rule; remove the legacy "paint border outside layout" path with the Old visuals; golden rebaseline once in P-B2 | golden update |
 | R11 (B/2a-bis) | JS `states` leak of trimmed roots | Native hook: `DG_EVENT_ROW_RELEASED` (row root handle) is queued when a pooled root is destroyed (free-pool trim, list removed, window closed). JS lazyList deletes `states[root]`. Roots in the free pool are *kept* (and keep their state, rebind overwrites) | 1 event kind |
 | R12 | recycled handle aliasing | Handles already `{index,generation}`; the gap is `NodeSlot` reuse: a recycled slot must bump generation and a row root reused for another row keeps its handle (documented: handle = *root*, not *row*). Provide `dg_node_get_row` validity + JS `states` keyed by `handle.gen<<24|index`, so a stale JS cache hit is impossible. Add test: trim → re-create → old handle returns `DG_ERR_INVALID_HANDLE` | gen bump on slot recycle; tests |
@@ -82,7 +82,7 @@ same phase as their replacement's last consumer.
 
 | Phase | Added | Removed / changed |
 |---|---|---|
-| P-A (R-engine) 0.11 | `dg_app_load_stylesheet(app,css,layer)`, `DG_STYLE_LAYER_*`, `dg_app_set_tokens`, `DG_EVENT_NODE_RESIZED`, `dg_node_set_resize_events`, `DG_EVENT_ROW_RELEASED`, `dg_lazy_get/set_selected`, `dg_lazy_set_select_mode`, `dg_lazy_get_range`, `dg_lazy_scroll_to_row`, `dg_node_set_image`, `DG_PROP_STICKY`, prop `--*` via `dg_node_set_var(node,name,value)` | `dg_app_load_stylesheet` 2-arg form |
+| P-A (R-engine) 0.11 | `dg_app_load_stylesheet(app,css,layer)`, `DG_STYLE_LAYER_*`, `dg_app_set_tokens`, `DG_EVENT_NODE_RESIZED`, `dg_node_set_resize_events`, `DG_EVENT_ROW_RELEASED`, `dg_lazy_get/set_selected`, `dg_lazy_set_select_mode`, `dg_lazy_get_range`, `dg_lazy_scroll_to_row`, `dg_node_set_image`, `DG_PROP_STICKY`, `dg_node_set_prop_state(node,prop,state,value)` + `DG_STATE_{NORMAL,HOVER,ACTIVE,FOCUS,CHECKED,SELECTED,DISABLED}` (no `dg_node_set_var`) | `dg_app_load_stylesheet` 2-arg form |
 | P-B 0.12 | `DG_EVENT_COMPOSITION`, `dg_node_set_ime_rect`, `cache` prop (`DG_PROP_CACHE`: auto/none/bitmap) | `DG_NODE_TYPE_{BUTTON,CHECKBOX,RADIO,SLIDER,PROGRESS}` visual-only variants → **single `DG_NODE_TYPE_BOX` + `dg_node_set_behaviors(mask)`** (`DG_BEHAVIOR_PRESSABLE|TOGGLE|SELECTABLE|DRAGGABLE|FOCUSABLE|TEXT_EDIT|SCROLL`). Convenience constructors stay as JS/`dg_ui_*` helpers (not ABI) that attach class+behaviour |
 | P-C 0.13 | popup layer: `dg_popup_open(anchor, root_node, placement, flags)`, `dg_popup_close`; `DG_EVENT_POPUP_DISMISSED` | `dg_dropdown_*`, `dg_tabs_*`, `dg_menu*`(open/close/_ex, menubar_*) `dg_dialog_*`, `dg_titlebar_*`, `dg_node_set_tooltip` → replaced by JS/C helper libs on box+popup+lazy; `DG_NODE_TYPE_{DROPDOWN,TABS,MENUBAR,TREE,PROGRESS}` |
 | P-D 0.14 | — | `DG_NODE_TYPE_{TABLE,LIST(text-only)}`, `dg_list_*`, `dg_table_*`, `dg_tree_*`, `dg_list_set_row_*`, `*_checked`, template remnants, poll-mode `DG_EVENT_ROW_BIND` fallback; keep `DG_NODE_TYPE_{BOX,LABEL,IMAGE,TEXT_FIELD,TEXT_AREA,SCROLL_VIEW,LIST(=lazy)}` |
@@ -102,7 +102,8 @@ Verify methods: **U** = unit/ctest, **G** = golden pixel scene (`tests/golden`),
 
 | Phase | Scope | Rs | Verify | Deps |
 |---|---|---|---|---|
-| **P-A1** | Style engine: cascade layers, token override layer, node custom props `--x`, `var()` node scope, `color-mix(srgb)`, inline-readback for inheritance; ABI 0.11 part 1 | R7 R8 R9 | U (cascade/precedence tests, order-independence), B (restyle numbers unchanged ±10%) | slice A |
+| **P-A1** | Style engine: cascade layers (default < theme < app), per-node per-prop **state slots** (sparse; fixed priority pick, no restyle on state change), slot-selecting trailing pseudos, auto-derived hover/active from caller colours, inline-in-slot + inheritance of inline text props; ABI `dg_node_set_prop_state` + `DG_STATE_*` (+ `dg_app_load_stylesheet` layer arg and token override layer still to land with the 0.11 bump) | R7 R8 R9 | U (cascade/precedence tests, order-independence), B (restyle numbers unchanged ±10%) | slice A |
+| **P-A6** | Lazy virtual grid (auto columns, virtual rows) for galleries | — | U, B | A3 |
 | **P-A2** | Transitions on stylesheet writes; `transition` property; default 100 ms hover | R15 | U (anim hooks, inline cancels), B | A1 |
 | **P-A3** | Lazy container: row root `.row` class + `:hover/:selected` bits, selection API (+multi), range/scroll_to_row, `ROW_RELEASED`, handle generation bump; NODE_RESIZED | R2 R3 R5 R11 R12 R1(native) | U (lazy tests, stale-handle test), B (`--vbench` 0 stale frames, slots flat) | slice P1b |
 | **P-A4** | Scroll primitive: overlay 2-axis bars, sticky child, h-wheel; image-by-id on nodes; `append` class | R13 R14 R4 R6 | U + G (scrollbar scene), B | A3 |
@@ -130,10 +131,10 @@ Counts: **A: 5 tasks, B: 3, C: 2, D: 2 = 12 tasks** (≈ 14–20 h AI wall time 
 | `selftest.js` / `bench.js` | extend with row-hover, selection, sort-3-state assertions and bench thresholds | each phase |
 
 ### Merge and release
-1. Merge order into master (each a merge commit, ABI lock regenerated, `ctest` + `--check` green): **exp/composition → exp/style → exp/table → exp/slice-c (= A1–A5 done) → master** as soon as P-A5 lands: engine+table are additive until P-B/C removals, and mmplayer's table is already on it. Tag `preview.10`.
-2. P-B (B1–B3) and P-C (C1–C2) go on `exp/slice-d`; merge after each of B and C passes golden + mmplayer smoke (`preview.11`, `preview.12`).
+1. Merge order into master (each a merge commit, ABI lock regenerated, `ctest` + `--check` green): **exp/composition → exp/style → exp/table → exp/slice-c (= A1–A5 done) → master** as soon as P-A5 lands: engine+table are additive until P-B/C removals, and mmplayer's table is already on it. Tag per the renumbered scheme in Decisions (first merge = `preview.11`).
+2. P-B (B1–B3) and P-C (C1–C2) go on `exp/slice-d`; merge after each of B and C passes golden + mmplayer smoke (see Decisions for numbering).
 3. P-D1 (deletions, ABI 0.14) is the **breaking release**: merge only with P-D2 (mmplayer ported) → tag `1.0.0-rc1`; keep the previous preview tag as fallback. Do not merge experimental ABI half-states (0.12/0.13) with removals unless mmplayer builds against them.
-4. mmplayer: merge its exp/slice-c after drawgui preview.10 (needs only A-phase APIs); later phases adopt on its own branch per phase.
+4. mmplayer: merge its exp/slice-c after the first drawgui merge (preview.11) (needs only A-phase APIs); later phases adopt on its own branch per phase.
 
 ## 6. Effort re-estimate
 
@@ -153,18 +154,33 @@ Add 25% contingency for golden rebaselines/IME on real platforms → plan **~30 
 | Risk | Impact | Mitigation |
 |---|---|---|
 | Behaviour-mask ABI removes types used by 40+ examples/tests | big churn in P-B1/D1 | convert examples with a script; keep helper constructors in C/JS; do removals last |
-| Golden pixel drift (border-in-layout, derived hover via color-mix) | many rebaselines | one rebaseline per phase, diff-% threshold report, reviewed by human |
+| Golden pixel drift (border-in-layout, derived hover) | many rebaselines | one rebaseline per phase, diff-% threshold report, reviewed by human |
 | Popup layer (focus trap, outside click, multi-window, Wayland popups) | highest complexity | prototype on Select first; Dialog reuses modal path; test with dummy + real display |
 | IME on composed text-edit | platform specific (Win/Linux) | keep editor engine native; only chrome moves; manual test on user machine |
 | Picture cache win unverified on real content | principle 7 unproven | P-B3 re-runs bench with real paragraphs; default stays direct if no win |
-| `color-mix`/custom props creep into full CSS | scope blow-up | subset frozen: no calc, @media, attribute selectors, `!important` |
+| CSS creep | scope blow-up | subset frozen: no calc, color-mix, custom props, @media, attribute selectors, `!important`, compound pseudos |
 | Tree/table JS provider speed at 1M rows | frame time | already 0.2–0.6 ms @100k; Fenwick O(log n); sort in native helper if needed |
 | Real-display-only issues (no screenshots here) | late discoveries | pixel goldens on dummy driver + human smoke after A5, C1 |
 
-## 7. Open questions (need user decision)
+## Decisions (user, 2026-12-03)
+1. Node types collapse 17 → 8 behaviour-based types; common names (Button, Checkbox, …) stay as aliases/helper constructors.
+2. Cascade is fixed three layers: default < theme < app (no named layers).
+3. (Revised) No `color-mix()` / `--x` custom props. Instead per-node per-prop **state slots** (normal/hover/active/focus/checked/selected/disabled): a trailing pseudo selects the slot, state changes re-pick a slot without rule matching, and hover/active are auto-derived (theme lighten/darken tokens) from a caller-set colour.
+4. Lazy virtual grid (gallery/cover wall) is in 1.0 → new task **P-A6** (lazy grid mode: auto columns, virtualised rows, reuses lazy provider/pool); lands before first release of B.
+5. Phased merges + releases. `preview.10` is already used (cursor fix): first merge = `preview.11`, then `.12`, `.13`, … (every number in this doc shifts by +1).
+6. IME/popups are tested by the user on WSLg; real Windows machine later.
+
+## 7. Open questions (answered above) (need user decision)
 1. Behaviour-mask ABI (types collapse 17 → 8, removal of BUTTON/CHECKBOX/… node types) vs keeping convenience types as thin aliases (less churn, slightly bigger ABI)?
 2. Cascade layers fixed to three (default/theme/app) — OK, or want arbitrary named layers?
-3. Add `color-mix()` + custom props `--x` to the CSS subset (needed for R9) — accept?
+3. (Superseded by the slot model, see Decisions 3.)
 4. Grid/wrap layout for cover/image galleries: add `flex-wrap` or a lazy grid mode (columns auto), or out of scope for 1.0?
 5. Merge to master after P-A5 as `preview.10`, or hold everything until D for one breaking release?
 6. IME/composition event + tooltip/popup real-display testing: who tests on Windows/Wayland?
+
+## Implementation notes — P-A1 (slice-c, as built)
+
+- Engine: `NodeInfo` keeps sheet entries (matched once per class/name/sheet/theme change, sorted by prop/slot, token values resolved lazily at pick), inline entries and — only when needed (inline present or a caller colour over a default-sheet hover/active) — a merged+derived `slots` table. `set_state` queues a *re-pick* only if the node has a slot for that state; `flush` re-picks (no matching) or re-matches (`rematch` flag). Composed `Part` children mirror their owner's state bits so `Slider .thumb:hover` is the part's own hover slot. `disabled` comes from the host (own or ancestor flag) via `invalidate_subtree`.
+- Layout props that differ between slots need no special path: the pick writes through `dg::set_prop`, which dirties layout only when the value changed.
+- Priority caveat: hover beats checked, so default sheets must not put the *checked* look in a property that `:hover` also sets (Checkbox hover/active change only `border-color`, which equals the checked fill colour).
+- Cost (5k nodes, 229 rules): hover transition 0.7–0.9 µs (0 rules tested, was 1 restyle); full restyle/theme switch rises because every matched pseudo rule now becomes a slot entry (see redesign.md §4a).

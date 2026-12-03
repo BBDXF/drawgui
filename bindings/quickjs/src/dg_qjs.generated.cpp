@@ -136,6 +136,25 @@ JSValue js_dg_node_set_prop(JSContext* ctx, JSValueConst, int argc, JSValueConst
   return JS_NewInt32(ctx, r_);
 }
 
+JSValue js_dg_node_set_prop_state(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_node_set_prop_state");
+  dg_node_t* node = nullptr;
+  if (!c.handle(0, "node", dgq::kNode, reinterpret_cast<void**>(&node))) return JS_EXCEPTION;
+  uint16_t prop_id = 0;
+  if (!c.u16(1, "prop_id", &prop_id)) return JS_EXCEPTION;
+  uint32_t state = 0;
+  if (!c.u32(2, "state", &state)) return JS_EXCEPTION;
+  dg_value value__v;
+  const dg_value* value = nullptr;
+  if (!JS_IsNull(argv[3]) && !JS_IsUndefined(argv[3])) {
+    if (!JS_IsObject(argv[3])) { c.fail("'value' must be an object"); return JS_EXCEPTION; }
+    if (!read_dg_value(c, argv[3], "value", &value__v)) return JS_EXCEPTION;
+    value = &value__v;
+  }
+  const auto r_ = dg_node_set_prop_state(node, prop_id, state, value);
+  return JS_NewInt32(ctx, r_);
+}
+
 JSValue js_dg_node_set_text(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   dgq::Call c(ctx, argc, argv, "dg_node_set_text");
   dg_node_t* node = nullptr;
@@ -2100,6 +2119,7 @@ const FunctionEntry kFunctions[] = {
     {"dg_window_set_root", js_dg_window_set_root, 2},
     {"dg_node_create", js_dg_node_create, 2},
     {"dg_node_set_prop", js_dg_node_set_prop, 3},
+    {"dg_node_set_prop_state", js_dg_node_set_prop_state, 4},
     {"dg_node_set_text", js_dg_node_set_text, 3},
     {"dg_node_get_checked", js_dg_node_get_checked, 1},
     {"dg_node_get_text", js_dg_node_get_text, 1},
@@ -2336,6 +2356,13 @@ const ConstEntry kConstants[] = {
     {"DG_LENGTH_UNIT_PX", 0.0},
     {"DG_LENGTH_UNIT_PERCENT", 1.0},
     {"DG_LENGTH_UNIT_AUTO", 2.0},
+    {"DG_STATE_NORMAL", 0.0},
+    {"DG_STATE_HOVER", 1.0},
+    {"DG_STATE_ACTIVE", 2.0},
+    {"DG_STATE_FOCUS", 3.0},
+    {"DG_STATE_CHECKED", 4.0},
+    {"DG_STATE_SELECTED", 5.0},
+    {"DG_STATE_DISABLED", 6.0},
     {"DG_POINTER_BUTTON_PRIMARY", 1.0},
     {"DG_POINTER_BUTTON_SECONDARY", 2.0},
     {"DG_POINTER_BUTTON_MIDDLE", 3.0},
@@ -2576,6 +2603,8 @@ const ConstEntry kConstants[] = {
     {"DG_TOKEN_COLOR_CAPTION_CLOSE_HOVER", 52.0},
     {"DG_TOKEN_SIZE_TITLEBAR_HEIGHT", 53.0},
     {"DG_TOKEN_SIZE_CAPTION_WIDTH", 54.0},
+    {"DG_TOKEN_SIZE_HOVER_LIGHTEN", 55.0},
+    {"DG_TOKEN_SIZE_PRESS_DARKEN", 56.0},
     {"DG_ACTION_INVALID", 0.0},
     {"DG_ACTION_COPY", 1.0},
     {"DG_ACTION_CUT", 2.0},
@@ -2724,6 +2753,8 @@ const ConstEntry kTokens[] = {
     {"color.caption-close-hover", 52.0},
     {"size.titlebar-height", 53.0},
     {"size.caption-width", 54.0},
+    {"size.hover-lighten", 55.0},
+    {"size.press-darken", 56.0},
 };
 const size_t kTokenCount = sizeof(kTokens) / sizeof(kTokens[0]);
 }  // namespace dgq

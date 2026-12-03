@@ -139,6 +139,22 @@ extern "C" DG_EXPORT int32_t dg_node_set_prop(dg_node_t* node, uint16_t prop_id,
   }
 }
 
+extern "C" DG_EXPORT int32_t dg_node_set_prop_state(dg_node_t* node, uint16_t prop_id,
+                                                    uint32_t state, const dg_value* value) {
+  try {
+    return dg::abi::node_set_prop_state(node, prop_id, state, value);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_node_set_prop_state: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_node_set_prop_state: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_node_set_prop_state: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
 extern "C" DG_EXPORT int32_t dg_node_set_text(dg_node_t* node, uint16_t prop_id,
                                               const char* utf8, uint32_t len) {
   try {

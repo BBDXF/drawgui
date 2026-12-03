@@ -118,10 +118,13 @@ What gets rewritten (P4) is only the **hardcoded control visuals**
 primitives + default stylesheet.
 
 Subset (no implementation in P0):
-- Selectors: type (`Button`), `.class`, `#name`, pseudo-classes `:hover :active
-  :focus :checked :selected :disabled`, descendant (`A B`) and child (`A > B`)
-  combinators, comma lists. Cascade: specificity (id > class/pseudo > type),
-  then source order; inline (node props) beats all.
+- Selectors: type (`Button`), `.class`, `#name`, descendant (`A B`) and child
+  (`A > B`) combinators, comma lists. One trailing pseudo-class (`:hover :active
+  :focus :checked :selected :disabled`) selects the target **state slot** of the
+  subject; compound pseudos and pseudos on ancestors are parse errors. Cascade
+  per slot: layer (default < theme < app), specificity, source order; inline
+  (node props, `set_prop` = normal slot, `dg_node_set_prop_state` = other slots)
+  beats the sheet in its slot.
 - Inheritance for text props only (`color`, `font-*`, `text-*`, `line-height`).
 - `var(--token)` bound to theme tokens (live: theme change re-resolves).
 - Properties (CSS names → existing props): `background`, `color`, `border`,
@@ -130,9 +133,11 @@ Subset (no implementation in P0):
   flex-shrink, align-items, justify-content`), `transform`.
 - Not in subset: `@media`, `calc()`, attribute selectors, `!important`,
   `::before/::after`, animations beyond existing transitions.
-- Incremental restyle: each node carries state dirty bits (hover/active/focus/
-  checked/selected/disabled, class set, structure); a change restyles only the
-  affected node/subtree via per-state rule buckets, not a full tree walk.
+- State slots instead of restyle: each (node, prop) has sparse slots; a state
+  change only re-picks a slot (priority disabled > active > hover > focus >
+  selected > checked > normal, unset -> normal) - no rule matching. Only class /
+  name / sheet / theme changes re-match. Caller colours get hover/active derived
+  (theme tokens `size.hover-lighten`, `size.press-darken`). See redesign-full.md.
 - Themes become stylesheet files (convertible from today's JSON).
 
 ### 4a. Style layer MVP as built (exp/style, slice A)

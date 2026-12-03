@@ -681,6 +681,22 @@ typedef int32_t (*dg_lazy_provider_fn)(dg_node_t* list, int32_t row, dg_node_t* 
 /* 240x120) is unchanged; write AUTO to drop it. */
 #define DG_LENGTH_UNIT_AUTO 2u
 
+/* dg_node_set_prop_state(): which state slot a value belongs to. */
+/* The base value (dg_node_set_prop()). */
+#define DG_STATE_NORMAL 0u
+/* Pointer over the node. */
+#define DG_STATE_HOVER 1u
+/* Pressed. */
+#define DG_STATE_ACTIVE 2u
+/* Keyboard focus. */
+#define DG_STATE_FOCUS 3u
+/* Checked / toggled on. */
+#define DG_STATE_CHECKED 4u
+/* Selected row / item. */
+#define DG_STATE_SELECTED 5u
+/* Disabled (own flag or an ancestor's). */
+#define DG_STATE_DISABLED 6u
+
 /* ABI 0.2: dg_debug_post_pointer_button_ex()'s `button`. */
 /* The primary (usually left) button. */
 #define DG_POINTER_BUTTON_PRIMARY 1
@@ -1247,6 +1263,12 @@ typedef uint16_t dg_token_id;
 #define DG_TOKEN_SIZE_TITLEBAR_HEIGHT 53
 /* Width of the minimize / maximize / close buttons. */
 #define DG_TOKEN_SIZE_CAPTION_WIDTH 54
+/* Percent a caller-set fill is mixed toward white to derive its :hover look */
+/* (default 12). */
+#define DG_TOKEN_SIZE_HOVER_LIGHTEN 55
+/* Percent a caller-set fill is mixed toward black to derive its :active look */
+/* (default 20). */
+#define DG_TOKEN_SIZE_PRESS_DARKEN 56
 
 #endif /* !__cplusplus */
 
@@ -1334,6 +1356,20 @@ DG_EXPORT dg_node_t* dg_node_create(dg_app_t* app, uint16_t type_id);
 
 /* dg::set_prop() at the ABI boundary. Works on pending or live nodes. */
 DG_EXPORT int32_t dg_node_set_prop(dg_node_t* node, uint16_t prop_id, const dg_value* value);
+
+/* Style layer: inline value of a visual property (colours, borders, radii, */
+/* padding/margin, sizes, opacity, text props) for ONE state slot `state` (a */
+/* DG_STATE_*). DG_STATE_NORMAL is exactly dg_node_set_prop(). The slot's value */
+/* is shown while the node is in that state (priority disabled > active > hover */
+/* > focus > selected > checked > normal; an unset slot falls back to normal) */
+/* and beats stylesheet rules in that slot. Only literal values (not */
+/* DG_VALUE_TOKEN). A Button/Checkbox whose normal background is set but has no */
+/* hover/active slot gets them derived (theme tokens size.hover-lighten / */
+/* size.press-darken). DG_ERR_UNSUPPORTED for a non-visual property, */
+/* DG_ERR_TYPE_MISMATCH for a wrong value type, DG_ERR_INVALID_ARGUMENT for an */
+/* unknown state; otherwise as dg_node_set_prop(). */
+DG_EXPORT int32_t dg_node_set_prop_state(dg_node_t* node, uint16_t prop_id, uint32_t state,
+                                         const dg_value* value);
 
 /* P6 sub-step a1: dg::set_text() at the ABI boundary - the dedicated-setter */
 /* channel's fifth client (design.md section 5.9.5), for the same reason */

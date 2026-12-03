@@ -30,25 +30,27 @@ Button:disabled, Button.toggle:disabled { background: var(--color-disabled);
 /* ---- Checkbox ---- */
 Checkbox { background: var(--color-control); border: var(--size-border-width) solid var(--color-border-strong);
            border-radius: var(--radius-sm); }
-Checkbox:hover   { background: var(--color-hover); }
-Checkbox:active  { background: var(--color-pressed); }
+Checkbox:hover   { border-color: var(--color-primary); }
+Checkbox:active  { border-color: var(--color-primary-pressed); }
 Checkbox:checked { background: var(--color-primary); border-color: var(--color-primary); }
 Checkbox:focus   { border-color: var(--color-focus-ring); }
 Checkbox:disabled { background: var(--color-disabled); border-color: var(--color-disabled); }
 Checkbox .indicator { color: transparent; font-size: 12px; border-radius: 3px; }
-Checkbox:checked .indicator  { color: var(--color-on-primary); }
-Checkbox:disabled .indicator { color: var(--color-on-disabled); }
+Checkbox .indicator:checked  { color: var(--color-on-primary); }
+Checkbox .indicator:disabled { color: var(--color-on-disabled); }
 
 /* ---- Slider ---- */
 Slider .track { background: var(--color-border-strong); border-radius: 100px; }
 Slider .fill  { background: var(--color-primary); border-radius: 100px; }
 Slider .thumb { background: var(--color-primary); border-radius: 100px;
                 border: 4px solid var(--color-control); }
-Slider:hover  .thumb { background: var(--color-primary-hover); }
-Slider:active .thumb { background: var(--color-primary-pressed); }
-Slider:focus  .thumb { border-color: var(--color-focus-ring); }
-Slider:disabled .track { background: var(--color-disabled); }
-Slider:disabled .fill, Slider:disabled .thumb { background: var(--color-on-disabled); }
+/* Composed parts mirror their owner's state, so a part's own pseudo works. */
+Slider .thumb:hover  { background: var(--color-primary-hover); }
+Slider .thumb:active { background: var(--color-primary-pressed); }
+Slider .thumb:focus  { border-color: var(--color-focus-ring); }
+Slider .track:disabled { background: var(--color-disabled); }
+Slider .fill:disabled  { background: var(--color-on-disabled); }
+Slider .thumb:disabled { background: var(--color-on-disabled); }
 )CSS";
 
 class WindowStyleHost final : public dg::style::Host {
@@ -121,9 +123,10 @@ void style_init(WinState& window) {
   window.style_host = std::make_unique<WindowStyleHost>(window);
   window.style = std::make_unique<dg::style::Engine>(window.style_host.get());
   std::string error;
-  (void)window.style->load(kDefaultSheet, &error);
-  for (const std::string& sheet : window.app.stylesheets) {
-    (void)window.style->load(sheet, nullptr);
+  (void)window.style->load(kDefaultSheet, &error, dg::style::kLayerDefault);
+  // Layers make the result independent of load order.
+  for (const auto& [layer, sheet] : window.app.stylesheets) {
+    (void)window.style->load(sheet, nullptr, layer);
   }
 }
 

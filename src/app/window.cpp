@@ -225,10 +225,18 @@ dg::PropWrite write_prop(WinState& window, const NodeRecord& record, dg::NodeId 
 
 // The widget-layer follow-ups of a successful write.
 void after_prop_write(WinState& window, const NodeRecord& record, dg::NodeId target,
-                      std::uint16_t prop_id) {
-  // Node props are the INLINE style: the stylesheet never overwrites them.
+                      std::uint16_t prop_id, const dg::PropValue& value) {
+  // Node props are the INLINE style (normal slot): they beat the stylesheet
+  // in that slot, and children inherit them. Props the engine cannot replay
+  // (widget state, ...) are just fenced off from it.
   if (window.style != nullptr) {
-    window.style->mark_inline(target, prop_id);
+    if (dg::style::Engine::inline_eligible(prop_id)) {
+      window.style->set_inline(target, dg::style::kSlotNormal,
+                               dg::style::Resolved{prop_id, dg::style::Decl::Kind::kValue, value, nullptr},
+                               true);
+    } else {
+      window.style->mark_inline(target, prop_id);
+    }
   }
   if (prop_id == DG_PROP_DISABLED || prop_id == DG_PROP_VISIBLE) {
     sync_disabled(window, record.id);
@@ -624,13 +632,39 @@ Status Window::set_prop(NodeId node, std::uint16_t prop_id, const PropValue& val
                                ? *transitioned
                                : app_detail::write_prop(window, *record, target, prop_id, value);
   if (result.ok()) {
-    app_detail::after_prop_write(window, *record, target, prop_id);
+    app_detail::after_prop_write(window, *record, target, prop_id, value);
     app_detail::components::after_prop(window, *record, prop_id);
     if (target == record->id && value.type() == PropType::k_color) {
       app_detail::note_user_colour(window, *record, prop_id, value.as_color(), std::nullopt);
     }
   }
   return app_detail::to_status(result.status);
+}
+
+Status Window::set_prop_state(NodeId node, std::uint16_t prop_id, int state,
+                              const PropValue& value) {
+  WinState& window = *state_;
+  if (state < 0 || state >= dg::style::kSlotCount) {
+    return Status::kInvalidArgument;
+  }
+  if (state == dg::style::kSlotNormal) {
+    return set_prop(node, prop_id, value);
+  }
+  const NodeRecord* record = app_detail::record_of(window, node);
+  if (record == nullptr) {
+    return Status::kInvalidNode;
+  }
+  if (window.style == nullptr || !dg::style::Engine::inline_eligible(prop_id)) {
+    return Status::kUnsupported;
+  }
+  if (value.type() != dg::style::Engine::value_type(prop_id)) {
+    return Status::kTypeMismatch;
+  }
+  const NodeId target = app_detail::prop_target(*record, window, prop_id);
+  window.style->set_inline(target, static_cast<dg::style::Slot>(state),
+                           dg::style::Resolved{prop_id, dg::style::Decl::Kind::kValue, value, nullptr},
+                           false);
+  return Status::kOk;
 }
 
 Status Window::bind_token(NodeId node, std::uint16_t prop_id, std::uint16_t token_id) {

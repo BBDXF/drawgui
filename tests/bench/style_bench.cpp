@@ -92,7 +92,7 @@ int main() {
   }
   const double hover_us = us_since(t0) / (2.0 * kIter);
   const dg::style::Stats hs = eng.stats();
-  std::printf("hover restyle: %.2f us/transition (nodes restyled/transition %.2f, rules tested %.1f, prop writes %.1f)\n",
+  std::printf("hover restyle: %.2f us/transition (nodes restyled/transition %.2f, rules tested %.1f, prop writes %.1f; slot re-picks via flush)\n",
               hover_us, static_cast<double>(hs.restyled) / (2.0 * kIter),
               static_cast<double>(hs.rules_tested) / (2.0 * kIter),
               static_cast<double>(hs.writes) / (2.0 * kIter));

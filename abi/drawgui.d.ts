@@ -218,6 +218,17 @@ export const length_unit = {
   AUTO: 2,
 } as const;
 
+// dg_node_set_prop_state(): which state slot a value belongs to.
+export const node_state = {
+  NORMAL: 0,
+  HOVER: 1,
+  ACTIVE: 2,
+  FOCUS: 3,
+  CHECKED: 4,
+  SELECTED: 5,
+  DISABLED: 6,
+} as const;
+
 // ABI 0.2: dg_debug_post_pointer_button_ex()'s `button`.
 export const pointer_button = {
   PRIMARY: 1,
@@ -546,6 +557,8 @@ export const token = {
   'color.caption-close-hover': 52,
   'size.titlebar-height': 53,
   'size.caption-width': 54,
+  'size.hover-lighten': 55,
+  'size.press-darken': 56,
 } as const;
 
 export declare namespace DrawguiAbi {
@@ -584,6 +597,18 @@ export declare namespace DrawguiAbi {
   function dg_node_create(app: dg_app_t | null, type_id: number): dg_node_t | null;
   // dg::set_prop() at the ABI boundary. Works on pending or live nodes.
   function dg_node_set_prop(node: dg_node_t | null, prop_id: number, value: dg_value): number;
+  // Style layer: inline value of a visual property (colours, borders, radii,
+  // padding/margin, sizes, opacity, text props) for ONE state slot `state` (a
+  // DG_STATE_*). DG_STATE_NORMAL is exactly dg_node_set_prop(). The slot's value
+  // is shown while the node is in that state (priority disabled > active > hover
+  // > focus > selected > checked > normal; an unset slot falls back to normal)
+  // and beats stylesheet rules in that slot. Only literal values (not
+  // DG_VALUE_TOKEN). A Button/Checkbox whose normal background is set but has no
+  // hover/active slot gets them derived (theme tokens size.hover-lighten /
+  // size.press-darken). DG_ERR_UNSUPPORTED for a non-visual property,
+  // DG_ERR_TYPE_MISMATCH for a wrong value type, DG_ERR_INVALID_ARGUMENT for an
+  // unknown state; otherwise as dg_node_set_prop().
+  function dg_node_set_prop_state(node: dg_node_t | null, prop_id: number, state: number, value: dg_value): number;
   // P6 sub-step a1: dg::set_text() at the ABI boundary - the dedicated-setter
   // channel's fifth client (design.md section 5.9.5), for the same reason
   // dg_node_set_gradient/_shadow/_image would be: a UTF-8 string cannot ride

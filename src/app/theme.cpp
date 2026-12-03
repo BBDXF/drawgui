@@ -135,8 +135,9 @@ bool App::has_theme() const {
 
 namespace dg {
 
-Status App::load_stylesheet(std::string_view css, std::string* error) {
-  state_->stylesheets.emplace_back(css);
+Status App::load_stylesheet(std::string_view css, std::string* error, int layer) {
+  const auto lyr = static_cast<dg::style::Layer>(std::clamp(layer, 0, 2));
+  state_->stylesheets.emplace_back(lyr, std::string(css));
   std::string first_error;
   for (const std::unique_ptr<Window>& handle : state_->windows) {
     app_detail::WinState& window = handle->impl();
@@ -144,7 +145,7 @@ Status App::load_stylesheet(std::string_view css, std::string* error) {
       continue;
     }
     std::string e;
-    if (!window.style->load(css, &e) && first_error.empty()) {
+    if (!window.style->load(css, &e, lyr) && first_error.empty()) {
       first_error = e;
     }
     app_detail::style_restyle_all(window);

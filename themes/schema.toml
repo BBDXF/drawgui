@@ -56,7 +56,7 @@ schema_version = 1
 
 [meta]
 # The id the next new token must take. Bump it when appending.
-next_id = 55
+next_id = 57
 
 # ---------------------------------------------------------------------------
 # Colour tokens - variant-dependent (light/dark). design.md section 5.11.4:
@@ -472,3 +472,17 @@ id = 54
 type = "int"
 group = "size"
 summary = "Width of the minimize / maximize / close buttons."
+
+[[token]]
+name = "size.hover-lighten"
+id = 55
+type = "int"
+group = "size"
+summary = "Percent a caller-set fill is mixed toward white to derive its :hover look (default 12)."
+
+[[token]]
+name = "size.press-darken"
+id = 56
+type = "int"
+group = "size"
+summary = "Percent a caller-set fill is mixed toward black to derive its :active look (default 20)."

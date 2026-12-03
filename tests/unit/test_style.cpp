@@ -89,44 +89,53 @@ TEST_SUITE("style") {
     CHECK(h.values.at({box.index, DG_PROP_OPACITY}).value.scalar() == doctest::Approx(1.0F));  // reverted
   }
 
-  TEST_CASE("states, inline wins, inheritance, vars, bad rules") {
+  TEST_CASE("slots: fallback to normal, priority, bad pseudo combos, inheritance") {
     FakeHost h;
     const NodeId root = h.add(0);
     const NodeId a = h.add(root.index);
     const NodeId b = h.add(a.index);
     Engine e(&h);
     std::string err;
-    CHECK_FALSE(e.load("Box{frobnicate:1} Box:hover{background:#0a0a0a}"
-                       "Box:hover:active{background:#0b0b0b} Box{color:var(--color-primary);"
-                       "padding:1 2;gap:var(--space-sm)} Box:nope{color:#fff}",
-                       &err));
-    CHECK(err.find("frobnicate") != std::string::npos);
+    CHECK_FALSE(e.load("Box{frobnicate:1} Box:hover:active{background:#0b0b0b}"
+                       "Box:nope{color:#fff} Box:hover .x{color:#fff}", &err));
+    CHECK(e.rule_count() == 0);  // unknown prop, pseudo combo, unknown pseudo, ancestor pseudo
+    CHECK(e.load("Box:hover{background:#0a0a0a} Box:active{background:#0b0b0b}"
+                 "Box:focus{background:#0c0c0c} Box:checked{background:#0d0d0d}"
+                 "Box:disabled{background:#0e0e0e} Box{color:var(--color-primary);"
+                 "padding:1 2;gap:var(--space-sm)}"));
     e.register_node(root, "Root");
     e.register_node(a, "Box");
     e.register_node(b, "Part");
     e.flush();
-    CHECK_FALSE(h.bg(a).has_value());
+    CHECK_FALSE(h.bg(a).has_value());  // no normal slot -> nothing to show
     CHECK(e.computed(a, DG_PROP_TEXT_COLOR)->value.as_color() == rgb(1, 2, 3));  // token
     CHECK(e.computed(b, DG_PROP_TEXT_COLOR)->value.as_color() == rgb(1, 2, 3));  // inherited
     CHECK(e.computed(a, DG_PROP_PADDING_L)->value.scalar() == doctest::Approx(2.0F));
     CHECK(e.computed(a, DG_PROP_GAP)->value.scalar() == doctest::Approx(7.0F));
+    e.set_state(a, kChecked, true);
+    e.flush();
+    CHECK(h.bg(a) == rgb(13, 13, 13));
+    e.set_state(a, kFocus, true);
+    e.flush();
+    CHECK(h.bg(a) == rgb(12, 12, 12));  // focus > checked
     e.set_state(a, kHover, true);
     e.flush();
-    CHECK(h.bg(a) == rgb(10, 10, 10));
+    CHECK(h.bg(a) == rgb(10, 10, 10));  // hover > focus
     e.set_state(a, kActive, true);
     e.flush();
-    CHECK(h.bg(a) == rgb(11, 11, 11));
-    e.set_state(a, kHover | kActive, false);
+    CHECK(h.bg(a) == rgb(11, 11, 11));  // active > hover
+    h.dis = true;
+    e.invalidate_subtree(a);
+    e.flush();
+    CHECK(h.bg(a) == rgb(14, 14, 14));  // disabled beats all
+    h.dis = false;
+    e.invalidate_subtree(a);
+    e.set_state(a, kHover | kActive | kFocus | kChecked, false);
     e.flush();
     CHECK(h.bg(a) == Color{});  // back to the initial value
-    e.mark_inline(a, DG_PROP_BACKGROUND_COLOR);
-    h.values.clear();
-    e.set_state(a, kHover, true);
-    e.flush();
-    CHECK_FALSE(h.bg(a).has_value());  // inline style is never overwritten
   }
 
-  TEST_CASE("incremental: a hover restyles one node, not the tree") {
+  TEST_CASE("state change re-picks without rule matching; unset slot falls back to normal") {
     FakeHost h;
     const NodeId root = h.add(0);
     Engine e(&h);
@@ -139,9 +148,110 @@ TEST_SUITE("style") {
     e.flush();
     e.reset_stats();
     e.set_state(items[150], kHover, true);
+    e.set_state(items[151], kActive, true);  // no active slot: nothing to do
     e.flush();
-    CHECK(e.stats().restyled == 1);
-    CHECK(e.stats().rules_tested <= 2);  // buckets: only the type bucket's rules
+    CHECK(e.stats().restyled == 0);
+    CHECK(e.stats().rules_tested == 0);
+    CHECK(e.stats().repicked == 1);
+    CHECK(h.bg(items[150]) == rgb(0x22, 0x22, 0x22));
+    CHECK(h.bg(items[151]) == rgb(0x11, 0x11, 0x11));
+  }
+
+  TEST_CASE("inline beats the sheet per slot; the other slots keep the sheet") {
+    FakeHost h;
+    const NodeId root = h.add(0);
+    const NodeId a = h.add(root.index);
+    const NodeId b = h.add(a.index);
+    Engine e(&h);
+    CHECK(e.load("Box{background:#111;color:#999} Box:hover{background:#222} Box:active{background:#333}"));
+    e.register_node(root, "Root");
+    e.register_node(a, "Box");
+    e.register_node(b, "Part");
+    e.flush();
+    const auto bg = [](Color c) {
+      return Resolved{DG_PROP_BACKGROUND_COLOR, Decl::Kind::kValue, PropValue::color(c), nullptr};
+    };
+    e.set_inline(a, kSlotHover, bg(rgb(9, 9, 9)), false);
+    CHECK(h.bg(a) == rgb(0x11, 0x11, 0x11));  // not hovered yet
+    e.set_state(a, kHover, true);
+    e.flush();
+    CHECK(h.bg(a) == rgb(9, 9, 9));
+    e.set_state(a, kActive, true);
+    e.flush();
+    CHECK(h.bg(a) == rgb(0x33, 0x33, 0x33));  // sheet's active slot untouched
+    e.set_state(a, kActive, false);
+    e.set_inline(a, kSlotNormal, bg(rgb(5, 5, 5)), false);
+    e.set_state(a, kHover, false);
+    e.flush();
+    CHECK(h.bg(a) == rgb(5, 5, 5));  // inline normal beats the sheet's normal
+    e.set_inline(a, kSlotNormal,
+                 Resolved{DG_PROP_TEXT_COLOR, Decl::Kind::kValue, PropValue::color(rgb(7, 7, 7)), nullptr},
+                 false);
+    e.flush();
+    CHECK(e.computed(b, DG_PROP_TEXT_COLOR)->value.as_color() == rgb(7, 7, 7));  // inline text inherits
+    // a restyle (class change) keeps the inline values
+    e.add_class(a, "z");
+    e.flush();
+    CHECK(h.bg(a) == rgb(5, 5, 5));
+  }
+
+  TEST_CASE("auto-derive: a caller fill gets derived hover / active, a sheet hover wins") {
+    FakeHost h;
+    const NodeId root = h.add(0);
+    const NodeId a = h.add(root.index);
+    const NodeId c = h.add(root.index);
+    Engine e(&h);
+    // the DEFAULT layer expects state visuals ...
+    CHECK(e.load("Btn{background:#808080} Btn:hover{background:#ff00ff} Btn:active{background:#00ff00}",
+                 nullptr, kLayerDefault));
+    // ... the app only sets a normal fill on .red, and a full set on .own
+    CHECK(e.load(".red{background:#c80000} .own{background:#c80000} .own:hover{background:#010203}",
+                 nullptr, kLayerApp));
+    e.register_node(root, "Root");
+    e.register_node(a, "Btn");
+    e.register_node(c, "Btn");
+    e.add_class(a, "red");
+    e.add_class(c, "own");
+    e.flush();
+    e.set_state(a, kHover, true);
+    e.set_state(c, kHover, true);
+    e.flush();
+    CHECK(h.bg(a) == rgb(204, 18, 18));  // lightened: token (fake host: 7%) toward white
+    CHECK(h.bg(c) == rgb(1, 2, 3));                                  // explicit app hover wins
+    e.set_state(a, kActive, true);
+    e.flush();
+    CHECK(h.bg(a) == rgb(186, 0, 0));  // darkened: token toward black
+    // inline normal on an untouched Btn derives too
+    const NodeId d = h.add(root.index);
+    e.register_node(d, "Btn");
+    e.flush();
+    e.set_inline(d, kSlotNormal,
+                 Resolved{DG_PROP_BACKGROUND_COLOR, Decl::Kind::kValue, PropValue::color(rgb(0, 100, 0)), nullptr},
+                 false);
+    e.set_state(d, kHover, true);
+    e.flush();
+    CHECK(h.bg(d) == rgb(18, 111, 18));
+  }
+
+  TEST_CASE("layers: app > theme > default regardless of specificity and load order") {
+    FakeHost h;
+    const NodeId root = h.add(0);
+    const NodeId a = h.add(root.index);
+    Engine e(&h);
+    CHECK(e.load("Box{background:#030303}", nullptr, kLayerApp));
+    CHECK(e.load("#n.k{background:#010101}", nullptr, kLayerDefault));
+    CHECK(e.load("Box{background:#020202}", nullptr, kLayerTheme));
+    e.register_node(root, "Root");
+    e.register_node(a, "Box");
+    e.set_name(a, "n");
+    e.add_class(a, "k");
+    e.flush();
+    CHECK(h.bg(a) == rgb(3, 3, 3));
+    e.clear_rules();
+    CHECK(e.load("Box{background:#020202}", nullptr, kLayerTheme));
+    CHECK(e.load("#n.k{background:#010101}", nullptr, kLayerDefault));
+    e.restyle_all(root);
+    CHECK(h.bg(a) == rgb(2, 2, 2));
   }
 }
 
@@ -196,7 +306,15 @@ TEST_SUITE("style controls") {
     t.set(b, DG_PROP_BACKGROUND_COLOR, PropValue::color(Color::rgba(0, 255, 0)));
     t.wm().warp_pointer(t.win->id(), r.x + 5, r.y + 5);
     (void)t.pump(3);
-    CHECK(tree.style(b).fill == Color::rgba(0, 255, 0));
+    CHECK(tree.style(b).fill == Color::rgba(204, 0, 0));  // inline normal; the sheet's hover slot stays
+    // per-state slot via the new call; inline normal keeps the sheet's hover
+    CHECK(t.win->set_prop_state(b, DG_PROP_BACKGROUND_COLOR, 1, PropValue::color(Color::rgba(1, 2, 3))) ==
+          Status::kOk);
+    (void)t.pump(3);
+    CHECK(tree.style(b).fill == Color::rgba(1, 2, 3));
+    CHECK(t.win->set_prop_state(b, DG_PROP_VALUE, 1, PropValue::number(1)) == Status::kUnsupported);
+    CHECK(t.win->set_prop_state(b, DG_PROP_BACKGROUND_COLOR, 9, PropValue::color(Color{})) ==
+          Status::kInvalidArgument);
     CHECK(t.app.load_stylesheet("Button{wobble:1}") == Status::kInvalidArgument);
 
     // disabled
