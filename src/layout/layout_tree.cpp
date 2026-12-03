@@ -37,6 +37,8 @@ const char* kind_name(LayoutKind kind) {
       return "wrap-column";
     case LayoutKind::kAbsolute:
       return "absolute";
+    case LayoutKind::kVirtual:
+      return "virtual";
   }
   return "?";
 }

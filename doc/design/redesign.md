@@ -1,7 +1,9 @@
 # drawgui redesign (branch exp/composition) — source of truth
 
-Status: P0 (this file, provider ABI skeleton, cache measurement). Supersedes
-the sketches in `composition.md` where they differ.
+Status: P0 done (this file, provider ABI skeleton, cache measurement).
+**P1a done: lazy container** (fixed row height) - see section 2a. Next: variable
+row heights (Fenwick), table/tree on the lazy container, P2+ styling/paint cache.
+Supersedes the sketches in `composition.md` where they differ.
 
 ## 1. Composition model
 - All controls are built from **primitives**: Box, Text, Image/Icon, Shape/Path,
@@ -20,27 +22,66 @@ the sketches in `composition.md` where they differ.
   instantiated; nodes recycle by type/key.
 - Table = 2D lazy container + header + column model. Tree = flattened lazy list.
 - **Sync provider callback** (decided; overturns the old "no C callbacks" note
-  in `abi/drawgui.def.toml`): `dg_list_provider_fn(list,row,user)` is invoked on
-  the UI thread during layout/scroll, before paint, to bind a row.
-  Reentrancy: the callback may only touch the row subtree it is given
-  (property/text/checked/image setters, `dg_list_template_row_child`). Other
-  nodes, structural changes (`dg_node_remove/insert_before`), the event pump,
-  `dg_window_close/set_root`, `dg_app_destroy` and other `dg_list_template_*`
-  calls fail with `DG_ERR_REENTRANT`/invalid handle (+`dg_last_error`). Poll
-  fallback (`DG_EVENT_ROW_BIND`, placeholder rows) stays for hosts without
-  callbacks. drawgui_js wiring (JS function as provider) is **not done yet** (P1).
-- Clone fidelity: with `build(i)` per row, template cloning is a stop-gap. The
-  clone copies box/layout/style only (not user props, token bindings, tooltip,
-  icon/image, checked). **Decision: skipped**; cloning is removed when the
-  build(i) container lands.
+  in `abi/drawgui.def.toml`), see 2a.
+- Template cloning (`dg_list_template_*`) is **removed** (no compat).
+
+### 2a. Lazy container as built (P1a)
+`dg_lazy_set(list, row_height, count, provider, user)` turns a LIST node into
+a lazy container; `dg_lazy_set_count`, `dg_lazy_rebind`, `dg_lazy_row_root`,
+`dg_lazy_get_stats`, `dg_node_get_row`. `dg_lazy_provider_fn(list,row,root,
+built_type,user)` is called twice per materialisation on the UI thread, before
+paint: call 1 (`root==NULL`) returns the row **type**; call 2 gets the row root
+box - a recycled one of that type (`built_type == type`: just rebind) or a fresh
+empty one (`built_type == -1`: build the subtree with `dg_node_create` +
+`dg_node_insert_before(root, ...)`; keep control handles in the root's user
+data). Rows may differ freely; recycling is per type; only visible rows + 2
+margin rows exist; the free pool is trimmed to `window/2 + 4` when the viewport
+shrinks. No provider = poll fallback: `DG_EVENT_ROW_BIND` + an empty
+placeholder root the app fills via `dg_lazy_row_root` (one shape, type 0).
+- **Layout**: new `LayoutKind::kVirtual` (the LIST node's kind). Like a leaf, but
+  a child with `top` set is placed at that content-space y; the app layer sets
+  `top = offsets.offset_of(row)` for materialised rows only. The old "lay out
+  all pool rows at origin, then `list_reset` repositions" hack is gone for lazy
+  lists. Offsets sit behind `RowOffsets` (state.h; `FixedRowOffsets` today) -
+  content extent, `row_at(offset)`, `offset_of(row)`, `height_of(row)` - which is
+  all a Fenwick implementation must provide; `Widget::list_content_extent`
+  feeds scrolling/scrollbar from it.
+- **Input**: the list stays one focus item and the only Tab stop (in-row widgets
+  get `tab_index = -1`, applied after each provider bind); Up/Down/Home/End/
+  PageUp/PageDown select, **Enter** emits `LIST_SELECT` with `clicks = 2`; a press
+  on an in-row control keeps focus on the list; `CLICK` from nodes inside a row
+  carries the row in `item` (`dg_node_get_row` gives list + row).
+- **Reentrancy (uniform rule)**: inside a provider only the given row's subtree
+  and nodes the callback itself created may be touched (setters, `dg_node_create`,
+  `insert_before`/`remove` with a row-internal parent/node). Anything else fails:
+  `int32_t`-returning calls return `DG_ERR_REENTRANT` (also from per-node
+  resolution: node handles outside the row, component calls), calls that cannot
+  carry an error (pointers/void: `dg_window_get_focus`, `dg_app_destroy`,
+  `dg_lazy_row_root`) return NULL / do nothing and set `dg_last_error()` to a
+  message starting `DG_ERR_REENTRANT:`.
+- **drawgui_js**: `dg.dg_lazy_set(list, h, count, fn)` takes a JS function
+  `(row, root|null, built_type, list) => type`, called synchronously during
+  layout; `drawgui.js` adds `append()` and `lazyList(app, list, {rowHeight,
+  count, rowType, types:{name:{build(root), bind(state,row,root)}}})`
+  (`examples/41_js_lazy`, ctest `qjs.example_41_js_lazy`).
+- **Measured** (`examples/34_c_composition --bench`, 100 000 rows x 44 px,
+  dummy driver, 600 scroll frames incl. app bind): provider avg 295 us (p95 366),
+  87 nodes total (16 row roots), RSS ~19 MB, **0 stale frames of 604**; poll
+  mode avg 314 us, 545/605 frames stale; plain text LIST avg 154 us (45 nodes).
+  Fast scroll, 200 steps: events 201 stale frames, provider 0.
+- **Left for variable heights**: a Fenwick `RowOffsets` + height estimate/measure
+  (rows currently forced to the fixed height; `place_row_root` overwrites height),
+  key-anchored scroll, `ListState::items` (one empty string per row) replaced
+  by a plain count (32 B/row today), freeing ABI handle slots of trimmed rows
+  (their `NodeSlot`s are leaked), bitmap/picture caching of rows.
 
 ## 3. ABI
 No compatibility required; old APIs may be removed/renamed. Naming stays
-`dg_*`/`DG_*`, generated from `def.toml` (+ lock regenerated). P0 folded
-`dg_exp_*` into 0.9: `dg_list_template_{set,set_count,rebind,row_child,
-set_provider,get_stats}`, `dg_node_get_row`, `DG_EVENT_ROW_BIND`,
-`DG_ERR_REENTRANT`, `[[callback]]` typedefs in the generators (C-only for
-gen_qjs). Handle lookup is now a hash map.
+`dg_*`/`DG_*`, generated from `def.toml` (+ lock regenerated). 0.9 carries
+`dg_lazy_{set,set_count,rebind,row_root,get_stats}`, `dg_node_get_row`,
+`DG_EVENT_ROW_BIND`, `DG_ERR_REENTRANT`, `[[callback]]` typedefs in the
+generators (C-only for gen_qjs; `dg_lazy_set` is hand-bound for JS via MANUAL).
+Handle lookup is a hash map.
 
 ## 4. Styling: CSS-like layer on the EXISTING property system
 **Not a rewrite of storage or layout.** The existing system is reused as-is:

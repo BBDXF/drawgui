@@ -1,5 +1,5 @@
-// Template lists (lazy rows as real subtrees) and the synchronous row
-// provider: the C entry points behind dg_list_template_* / dg_node_get_row
+// Lazy containers (rows as arbitrary subtrees built by a synchronous
+// provider): the C entry points behind dg_lazy_* / dg_node_get_row
 // (abi/drawgui.def.toml, doc/design/redesign.md). Thin shell over
 // dg::ListRef / dg::Window::row_context.
 
@@ -39,7 +39,7 @@ Live list_of(dg_node_t* list) {
   if (list != nullptr) {
     AppImpl* impl = app_of(list->app);
     if (impl != nullptr && impl->provider_call.active) {
-      set_last_error("DG_ERR_REENTRANT: dg_list_template_* inside a provider callback");
+      set_last_error("DG_ERR_REENTRANT: dg_lazy_* inside a provider callback");
       Live out;
       out.status = DG_ERR_REENTRANT;
       return out;
@@ -64,7 +64,7 @@ struct ProviderScope {
 
 }  // namespace
 
-// The handle of a runtime-created node (a template clone), made on first use.
+// The handle of a runtime-created node (a lazy row root), made on first use.
 dg_node_t* handle_of_clone(dg_app_t* app, AppImpl& impl, std::size_t window_index,
                            dg::NodeId id, std::uint16_t type_id) {
   if (NodeSlot* slot = impl.find_live(window_index, id)) {
@@ -73,32 +73,33 @@ dg_node_t* handle_of_clone(dg_app_t* app, AppImpl& impl, std::size_t window_inde
   return adopt_node(app, window_index, id, type_id);
 }
 
-std::int32_t list_template_set(dg_node_t* list, dg_node_t* row_template, std::int32_t row_height,
-                               std::int32_t count, std::int32_t* out_clones) {
+std::int32_t lazy_set(dg_node_t* list, std::int32_t row_height, std::int32_t count,
+                      dg_lazy_provider_fn fn, void* user) {
   const Live live = list_of(list);
   if (live.status != DG_ERR_OK) {
     return live.status;
   }
-  const Live tmpl = live_of(row_template);
-  if (tmpl.status != DG_ERR_OK) {
-    return tmpl.status;
+  AppImpl* impl = live.impl;
+  const std::size_t window_index = live.slot->window_index;
+  const dg::NodeId list_id = live.slot->node_id;
+  dg::ListRef::RowProvider provider;
+  if (fn != nullptr) {
+    provider = [impl, window_index, list_id, list, fn, user](std::optional<dg::NodeId> root,
+                                                            int row, int built) -> int {
+      ProviderScope scope(*impl, window_index, list_id, row);
+      dg_node_t* root_handle = nullptr;
+      if (root.has_value()) {
+        root_handle = handle_of_clone(list->app, *impl, window_index, *root, DG_NODE_TYPE_BOX);
+      }
+      return fn(list, row, root_handle, built, user);
+    };
   }
-  if (live.slot->window_index != tmpl.slot->window_index) {
-    return DG_ERR_INVALID_ARGUMENT;
-  }
-  const auto result = live.window->list(live.slot->node_id)
-                          .value()
-                          .set_row_template(tmpl.slot->node_id, row_height, count);
-  if (!result) {
-    return to_error_code(result.error());
-  }
-  if (out_clones != nullptr) {
-    *out_clones = result.value();
-  }
-  return DG_ERR_OK;
+  return to_error_code(live.window->list(live.slot->node_id)
+                           .value()
+                           .set_lazy(row_height, count, std::move(provider)));
 }
 
-std::int32_t list_template_set_count(dg_node_t* list, std::int32_t count) {
+std::int32_t lazy_set_count(dg_node_t* list, std::int32_t count) {
   const Live live = list_of(list);
   if (live.status != DG_ERR_OK) {
     return live.status;
@@ -109,7 +110,7 @@ std::int32_t list_template_set_count(dg_node_t* list, std::int32_t count) {
   return to_error_code(live.window->list(live.slot->node_id).value().set_row_count(count));
 }
 
-std::int32_t list_template_rebind(dg_node_t* list) {
+std::int32_t lazy_rebind(dg_node_t* list) {
   const Live live = list_of(list);
   if (live.status != DG_ERR_OK) {
     return live.status;
@@ -117,21 +118,25 @@ std::int32_t list_template_rebind(dg_node_t* list) {
   return to_error_code(live.window->list(live.slot->node_id).value().rebind_rows());
 }
 
-dg_node_t* list_template_row_child(dg_node_t* list, std::int32_t row, std::int32_t index) {
-  const Live live = live_of(list, /*restricted=*/false);
-  if (live.status != DG_ERR_OK || live.slot->type_id != DG_NODE_TYPE_LIST) {
+dg_node_t* lazy_row_root(dg_node_t* list, std::int32_t row, std::int32_t* out_built) {
+  const Live live = list_of(list);
+  if (live.status != DG_ERR_OK) {
+    if (live.status != DG_ERR_REENTRANT) {
+      set_last_error("dg_lazy_row_root: not a live list");
+    }
     return nullptr;
   }
-  const auto child = live.window->list(live.slot->node_id).value().row_child(row, index);
-  if (!child) {
+  bool built = false;
+  const auto root = live.window->list(live.slot->node_id).value().row_root(row, &built);
+  if (!root) {
+    set_last_error("dg_lazy_row_root: row is not materialised (or the list is not lazy)");
     return nullptr;
   }
-  const auto kind = live.window->kind_of(child.value());
-  if (!kind.has_value()) {
-    return nullptr;
+  if (out_built != nullptr) {
+    *out_built = built ? 0 : -1;
   }
-  return handle_of_clone(list->app, *live.impl, live.slot->window_index, child.value(),
-                         static_cast<std::uint16_t>(*kind));
+  return handle_of_clone(list->app, *live.impl, live.slot->window_index, root.value(),
+                         DG_NODE_TYPE_BOX);
 }
 
 std::int32_t node_get_row(dg_node_t* node, dg_node_t** out_list, std::int32_t* out_row) {
@@ -153,28 +158,9 @@ std::int32_t node_get_row(dg_node_t* node, dg_node_t** out_list, std::int32_t* o
   return DG_ERR_OK;
 }
 
-std::int32_t list_template_set_provider(dg_node_t* list, dg_list_provider_fn fn, void* user) {
-  const Live live = list_of(list);
-  if (live.status != DG_ERR_OK) {
-    return live.status;
-  }
-  AppImpl* impl = live.impl;
-  const std::size_t window_index = live.slot->window_index;
-  std::function<void(dg::NodeId, int)> provider;
-  if (fn != nullptr) {
-    provider = [impl, window_index, list, fn, user](dg::NodeId id, int row) {
-      ProviderScope scope(*impl, window_index, id, row);
-      fn(list, row, user);
-    };
-  }
-  return to_error_code(
-      live.window->list(live.slot->node_id).value().set_row_provider(std::move(provider)));
-}
-
-std::int32_t list_template_get_stats(dg_node_t* list, std::uint64_t* out_frames,
-                                     std::uint64_t* out_stale_frames,
-                                     std::uint64_t* out_provider_calls,
-                                     std::uint64_t* out_bind_events) {
+std::int32_t lazy_get_stats(dg_node_t* list, std::uint64_t* out_frames,
+                            std::uint64_t* out_stale_frames, std::uint64_t* out_provider_calls,
+                            std::uint64_t* out_bind_events, std::uint64_t* out_nodes) {
   const Live live = live_of(list);
   if (live.status != DG_ERR_OK) {
     return live.status;
@@ -187,6 +173,7 @@ std::int32_t list_template_get_stats(dg_node_t* list, std::uint64_t* out_frames,
   if (out_stale_frames != nullptr) *out_stale_frames = stats.value().stale_frames;
   if (out_provider_calls != nullptr) *out_provider_calls = stats.value().provider_calls;
   if (out_bind_events != nullptr) *out_bind_events = stats.value().bind_events;
+  if (out_nodes != nullptr) *out_nodes = stats.value().row_nodes;
   return DG_ERR_OK;
 }
 

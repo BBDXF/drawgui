@@ -38,7 +38,7 @@ Resolved resolve(dg_node_t* node_h, std::uint16_t type_id) {
   Resolved out;
   out.slot = slot_of(node_h);
   if (out.slot == nullptr) {
-    out.status = DG_ERR_INVALID_HANDLE;
+    out.status = slot_refused_reentrant() ? DG_ERR_REENTRANT : DG_ERR_INVALID_HANDLE;
     return out;
   }
   if (out.slot->state != NodeSlot::State::kLive) {

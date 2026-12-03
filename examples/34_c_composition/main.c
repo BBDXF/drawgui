@@ -1,20 +1,20 @@
 /*
- * examples/34_c_composition - EXPERIMENTAL composition prototype
- * (doc/design/composition.md, include/drawgui/abi/drawgui_experimental.h).
+ * examples/34_c_composition - lazy container (doc/design/redesign.md, dg_lazy_*).
  *
- *   (a) a 10 000-row virtual list whose rows are REAL subtrees cloned from one
- *       template: [Checkbox] [Box [Label title, Label subtitle]] [Button];
- *       drawgui materialises only the visible rows, recycles them on scroll and
- *       asks the app to fill each with DG_EVENT_ROW_BIND (poll-based);
- *       clicks on the checkbox / button bubble up carrying the row index;
+ *   (a) a 100 000-row lazy container whose rows are arbitrary subtrees built by
+ *       a synchronous provider: [Checkbox] [Label title + subtitle] [Button],
+ *       and a different row type (a section header Label) every 10th row.
+ *       Only the visible window exists as nodes; subtrees are recycled by row
+ *       type; clicks on a row's controls bubble up carrying the row index.
+ *       The poll fallback (no provider: DG_EVENT_ROW_BIND + dg_lazy_row_root())
+ *       is selectable with --bench poll;
  *   (b) a Button whose content is an Image + two Labels (no new API: a Button
  *       was already a row container).
  *
  *   drawgui_c_composition                  interactive
  *   drawgui_c_composition --verify         headless oracle (ctest)
- *   drawgui_c_composition --bench vlist|list [frames]
- *                                          scroll cost: template list vs the
- *                                          existing text LIST, 10 000 rows
+ *   drawgui_c_composition --bench provider|poll|list [frames]
+ *                                          scroll cost, 100 000 rows
  *   drawgui_c_composition --shot DIR       screenshot(s) into DIR
  *
  * DG_FONT_DIR / DG_FONT_FAMILY pick the font (default: the generated test font).
@@ -29,13 +29,11 @@
 
 #include "drawgui/abi/drawgui.h"
 
-#define ROWS 10000
+#define ROWS 100000
 #define ROW_H 44
 #define LIST_W 470
 #define LIST_H 440
 
-/* pre-order index of each cloned descendant of the row template */
-enum { C_CHECK = 0, C_TEXTS = 1, C_TITLE = 2, C_SUB = 3, C_BUTTON = 4, C_COUNT = 5 };
 
 typedef struct {
   dg_app_t* app;
@@ -46,13 +44,17 @@ typedef struct {
   dg_node_t* status;
   unsigned char checked[ROWS];
   int binds;
+  int builds;
+  int bind_failures;
   int violation_rc; /* provider tried to touch a node outside its row */
+  int violation_ptr_null;
   int violation_done;
-  int use_template;
+  int use_template; /* 1 = poll (ROW_BIND), 2 = provider */
   char last[96];
 } Scene;
 
 static int g_failures = 0;
+
 
 static void check(int ok, const char* what) {
   printf("  %s %s\n", ok ? "ok  " : "FAIL", what);
@@ -105,88 +107,155 @@ static double now_us(void) {
 
 /* ---- scene ----------------------------------------------------------------- */
 
-/* The row template: built once, as ordinary nodes, then handed to the list. */
-static dg_node_t* build_template(Scene* s, dg_node_t* parent) {
-  dg_node_t* row = add(s, parent, DG_NODE_TYPE_BOX);
-  dg_node_t* texts;
+/* Row types: 0 = [Checkbox] [Box [Label title, Label subtitle]] [Button Del],
+ * 1 = a section header (a single Label) every 10th row. Rows of one type share
+ * a subtree shape and are recycled into each other; the handles of a row's
+ * controls hang off the row root (user data), so a recycled row is rebound
+ * without searching. */
+typedef struct {
+  dg_node_t* check;
   dg_node_t* title;
   dg_node_t* sub;
   dg_node_t* button;
-  direction(row, DG_DIRECTION_ROW);
-  align_center(row);
-  set(row, DG_PROP_GAP, value(DG_VALUE_FLOAT, 10, 0));
-  set(row, DG_PROP_PADDING_L, value(DG_VALUE_FLOAT, 10, 0));
-  set(row, DG_PROP_PADDING_R, value(DG_VALUE_FLOAT, 10, 0));
-  (void)add(s, row, DG_NODE_TYPE_CHECKBOX);                       /* 0 */
-  texts = add(s, row, DG_NODE_TYPE_BOX);                          /* 1 */
-  direction(texts, DG_DIRECTION_COLUMN);
-  set(texts, DG_PROP_GROW, value(DG_VALUE_FLOAT, 1, 0));
-  set(texts, DG_PROP_BACKGROUND_COLOR, value(DG_VALUE_COLOR, 0, 0x00000000U));
-  set_len(texts, DG_PROP_HEIGHT, 36);
-  title = add(s, texts, DG_NODE_TYPE_LABEL);                      /* 2 */
-  set_len(title, DG_PROP_WIDTH, 260);
-  set_len(title, DG_PROP_HEIGHT, 20);
-  set(title, DG_PROP_TEXT_ALIGN, value(DG_VALUE_ENUM, 0, DG_TEXT_ALIGN_LEFT));
-  sub = add(s, texts, DG_NODE_TYPE_LABEL);                        /* 3 */
-  set_len(sub, DG_PROP_WIDTH, 260);
-  set_len(sub, DG_PROP_HEIGHT, 16);
-  set(sub, DG_PROP_TEXT_ALIGN, value(DG_VALUE_ENUM, 0, DG_TEXT_ALIGN_LEFT));
-  set(sub, DG_PROP_FONT_SIZE, value(DG_VALUE_FLOAT, 11, 0));
-  set(sub, DG_PROP_TEXT_COLOR, value(DG_VALUE_COLOR, 0, 0xFF8A93A3U));
-  button = add(s, row, DG_NODE_TYPE_BUTTON);                      /* 4 */
-  set_len(button, DG_PROP_WIDTH, 56);
-  set_len(button, DG_PROP_HEIGHT, 28);
-  set_text(button, "Del");
-  return row;
+} RowW;
+
+static int row_type(int row) { return row % 10 == 0 ? 1 : 0; }
+
+static RowW* row_w(dg_node_t* root) {
+  uint64_t v = 0;
+  (void)dg_node_get_user_data(root, &v);
+  return (RowW*)(uintptr_t)v;
 }
 
-/* What the app does for one ROW_BIND: fill the clones of that row. */
-static void bind_row(Scene* s, int row) {
+/* Builds the subtree of `type` under the (empty) row root. */
+static void build_row(Scene* s, dg_node_t* root, int type) {
+  RowW* w = (RowW*)calloc(1, sizeof *w);
+  dg_node_t* texts;
+  ++s->builds;
+  direction(root, DG_DIRECTION_ROW); /* before ALIGN/GAP: it makes the leaf a container */
+  align_center(root);
+  set(root, DG_PROP_PADDING_L, value(DG_VALUE_FLOAT, 10, 0));
+  set(root, DG_PROP_PADDING_R, value(DG_VALUE_FLOAT, 10, 0));
+  if (type == 1) {
+    w->title = add(s, root, DG_NODE_TYPE_LABEL);
+    set_len(w->title, DG_PROP_WIDTH, 300);
+    set_len(w->title, DG_PROP_HEIGHT, 22);
+    set(w->title, DG_PROP_TEXT_ALIGN, value(DG_VALUE_ENUM, 0, DG_TEXT_ALIGN_LEFT));
+    set(w->title, DG_PROP_TEXT_COLOR, value(DG_VALUE_COLOR, 0, 0xFFE0A33AU));
+  } else {
+    set(root, DG_PROP_GAP, value(DG_VALUE_FLOAT, 10, 0));
+    w->check = add(s, root, DG_NODE_TYPE_CHECKBOX);
+    texts = add(s, root, DG_NODE_TYPE_BOX);
+    direction(texts, DG_DIRECTION_COLUMN);
+    set(texts, DG_PROP_GROW, value(DG_VALUE_FLOAT, 1, 0));
+    set(texts, DG_PROP_BACKGROUND_COLOR, value(DG_VALUE_COLOR, 0, 0x00000000U));
+    set_len(texts, DG_PROP_HEIGHT, 36);
+    w->title = add(s, texts, DG_NODE_TYPE_LABEL);
+    set_len(w->title, DG_PROP_WIDTH, 260);
+    set_len(w->title, DG_PROP_HEIGHT, 20);
+    set(w->title, DG_PROP_TEXT_ALIGN, value(DG_VALUE_ENUM, 0, DG_TEXT_ALIGN_LEFT));
+    w->sub = add(s, texts, DG_NODE_TYPE_LABEL);
+    set_len(w->sub, DG_PROP_WIDTH, 260);
+    set_len(w->sub, DG_PROP_HEIGHT, 16);
+    set(w->sub, DG_PROP_TEXT_ALIGN, value(DG_VALUE_ENUM, 0, DG_TEXT_ALIGN_LEFT));
+    set(w->sub, DG_PROP_FONT_SIZE, value(DG_VALUE_FLOAT, 11, 0));
+    set(w->sub, DG_PROP_TEXT_COLOR, value(DG_VALUE_COLOR, 0, 0xFF8A93A3U));
+    w->button = add(s, root, DG_NODE_TYPE_BUTTON);
+    set_len(w->button, DG_PROP_WIDTH, 56);
+    set_len(w->button, DG_PROP_HEIGHT, 28);
+    set_text(w->button, "Del");
+  }
+  (void)dg_node_set_user_data(root, (uint64_t)(uintptr_t)w);
+}
+
+/* Fills (or refills) the controls of a built row for model row `row`. */
+static void bind_row(Scene* s, dg_node_t* root, int row) {
   char text[64];
-  dg_node_t* check = dg_list_template_row_child(s->list, row, C_CHECK);
-  dg_node_t* title = dg_list_template_row_child(s->list, row, C_TITLE);
-  dg_node_t* sub = dg_list_template_row_child(s->list, row, C_SUB);
-  if (check == NULL || title == NULL || sub == NULL) {
+  RowW* w = row_w(root);
+  if (w == NULL) {
     return;
   }
-  snprintf(text, sizeof text, "Track %d", row + 1);
-  set_text(title, text);
-  snprintf(text, sizeof text, "artist %d - %d:%02d", row % 97, (row * 7) % 6, (row * 13) % 60);
-  set_text(sub, text);
-  set(check, DG_PROP_CHECKED, value(DG_VALUE_BOOL, 0, s->checked[row] ? 1U : 0U));
+  if (row_type(row) == 1) {
+    snprintf(text, sizeof text, "Section %d", row / 10 + 1);
+    set_text(w->title, text);
+  } else {
+    snprintf(text, sizeof text, "Track %d", row + 1);
+    set_text(w->title, text);
+    snprintf(text, sizeof text, "artist %d - %d:%02d", row % 97, (row * 7) % 6, (row * 13) % 60);
+    set_text(w->sub, text);
+    {
+      dg_value v = value(DG_VALUE_BOOL, 0, s->checked[row] ? 1U : 0U);
+      const int32_t rc = dg_node_set_prop(w->check, DG_PROP_CHECKED, &v);
+      if (rc != DG_ERR_OK) {
+        ++s->bind_failures;
+        if (s->bind_failures == 1) {
+          fprintf(stderr, "bind: set checked failed (row %d): %d %s\n", row, (int)rc, dg_last_error());
+        }
+      }
+    }
+  }
   ++s->binds;
 }
 
-/* The synchronous provider: runs during layout/scroll, before paint. */
-static void provider_cb(dg_node_t* list, int32_t row, void* user) {
+/* The synchronous provider: runs during layout/scroll, before paint.
+ * Call 1 (root == NULL) answers the row's type; call 2 builds (built_type -1)
+ * or just rebinds a recycled row. */
+static int32_t provider_cb(dg_node_t* list, int32_t row, dg_node_t* root, int32_t built_type,
+                           void* user) {
   Scene* s = (Scene*)user;
   (void)list;
+  if (root == NULL) {
+    return row_type(row);
+  }
   if (!s->violation_done && s->status != NULL) {
-    /* reentrancy rule: a node outside this row must be refused */
+    /* reentrancy rule: a node outside this row must be refused ... */
     s->violation_rc = dg_node_set_text(s->status, DG_PROP_TEXT, "illegal", 7);
+    /* ... and a call that cannot carry an error code returns NULL + last error */
+    s->violation_ptr_null = dg_window_get_focus(s->window) == NULL &&
+                            strstr(dg_last_error(), "REENTRANT") != NULL;
     s->violation_done = 1;
   }
-  bind_row(s, row);
+  if (built_type < 0) {
+    build_row(s, root, row_type(row));
+  }
+  bind_row(s, root, row);
+  return 0;
+}
+
+/* Poll mode: the app fills a row on DG_EVENT_ROW_BIND (all rows are one shape). */
+static void poll_bind(Scene* s, int row) {
+  int32_t built = -1;
+  dg_node_t* root = dg_lazy_row_root(s->list, row, &built);
+  if (root == NULL) {
+    return;
+  }
+  if (built < 0) {
+    build_row(s, root, 0);
+  }
+  bind_row(s, root, row);
 }
 
 static int react(Scene* s, const dg_event* e) {
+  if (getenv("DG_TRACE") != NULL) {
+    printf("ev kind %u node %p x %d item %d clicks %d\n", e->kind, (void*)e->node, e->x, e->item, e->clicks);
+  }
   switch (e->kind) {
     case DG_EVENT_WINDOW_CLOSED:
       return 0;
     case DG_EVENT_ROW_BIND:
-      bind_row(s, e->x);
+      poll_bind(s, e->x);
       break;
     case DG_EVENT_CLICK: {
       dg_node_t* list = NULL;
       int32_t row = -1;
       if (dg_node_get_row(e->node, &list, &row) == DG_ERR_OK && list == s->list) {
         /* bubbled: which control inside which row */
-        dg_node_t* check = dg_list_template_row_child(list, row, C_CHECK);
-        dg_node_t* button = dg_list_template_row_child(list, row, C_BUTTON);
-        if (e->node == check) {
-          s->checked[row] = (unsigned char)dg_node_get_checked(check);
+        dg_node_t* root = dg_lazy_row_root(list, row, NULL);
+        RowW* w = root != NULL ? row_w(root) : NULL;
+        if (w != NULL && e->node == w->check) {
+          s->checked[row] = (unsigned char)dg_node_get_checked(w->check);
           snprintf(s->last, sizeof s->last, "row %d: checkbox -> %d", (int)row, s->checked[row]);
-        } else if (e->node == button) {
+        } else if (w != NULL && e->node == w->button) {
           snprintf(s->last, sizeof s->last, "row %d: Del pressed", (int)row);
         } else {
           snprintf(s->last, sizeof s->last, "row %d: click", (int)row);
@@ -201,7 +270,8 @@ static int react(Scene* s, const dg_event* e) {
       break;
     }
     case DG_EVENT_LIST_SELECT:
-      snprintf(s->last, sizeof s->last, "selected row %d", (int)e->x);
+      snprintf(s->last, sizeof s->last, e->clicks == 2 ? "activated row %d" : "selected row %d",
+               (int)e->x);
       if (s->status != NULL) {
         set_text(s->status, s->last);
       }
@@ -239,7 +309,6 @@ static int build(Scene* s, int use_template) {
   dg_window_opts opts;
   dg_node_t* left;
   dg_node_t* right;
-  dg_node_t* tmpl = NULL;
   dg_node_t* body;
   dg_node_t* col;
   dg_node_t* img;
@@ -287,18 +356,11 @@ static int build(Scene* s, int use_template) {
   set_len(s->list, DG_PROP_HEIGHT, LIST_H);
 
   if (use_template) {
-    int32_t clones = 0;
-    tmpl = build_template(s, left);
-    if (dg_list_template_set(s->list, tmpl, ROW_H, ROWS, &clones) != DG_ERR_OK ||
-        clones != C_COUNT) {
-      fprintf(stderr, "set_template failed: %s (clones %d)\n", dg_last_error(), (int)clones);
+    if (dg_lazy_set(s->list, ROW_H, ROWS, use_template == 2 ? provider_cb : NULL, s) !=
+        DG_ERR_OK) {
+      fprintf(stderr, "dg_lazy_set failed: %s\n", dg_last_error());
       return 0;
     }
-    if (use_template == 2 && dg_list_template_set_provider(s->list, provider_cb, s) != DG_ERR_OK) {
-      fprintf(stderr, "set_provider failed: %s\n", dg_last_error());
-      return 0;
-    }
-    (void)dg_node_remove(tmpl); /* a snapshot was taken: the template is not needed */
   } else {
     static char names[ROWS][24];
     static const char* items[ROWS];
@@ -362,6 +424,27 @@ static void key(Scene* s, const char* name) {
   (void)dg_debug_post_text_field_key(s->window, 0, name, 0);
 }
 
+/* A wheel event reports wherever SDL thinks the cursor is, and SDL applies a warp
+ * asynchronously: aim until a probe wheel step really scrolls, then rewind. */
+static void aim_wheel(Scene* s) {
+  int tries;
+  for (tries = 0; tries < 40; ++tries) {
+    int32_t ox = 0;
+    int32_t oy = 0;
+    (void)dg_debug_warp_pointer(s->window, 200, 200);
+    (void)pump(s, 0, NULL);
+    (void)dg_debug_post_wheel(s->window, 0, -1.0F);
+    (void)pump(s, 0, NULL);
+    (void)dg_node_get_scroll_offset(s->list, &ox, &oy);
+    if (oy > 0) {
+      (void)dg_node_scroll_to(s->list, 0, 0, 0);
+      (void)pump(s, 0, NULL);
+      return;
+    }
+  }
+  fprintf(stderr, "warning: could not aim the pointer over the list\n");
+}
+
 static void shot(Scene* s, const char* path) {
   const char* png = dg_debug_capture_png(s->window);
   uint32_t len = dg_debug_capture_png_len();
@@ -380,21 +463,21 @@ static void shot(Scene* s, const char* path) {
 #define CHECK_X 40
 #define BUTTON_X 440
 
-static uint64_t scroll_stale(int mode, int* rc_violation);
+static uint64_t scroll_stale(int mode, int* rc_violation, int* ptr_null);
 
 static int run_verify(void) {
   Scene s;
   dg_event e;
   int base_nodes;
   int before;
-  if (!build(&s, 1)) {
+  if (!build(&s, 2)) {
     return 1;
   }
   (void)pump(&s, 0, NULL);
-  printf("template list verify\n");
+  printf("lazy container verify (100 000 rows, 2 row types)\n");
   base_nodes = dg_debug_node_count(s.window);
   check(s.binds >= 8 && s.binds <= 32, "visible rows (only) were bound");
-  check(base_nodes < 400, "10 000 rows cost a bounded node count");
+  check(base_nodes < 400, "100 000 rows cost a bounded node count");
   printf("  nodes: %d, binds: %d\n", base_nodes, s.binds);
 
   click(&s, CHECK_X, ROW_Y(1));
@@ -415,18 +498,43 @@ static int run_verify(void) {
   check(pump(&s, DG_EVENT_LIST_SELECT, &e) == 1 && e.x == 2,
         "keyboard focus stays on the list after pressing a control inside a row");
 
+  /* Enter activates the selected row */
+  key(&s, "Enter");
+  check(pump(&s, DG_EVENT_LIST_SELECT, &e) == 1 && e.x == 2 && e.clicks == 2,
+        "Enter activates the selected row (LIST_SELECT, clicks 2)");
+
+  /* in-row controls are not Tab stops: Tab from the list never lands in a row */
+  (void)dg_node_focus(s.list);
+  key(&s, "Tab");
+  (void)pump(&s, 0, NULL);
+  {
+    dg_node_t* focus = dg_window_get_focus(s.window);
+    dg_node_t* l = NULL;
+    int32_t r = -1;
+    check(focus != NULL && dg_node_get_row(focus, &l, &r) == DG_ERR_NOT_APPLICABLE,
+          "Tab skips the controls inside rows");
+  }
+  (void)dg_node_focus(s.list);
+
   before = s.binds;
-  (void)dg_debug_warp_pointer(s.window, 200, 200);
+  aim_wheel(&s);
   (void)dg_debug_post_wheel(s.window, 0, -40.0F);
   (void)pump(&s, 0, NULL);
   check(s.binds > before, "scrolling binds the newly materialised rows");
-  check(dg_debug_node_count(s.window) == base_nodes, "scrolling recycles: node count unchanged");
+  check(dg_debug_node_count(s.window) <= base_nodes + 60, "scrolling recycles: node count bounded");
 
   key(&s, "End");
   (void)pump(&s, DG_EVENT_LIST_SELECT, &e);
-  check(e.x == ROWS - 1, "End selects the last of 10 000 rows");
-  check(dg_list_template_row_child(s.list, ROWS - 1, C_TITLE) != NULL, "the last row is bound");
-  check(dg_list_template_row_child(s.list, 0, C_TITLE) == NULL, "row 0 is no longer materialised");
+  check(e.x == ROWS - 1, "End selects the last of 100 000 rows");
+  check(dg_lazy_row_root(s.list, ROWS - 1, NULL) != NULL, "the last row is materialised");
+  check(dg_lazy_row_root(s.list, 0, NULL) == NULL, "row 0 is no longer materialised");
+  {
+    uint64_t nodes = 0;
+    (void)dg_lazy_get_stats(s.list, NULL, NULL, NULL, NULL, &nodes);
+    check(nodes > 0 && nodes < 60, "row root pool stays at about one window");
+    check(s.builds < 60, "subtrees are recycled by type (builds << binds)");
+    printf("  row roots: %d, builds: %d, binds: %d\n", (int)nodes, s.builds, s.binds);
+  }
 
   /* (b) a click on the image/labels inside the fancy button reaches the button */
   click(&s, 20 + LIST_W + 20 + 150, 20 + 36);
@@ -437,12 +545,14 @@ static int run_verify(void) {
 
   {
     int violation = 0;
-    uint64_t ev = scroll_stale(1, NULL);
-    uint64_t pr = scroll_stale(2, &violation);
+    int s2_ptr_null = 0;
+    uint64_t ev = scroll_stale(1, NULL, NULL);
+    uint64_t pr = scroll_stale(2, &violation, &s2_ptr_null);
     check(pr == 0, "provider mode: no frame painted with an unbound row");
     check(ev > 0, "event mode (control): frames with unbound rows are painted");
-    check(violation == DG_ERR_REENTRANT || violation == DG_ERR_INVALID_HANDLE,
-          "provider touching a node outside its row is refused");
+    check(violation == DG_ERR_REENTRANT,
+          "provider touching a node outside its row: DG_ERR_REENTRANT");
+    check(s2_ptr_null, "pointer-returning call inside a provider: NULL + REENTRANT last error");
   }
   printf(g_failures == 0 ? "PASS\n" : "FAIL\n");
   return g_failures == 0 ? 0 : 1;
@@ -472,15 +582,16 @@ static long rss_kb(void) {
 
 static void print_stats(Scene* s) {
   uint64_t frames = 0, stale = 0, calls = 0, events = 0;
-  (void)dg_list_template_get_stats(s->list, &frames, &stale, &calls, &events);
+  uint64_t row_nodes = 0;
+  (void)dg_lazy_get_stats(s->list, &frames, &stale, &calls, &events, &row_nodes);
   printf("  stats: frames painted %llu, with unbound rows %llu, provider calls %llu, "
-         "ROW_BIND events %llu\n",
+         "ROW_BIND events %llu, row roots %llu\n",
          (unsigned long long)frames, (unsigned long long)stale, (unsigned long long)calls,
-         (unsigned long long)events);
+         (unsigned long long)events, (unsigned long long)row_nodes);
 }
 
 /* Fast scroll with `mode` (1 = events, 2 = provider); returns the stale-frame count. */
-static uint64_t scroll_stale(int mode, int* rc_violation) {
+static uint64_t scroll_stale(int mode, int* rc_violation, int* ptr_null) {
   Scene s;
   uint64_t frames = 0, stale = 0;
   int i;
@@ -488,7 +599,7 @@ static uint64_t scroll_stale(int mode, int* rc_violation) {
     return (uint64_t)-1;
   }
   (void)pump(&s, 0, NULL);
-  (void)dg_debug_warp_pointer(s.window, 200, 200);
+  aim_wheel(&s);
   for (i = 0; i < 200; ++i) {
     dg_event events[64];
     int32_t n, k;
@@ -499,12 +610,15 @@ static uint64_t scroll_stale(int mode, int* rc_violation) {
       (void)react(&s, &events[k]);
     }
   }
-  (void)dg_list_template_get_stats(s.list, &frames, &stale, NULL, NULL);
+  (void)dg_lazy_get_stats(s.list, &frames, &stale, NULL, NULL, NULL);
   printf("  %s: 200 fast-scroll steps: %llu frames painted, %llu with unbound rows\n",
          mode == 2 ? "provider" : "events  ", (unsigned long long)frames,
          (unsigned long long)stale);
   if (rc_violation != NULL) {
     *rc_violation = s.violation_rc;
+  }
+  if (ptr_null != NULL) {
+    *ptr_null = s.violation_ptr_null;
   }
   dg_app_destroy(s.app);
   return stale;
@@ -524,7 +638,7 @@ static int run_bench(int use_template, int frames) {
   (void)pump(&s, 0, NULL);
   nodes = dg_debug_node_count(s.window);
   t = (double*)malloc(sizeof(double) * (size_t)frames);
-  (void)dg_debug_warp_pointer(s.window, 200, 200);
+  aim_wheel(&s);
   for (i = 0; i < frames; ++i) {
     const double t0 = now_us();
     dg_event events[64];
@@ -540,9 +654,9 @@ static int run_bench(int use_template, int frames) {
     sum += t[i];
   }
   qsort(t, (size_t)frames, sizeof(double), cmp_double);
-  printf("%s: %d scroll frames (wheel + pump/paint + app bind), 10000 rows: "
+  printf("%s: %d scroll frames (wheel + pump/paint + app bind), 100000 rows: "
          "avg %.0f us, p50 %.0f, p95 %.0f, max %.0f; nodes %d; binds %d; rss %ld kB\n",
-         use_template == 2 ? "provider-list" : use_template ? "template-list" : "plain-LIST    ", frames, sum / frames,
+         use_template == 2 ? "lazy-provider" : use_template ? "lazy-poll    " : "plain-LIST   ", frames, sum / frames,
          t[frames / 2], t[(frames * 95) / 100], t[frames - 1], nodes, s.binds, rss_kb());
   free(t);
   if (use_template) {
@@ -556,7 +670,7 @@ static int run_shot(const char* dir) {
   Scene s;
   char path[512];
   dg_event e;
-  if (!build(&s, 1)) {
+  if (!build(&s, 2)) {
     return 1;
   }
   (void)pump(&s, 0, NULL);
@@ -570,7 +684,7 @@ static int run_shot(const char* dir) {
   key(&s, "Down");
   key(&s, "Down");
   (void)pump(&s, 0, NULL);
-  (void)dg_debug_warp_pointer(s.window, 200, 200);
+  aim_wheel(&s);
   (void)dg_debug_post_wheel(s.window, 0, -80.0F);
   (void)pump(&s, 0, NULL);
   click(&s, BUTTON_X, ROW_Y(5));
@@ -589,13 +703,13 @@ int main(int argc, char** argv) {
     return run_verify();
   }
   if (argc > 2 && strcmp(argv[1], "--bench") == 0) {
-    return run_bench(strcmp(argv[2], "provider") == 0 ? 2 : strcmp(argv[2], "vlist") == 0,
+    return run_bench(strcmp(argv[2], "provider") == 0 ? 2 : strcmp(argv[2], "poll") == 0,
                      argc > 3 ? atoi(argv[3]) : 400);
   }
   if (argc > 2 && strcmp(argv[1], "--shot") == 0) {
     return run_shot(argv[2]);
   }
-  if (!build(&s, 1)) {
+  if (!build(&s, 2)) {
     return 1;
   }
   while (running) {

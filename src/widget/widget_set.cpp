@@ -455,7 +455,9 @@ std::vector<ListSlot> WidgetSet::list_scroll_by(RenderTree& tree, NodeId id,
     return {};
   }
 
-  const int content_extent = widget->list_item_count * widget->list_item_extent;
+  const int content_extent = widget->list_content_extent >= 0
+                                 ? widget->list_content_extent
+                                 : widget->list_item_count * widget->list_item_extent;
   const int max_offset = std::max(0, content_extent - viewport_extent);
 
   PixelPoint offset = tree.scroll_offset(id);
@@ -468,6 +470,9 @@ std::vector<ListSlot> WidgetSet::list_scroll_by(RenderTree& tree, NodeId id,
   moved = next;
   tree.set_scroll_offset(id, offset);
   sync_scrollbar(tree, id, viewport_extent);
+  if (widget->list_lazy) {
+    return {ListSlot{id, -1}};
+  }
 
   const int extent = widget->list_item_extent;
   const int top_index = extent > 0 ? next / extent : 0;
@@ -618,7 +623,9 @@ ScrollbarGeometry WidgetSet::scrollbar_geometry(const RenderTree& tree, NodeId i
     content = geometry.axis == ScrollAxis::kHorizontal ? bounds.width : bounds.height;
   } else if (widget->kind == WidgetKind::kList) {
     geometry.axis = widget->list_axis;
-    content = widget->list_item_count * widget->list_item_extent;
+    content = widget->list_content_extent >= 0
+                  ? widget->list_content_extent
+                  : widget->list_item_count * widget->list_item_extent;
   } else if (widget->kind == WidgetKind::kTextArea) {
     geometry.axis = ScrollAxis::kVertical;
     content = widget->content_height;

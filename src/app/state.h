@@ -11,6 +11,7 @@
 
 #pragma once
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -53,23 +54,36 @@ namespace dg::app_detail {
 
 // NodeKind::kList: the rows list_set_items() copied, and the selected row -
 // the data the recycled pool rows are painted from.
-// EXPERIMENTAL (composition prototype): one node of a row template, snapshot
-// at ListRef::set_row_template() so the app may delete the template again.
-// `parent` = index into RowTemplate::nodes of the parent, -1 = the row itself.
-struct RowTemplateNode {
-  NodeKind kind = NodeKind::kBox;
-  int parent = -1;
-  dg::BoxStyle box;
-  dg::NodeStyle style;
-};
-struct RowTemplate {
-  dg::BoxStyle row_box;  // layout of the row (direction, gap, padding, align)
-  std::vector<RowTemplateNode> nodes;  // pre-order
+// Where rows sit along the scroll axis. The lazy container only ever asks
+// this interface (row offsets, hit rows, content extent), so a variable-height
+// model (estimate + measure, Fenwick prefix sums) replaces FixedRowOffsets
+// without touching the materialisation code.
+struct RowOffsets {
+  virtual ~RowOffsets() = default;
+  virtual void set_count(int count) = 0;
+  [[nodiscard]] virtual int count() const = 0;
+  [[nodiscard]] virtual int offset_of(int row) const = 0;  // top of `row`, content px
+  [[nodiscard]] virtual int height_of(int row) const = 0;
+  [[nodiscard]] virtual int row_at(int offset) const = 0;  // row containing `offset`, clamped
+  [[nodiscard]] virtual int total() const = 0;             // content extent
 };
 
-// EXPERIMENTAL: what a templated list counted (see dg_list_template_get_stats()).
+struct FixedRowOffsets final : RowOffsets {
+  int rows = 0;
+  int height = 1;
+  void set_count(int count) override { rows = count; }
+  [[nodiscard]] int count() const override { return rows; }
+  [[nodiscard]] int offset_of(int row) const override { return row * height; }
+  [[nodiscard]] int height_of(int) const override { return height; }
+  [[nodiscard]] int row_at(int offset) const override {
+    return rows <= 0 ? 0 : std::clamp(offset / height, 0, rows - 1);
+  }
+  [[nodiscard]] int total() const override { return rows * height; }
+};
+
+// What a lazy container counted (see dg_lazy_get_stats()).
 struct TemplateStats {
-  std::uint64_t frames = 0;        // damaged frames painted while the list was templated
+  std::uint64_t frames = 0;        // damaged frames painted while the list was lazy
   std::uint64_t stale_frames = 0;  // ...of which a visible row was still unbound
   std::uint64_t provider_calls = 0;
   std::uint64_t bind_events = 0;
@@ -77,19 +91,20 @@ struct TemplateStats {
 
 struct ListState {
   std::vector<std::string> items;
-  // Synchronous provider (dg_list_template_set_provider): called on the UI
-  // thread the moment a pool slot is assigned a row, before paint. Empty =
-  // announce with RowBindEvent instead. `bound_row[slot]` = the row the slot's
-  // clones were last filled for (provider ran, or - event mode - the app asked
-  // for the row's clones); -1 = never. Both feed the stale-frame statistic.
-  mutable std::function<void(dg::NodeId, int)> provider;
+  // Lazy container (dg_lazy_set()). Row roots live in WidgetSet's
+  // list_pool/list_assigned (assigned -1 = free, parked invisible, kept for
+  // recycling by type); the parallel vectors below are indexed by pool slot.
+  //   lazy_type[slot]  the type the slot's subtree was built for, -1 = empty
+  //   bound_row[slot]  the row the slot was last bound for (stale statistic)
+  // `provider(root, row, built_type)`: root empty = type query (returns the
+  // row's type); else bind (return ignored). Empty provider = poll mode
+  // (RowBindEvent + placeholder).
+  bool lazy = false;
+  std::shared_ptr<RowOffsets> offsets;
+  std::function<int(std::optional<dg::NodeId>, int, int)> provider;
+  std::vector<int> lazy_type;
   mutable std::vector<int> bound_row;
   mutable TemplateStats stats;
-  // EXPERIMENTAL: template mode - every pool row holds clones of `tmpl`
-  // (clones[slot][i] = the clone of tmpl.nodes[i] in pool slot `slot`).
-  bool templated = false;
-  RowTemplate tmpl;
-  std::vector<std::vector<dg::NodeId>> clones;
   int selected = -1;
   // The themed frame colours last written to the list node; a theme change
   // only replaces a colour that still equals these (an app's own

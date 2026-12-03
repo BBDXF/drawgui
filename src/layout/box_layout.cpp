@@ -568,6 +568,7 @@ PixelSize LayoutTree::Impl::measure(std::uint32_t index, const BoxConstraints& c
 
   switch (box.kind) {
     case LayoutKind::kLeaf:
+    case LayoutKind::kVirtual:
       return measure_leaf(index, limits, inner);
     case LayoutKind::kRow:
       return measure_flex(index, limits, inner, Axis{true});
@@ -633,8 +634,12 @@ PixelSize LayoutTree::Impl::measure_leaf(std::uint32_t index, const SizeLimits& 
     set_percent_base(child, PixelSize{child_bound.max_width, child_bound.max_height});
     const EdgeInsets margin = nodes[child].used.margin;
     const PixelSize size = layout_node(child, child_bound.loosened().deflate(margin));
-    nodes[child].local =
-        PixelRect{insets.left + margin.left, insets.top + margin.top, size.width, size.height};
+    const int virtual_top = box.kind == LayoutKind::kVirtual && nodes[child].used.top.has_value()
+                                ? *nodes[child].used.top
+                                : 0;
+    nodes[child].local = PixelRect{insets.left + margin.left,
+                                   insets.top + margin.top + virtual_top, size.width,
+                                   size.height};
     content.width = std::max(content.width, size.width + margin.horizontal());
     content.height = std::max(content.height, size.height + margin.vertical());
   }

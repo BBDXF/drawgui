@@ -71,6 +71,14 @@ MANUAL = {
     ),
 }
 
+MANUAL["dg_lazy_set"] = (
+    "(list: dg_node_t, row_height: number, count: number, provider: "
+    "((row: number, root: dg_node_t | null, built_type: number, list: dg_node_t) => number) | null): number",
+    "takes a JS function as the synchronous row provider (type query: root null, returns the row's "
+    "type; bind: root + built_type)",
+    4,
+)
+
 COUNT_NAMES = {"count", "filter_count", "menu_count", "entry_total"}
 SCALARS = {
     "int32_t": "i32",
@@ -403,7 +411,7 @@ def render_cpp(defs):
 
     table = []
     for fn in defs.functions:
-        if c_only(defs, fn):
+        if c_only(defs, fn) and fn.name not in MANUAL:
             continue
         if fn.name in MANUAL:
             L.append(f"// {fn.name}: hand-written ({MANUAL[fn.name][1]}), see dgq_manual.cpp")
@@ -535,7 +543,7 @@ def render_dts(defs):
     L.append("export const token: { readonly [name: string]: number };")
     L.append("")
     for fn in defs.functions:
-        if c_only(defs, fn):
+        if c_only(defs, fn) and fn.name not in MANUAL:
             continue
         if fn.name in MANUAL:
             L.append(f"export function {fn.name}{MANUAL[fn.name][0]};")

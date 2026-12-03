@@ -98,9 +98,8 @@ struct FocusChangedEvent {
   std::optional<NodeId> node;
 };
 
-// EXPERIMENTAL (composition prototype): the template list `node` wants its
-// row `row` filled - the row now sits in a (recycled) pool slot whose cloned
-// children still show the previous row's data.
+// Poll mode of a lazy container (no provider): `node` materialised `row` as a
+// placeholder box; fill it via the row root (dg_lazy_row_root()).
 struct RowBindEvent {
   WindowId window;
   NodeId node;

@@ -204,8 +204,8 @@ export function dg_event_get_text(app: dg_app_t | null, token: number | bigint, 
 export function dg_app_set_clipboard_text(app: dg_app_t | null, utf8: string | null): number;
 export function dg_app_get_clipboard_text(app: dg_app_t | null): { status: number; text: string };
 export function dg_debug_post_file_dialog_result(app: dg_app_t | null, window: dg_window_t | null, request_id: number, status: number, paths: string[] | null): number;
-export function dg_list_template_set(list: dg_node_t | null, row_template: dg_node_t | null, row_height: number, count: number): { status: number; out_clones: number };
-export function dg_list_template_set_count(list: dg_node_t | null, count: number): number;
-export function dg_list_template_rebind(list: dg_node_t | null): number;
-export function dg_list_template_row_child(list: dg_node_t | null, row: number, index: number): dg_node_t | null;
-export function dg_list_template_get_stats(list: dg_node_t | null): { status: number; out_frames: number | bigint; out_stale_frames: number | bigint; out_provider_calls: number | bigint; out_bind_events: number | bigint };
+export function dg_lazy_set(list: dg_node_t, row_height: number, count: number, provider: ((row: number, root: dg_node_t | null, built_type: number, list: dg_node_t) => number) | null): number;
+export function dg_lazy_set_count(list: dg_node_t | null, count: number): number;
+export function dg_lazy_rebind(list: dg_node_t | null): number;
+export function dg_lazy_row_root(list: dg_node_t | null, row: number): { value: dg_node_t | null; out_built: number };
+export function dg_lazy_get_stats(list: dg_node_t | null): { status: number; out_frames: number | bigint; out_stale_frames: number | bigint; out_provider_calls: number | bigint; out_bind_events: number | bigint; out_nodes: number | bigint };

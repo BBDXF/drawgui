@@ -49,6 +49,7 @@ struct ListTemplateStats {
   std::uint64_t stale_frames = 0;
   std::uint64_t provider_calls = 0;
   std::uint64_t bind_events = 0;
+  std::uint64_t row_nodes = 0;  // row roots that exist now
 };
 
 class ListRef : public ComponentRef {
@@ -85,28 +86,23 @@ class ListRef : public ComponentRef {
   [[nodiscard]] Expected<int, Status> index_of(std::uint64_t key) const;
   Status select_key(std::uint64_t key);
 
-  // -- EXPERIMENTAL (doc/design/composition.md): template rows ---------------
-  // Turns the list into a virtual container of real subtrees: `row` (a live
-  // box with children, built by the caller) is the row template. Its
-  // children (kBox/kLabel/kButton/kCheckbox/kImage, nested) and its own
-  // layout (direction, gap, padding, align) are snapshot and cloned into
-  // every recycled pool row; the template itself is then free to be removed.
-  // Returns the number of cloned descendants (the index space of row_child()).
-  // Replaces the rows with `count` blank ones; every visible row is then
-  // announced with a RowBindEvent.
-  Expected<int, Status> set_row_template(NodeId row, int row_height, int count);
-  // Synchronous provider: `fn(list, row)` runs on the UI thread when a pool
-  // row is (re)assigned `row`, before paint (empty fn = back to RowBindEvent).
-  Status set_row_provider(std::function<void(NodeId, int)> provider);
-  [[nodiscard]] Expected<ListTemplateStats, Status> template_stats() const;
-  // The row count of a template list; announces the visible rows.
+  // -- Lazy container (doc/design/redesign.md) --------------------------------
+  // Row provider: `fn(root, row, built_type)`. root empty = type query (return
+  // the row's type id >= 0); else bind `root` (an empty or recycled row box;
+  // built_type == the queried type means recycled). Empty fn = poll mode
+  // (RowBindEvent + placeholder rows).
+  using RowProvider = std::function<int(std::optional<NodeId>, int, int)>;
+  // Makes the list lazy: `count` rows of fixed `row_height`; only the visible
+  // window + a small margin exists as nodes. Drops existing rows.
+  Status set_lazy(int row_height, int count, RowProvider provider);
+  // New row count; the window is re-provided.
   Status set_row_count(int count);
-  // Announces every visible row again (the app's data changed).
+  // Re-provides every materialised row (or re-announces them in poll mode).
   Status rebind_rows();
-  // The clone of template descendant `index` (pre-order, 0-based) inside
-  // the pool row currently showing `row`; kNotApplicable when `row` is not
-  // currently materialised.
-  [[nodiscard]] Expected<NodeId, Status> row_child(int row, int index) const;
+  // The root box of materialised `row` (kNotApplicable otherwise). `built`
+  // (may be null) = whether it was filled before (recycled); marks it filled.
+  Expected<NodeId, Status> row_root(int row, bool* built);
+  [[nodiscard]] Expected<ListTemplateStats, Status> template_stats() const;
 
  private:
   friend class Window;

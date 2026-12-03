@@ -191,6 +191,13 @@ enum class LayoutKind : std::uint8_t {
   // Children placed by their own left/top/right/bottom/width, relative to
   // this node's content box. design.md section 5.4.2's table.
   kAbsolute,
+
+  // A viewport over materialized rows (lazy containers). Behaves like kLeaf
+  // (children measured loosely at the content origin) except that a child
+  // with `top` set is placed at that content-space y offset - the owner
+  // (the lazy container) computes offsets from its row-offset model, so only
+  // the rows that exist are ever positioned.
+  kVirtual,
 };
 
 [[nodiscard]] constexpr bool wraps_children(LayoutKind kind) {

@@ -231,6 +231,70 @@ function mountInto(app, parent, ref, spec) {
   return m;
 }
 
+/** Builds `spec` (same shape as mount()) as the last child of the live node `parent`. Returns the node. */
+export function append(app, parent, spec) {
+  return mountInto(app, parent, null, spec).node;
+}
+
+/**
+ * Lazy container over a LIST node `list` (dg_lazy_set): `count` rows of fixed `rowHeight`
+ * px, each an arbitrary subtree built on demand by a JS provider that the engine calls
+ * synchronously during layout/scroll (so no stale frame is ever painted).
+ *
+ *   lazyList(app, list, {
+ *     rowHeight: 40, count: 100000,
+ *     rowType: (row) => (row % 10 === 0 ? "header" : "item"),   // optional; default: first type
+ *     types: {
+ *       item:   { build(root) { ...return state }, bind(state, row, root) { ... } },
+ *       header: { ... },
+ *     },
+ *   })
+ *
+ * build(root) runs once per fresh row root (use append()/setProp() on `root` and its
+ * children, return the controls you will rebind); bind() runs every time the row shows
+ * data row `row`, on a fresh OR recycled subtree of that type. Only visible rows plus a
+ * small margin exist; recycling is per type. Events from controls inside a row carry the
+ * row in e.item; stateOf(row) returns that row's build() state to tell the controls apart.
+ * A provider may only touch its own `root` subtree (anything else: DG_ERR_REENTRANT).
+ */
+export function lazyList(app, list, { rowHeight, count, rowType, types }) {
+  const names = Object.keys(types);
+  const states = new Map();
+  let nextId = 1;
+  const typeOf = (row) => {
+    const i = rowType ? names.indexOf(rowType(row)) : 0;
+    if (i < 0) throw new Error(`lazyList: rowType(${row}) is not one of ${names.join("|")}`);
+    return i;
+  };
+  const stateAt = (root) => states.get(Number(dg.dg_node_get_user_data(root).out_value));
+  const provider = (row, root, built) => {
+    const t = typeOf(row);
+    if (root === null) return t; // call 1: the row's type
+    const def = types[names[t]];
+    let st;
+    if (built < 0) {
+      st = def.build(root);
+      const id = nextId++;
+      states.set(id, st);
+      check(dg.dg_node_set_user_data(root, id), "dg_node_set_user_data");
+    } else {
+      st = stateAt(root);
+    }
+    def.bind(st, row, root);
+    return 0;
+  };
+  check(dg.dg_lazy_set(list, rowHeight, count, provider), "dg_lazy_set");
+  return {
+    setCount: (n) => check(dg.dg_lazy_set_count(list, n), "dg_lazy_set_count"),
+    rebind: () => check(dg.dg_lazy_rebind(list), "dg_lazy_rebind"),
+    stateOf: (row) => {
+      const r = dg.dg_lazy_row_root(list, row);
+      return r.value === null ? undefined : stateAt(r.value);
+    },
+    stats: () => dg.dg_lazy_get_stats(list),
+  };
+}
+
 /** Mounts `spec` as the root of `window`. Returns the mounted tree for patch(). */
 export function mount(app, window, spec) {
   const node = createNode(app, spec);

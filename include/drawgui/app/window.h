@@ -182,8 +182,8 @@ class Window {
   // The typed ref of a component node: kInvalidNode when `node` is not a
   // live create() node of this window, kUnsupported when it is another kind.
   [[nodiscard]] Expected<ListRef, Status> list(NodeId node);
-  // EXPERIMENTAL: the template list and row `node` lives in (a descendant of a
-  // template row, or the list itself for none); nullopt outside a template list.
+  // The lazy container and row `node` lives in (a descendant of a row root or
+  // the root itself); nullopt outside a lazy container.
   [[nodiscard]] std::optional<std::pair<NodeId, int>> row_context(NodeId node) const;
   [[nodiscard]] Expected<DropdownRef, Status> dropdown(NodeId node);
   [[nodiscard]] Expected<TabsRef, Status> tabs(NodeId node);

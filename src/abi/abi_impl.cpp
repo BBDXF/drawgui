@@ -210,7 +210,10 @@ WindowImpl* resolve_window(dg_window_t* handle) {
   return window;
 }
 
+thread_local bool g_slot_refused_reentrant = false;
+
 NodeSlot* resolve_node_slot(dg_node_t* handle, bool restricted = true) {
+  g_slot_refused_reentrant = false;
   if (handle == nullptr) {
     return nullptr;
   }
@@ -230,6 +233,7 @@ NodeSlot* resolve_node_slot(dg_node_t* handle, bool restricted = true) {
                          : std::nullopt;
     if (!row.has_value() || row->first != call.list || row->second != call.row) {
       set_last_error("DG_ERR_REENTRANT: a provider callback touched a node outside its row");
+      g_slot_refused_reentrant = true;
       return nullptr;
     }
   }
@@ -365,6 +369,8 @@ const char* layout_kind_name(dg::LayoutKind kind) {
       return "wrap_column";
     case dg::LayoutKind::kAbsolute:
       return "absolute";
+    case dg::LayoutKind::kVirtual:
+      return "virtual";
   }
   return "unknown";
 }
@@ -672,7 +678,7 @@ LiveNode resolve_live(dg_node_t* node_h) {
   LiveNode out;
   out.slot = resolve_node_slot(node_h);
   if (out.slot == nullptr) {
-    out.status = DG_ERR_INVALID_HANDLE;
+    out.status = slot_refused_reentrant() ? DG_ERR_REENTRANT : DG_ERR_INVALID_HANDLE;
     return out;
   }
   if (out.slot->state != NodeSlot::State::kLive) {
@@ -783,6 +789,10 @@ AppImpl* app_of(dg_app_t* handle) {
 
 WindowImpl* window_of(dg_window_t* handle) {
   return resolve_window(handle);
+}
+
+bool slot_refused_reentrant() {
+  return g_slot_refused_reentrant;
 }
 
 NodeSlot* slot_of(dg_node_t* handle) {
@@ -1258,9 +1268,6 @@ std::int32_t node_set_text(dg_node_t* node_h, std::uint16_t prop_id, const char*
 }
 
 std::int32_t node_insert_before(dg_node_t* parent_h, dg_node_t* child_h, dg_node_t* ref_h) {
-  if (parent_h != nullptr && reentrant(parent_h->app, "dg_node_insert_before")) {
-    return DG_ERR_REENTRANT;
-  }
   if (parent_h == nullptr || child_h == nullptr) {
     return DG_ERR_INVALID_ARGUMENT;
   }
@@ -1269,14 +1276,14 @@ std::int32_t node_insert_before(dg_node_t* parent_h, dg_node_t* child_h, dg_node
   }
   NodeSlot* parent_slot = resolve_node_slot(parent_h);
   if (parent_slot == nullptr) {
-    return DG_ERR_INVALID_HANDLE;
+    return slot_refused_reentrant() ? DG_ERR_REENTRANT : DG_ERR_INVALID_HANDLE;
   }
   if (parent_slot->state != NodeSlot::State::kLive) {
     return DG_ERR_NO_WINDOW;
   }
   NodeSlot* child_slot = resolve_node_slot(child_h);
   if (child_slot == nullptr) {
-    return DG_ERR_INVALID_HANDLE;
+    return slot_refused_reentrant() ? DG_ERR_REENTRANT : DG_ERR_INVALID_HANDLE;
   }
   AppImpl* impl = resolve_app(parent_h->app);
   if (impl == nullptr) {
@@ -1331,12 +1338,9 @@ std::int32_t node_insert_before(dg_node_t* parent_h, dg_node_t* child_h, dg_node
 }
 
 std::int32_t node_remove(dg_node_t* node_h) {
-  if (node_h != nullptr && reentrant(node_h->app, "dg_node_remove")) {
-    return DG_ERR_REENTRANT;
-  }
   NodeSlot* slot = resolve_node_slot(node_h);
   if (slot == nullptr) {
-    return DG_ERR_INVALID_HANDLE;
+    return slot_refused_reentrant() ? DG_ERR_REENTRANT : DG_ERR_INVALID_HANDLE;
   }
   // A PENDING node was never attached to any window's tree at all, so
   // tombstoning the ABI handle below is the whole of what removing one
@@ -2051,6 +2055,9 @@ std::int32_t node_focus(dg_node_t* node_h) {
 }
 
 dg_node_t* window_get_focus(dg_window_t* window_h) {
+  if (window_h != nullptr && reentrant(window_h->app, "dg_window_get_focus")) {
+    return nullptr;
+  }
   WindowImpl* window = resolve_window(window_h);
   if (window == nullptr) {
     set_last_error("dg_window_get_focus: invalid window handle");

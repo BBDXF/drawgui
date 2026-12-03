@@ -206,22 +206,38 @@ typedef struct dg_theme_err {
 
 /* -- Callback types ------------------------------------------------------ */
 
-/* ABI 0.9: synchronous row provider of a template list. Called on the UI */
-/* thread, from inside the layout / scroll step and BEFORE the frame is painted, */
-/* each time a pool slot is assigned `row` (and for visible rows when set / */
-/* dg_list_template_set_count() / dg_list_template_rebind() run); fill the row */
-/* with dg_list_template_row_child(list, row, i) and the usual setters. */
-/* REENTRANCY: only nodes of that row's own subtree may be read or written */
-/* (property / text / checked / image setters); every other node handle, */
-/* structural changes (dg_node_remove(), dg_node_insert_before()), */
-/* dg_wait_events()/dg_poll_events(), dg_window_close(), dg_app_destroy() and */
-/* dg_list_template_*() other than dg_list_template_row_child() return */
-/* DG_ERR_REENTRANT (or NULL / DG_ERR_INVALID_HANDLE for calls whose result */
-/* cannot carry it, with dg_last_error() set). It must not block and must not */
-/* longjmp or throw out. `user` is the pointer given to */
-/* dg_list_template_set_provider() and must stay valid until the provider is */
-/* replaced or the list is removed. */
-typedef void (*dg_list_provider_fn)(dg_node_t* list, int32_t row, void* user);
+/* ABI 0.9: synchronous row provider of a lazy container (dg_lazy_set()). Called */
+/* on the UI thread from the layout / scroll step, BEFORE the frame is painted, */
+/* whenever `row` becomes part of the materialised window (visible rows + a */
+/* small margin), and again for the visible rows on */
+/* dg_lazy_set_count()/dg_lazy_rebind(). Two calls per materialisation. CALL 1 */
+/* (type query): `root` is NULL, built_type -1: touch nothing, return the row's */
+/* TYPE (an app-chosen id >= 0; rows of the same type have the same subtree */
+/* shape). CALL 2 (bind): `root` is an empty-or-recycled BOX that is the row */
+/* (height = the fixed row height, width = the list's content width; the engine */
+/* positions it). `built_type` is the type the subtree under `root` was built */
+/* for: == the type returned by call 1 means a recycled subtree of that type - */
+/* only rebind (set text/checked/...) its existing descendants (keep their */
+/* handles in a struct you hang on the root with dg_node_set_user_data() when */
+/* building and read back with dg_node_get_user_data()); -1 means a fresh empty */
+/* root - build the subtree: dg_node_create(), set props, */
+/* dg_node_insert_before(root, child, NULL). The return value of call 2 is */
+/* ignored (return 0). Rows may differ arbitrarily; recycling is per type, so */
+/* the pool holds at most a viewport's worth of subtrees. REENTRANCY (uniform */
+/* rule): the callback may only touch `root` and nodes inside it, and nodes it */
+/* created itself and has not yet inserted: property/text/checked/image setters, */
+/* dg_node_create(), dg_node_insert_before() / dg_node_remove() with a parent / */
+/* node inside the row. Everything else - any other node handle, the event pump */
+/* (dg_wait_events()/dg_poll_events()), dg_window_close(), dg_window_set_root(), */
+/* dg_app_destroy(), dg_lazy_*() - fails: functions returning int32_t return */
+/* DG_ERR_REENTRANT; functions that cannot carry an error (returning a */
+/* pointer/handle: NULL; returning a value) return NULL/their failure value and */
+/* ALWAYS set dg_last_error() to a message starting with "DG_ERR_REENTRANT:". It */
+/* must not block and must not longjmp or throw out. In-row controls are */
+/* mouse-only (not Tab stops); events from them name the row (dg_node_get_row(), */
+/* dg_event.item). `user` is the pointer given to dg_lazy_set() and must stay */
+/* valid until replaced or the list is removed. */
+typedef int32_t (*dg_lazy_provider_fn)(dg_node_t* list, int32_t row, dg_node_t* root, int32_t built_type, void* user);
 
 /* -- Constants ------------------------------------------------------------- */
 
@@ -604,11 +620,10 @@ typedef void (*dg_list_provider_fn)(dg_node_t* list, int32_t row, void* user);
 /* focus moved to a node with a handle or was cleared. Not queued when the */
 /* editor is removed. */
 #define DG_EVENT_BLUR 41u
-/* ABI 0.9: the template list `node` now shows row `x` (also in `item`) in a */
-/* pool slot whose cloned children hold stale data - fill them */
-/* (dg_list_template_row_child()). Queued only while no provider is set */
-/* (dg_list_template_set_provider()); with one the callback runs instead, before */
-/* paint. */
+/* ABI 0.9: the lazy container `node` materialised row `x` (also in `item`) as */
+/* an empty placeholder (poll mode, no provider): fill it through */
+/* dg_lazy_row_root(). Queued only while dg_lazy_set() got no provider; with one */
+/* the callback runs instead, before paint. */
 #define DG_EVENT_ROW_BIND 43u
 /* ABI 0.7: the user's mouse wheel was applied to a scroll view, list or text */
 /* area (also when it was already at its end): `node` is that container, `x`/`y` */
@@ -792,11 +807,12 @@ typedef void (*dg_list_provider_fn)(dg_node_t* list, int32_t row, void* user);
 /* was never called for this node's app - there is no theme to resolve the token */
 /* against yet. */
 #define DG_ERR_NO_ACTIVE_THEME (-12)
-/* ABI 0.9: called from inside a dg_list_provider_fn callback on something the */
-/* callback may not touch: a node outside the row subtree it was given, */
-/* structural changes (dg_node_remove(), dg_node_insert_before()), the event */
-/* pump, window/app teardown, or another dg_list_template_*() call. */
-/* dg_last_error() says which. */
+/* ABI 0.9: called from inside a dg_lazy_provider_fn callback on something the */
+/* callback may not touch: a node outside the row subtree it was given, a */
+/* structural change outside it, the event pump, window/app teardown, or a */
+/* dg_lazy_*() call. Wherever the return type cannot carry it (pointers, values) */
+/* the call fails with its usual failure value and dg_last_error() starts with */
+/* "DG_ERR_REENTRANT:". dg_last_error() says which. */
 #define DG_ERR_REENTRANT (-14)
 /* ABI 0.8: a resource (dg_res_read(), dg_app_load_icon(), dg_theme_load_pack()) */
 /* exists in no mounted pack and not in the builtin pack. */
@@ -2372,58 +2388,58 @@ DG_EXPORT int32_t dg_debug_post_file_dialog_result(dg_app_t* app, dg_window_t* w
                                                    uint32_t request_id, int32_t status,
                                                    const char* const* paths, uint32_t count);
 
-/* ABI 0.9: makes `list` (DG_NODE_TYPE_LIST) a template list of `count` rows of */
-/* `row_height` px whose rows are real subtrees. `row_template` is a live BOX: */
-/* its layout props become the row's, its descendants */
-/* (BOX/LABEL/BUTTON/CHECKBOX/IMAGE, any nesting) are cloned into every recycled */
-/* pool row (a snapshot - the template may be removed afterwards). *out_clones */
-/* (may be NULL) = the number of cloned descendants, the index space of */
-/* dg_list_template_row_child(). Visible rows are then announced */
-/* (DG_EVENT_ROW_BIND, or the provider). Clone fidelity today: box/layout props */
-/* and style; user props, token bindings, tooltip, icon/image and checked are */
-/* NOT copied (the provider model builds per-row content in the callback instead */
-/* - see doc/design/redesign.md). */
-DG_EXPORT int32_t dg_list_template_set(dg_node_t* list, dg_node_t* row_template,
-                                       int32_t row_height, int32_t count, int32_t* out_clones);
+/* ABI 0.9: makes `list` (DG_NODE_TYPE_LIST) a LAZY CONTAINER of `count` rows of */
+/* `row_height` px (fixed for now) whose rows are arbitrary subtrees built by */
+/* the provider `fn`; only the visible window plus a small margin exists as */
+/* nodes (100k rows cost about a screenful of nodes). With fn NULL (poll */
+/* fallback) the engine instead queues DG_EVENT_ROW_BIND for each row entering */
+/* the window and shows an empty placeholder box until the app fills it through */
+/* dg_lazy_row_root(). May be called again to change row height / count / */
+/* provider (existing rows are dropped and the window re-provided). The list */
+/* stays one focus item and the Tab stop: Up/Down/Home/End/PageUp/PageDown move */
+/* the selection (DG_EVENT_LIST_SELECT), Enter activates it */
+/* (DG_EVENT_LIST_SELECT with clicks 2). DG_ERR_UNSUPPORTED for a non-list, */
+/* DG_ERR_INVALID_ARGUMENT for row_height <= 0 or count outside 0..2^24, */
+/* DG_ERR_REENTRANT from inside a provider. */
+DG_EXPORT int32_t dg_lazy_set(dg_node_t* list, int32_t row_height, int32_t count,
+                              dg_lazy_provider_fn fn, void* user);
 
-/* ABI 0.9: the new row count of a template list (data added/removed); visible */
-/* rows are announced again. DG_ERR_NOT_APPLICABLE on a list that is not a */
-/* template list, DG_ERR_INVALID_ARGUMENT for count < 0. */
-DG_EXPORT int32_t dg_list_template_set_count(dg_node_t* list, int32_t count);
+/* ABI 0.9: the new row count (data added/removed); the visible rows are */
+/* provided again. DG_ERR_NOT_APPLICABLE on a list that is not lazy, */
+/* DG_ERR_INVALID_ARGUMENT for count < 0, DG_ERR_REENTRANT inside a provider. */
+DG_EXPORT int32_t dg_lazy_set_count(dg_node_t* list, int32_t count);
 
-/* ABI 0.9: announces every visible row of a template list again (the app's data */
-/* changed): DG_EVENT_ROW_BIND each, or the provider callback. */
-DG_EXPORT int32_t dg_list_template_rebind(dg_node_t* list);
+/* ABI 0.9: re-provides every materialised row (the app's data changed): the */
+/* provider is called again (type query + bind; a row whose type changed is */
+/* rebuilt in a different recycled subtree), or DG_EVENT_ROW_BIND is queued per */
+/* visible row in poll mode. */
+DG_EXPORT int32_t dg_lazy_rebind(dg_node_t* list);
 
-/* ABI 0.9: the handle of cloned descendant `index` (pre-order, 0-based) inside */
-/* the pool row currently showing `row`; NULL when the row is not materialised */
-/* right now. Usable from inside the provider callback. In event mode, asking */
-/* for a row's clones counts as binding it for dg_list_template_get_stats(). */
-DG_EXPORT dg_node_t* dg_list_template_row_child(dg_node_t* list, int32_t row, int32_t index);
+/* ABI 0.9: the root BOX of the materialised row `row`, NULL when that row is */
+/* not in the window right now (dg_last_error() says why when refused). */
+/* *out_built (may be NULL) = 0 when the row's subtree was filled before (a */
+/* recycled row: only rebind it), -1 when it is empty (build into it); in poll */
+/* mode the call marks it filled (a provider-mode row's built state is the */
+/* provider's own). Poll-mode apps use it from their DG_EVENT_ROW_BIND handler; */
+/* poll-mode rows are all one type (0). Counts as binding the row for */
+/* dg_lazy_get_stats(). */
+DG_EXPORT dg_node_t* dg_lazy_row_root(dg_node_t* list, int32_t row, int32_t* out_built);
 
-/* ABI 0.9: the template list and row a node inside a row lives in (either out */
-/* may be NULL). DG_ERR_NOT_APPLICABLE outside a template list. Events from */
-/* cloned controls (DG_EVENT_CLICK on a cloned button) carry the ROW in */
-/* dg_event.item. */
+/* ABI 0.9: the lazy container and row a node inside a row lives in (either out */
+/* may be NULL). DG_ERR_NOT_APPLICABLE outside a lazy container. Events from */
+/* controls inside a row (DG_EVENT_CLICK on a row's button) carry the ROW in */
+/* dg_event.item (the list is the one dg_node_get_row() returns). */
 DG_EXPORT int32_t dg_node_get_row(dg_node_t* node, dg_node_t** out_list, int32_t* out_row);
 
-/* ABI 0.9: installs (or, with fn NULL, removes) the synchronous provider of a */
-/* template list (see dg_list_provider_fn for the reentrancy rules); the */
-/* currently visible rows are provided at once. While a provider is set no */
-/* DG_EVENT_ROW_BIND is queued. DG_ERR_NOT_APPLICABLE before */
-/* dg_list_template_set(); DG_ERR_REENTRANT from inside a provider callback. */
-DG_EXPORT int32_t dg_list_template_set_provider(dg_node_t* list, dg_list_provider_fn fn,
-                                                void* user);
-
-/* ABI 0.9 (diagnostic): counters of a template list since */
-/* dg_list_template_set(): damaged frames painted, of which painted while a */
-/* visible row was still unbound (the provider had not run / in event mode the */
-/* app had not asked for the row's clones yet), provider calls, ROW_BIND events */
-/* queued. Any out may be NULL. */
-DG_EXPORT int32_t dg_list_template_get_stats(dg_node_t* list, uint64_t* out_frames,
-                                             uint64_t* out_stale_frames,
-                                             uint64_t* out_provider_calls,
-                                             uint64_t* out_bind_events);
+/* ABI 0.9 (diagnostic): counters of a lazy container since dg_lazy_set(): */
+/* damaged frames painted, of which painted while a visible row was still */
+/* unbound (poll mode: the app had not filled it yet; provider mode is always */
+/* 0), provider calls (both calls of a materialisation count), ROW_BIND events */
+/* queued, and the number of row root nodes that currently exist. Any out may be */
+/* NULL. */
+DG_EXPORT int32_t dg_lazy_get_stats(dg_node_t* list, uint64_t* out_frames,
+                                    uint64_t* out_stale_frames, uint64_t* out_provider_calls,
+                                    uint64_t* out_bind_events, uint64_t* out_nodes);
 
 #ifdef __cplusplus
 } /* extern "C" */

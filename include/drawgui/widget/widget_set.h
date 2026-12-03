@@ -315,6 +315,13 @@ struct Widget {
   std::vector<int> list_assigned;
   int list_item_count = 0;
   int list_item_extent = 0;
+  // Lazy container (dg_lazy_set()): `list_content_extent` >= 0 overrides
+  // list_item_count * list_item_extent as the scrollable content (the app's
+  // row-offset model owns it), and list_scroll_by() does not recycle slots:
+  // it returns ONE marker slot (logical_index -1) when the offset moved, and
+  // the app re-materialises the window.
+  bool list_lazy = false;
+  int list_content_extent = -1;
 
   // kDropdown only. `label` is the plain child showing the currently
   // selected option's text - the same shape kTextField's `content` already
@@ -490,6 +497,9 @@ class WidgetSet {
   [[nodiscard]] bool has(NodeId id) const;
   [[nodiscard]] std::size_t count() const;
   [[nodiscard]] const Widget& at(NodeId id) const;
+  // The mutable widget of `id` (nullptr if none). The pointer is invalidated
+  // by attach()/detach() of any node: re-fetch after creating nodes.
+  [[nodiscard]] Widget* mutable_widget(NodeId id) { return find(id); }
 
   [[nodiscard]] bool accepts_pointer(NodeId id) const;
   [[nodiscard]] bool is_checked(NodeId id) const;

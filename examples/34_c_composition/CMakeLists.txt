@@ -1,5 +1,5 @@
 if(DRAWGUI_HAVE_SDL3)
-  # EXPERIMENTAL composition prototype (doc/design/composition.md): template list + button content slot.
+  # Lazy container (doc/design/redesign.md): provider-built rows + button content slot.
   add_executable(drawgui_c_composition main.c)
   target_compile_definitions(drawgui_c_composition PRIVATE DRAWGUI_C_COMPOSITION_ICON="${CMAKE_CURRENT_LIST_DIR}/../../icons/fluent/album.svg")
 

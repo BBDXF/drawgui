@@ -119,15 +119,16 @@ dg::Status set_editor_padding(WinState& window, const NodeRecord& record,
 
 // -- components/list.cpp ----------------------------------------------------------
 
-// Fills/announces `row` of a templated list: provider call or RowBindEvent.
-void bind_row(WinState& window, const NodeRecord& record, int row);
+// Lazy container: materialises the scroll window's rows (provider / ROW_BIND),
+// recycles by type, trims the pool. Idempotent.
+void lazy_sync(WinState& window, const NodeRecord& record);
+void lazy_release_all(WinState& window, const NodeRecord& record);
+void lazy_drop_rows(WinState& window, const NodeRecord& record);
 // Per damaged frame: counts frames / frames with an unbound visible row.
 void count_template_frame(WinState& window);
 void paint_list_rows(WinState& window, const NodeRecord& record,
                      const std::vector<dg::ListSlot>& rows, bool bind = false);
-// EXPERIMENTAL: clones the row template into pool row `row`.
-void clone_template_row(WinState& window, NodeRecord& record, dg::NodeId row);
-// EXPERIMENTAL (template lists): the template list and row `node` sits in.
+// The lazy container and row `node` sits in.
 [[nodiscard]] std::optional<std::pair<dg::NodeId, int>> template_row_of(const WinState& window,
                                                                         dg::NodeId node);
 void repaint_list(WinState& window, const NodeRecord& record);

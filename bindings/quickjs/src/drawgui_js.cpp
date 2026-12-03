@@ -2,7 +2,7 @@
 // include/drawgui/js/drawgui_js.h). drawgui_qjs is a thin main over it.
 //
 // JS runs ONLY on the thread that calls main(). The C ABI stays poll-based
-// (no C callbacks): the loop below pumps dg_wait_events()/dg_poll_events() and
+// (one exception: dg_lazy_set()'s provider): the loop below pumps dg_wait_events()/dg_poll_events() and
 // hands the events to the JS handler registered with host.set_event_handler()
 // (bindings/quickjs/js/drawgui.js turns that into on(node, kind, fn)).
 //
