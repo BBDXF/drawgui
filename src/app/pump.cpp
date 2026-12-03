@@ -179,6 +179,15 @@ void resync_widgets(WinState& window) {
   const bool relaid = window.relaid;
   window.relaid = false;
   for (NodeRecord* record : records_in_order(window)) {
+    if (relaid && record->resize_events) {
+      const dg::PixelRect size = tree.local_bounds(record->id);
+      if (size.width != record->resize_w || size.height != record->resize_h) {
+        record->resize_w = size.width;
+        record->resize_h = size.height;
+        emit(app, dg::events::ResizedEvent{window.sdl_window, record->id, size.width,
+                                           size.height});
+      }
+    }
     if (!window.widgets.has(record->id)) {
       continue;
     }

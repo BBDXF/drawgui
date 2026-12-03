@@ -29,6 +29,11 @@ struct LayoutNode {
   BoxStyle used;
   PixelSize percent_base{kUnbounded, kUnbounded};
   PixelSize cached_percent_base{kUnbounded, kUnbounded};
+  // The nearest scrolling ancestor's viewport content size. A percent base that
+  // is unbounded on an axis (a child of a scrolled axis) resolves against this
+  // instead, so `width: 100%` there means "the viewport's width", not 0/auto.
+  PixelSize scroll_ref{kUnbounded, kUnbounded};
+  PixelSize cached_scroll_ref{kUnbounded, kUnbounded};
   std::uint32_t parent = 0;
   std::vector<std::uint32_t> children;
 
@@ -245,7 +250,7 @@ struct LayoutTree::Impl {
   // there is no speculative second call, which is what makes the pass O(n).
   PixelSize layout_node(std::uint32_t index, const BoxConstraints& constraints);
 
-  void set_percent_base(std::uint32_t index, PixelSize base);
+  void set_percent_base(std::uint32_t index, PixelSize base, const PixelSize* scroll_ref = nullptr);
 
   // Dispatches on LayoutKind and writes every child's local rectangle. Split
   // out so that layout_node() is only about the cache and the boundary.

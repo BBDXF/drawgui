@@ -639,8 +639,10 @@ PixelSize LayoutTree::Impl::measure_leaf(std::uint32_t index, const SizeLimits& 
   // to; the child itself keeps its full natural extent in `local`, which is
   // exactly the rectangle RenderTree::set_scroll_offset moves within.
   PixelSize content;
+  const PixelSize viewport_ref{inner.max_width, inner.max_height};
   for (const std::uint32_t child : children) {
-    set_percent_base(child, PixelSize{child_bound.max_width, child_bound.max_height});
+    set_percent_base(child, PixelSize{child_bound.max_width, child_bound.max_height},
+                     box.scroll_axis != ScrollAxis::kNone ? &viewport_ref : nullptr);
     const EdgeInsets margin = nodes[child].used.margin;
     const PixelSize size = layout_node(child, child_bound.loosened().deflate(margin));
     const int virtual_top = box.kind == LayoutKind::kVirtual && nodes[child].used.top.has_value()

@@ -138,6 +138,8 @@ class Window {
   Status set_user_data(NodeId node, std::uint64_t value);
   // ABI 0.10: press-drag on `node` queues DragEvent (pointer captured).
   Status set_drag_events(NodeId node, bool enabled);
+  // ABI 0.14: queue ResizedEvent whenever `node`'s laid-out size changes.
+  Status set_resize_events(NodeId node, bool enabled);
   [[nodiscard]] Expected<std::uint64_t, Status> user_data(NodeId node) const;
   Status set_image(NodeId node, ImageId image);
   // A leading icon for a DG_NODE_TYPE_BUTTON (an invalid id removes it). The

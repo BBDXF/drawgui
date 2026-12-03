@@ -369,6 +369,9 @@ struct NodeRecord {
   // Window chrome: DG_PROP_WINDOW_DRAG, and which caption button this is
   // (0 none, 1 minimize, 2 maximize / restore, 3 close).
   bool drag = false;
+  bool resize_events = false;  // ABI 0.14: ResizedEvent after layout
+  int resize_w = -1;
+  int resize_h = -1;
   bool drag_events = false;  // ABI 0.10: DragEvent on press-drag
   std::uint8_t caption = 0;
 };

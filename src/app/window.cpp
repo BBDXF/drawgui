@@ -752,6 +752,18 @@ Status Window::set_drag_events(NodeId node, bool enabled) {
   return Status::kOk;
 }
 
+Status Window::set_resize_events(NodeId node, bool enabled) {
+  NodeRecord* record = app_detail::record_of(*state_, node);
+  if (record == nullptr) {
+    return Status::kInvalidNode;
+  }
+  record->resize_events = enabled;
+  record->resize_w = -1;
+  record->resize_h = -1;
+  state_->relaid = true;  // report the current size at the next pump
+  return Status::kOk;
+}
+
 Status Window::set_user_data(NodeId node, std::uint64_t value) {
   NodeRecord* record = app_detail::record_of(*state_, node);
   if (record == nullptr) {

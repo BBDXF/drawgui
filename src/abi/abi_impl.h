@@ -194,6 +194,7 @@ std::int32_t node_set_item_icon(dg_node_t* node, std::int32_t index, std::int32_
 std::int32_t app_set_command_icon(dg_app_t* app, std::int32_t command, std::int32_t image_id);
 std::int32_t node_set_user_data(dg_node_t* node, std::uint64_t value);
 std::int32_t node_set_drag_events(dg_node_t* node, std::int32_t enabled);
+std::int32_t node_set_resize_events(dg_node_t* node, std::int32_t enabled);
 std::int32_t node_get_user_data(dg_node_t* node, std::uint64_t* out_value);
 std::int32_t app_set_tooltip_delay(dg_app_t* app, std::int32_t delay_ms);
 std::int32_t window_set_close_confirmation(dg_window_t* window, std::int32_t enabled);

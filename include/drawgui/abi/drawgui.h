@@ -37,13 +37,13 @@
 extern "C" {
 #endif
 
-/* MAJOR<<16 | MINOR. Current build: 0.13
+/* MAJOR<<16 | MINOR. Current build: 0.14
  * (design.md section 5.8 decision 4). Compare dg_abi_version() against
  * this at link time if the two might disagree (a plugin scenario);
  * this project's own examples do not, because they always link the
  * library they were built against. */
 #define DG_ABI_VERSION_MAJOR 0u
-#define DG_ABI_VERSION_MINOR 13u
+#define DG_ABI_VERSION_MINOR 14u
 
 /* -- Opaque handle types --------------------------------------------------- */
 
@@ -639,6 +639,10 @@ typedef int32_t (*dg_lazy_provider_fn)(dg_node_t* list, int32_t row, dg_node_t* 
 /* bits) so per-row app state can be freed. Only queued when rows are trimmed or */
 /* the container is reset. */
 #define DG_EVENT_ROW_RELEASED 45u
+/* ABI 0.14: a node marked with dg_node_set_resize_events() got a new laid-out */
+/* size (also once with its first size after enabling). `node` is it, `x`/`y` */
+/* its width/height in logical pixels. Queued after layout, once per change. */
+#define DG_EVENT_RESIZED 46u
 /* ABI 0.7: the user's mouse wheel was applied to a scroll view, list or text */
 /* area (also when it was already at its end): `node` is that container, `x`/`y` */
 /* its scroll offset afterwards (device pixels). Lets an app pause */
@@ -1064,6 +1068,8 @@ typedef uint16_t dg_prop_id;
 #define DG_PROP_OVERFLOW_X 75
 /* Vertical overflow of a scroll view: hidden = not scrollable on y, auto = scrollable with the bar shown only while content overflows, scroll = scrollable with the bar always shown. */
 #define DG_PROP_OVERFLOW_Y 76
+/* ABI 0.14: pins a child of a scrolled container (scroll view content) on an axis: top = stays at its unscrolled y while the container scrolls vertically, left = same on x, both = both. Layout and siblings are unaffected; it paints above its siblings and is hit-tested at the pinned position. Pins against the nearest scrolled ancestor. */
+#define DG_PROP_STICKY 77
 
 /* Enum property values (ABI 0.2): the ordinal dg_value::bits carries for
  * a DG_VALUE_ENUM write - the same DG_<PROP>_<VALUE> names
@@ -1146,6 +1152,11 @@ typedef uint16_t dg_prop_id;
 #define DG_OVERFLOW_Y_HIDDEN 0u
 #define DG_OVERFLOW_Y_AUTO 1u
 #define DG_OVERFLOW_Y_SCROLL 2u
+/* sticky */
+#define DG_STICKY_NONE 0u
+#define DG_STICKY_TOP 1u
+#define DG_STICKY_LEFT 2u
+#define DG_STICKY_BOTH 3u
 
 #endif /* !__cplusplus */
 
@@ -2102,6 +2113,12 @@ DG_EXPORT int32_t dg_node_set_user_data(dg_node_t* node, uint64_t value);
 /* Nodes inside it (a label child) count as it. 0 turns it off. DG_ERR_NO_WINDOW */
 /* for a pending node, DG_ERR_INVALID_HANDLE for a bad one. */
 DG_EXPORT int32_t dg_node_set_drag_events(dg_node_t* node, int32_t enabled);
+
+/* ABI 0.14: makes a LIVE node report its laid-out size as DG_EVENT_RESIZED */
+/* (once for the first size, then once per change; x/y = width/height in logical */
+/* pixels). 0 turns it off. DG_ERR_NO_WINDOW for a pending node, */
+/* DG_ERR_INVALID_HANDLE for a bad one. */
+DG_EXPORT int32_t dg_node_set_resize_events(dg_node_t* node, int32_t enabled);
 
 /* ABI 0.2: writes the value dg_node_set_user_data() stored (0 if never set) to */
 /* `out_value`. Pending or live. DG_ERR_INVALID_ARGUMENT for a null `out_value`; */

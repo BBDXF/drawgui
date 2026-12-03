@@ -1133,6 +1133,20 @@ PropWrite apply_overflow_y(Target& target, const PropValue& value) {
   return apply_overflow_axis(target, value, false);
 }
 
+static_assert(DG_STICKY_NONE == static_cast<std::uint32_t>(Sticky::kNone) &&
+                  DG_STICKY_BOTH == static_cast<std::uint32_t>(Sticky::kBoth),
+              "dg::Sticky must list DG_PROP_STICKY's values in the TOML's order");
+
+PropWrite apply_sticky(Target& target, const PropValue& value) {
+  if (value.ordinal() > DG_STICKY_BOTH) {
+    return out_of_range(target,
+                        "sticky has no value with ordinal " + std::to_string(value.ordinal()));
+  }
+  target.style.sticky = static_cast<Sticky>(value.ordinal());
+  target.style_changed = true;
+  return PropWrite{};
+}
+
 PropWrite apply_window_drag(Target& target, const PropValue& /*value*/) {
   return unsupported(target, "window_drag",
                      "it is window chrome state - dg::Window::set_prop() / dg_node_set_prop() "

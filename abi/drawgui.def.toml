@@ -296,6 +296,9 @@ schema_version = 1
 #        (dg_node_set_prop_state, DG_STATE_*), CSS `transition` in the stylesheet subset.
 #   0.13 DG_SCROLL_AXIS_BOTH, DG_PROP_OVERFLOW_X/Y (per-axis scroll view overflow); scroll bars are
 #        overlay parts styled by `.scrollbar` / `.thumb` rules (no layout gutter).
+#   0.14 DG_PROP_STICKY (pinned children of a scrolled container), DG_EVENT_RESIZED +
+#        dg_node_set_resize_events(); a percent width/height under an unbounded scrolled axis now
+#        resolves against the viewport.
 #   0.12 DG_EVENT_ROW_RELEASED, dg_lazy_get_range(), dg_lazy_scroll_to_row(); lazy row roots
 #        and descendants carry :hover/:selected/:focus; recycled node slots get a
 #        fresh handle (generation bump: stale handles -> DG_ERR_INVALID_HANDLE).
@@ -307,7 +310,7 @@ schema_version = 1
 #        hand-written dg_exp_* experimental header (no compatibility kept).
 [meta]
 abi_major = 0
-abi_minor = 13
+abi_minor = 14
 
 # --- Opaque handle types -----------------------------------------------------
 #
@@ -504,6 +507,7 @@ values = [
   { name = "ROW_BIND", id = 43, summary = "ABI 0.9: the lazy container `node` materialised row `x` (also in `item`) as an empty placeholder (poll mode, no provider): fill it through dg_lazy_row_root(). Queued only while dg_lazy_set() got no provider; with one the callback runs instead, before paint." },
   { name = "DRAG", id = 44, summary = "ABI 0.10: a press-drag on a node marked with dg_node_set_drag_events() (a table's column divider, a splitter). `node` is that node, `x`/`y` the pointer in device pixels, `clicks` the PHASE: 0 = press, 1 = move while the button is held (the pointer stays captured by the node even outside it), 2 = release. A press on it queues no CLICK-less side effects beyond the usual press/click." },
   { name = "ROW_RELEASED", id = 45, summary = "ABI 0.12: a lazy container trimmed a row root (and its subtree) - its node handles are dead now. `node` = the list, `item`/`x` = the row the root last showed (-1 none), `y` = the root's dg_node_set_user_data() value (low 32 bits) so per-row app state can be freed. Only queued when rows are trimmed or the container is reset." },
+  { name = "RESIZED", id = 46, summary = "ABI 0.14: a node marked with dg_node_set_resize_events() got a new laid-out size (also once with its first size after enabling). `node` is it, `x`/`y` its width/height in logical pixels. Queued after layout, once per change." },
   { name = "SCROLL", id = 42, summary = "ABI 0.7: the user's mouse wheel was applied to a scroll view, list or text area (also when it was already at its end): `node` is that container, `x`/`y` its scroll offset afterwards (device pixels). Lets an app pause auto-scrolling while the user scrolls. Scrollbar drags, keyboard scrolling and dg_node_scroll_to() queue nothing. The wheel also cancels a running dg_node_scroll_to() animation of that node." },
 ]
 
@@ -1415,6 +1419,13 @@ ret = "int32_t"
 impl = "node_set_drag_events"
 params = [{ name = "node", type = "dg_node_t*" }, { name = "enabled", type = "int32_t" }]
 summary = "ABI 0.10: makes a LIVE node report press-drags as DG_EVENT_DRAG (phase 0 press, 1 moves while held, 2 release; x/y the pointer in device pixels). Nodes inside it (a label child) count as it. 0 turns it off. DG_ERR_NO_WINDOW for a pending node, DG_ERR_INVALID_HANDLE for a bad one."
+
+[[function]]
+name = "dg_node_set_resize_events"
+ret = "int32_t"
+impl = "node_set_resize_events"
+params = [{ name = "node", type = "dg_node_t*" }, { name = "enabled", type = "int32_t" }]
+summary = "ABI 0.14: makes a LIVE node report its laid-out size as DG_EVENT_RESIZED (once for the first size, then once per change; x/y = width/height in logical pixels). 0 turns it off. DG_ERR_NO_WINDOW for a pending node, DG_ERR_INVALID_HANDLE for a bad one."
 
 [[function]]
 name = "dg_node_get_user_data"

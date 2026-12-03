@@ -1159,6 +1159,16 @@ JSValue js_dg_node_set_drag_events(JSContext* ctx, JSValueConst, int argc, JSVal
   return JS_NewInt32(ctx, r_);
 }
 
+JSValue js_dg_node_set_resize_events(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_node_set_resize_events");
+  dg_node_t* node = nullptr;
+  if (!c.handle(0, "node", dgq::kNode, reinterpret_cast<void**>(&node))) return JS_EXCEPTION;
+  int32_t enabled = 0;
+  if (!c.i32(1, "enabled", &enabled)) return JS_EXCEPTION;
+  const auto r_ = dg_node_set_resize_events(node, enabled);
+  return JS_NewInt32(ctx, r_);
+}
+
 JSValue js_dg_node_get_user_data(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   dgq::Call c(ctx, argc, argv, "dg_node_get_user_data");
   dg_node_t* node = nullptr;
@@ -2235,6 +2245,7 @@ const FunctionEntry kFunctions[] = {
     {"dg_app_set_command_icon", js_dg_app_set_command_icon, 3},
     {"dg_node_set_user_data", js_dg_node_set_user_data, 2},
     {"dg_node_set_drag_events", js_dg_node_set_drag_events, 2},
+    {"dg_node_set_resize_events", js_dg_node_set_resize_events, 2},
     {"dg_node_get_user_data", js_dg_node_get_user_data, 1},
     {"dg_app_set_tooltip_delay", js_dg_app_set_tooltip_delay, 2},
     {"dg_dialog_open", js_dg_dialog_open, 6},
@@ -2308,7 +2319,7 @@ const size_t kFunctionCount = sizeof(kFunctions) / sizeof(kFunctions[0]);
 
 const ConstEntry kConstants[] = {
     {"DG_ABI_VERSION_MAJOR", 0.0},
-    {"DG_ABI_VERSION_MINOR", 13.0},
+    {"DG_ABI_VERSION_MINOR", 14.0},
     {"DG_NODE_TYPE_BOX", 1.0},
     {"DG_NODE_TYPE_BUTTON", 2.0},
     {"DG_NODE_TYPE_LABEL", 3.0},
@@ -2376,6 +2387,7 @@ const ConstEntry kConstants[] = {
     {"DG_EVENT_ROW_BIND", 43.0},
     {"DG_EVENT_DRAG", 44.0},
     {"DG_EVENT_ROW_RELEASED", 45.0},
+    {"DG_EVENT_RESIZED", 46.0},
     {"DG_EVENT_SCROLL", 42.0},
     {"DG_FILE_DIALOG_OK", 0.0},
     {"DG_FILE_DIALOG_CANCELED", 1.0},
@@ -2527,6 +2539,7 @@ const ConstEntry kConstants[] = {
     {"DG_PROP_WINDOW_DRAG", 74.0},
     {"DG_PROP_OVERFLOW_X", 75.0},
     {"DG_PROP_OVERFLOW_Y", 76.0},
+    {"DG_PROP_STICKY", 77.0},
     {"DG_OVERFLOW_VISIBLE", 0.0},
     {"DG_OVERFLOW_CLIP", 1.0},
     {"DG_DIRECTION_ROW", 0.0},
@@ -2591,6 +2604,10 @@ const ConstEntry kConstants[] = {
     {"DG_OVERFLOW_Y_HIDDEN", 0.0},
     {"DG_OVERFLOW_Y_AUTO", 1.0},
     {"DG_OVERFLOW_Y_SCROLL", 2.0},
+    {"DG_STICKY_NONE", 0.0},
+    {"DG_STICKY_TOP", 1.0},
+    {"DG_STICKY_LEFT", 2.0},
+    {"DG_STICKY_BOTH", 3.0},
     {"DG_TOKEN_INVALID", 0.0},
     {"DG_TOKEN_COLOR_SURFACE", 1.0},
     {"DG_TOKEN_COLOR_ON_SURFACE", 2.0},
@@ -2740,6 +2757,7 @@ const PropEntry kProps[] = {
     {"window_drag", 74.0, "bool", ""},
     {"overflow_x", 75.0, "enum", "hidden|auto|scroll"},
     {"overflow_y", 76.0, "enum", "hidden|auto|scroll"},
+    {"sticky", 77.0, "enum", "none|top|left|both"},
 };
 const size_t kPropCount = sizeof(kProps) / sizeof(kProps[0]);
 

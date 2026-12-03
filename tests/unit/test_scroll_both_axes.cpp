@@ -70,6 +70,27 @@ struct Fx {
       (void)dg_poll_events(app, events, 32);
     }
   }
+  int count_kind(std::uint32_t kind, dg_node_t* node, std::int32_t* x = nullptr,
+                 std::int32_t* y = nullptr) {
+    int n = 0;
+    for (int i = 0; i < 3; ++i) {
+      REQUIRE(dg_wait_events(app, 0) >= 0);
+      dg_event events[32];
+      const int got = dg_poll_events(app, events, 32);
+      for (int k = 0; k < got; ++k) {
+        if (events[k].kind == kind && events[k].node == node) {
+          ++n;
+          if (x != nullptr) {
+            *x = events[k].x;
+          }
+          if (y != nullptr) {
+            *y = events[k].y;
+          }
+        }
+      }
+    }
+    return n;
+  }
   void offset(int& x, int& y) {
     std::int32_t ox = -1;
     std::int32_t oy = -1;
@@ -144,4 +165,67 @@ TEST_CASE("scroll view: dragging the bar thumbs scrolls each axis") {
   fx.pump(1);
   fx.offset(x, y);
   CHECK(x > 0);
+}
+
+TEST_CASE("scroll view: percent size of a child resolves against the viewport") {
+  Fx fx;
+  fx.both();  // both axes unbounded for the content
+  Fx::set(fx.item, DG_PROP_WIDTH, val(DG_VALUE_LENGTH, 100, DG_LENGTH_UNIT_PERCENT));
+  Fx::set(fx.item, DG_PROP_HEIGHT, val(DG_VALUE_LENGTH, 50, DG_LENGTH_UNIT_PERCENT));
+  fx.pump();
+  std::int32_t w = 0;
+  std::int32_t h = 0;
+  REQUIRE(dg_node_get_rect(fx.item, nullptr, nullptr, &w, &h) == DG_ERR_OK);
+  CHECK(w == 240);
+  CHECK(h == 80);
+}
+
+TEST_CASE("sticky: a pinned child keeps its viewport position and is hit there") {
+  Fx fx;
+  fx.both();
+  dg_node_t* header = dg_node_create(fx.app, DG_NODE_TYPE_BUTTON);
+  REQUIRE(dg_node_insert_before(fx.view, header, fx.item) == DG_ERR_OK);
+  Fx::set(header, DG_PROP_WIDTH, val(DG_VALUE_LENGTH, 600));
+  Fx::set(header, DG_PROP_HEIGHT, val(DG_VALUE_LENGTH, 30));
+  Fx::set(header, DG_PROP_STICKY, val(DG_VALUE_ENUM, 0, DG_STICKY_TOP));
+  fx.pump();
+  REQUIRE(dg_debug_warp_pointer(fx.window, 50, 50) == DG_ERR_OK);
+  REQUIRE(dg_debug_post_wheel(fx.window, -2.0F, -3.0F) == DG_ERR_OK);
+  fx.pump();
+  int x = 0;
+  int y = 0;
+  fx.offset(x, y);
+  REQUIRE(x > 0);
+  REQUIRE(y > 0);
+  // Pinned: the header stays at the viewport top while the item (laid out right
+  // below it, at 30) scrolls away.
+  std::int32_t hy = -1;
+  std::int32_t iy = -1;
+  REQUIRE(dg_node_get_rect(header, nullptr, &hy, nullptr, nullptr) == DG_ERR_OK);
+  REQUIRE(dg_node_get_rect(fx.item, nullptr, &iy, nullptr, nullptr) == DG_ERR_OK);
+  CHECK(hy == 0);
+  CHECK(iy == 30 - y);
+  // The header is still under the pointer at the top of the viewport.
+  REQUIRE(dg_debug_warp_pointer(fx.window, 50, 10) == DG_ERR_OK);
+  REQUIRE(dg_debug_post_pointer_button_ex(fx.window, 1, 50, 10, DG_POINTER_BUTTON_PRIMARY, 0) ==
+          DG_ERR_OK);
+  REQUIRE(dg_debug_post_pointer_button_ex(fx.window, 0, 50, 10, DG_POINTER_BUTTON_PRIMARY, 0) ==
+          DG_ERR_OK);
+  CHECK(fx.count_kind(DG_EVENT_CLICK, header) == 1);
+}
+
+TEST_CASE("resize events: once for the first size, once per change") {
+  Fx fx;
+  fx.both();
+  REQUIRE(dg_node_set_resize_events(fx.item, 1) == DG_ERR_OK);
+  std::int32_t w = 0;
+  std::int32_t h = 0;
+  CHECK(fx.count_kind(DG_EVENT_RESIZED, fx.item, &w, &h) == 1);
+  CHECK(w == 600);
+  CHECK(h == 400);
+  CHECK(fx.count_kind(DG_EVENT_RESIZED, fx.item) == 0);
+  Fx::set(fx.item, DG_PROP_WIDTH, val(DG_VALUE_LENGTH, 500));
+  CHECK(fx.count_kind(DG_EVENT_RESIZED, fx.item, &w, &h) == 1);
+  CHECK(w == 500);
+  CHECK(fx.count_kind(DG_EVENT_RESIZED, fx.item) == 0);
 }

@@ -190,6 +190,7 @@ export const event_kind = {
   ROW_BIND: 43,
   DRAG: 44,
   ROW_RELEASED: 45,
+  RESIZED: 46,
   SCROLL: 42,
 } as const;
 
@@ -442,6 +443,12 @@ export const prop_enum = {
     auto: 1,
     scroll: 2,
   },
+  sticky: {
+    none: 0,
+    top: 1,
+    left: 2,
+    both: 3,
+  },
 } as const;
 
 // Property ids - props/drawgui.props.toml, re-emitted (see gen_abi.py).
@@ -522,6 +529,7 @@ export const prop = {
   window_drag: 74,
   overflow_x: 75,
   overflow_y: 76,
+  sticky: 77,
 } as const;
 
 // Token ids (7-6) - themes/schema.toml, re-emitted (see gen_abi.py).
@@ -1224,6 +1232,11 @@ export declare namespace DrawguiAbi {
   // Nodes inside it (a label child) count as it. 0 turns it off. DG_ERR_NO_WINDOW
   // for a pending node, DG_ERR_INVALID_HANDLE for a bad one.
   function dg_node_set_drag_events(node: dg_node_t | null, enabled: number): number;
+  // ABI 0.14: makes a LIVE node report its laid-out size as DG_EVENT_RESIZED
+  // (once for the first size, then once per change; x/y = width/height in logical
+  // pixels). 0 turns it off. DG_ERR_NO_WINDOW for a pending node,
+  // DG_ERR_INVALID_HANDLE for a bad one.
+  function dg_node_set_resize_events(node: dg_node_t | null, enabled: number): number;
   // ABI 0.2: writes the value dg_node_set_user_data() stored (0 if never set) to
   // `out_value`. Pending or live. DG_ERR_INVALID_ARGUMENT for a null `out_value`;
   // DG_ERR_INVALID_HANDLE for a removed or invalid handle.

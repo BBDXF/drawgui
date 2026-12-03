@@ -867,7 +867,7 @@ TEST_CASE("percentage min and max clamp the size like their pixel counterparts")
   CHECK(tree.bounds(c).width == 133);
 }
 
-TEST_CASE("a percentage under an unbounded reference resolves as auto") {
+TEST_CASE("a percentage under an unbounded scrolled axis resolves against the viewport") {
   LayoutTree tree{spec_of(400, 300)};
   tree.set_box(LayoutTree::root(), stack_of(LayoutKind::kColumn));
   BoxStyle viewport = sized(200, 100);
@@ -884,7 +884,7 @@ TEST_CASE("a percentage under an unbounded reference resolves as auto") {
   tree.layout_full();
 
   CHECK(tree.bounds(list).width == 200);
-  CHECK(tree.bounds(list).height == 500);
+  CHECK(tree.bounds(list).height == 10);  // min = max = 10% of the 100px viewport
   CHECK(tree.diagnostics().empty());
 }
 

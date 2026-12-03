@@ -93,6 +93,7 @@ event_kind.BLUR=41
 event_kind.ROW_BIND=43
 event_kind.DRAG=44
 event_kind.ROW_RELEASED=45
+event_kind.RESIZED=46
 event_kind.SCROLL=42
 file_dialog_status.OK=0
 file_dialog_status.CANCELED=1
@@ -265,6 +266,7 @@ dg_node_set_item_icon: int32_t(dg_node_t*,int32_t,int32_t)
 dg_app_set_command_icon: int32_t(dg_app_t*,int32_t,int32_t)
 dg_node_set_user_data: int32_t(dg_node_t*,uint64_t)
 dg_node_set_drag_events: int32_t(dg_node_t*,int32_t)
+dg_node_set_resize_events: int32_t(dg_node_t*,int32_t)
 dg_node_get_user_data: int32_t(dg_node_t*,uint64_t*)
 dg_app_set_tooltip_delay: int32_t(dg_app_t*,int32_t)
 dg_dialog_open: int32_t(dg_window_t*,const char*,const char*,const char* const*,uint32_t,int32_t,int32_t)

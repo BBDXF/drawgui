@@ -103,6 +103,15 @@ struct DragEvent {
   int phase = 0;
 };
 
+// ABI 0.14: a node marked with Window::set_resize_events() got a new laid-out
+// size (also once for its first size). `width`/`height` are logical pixels.
+struct ResizedEvent {
+  WindowId window;
+  NodeId node;
+  int width = 0;
+  int height = 0;
+};
+
 // Keyboard focus moved; `node` = the newly focused node (none = blurred).
 struct FocusChangedEvent {
   WindowId window;
@@ -297,7 +306,7 @@ using Event = std::variant<events::ClickEvent, events::ContextClickEvent, events
                            events::CloseRequestedEvent, events::AnimationFinishedEvent,
                            events::DropEvent, events::FileDialogEvent, events::EditorEvent, events::ScrollEvent,
                            events::RowBindEvent, events::DragEvent,
-                           events::RowReleasedEvent>;
+                           events::RowReleasedEvent, events::ResizedEvent>;
 
 // std::visit(Overloaded{[](const events::ClickEvent& e) {...}, [](const auto&) {}}, event)
 template <class... F>

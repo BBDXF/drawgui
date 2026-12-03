@@ -325,6 +325,10 @@ inline constexpr dg_prop_id DG_PROP_OVERFLOW_X = 75;
 // type=enum; applies_to=box
 // values: hidden | auto | scroll
 inline constexpr dg_prop_id DG_PROP_OVERFLOW_Y = 76;
+// ABI 0.14: pins a child of a scrolled container (scroll view content) on an axis: top = stays at its unscrolled y while the container scrolls vertically, left = same on x, both = both. Layout and siblings are unaffected; it paints above its siblings and is hit-tested at the pinned position. Pins against the nearest scrolled ancestor.
+// type=enum; applies_to=box
+// values: none | top | left | both
+inline constexpr dg_prop_id DG_PROP_STICKY = 77;
 
 // -- enum property values ----------------------------------------------
 //
@@ -418,11 +422,16 @@ inline constexpr std::uint32_t DG_OVERFLOW_X_SCROLL = 2;
 inline constexpr std::uint32_t DG_OVERFLOW_Y_HIDDEN = 0;
 inline constexpr std::uint32_t DG_OVERFLOW_Y_AUTO = 1;
 inline constexpr std::uint32_t DG_OVERFLOW_Y_SCROLL = 2;
+// sticky
+inline constexpr std::uint32_t DG_STICKY_NONE = 0;
+inline constexpr std::uint32_t DG_STICKY_TOP = 1;
+inline constexpr std::uint32_t DG_STICKY_LEFT = 2;
+inline constexpr std::uint32_t DG_STICKY_BOTH = 3;
 
 // Highest id currently assigned. Boundary code uses it to reject out of
 // range ids before dispatching; it grows as properties are appended.
-inline constexpr std::uint16_t kDgPropMaxId = 76;
+inline constexpr std::uint16_t kDgPropMaxId = 77;
 
 // Number of properties defined. Not an ABI value - retired ids leave gaps,
 // so this is not the same as kDgPropMaxId.
-inline constexpr std::uint16_t kDgPropCount = 76;
+inline constexpr std::uint16_t kDgPropCount = 77;
