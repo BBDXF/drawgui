@@ -299,8 +299,26 @@ export function lazyList(app, list, { rowHeight, count, rowType, types }) {
     remove: (at, n) => check(dg.dg_lazy_remove(list, at, n), "dg_lazy_remove"),
     move: (from, n, to) => check(dg.dg_lazy_move(list, from, n, to), "dg_lazy_move"),
     // Optional unique row keys (BigInt/number, 0 = none): rows are matched by key afterwards.
-    setKeys: (keys) => check(dg.dg_lazy_set_keys(list, keys), "dg_lazy_set_keys"),
+    setKeys: (keys) => check(dg.dg_lazy_set_keys(list, keys, keys ? keys.length : 0), "dg_lazy_set_keys"),
   };
+}
+
+// Default header look: theme tokens + :hover/:active on sortable header cells. An app
+// restyles it with its own stylesheet loaded later (.dg-th-row, .dg-th, .dg-sortable, .dg-th-div).
+const TABLE_CSS = `
+.dg-th-row { background-color: var(--color-surface-alt); }
+.dg-th { color: var(--color-on-surface); font-weight: 600; }
+.dg-th.dg-sortable:hover { background-color: var(--color-hover); }
+.dg-th.dg-sortable:active { background-color: var(--color-pressed); }
+.dg-th-div { background-color: var(--color-border-strong); }
+.dg-th-div:hover, .dg-th-div:active { background-color: var(--color-primary); }
+.dg-th-div.dg-fixed { background-color: transparent; }
+`;
+let tableStyled = false;
+function loadTableStyle(app) {
+  if (tableStyled) return;
+  tableStyled = true;
+  dg.dg_app_load_stylesheet(app, TABLE_CSS); // unknown tokens fall back; ignore partial-skip errors
 }
 
 /**
@@ -342,13 +360,13 @@ export function table(app, parent, opts) {
     align: "left",
     ...c,
   }));
-  const H = opts.height;
-  const W = opts.width;
+  let H = opts.height;
+  let W = opts.width;
   const hh = opts.headerHeight ?? 32;
   const rh = opts.rowHeight ?? 36;
   const gutter = opts.hscrollGutter ?? 12;
   const divW = 6;
-  const hdrBg = opts.headerBackground ?? "#2b2b2b";
+  loadTableStyle(app);
   const clampW = (c, w) => Math.max(c.min, Math.min(c.max, Math.round(w)));
   const eff = cols.map((c) => clampW(c, c.width));
   let version = 1;
@@ -373,8 +391,9 @@ export function table(app, parent, opts) {
   });
   const header = append(app, inner, {
     type: "box",
-    props: { direction: "row", width: total(), height: hh, background_color: hdrBg },
+    props: { direction: "row", width: total(), height: hh, ...(opts.headerBackground ? { background_color: opts.headerBackground } : {}) },
   });
+  check(dg.dg_node_set_class(header, "dg-th-row"), "dg_node_set_class");
   const hcells = [];
   const hlabels = [];
   const dividers = [];
@@ -387,8 +406,10 @@ export function table(app, parent, opts) {
     });
     const div = append(app, cell, {
       type: "box",
-      props: { width: divW, height: hh - 12, background_color: c.resizable ? "#555555" : "#00000000", cursor: c.resizable ? "resize_ew" : "default" },
+      props: { width: divW, height: hh - 12, cursor: c.resizable ? "resize_ew" : "default" },
     });
+    check(dg.dg_node_set_class(div, c.resizable ? "dg-th-div" : "dg-th-div dg-fixed"), "dg_node_set_class");
+    check(dg.dg_node_set_class(cell, c.sortable ? "dg-th dg-sortable" : "dg-th"), "dg_node_set_class");
     if (c.resizable) check(dg.dg_node_set_drag_events(div, 1), "dg_node_set_drag_events");
     hcells.push(cell);
     hlabels.push(label);
@@ -494,6 +515,20 @@ export function table(app, parent, opts) {
     header,
     ...rows,
     widths: () => [...eff],
+    // viewport size (px); flex columns re-fill, widths of fixed columns are kept
+    resize(w, h) {
+      if (w === W && h === H) return;
+      W = w;
+      H = h;
+      setProp(sv, "width", W);
+      setProp(sv, "height", H);
+      setProp(inner, "height", H - gutter);
+      setProp(list, "height", H - gutter - hh);
+      for (let i = 0; i < cols.length; ++i) if (cols[i].flex > 0) eff[i] = clampW(cols[i], cols[i].width);
+      layout();
+      applyWidths();
+      rows.rebind();
+    },
     setColumnWidth: (i, w) => setWidth(i, w),
     setSort(col, asc = true) {
       sortCol = col;

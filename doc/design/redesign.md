@@ -237,3 +237,21 @@ Provider callback touching a node outside its row is refused (verified).
   (set_image_data per row not exercised); header uses DRAG press+release as click, so no hover/pressed visuals;
   per-row `states` map entries of trimmed roots still leak (see 2a-bis). QuickJS build needs
   `DRAWGUI_WERROR=OFF` here (old-style casts in quickjs.h macros).
+
+## 8. Slice C: real-app check (mmplayer on `ui.table`, branch exp/slice-c in both repos)
+- exp/style + exp/table merged cleanly (ABI lock/generated files all `--check` clean, 162 fns). QuickJS now builds with `-Werror`:
+  `drawgui_qjs_nocast` interface lib (`-Wno-old-style-cast`, C++ only) linked after `drawgui_warnings`.
+- `ui.table` header is now styled by a default stylesheet (`.dg-th-row .dg-th .dg-sortable .dg-th-div`; theme tokens via `var()`,
+  `:hover/:active` on sortable header cells and dividers); `headerBackground` option kept as inline override. New `t.resize(w, h)`;
+  fixed `setKeys` wrapper (it never passed `count`). Per-row JS `states` of trimmed roots still leak (needs a native "root released" hook).
+- mmplayer (all-songs / playlist / album-group view) now uses `ui.table` with 20k fake tracks (MMPLAYER_BENCH=20000, dummy driver, Release, Adwaita Sans):
+  scroll 1.40 ms/frame (idle frame 0.11 ms), 945 nodes, show 20k rows 118 ms, sort title/artist/album/duration 212/166/149/22 ms
+  (JS sort + setKeys + rebind; the sort itself dominates), startup indistinguishable from main (smoke test 2.32 s both, sleep-bound).
+- API friction found: (1) `ui.table` needs fixed px width/height: no grow/percent, app must read `dg_node_get_rect` of a host box and call
+  `resize` on `window_resized` (0 before the first layout -> size estimate); (2) `bind` gets only the cell box: no row root, so no row-level class,
+  `:hover`/`:selected` row styling or row background (the "playing" class is set on all 5 cells of the row); (3) no selection API on the table
+  (`dg_list_get/set_selected` on the inner list); (4) no cell-level icon/cover from an image id (`dg_node_set_image_data` only), so the old cover thumbs
+  were dropped from the main table; (5) the app's own PAL colours vs theme tokens: styles must be re-expressed as tokens or the sheet fights `paint()`;
+  (6) sorting is app-side with 3 states needing manual `setSort(-1)`; (7) vertical scrollbar is clipped by the 12 px hscroll gutter / off-screen when wide;
+  (8) `dg_node_set_class` has no `class` field in `append()` specs; (9) no way to read scroll offset / visible range (old covers.js workaround);
+  (10) stylesheet load order: the table's default sheet is loaded on first `table()`, app overrides need to load after it.

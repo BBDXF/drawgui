@@ -57,6 +57,12 @@ set_target_properties(drawgui_js PROPERTIES
   VISIBILITY_INLINES_HIDDEN ON
   POSITION_INDEPENDENT_CODE ON
   LINKER_LANGUAGE CXX)
+# quickjs.h macros (JS_NewInt32 etc.) use C casts that expand in our code
+# (must come AFTER drawgui_warnings on the link line so it wins)
+add_library(drawgui_qjs_nocast INTERFACE)
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+  target_compile_options(drawgui_qjs_nocast INTERFACE $<$<COMPILE_LANGUAGE:CXX>:-Wno-old-style-cast>)
+endif()
 target_compile_features(drawgui_js PUBLIC cxx_std_20)
 target_compile_definitions(drawgui_js
   PRIVATE DRAWGUI_JS_BUILD
@@ -74,14 +80,14 @@ target_compile_definitions(qjs PRIVATE BUILDING_QJS_SHARED)
 set_target_properties(qjs PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_link_libraries(drawgui_js
   PUBLIC drawgui::drawgui_shared
-  PRIVATE $<LINK_LIBRARY:WHOLE_ARCHIVE,qjs> drawgui_warnings drawgui_sanitizers)
+  PRIVATE $<LINK_LIBRARY:WHOLE_ARCHIVE,qjs> drawgui_warnings drawgui_qjs_nocast drawgui_sanitizers)
 if(UNIX AND NOT APPLE)
   set_target_properties(drawgui_js PROPERTIES INSTALL_RPATH "$ORIGIN")
 endif()
 add_library(drawgui::js ALIAS drawgui_js)
 
 add_executable(drawgui_qjs src/qjs_main.cpp)
-target_link_libraries(drawgui_qjs PRIVATE drawgui_js drawgui_warnings drawgui_sanitizers)
+target_link_libraries(drawgui_qjs PRIVATE drawgui_js drawgui_warnings drawgui_qjs_nocast drawgui_sanitizers)
 set_target_properties(drawgui_qjs PROPERTIES
   LINKER_LANGUAGE CXX
   RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/examples")
@@ -101,7 +107,7 @@ set_source_files_properties(${CMAKE_CURRENT_LIST_DIR}/../../third_party/miniz-3.
 set_target_properties(drawgui_pack PROPERTIES EXPORT_NAME pack)
 add_executable(drawgui::pack ALIAS drawgui_pack)
 target_include_directories(drawgui_pack PRIVATE ${CMAKE_CURRENT_LIST_DIR}/../../third_party/miniz-3.0.2)
-target_link_libraries(drawgui_pack PRIVATE drawgui_js drawgui_warnings drawgui_sanitizers)
+target_link_libraries(drawgui_pack PRIVATE drawgui_js drawgui_warnings drawgui_qjs_nocast drawgui_sanitizers)
 set_target_properties(drawgui_pack PROPERTIES
   LINKER_LANGUAGE CXX
   RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/examples")
