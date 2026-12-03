@@ -346,6 +346,12 @@ jobs:
           cat > notes.md <<'EOF'
           ## drawgui ${{ github.ref_name }}（预览版 / Preview）
 
+          ### preview.11 (ABI 0.14, 破坏性 / BREAKING: ABI 0.9→0.14, 模板克隆已移除 / template cloning removed)
+          - CSS 样式层：状态槽（hover/pressed/focus/disabled…）+ 3 层 + 过渡动画；行为（behaviours）；Button / Checkbox / Slider 基于样式层重构
+          - 惰性容器：可变行高、key、insert/remove/move、选择与范围 API、`ROW_RELEASED` 事件、句柄代数（generation）
+          - 双轴滚动 + 可样式化的覆盖式滚动条；sticky；`RESIZED` 事件；`ui.table` v2；`DG_EVENT_DRAG`
+          - *English:* CSS-like style layer (state slots, 3 layers, transitions); behaviours; Button/Checkbox/Slider recomposed; lazy container (variable heights, keys, insert/remove/move, selection/range APIs, ROW_RELEASED, handle generations); 2-axis scroll with overlay stylable scrollbars; sticky; RESIZED event; ui.table v2; DG_EVENT_DRAG. Breaking: ABI 0.9→0.14, template cloning removed.
+
           ### preview.10
           - 修复 WSLg 等环境下鼠标指针不可见：默认箭头改用 `SDL_GetDefaultCursor()`（平台自带），其他形状创建失败时回退到默认光标。环境变量 `DRAWGUI_CURSOR=off` 完全不调用 `SDL_SetCursor`；`DRAWGUI_DEBUG_CURSOR=1` 在 stderr 打印光标创建 / 设置结果
           - *English:* fix invisible mouse pointer on WSLg-like setups: the arrow now uses SDL's platform default cursor (`SDL_GetDefaultCursor()`), failed shapes fall back to it. `DRAWGUI_CURSOR=off` never calls `SDL_SetCursor`; `DRAWGUI_DEBUG_CURSOR=1` logs cursor create/set results to stderr.
