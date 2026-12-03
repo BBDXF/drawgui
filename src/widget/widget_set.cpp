@@ -389,14 +389,18 @@ bool WidgetSet::scroll_by(RenderTree& tree, NodeId id, const PixelRect& viewport
     case ScrollAxis::kHorizontal:
       offset.x = std::clamp(offset.x + dx, 0, max_x);
       break;
+    case ScrollAxis::kBoth:
+      offset.x = std::clamp(offset.x + dx, 0, max_x);
+      offset.y = std::clamp(offset.y + dy, 0, max_y);
+      break;
   }
   if (offset == tree.scroll_offset(id)) {
     return false;
   }
   tree.set_scroll_offset(id, offset);
   sync_scrollbar(tree, id,
-                 widget->scroll_axis == ScrollAxis::kVertical ? viewport_content.height
-                                                              : viewport_content.width);
+                 widget->scroll_axis == ScrollAxis::kHorizontal ? viewport_content.width
+                                                                : viewport_content.height);
   return true;
 }
 
@@ -609,6 +613,24 @@ void WidgetSet::attach_scrollbar(RenderTree& tree, NodeId id, NodeId track, Node
   refresh(tree, thumb, PointerState{});
 }
 
+void WidgetSet::attach_scrollbar_x(RenderTree& tree, NodeId id, NodeId track, NodeId thumb) {
+  Widget* widget = find(id);
+  if (widget == nullptr || widget->kind != WidgetKind::kScrollView) {
+    return;
+  }
+  widget->scrollbar_track_x = track;
+  widget->scrollbar_thumb_x = thumb;
+  Widget part;
+  part.kind = WidgetKind::kScrollbar;
+  part.scrollbar_of = id;
+  part.scrollbar_secondary = true;
+  attach(thumb, part);
+  part.scrollbar_thumb = thumb;
+  attach(track, part);
+  refresh(tree, track, PointerState{});
+  refresh(tree, thumb, PointerState{});
+}
+
 void WidgetSet::set_scrollbar_style(const ScrollbarStyle& style) {
   scrollbar_style_ = style;
 }
@@ -618,17 +640,28 @@ const ScrollbarStyle& WidgetSet::scrollbar_style() const {
 }
 
 ScrollbarGeometry WidgetSet::scrollbar_geometry(const RenderTree& tree, NodeId id,
-                                                int viewport_extent) const {
+                                                int viewport_extent, bool secondary) const {
   ScrollbarGeometry geometry;
   const Widget* widget = find(id);
   if (widget == nullptr || widget->scrollbar_track == RenderTree::root()) {
     return geometry;
   }
   int content = 0;
+  bool always = false;
   if (widget->kind == WidgetKind::kScrollView) {
-    geometry.axis = widget->scroll_axis;
+    const bool both = widget->scroll_axis == ScrollAxis::kBoth;
+    if (secondary && (!both || widget->scrollbar_track_x == RenderTree::root())) {
+      return geometry;
+    }
+    geometry.axis = both ? (secondary ? ScrollAxis::kHorizontal : ScrollAxis::kVertical)
+                         : widget->scroll_axis;
     const PixelRect bounds = tree.local_bounds(widget->scroll_content);
     content = geometry.axis == ScrollAxis::kHorizontal ? bounds.width : bounds.height;
+    const PixelRect own = tree.local_bounds(id);
+    if (both) {
+      viewport_extent = geometry.axis == ScrollAxis::kHorizontal ? own.width : own.height;
+    }
+    always = (widget->scroll_always & (geometry.axis == ScrollAxis::kHorizontal ? 1U : 2U)) != 0;
   } else if (widget->kind == WidgetKind::kList) {
     geometry.axis = widget->list_axis;
     content = widget->list_content_extent >= 0
@@ -647,8 +680,9 @@ ScrollbarGeometry WidgetSet::scrollbar_geometry(const RenderTree& tree, NodeId i
   geometry.max_offset = std::max(0, content - viewport_extent);
 
   const ScrollbarMode mode = tree.style(id).scrollbar;
+  const bool forced = mode == ScrollbarMode::kAlways || always;
   if (mode == ScrollbarMode::kNever || viewport_extent <= 0 ||
-      (mode == ScrollbarMode::kAuto && geometry.max_offset == 0)) {
+      (!forced && geometry.max_offset == 0)) {
     return geometry;
   }
 
@@ -665,9 +699,22 @@ ScrollbarGeometry WidgetSet::scrollbar_geometry(const RenderTree& tree, NodeId i
     view.width = std::max(0, view.width - frame_left - px(b.right));
     view.height = std::max(0, view.height - frame_top - px(b.bottom));
   }
-  const int length = vertical ? view.height : view.width;
+  int length = vertical ? view.height : view.width;
   const int size =
       std::clamp(scrollbar_style_.size, 1, std::max(1, vertical ? view.width : view.height));
+  if (widget->kind == WidgetKind::kScrollView && widget->scroll_axis == ScrollAxis::kBoth) {
+    // Both bars shown: neither runs into the other's corner.
+    const PixelRect cbounds = tree.local_bounds(widget->scroll_content);
+    const int other_content = vertical ? cbounds.width : cbounds.height;
+    const int other_viewport = vertical ? view.width : view.height;
+    const unsigned other_bit = vertical ? 1U : 2U;
+    const bool other_shown =
+        mode == ScrollbarMode::kAlways || (widget->scroll_always & other_bit) != 0 ||
+        other_content > other_viewport;
+    if (other_shown) {
+      length = std::max(0, length - size);
+    }
+  }
   if (length <= 0) {
     return geometry;
   }
@@ -698,19 +745,27 @@ void WidgetSet::sync_scrollbar(RenderTree& tree, NodeId id, int viewport_extent)
   if (widget == nullptr || widget->scrollbar_track == RenderTree::root()) {
     return;
   }
-  const ScrollbarGeometry geometry = scrollbar_geometry(tree, id, viewport_extent);
-  // The track is a child of the scrolled node, so RenderTree subtracts the
-  // scroll offset from it like from the content; adding it back here is
-  // what pins the bar to the viewport.
-  const PixelPoint offset = tree.scroll_offset(id);
-  const PixelRect track = geometry.visible ? geometry.track : PixelRect{};
-  const PixelRect placed{track.x + offset.x, track.y + offset.y, track.width, track.height};
-  if (tree.local_bounds(widget->scrollbar_track) != placed) {
-    tree.set_local_bounds(widget->scrollbar_track, placed);
-  }
-  const PixelRect thumb = geometry.visible ? geometry.thumb : PixelRect{};
-  if (tree.local_bounds(widget->scrollbar_thumb) != thumb) {
-    tree.set_local_bounds(widget->scrollbar_thumb, thumb);
+  for (int pass = 0; pass < 2; ++pass) {
+    const bool secondary = pass == 1;
+    const NodeId track_node = secondary ? widget->scrollbar_track_x : widget->scrollbar_track;
+    const NodeId thumb_node = secondary ? widget->scrollbar_thumb_x : widget->scrollbar_thumb;
+    if (track_node == RenderTree::root()) {
+      continue;
+    }
+    const ScrollbarGeometry geometry = scrollbar_geometry(tree, id, viewport_extent, secondary);
+    // The bar is a child of the scrolled node, so RenderTree subtracts the
+    // scroll offset from it like from the content; adding it back here is
+    // what pins the overlay bar to the viewport edge.
+    const PixelPoint offset = tree.scroll_offset(id);
+    const PixelRect track = geometry.visible ? geometry.track : PixelRect{};
+    const PixelRect placed{track.x + offset.x, track.y + offset.y, track.width, track.height};
+    if (tree.local_bounds(track_node) != placed) {
+      tree.set_local_bounds(track_node, placed);
+    }
+    const PixelRect thumb = geometry.visible ? geometry.thumb : PixelRect{};
+    if (tree.local_bounds(thumb_node) != thumb) {
+      tree.set_local_bounds(thumb_node, thumb);
+    }
   }
 }
 
@@ -728,8 +783,8 @@ bool WidgetSet::is_scrollbar_thumb(NodeId id) const {
          widget->scrollbar_thumb == RenderTree::root();
 }
 
-ScrollResult WidgetSet::scroll_to(RenderTree& tree, NodeId id, int viewport_extent,
-                                  int offset) {
+ScrollResult WidgetSet::scroll_to(RenderTree& tree, NodeId id, int viewport_extent, int offset,
+                                  bool horizontal_bar) {
   const Widget* widget = find(id);
   if (widget == nullptr) {
     return {};
@@ -737,11 +792,17 @@ ScrollResult WidgetSet::scroll_to(RenderTree& tree, NodeId id, int viewport_exte
   const PixelPoint current = tree.scroll_offset(id);
   ScrollResult result;
   if (widget->kind == WidgetKind::kScrollView || widget->kind == WidgetKind::kTextArea) {
-    const bool vertical =
-        widget->kind == WidgetKind::kTextArea || widget->scroll_axis == ScrollAxis::kVertical;
+    const bool vertical = widget->kind == WidgetKind::kTextArea ||
+                          (widget->scroll_axis == ScrollAxis::kBoth
+                               ? !horizontal_bar
+                               : widget->scroll_axis == ScrollAxis::kVertical);
     const int delta = offset - (vertical ? current.y : current.x);
-    // scroll_by() reads only the scrolled axis' extent of this rectangle.
-    const PixelRect viewport{0, 0, viewport_extent, viewport_extent};
+    // scroll_by() reads only the scrolled axes' extents of this rectangle.
+    PixelRect viewport{0, 0, viewport_extent, viewport_extent};
+    if (widget->scroll_axis == ScrollAxis::kBoth) {
+      const PixelRect own = tree.local_bounds(id);
+      viewport = PixelRect{0, 0, own.width, own.height};
+    }
     result.moved = scroll_by(tree, id, viewport, vertical ? 0 : delta, vertical ? delta : 0);
   } else if (widget->kind == WidgetKind::kList) {
     const bool vertical = widget->list_axis == ScrollAxis::kVertical;
@@ -760,12 +821,14 @@ ScrollResult WidgetSet::scrollbar_press(RenderTree& tree, NodeId part, int viewp
   if (!owner.has_value() || is_disabled(tree, part)) {
     return {};
   }
-  const ScrollbarGeometry geometry = scrollbar_geometry(tree, *owner, viewport_extent);
+  const bool secondary = find(part)->scrollbar_secondary;
+  const ScrollbarGeometry geometry = scrollbar_geometry(tree, *owner, viewport_extent, secondary);
   if (!geometry.visible) {
     return {};
   }
   const bool vertical = geometry.axis == ScrollAxis::kVertical;
-  const NodeId thumb_node = find(*owner)->scrollbar_thumb;
+  const NodeId thumb_node =
+      secondary ? find(*owner)->scrollbar_thumb_x : find(*owner)->scrollbar_thumb;
   const PixelRect thumb = tree.absolute_bounds(thumb_node);
   const int along = vertical ? pointer.y : pointer.x;
   const int thumb_start = vertical ? thumb.y : thumb.x;
@@ -778,9 +841,14 @@ ScrollResult WidgetSet::scrollbar_press(RenderTree& tree, NodeId part, int viewp
   if (along >= thumb_start && along < thumb_start + thumb_length) {
     return {};
   }
-  const int page = along < thumb_start ? -viewport_extent : viewport_extent;
+  int page_extent = viewport_extent;
+  if (find(*owner)->scroll_axis == ScrollAxis::kBoth) {
+    const PixelRect own = tree.local_bounds(*owner);
+    page_extent = vertical ? own.height : own.width;
+  }
+  const int page = along < thumb_start ? -page_extent : page_extent;
   return scroll_to(tree, *owner, viewport_extent,
-                   std::clamp(geometry.offset + page, 0, geometry.max_offset));
+                   std::clamp(geometry.offset + page, 0, geometry.max_offset), secondary);
 }
 
 ScrollResult WidgetSet::scrollbar_drag(RenderTree& tree, NodeId part, int viewport_extent,
@@ -793,12 +861,14 @@ ScrollResult WidgetSet::scrollbar_drag(RenderTree& tree, NodeId part, int viewpo
   if (!owner.has_value() || is_disabled(tree, part)) {
     return {};
   }
-  const ScrollbarGeometry geometry = scrollbar_geometry(tree, *owner, viewport_extent);
+  const bool secondary = find(part)->scrollbar_secondary;
+  const ScrollbarGeometry geometry = scrollbar_geometry(tree, *owner, viewport_extent, secondary);
   if (!geometry.visible || geometry.max_offset == 0) {
     return {};
   }
   const bool vertical = geometry.axis == ScrollAxis::kVertical;
-  const PixelRect track = tree.absolute_bounds(find(*owner)->scrollbar_track);
+  const PixelRect track = tree.absolute_bounds(secondary ? find(*owner)->scrollbar_track_x
+                                                         : find(*owner)->scrollbar_track);
   const int travel = vertical ? geometry.track.height - geometry.thumb.height
                               : geometry.track.width - geometry.thumb.width;
   if (travel <= 0) {
@@ -808,7 +878,7 @@ ScrollResult WidgetSet::scrollbar_drag(RenderTree& tree, NodeId part, int viewpo
   const int position = std::clamp(along - grab, 0, travel);
   const auto offset = static_cast<int>(std::lround(
       static_cast<double>(position) * geometry.max_offset / static_cast<double>(travel)));
-  return scroll_to(tree, *owner, viewport_extent, offset);
+  return scroll_to(tree, *owner, viewport_extent, offset, secondary);
 }
 
 void WidgetSet::scrollbar_release() {

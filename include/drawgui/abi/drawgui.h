@@ -37,13 +37,13 @@
 extern "C" {
 #endif
 
-/* MAJOR<<16 | MINOR. Current build: 0.12
+/* MAJOR<<16 | MINOR. Current build: 0.13
  * (design.md section 5.8 decision 4). Compare dg_abi_version() against
  * this at link time if the two might disagree (a plugin scenario);
  * this project's own examples do not, because they always link the
  * library they were built against. */
 #define DG_ABI_VERSION_MAJOR 0u
-#define DG_ABI_VERSION_MINOR 12u
+#define DG_ABI_VERSION_MINOR 13u
 
 /* -- Opaque handle types --------------------------------------------------- */
 
@@ -331,12 +331,13 @@ typedef int32_t (*dg_lazy_provider_fn)(dg_node_t* list, int32_t row, dg_node_t* 
 /* DG_PROP_DIRECTION/JUSTIFY/ALIGN/GAP/MAIN_SIZE/WRAP/RUN_GAP/ALIGN_CONTENT */
 /* written to the scroll view apply to the content node; every other property */
 /* applies to the viewport. The wheel over it scrolls it, its scrollbar */
-/* (DG_PROP_SCROLLBAR, theme tokens color.scrollbar-* and size.scrollbar, a */
-/* reserved gutter on the trailing edge set through the viewport's padding) can */
-/* be dragged or paged, and PageUp/PageDown/Home/End scroll it while a node */
-/* inside it has focus (the bound DG_ACTION_SCROLL_* action is applied, then */
-/* still reported as DG_EVENT_ACTION). dg_node_get_scroll_offset() reads the */
-/* offset. Writing DG_PROP_PADDING_R/B on it replaces the gutter. */
+/* (DG_PROP_SCROLLBAR, theme tokens color.scrollbar-* and size.scrollbar, */
+/* overlay bars pinned to the viewport edges - no layout gutter; ABI 0.13: */
+/* styled by `.scrollbar` / `.thumb` rules with :hover/:active, and two bars */
+/* with DG_SCROLL_AXIS_BOTH or DG_PROP_OVERFLOW_X/Y) can be dragged or paged, */
+/* and PageUp/PageDown/Home/End scroll it while a node inside it has focus (the */
+/* bound DG_ACTION_SCROLL_* action is applied, then still reported as */
+/* DG_EVENT_ACTION). dg_node_get_scroll_offset() reads the offset. */
 #define DG_NODE_TYPE_SCROLL_VIEW 7u
 /* ABI 0.2: a virtualized single-column list of text rows (WidgetKind::kList), */
 /* 240x200 by default: a pool of row nodes sized from the viewport height is */
@@ -1059,6 +1060,10 @@ typedef uint16_t dg_prop_id;
 #define DG_PROP_FONT_FAMILY 73
 /* Marks the node (and its subtree) as a window drag region (a custom title bar) in a borderless window: pressing and dragging empty space inside it moves the window - the OS handles move, snap and double-click maximize. Buttons, inputs and every other interactive node inside the region stay clickable. Widget state: the runtime (dg::Window / dg_node_set_prop()) applies it. */
 #define DG_PROP_WINDOW_DRAG 74
+/* Horizontal overflow of a scroll view: hidden = not scrollable on x, auto = scrollable with the bar shown only while content overflows, scroll = scrollable with the bar always shown. */
+#define DG_PROP_OVERFLOW_X 75
+/* Vertical overflow of a scroll view: hidden = not scrollable on y, auto = scrollable with the bar shown only while content overflows, scroll = scrollable with the bar always shown. */
+#define DG_PROP_OVERFLOW_Y 76
 
 /* Enum property values (ABI 0.2): the ordinal dg_value::bits carries for
  * a DG_VALUE_ENUM write - the same DG_<PROP>_<VALUE> names
@@ -1105,6 +1110,7 @@ typedef uint16_t dg_prop_id;
 #define DG_SCROLL_AXIS_NONE 0u
 #define DG_SCROLL_AXIS_VERTICAL 1u
 #define DG_SCROLL_AXIS_HORIZONTAL 2u
+#define DG_SCROLL_AXIS_BOTH 3u
 /* image_fit */
 #define DG_IMAGE_FIT_FILL 0u
 #define DG_IMAGE_FIT_CONTAIN 1u
@@ -1132,6 +1138,14 @@ typedef uint16_t dg_prop_id;
 #define DG_TEXT_ALIGN_LEFT 0u
 #define DG_TEXT_ALIGN_CENTER 1u
 #define DG_TEXT_ALIGN_RIGHT 2u
+/* overflow_x */
+#define DG_OVERFLOW_X_HIDDEN 0u
+#define DG_OVERFLOW_X_AUTO 1u
+#define DG_OVERFLOW_X_SCROLL 2u
+/* overflow_y */
+#define DG_OVERFLOW_Y_HIDDEN 0u
+#define DG_OVERFLOW_Y_AUTO 1u
+#define DG_OVERFLOW_Y_SCROLL 2u
 
 #endif /* !__cplusplus */
 

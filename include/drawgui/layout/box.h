@@ -290,6 +290,9 @@ enum class ScrollAxis : std::uint8_t {
   kNone,
   kVertical,
   kHorizontal,
+  // Both axes unbounded (a 2-D scroll view). Appended, so the other values keep
+  // their ordinals (DG_SCROLL_AXIS_BOTH = 3).
+  kBoth,
 };
 
 // Where a wrapping container puts its stack of runs on the cross axis.
@@ -468,6 +471,9 @@ struct BoxStyle {
   // lets a scrolling viewport's content grow past the viewport instead of
   // being squeezed to fit it.
   ScrollAxis scroll_axis = ScrollAxis::kNone;
+  // DG_PROP_OVERFLOW_X/Y == `scroll`: bit 0 keeps the horizontal bar shown, bit 1
+  // the vertical one, even without overflow. Read by the widget layer only.
+  std::uint8_t scroll_always = 0;
 
   // This child's own cross-axis alignment, overriding the container's.
   //

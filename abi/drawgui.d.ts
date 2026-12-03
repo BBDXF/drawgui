@@ -399,6 +399,7 @@ export const prop_enum = {
     none: 0,
     vertical: 1,
     horizontal: 2,
+    both: 3,
   },
   image_fit: {
     fill: 0,
@@ -430,6 +431,16 @@ export const prop_enum = {
     left: 0,
     center: 1,
     right: 2,
+  },
+  overflow_x: {
+    hidden: 0,
+    auto: 1,
+    scroll: 2,
+  },
+  overflow_y: {
+    hidden: 0,
+    auto: 1,
+    scroll: 2,
   },
 } as const;
 
@@ -509,6 +520,8 @@ export const prop = {
   font_weight: 72,
   font_family: 73,
   window_drag: 74,
+  overflow_x: 75,
+  overflow_y: 76,
 } as const;
 
 // Token ids (7-6) - themes/schema.toml, re-emitted (see gen_abi.py).

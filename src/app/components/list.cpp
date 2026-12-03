@@ -457,7 +457,8 @@ void hover_list_actions(WinState& window, dg::PixelPoint at) {
 // size survives recycling.
 dg::Status set_list_prop(WinState& window, const NodeRecord& record, std::uint16_t prop_id,
                          const dg::PropValue& value) {
-  if (prop_id == DG_PROP_SCROLL_AXIS) {
+  if (prop_id == DG_PROP_SCROLL_AXIS || prop_id == DG_PROP_OVERFLOW_X ||
+      prop_id == DG_PROP_OVERFLOW_Y) {
     return dg::Status::kUnsupported;
   }
   for (const dg::NodeId row : window.widgets.at(record.id).list_pool) {
@@ -851,8 +852,7 @@ void lazy_drop_rows(WinState& window, const NodeRecord& record) {
 namespace components {
 
 void list_defaults(const WinState& window, dg::BoxStyle& box, dg::NodeStyle& style) {
-  // A clipping kLeaf viewport with the scrollbar's gutter reserved on its
-  // trailing edge (examples/15_list's recipe), framed like TreeView /
+  // A clipping viewport whose overlay scrollbar reserves no gutter, framed like TreeView /
   // Table: 1px color.border outline over a color.surface fill.
   const ListPalette palette = list_palette_for(window.app);
   box.kind = dg::LayoutKind::kVirtual;
@@ -860,7 +860,6 @@ void list_defaults(const WinState& window, dg::BoxStyle& box, dg::NodeStyle& sty
   box.height = kListHeight;
   box.scroll_axis = dg::ScrollAxis::kNone;
   box.border = dg::EdgeInsets::all(kListFrame);
-  box.padding.right = window.widgets.scrollbar_style().size;
   style.overflow = dg::Overflow::kClip;
   style.fill = palette.fill;
   style.border_color = palette.border;
@@ -899,9 +898,7 @@ void compose_list(WinState& window, NodeRecord& record) {
     widget.list_pool.push_back(window.tree.add_child(new_id, row_box, row_style));
   }
   window.widgets.attach(new_id, widget);
-  const dg::NodeId track = window.tree.add_child(new_id, dg::BoxStyle{}, dg::NodeStyle{});
-  const dg::NodeId thumb = window.tree.add_child(track, dg::BoxStyle{}, dg::NodeStyle{});
-  window.widgets.attach_scrollbar(window.tree.render(), new_id, track, thumb);
+  compose_overlay_scrollbars(window, new_id, /*both=*/false);
   window.relaid = true;
 }
 

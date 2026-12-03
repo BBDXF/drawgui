@@ -53,6 +53,16 @@ Slider .track:disabled { background: var(--color-disabled); }
 Slider .fill:disabled  { background: var(--color-on-disabled); }
 Slider .thumb:disabled { background: var(--color-on-disabled); }
 
+/* ---- Scrollbars (scroll view + lazy list): overlay parts, `.scrollbar` is the
+   track and `.thumb` the draggable pill; both follow their own :hover/:active ---- */
+.scrollbar { background: var(--color-scrollbar-track); border-radius: 100px; }
+.scrollbar .thumb { background: var(--color-scrollbar-thumb); border-radius: 100px;
+                    border: 2px solid var(--color-scrollbar-track); }
+.scrollbar .thumb:hover  { background: var(--color-scrollbar-thumb-hover); border-width: 1px; }
+.scrollbar .thumb:active { background: var(--color-scrollbar-thumb-pressed); border-width: 1px; }
+.scrollbar:disabled { background: var(--color-disabled); }
+.scrollbar .thumb:disabled { background: var(--color-on-disabled); border-color: var(--color-disabled); }
+
 /* ---- JS-composed rows / tabs: 100 ms hover fade ---- */
 .row, .tab { transition: background 100ms ease; }
 )CSS";

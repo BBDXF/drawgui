@@ -181,6 +181,10 @@ void compose_editor(WinState& window, NodeRecord& record);
 // scroll_view.cpp / list.cpp.
 void scroll_view_defaults(const WinState& window, dg::BoxStyle& box, dg::NodeStyle& style);
 void compose_scroll_view(WinState& window, NodeRecord& record);
+// The ONE overlay scrollbar implementation (scroll view and lazy list): adds the
+// track + thumb parts (stylable as `.scrollbar` / `.thumb`) as the owner's last
+// children; `both` adds the second (horizontal) bar of a two-axis scroll view.
+void compose_overlay_scrollbars(WinState& window, dg::NodeId owner, bool both);
 void list_defaults(const WinState& window, dg::BoxStyle& box, dg::NodeStyle& style);
 void compose_list(WinState& window, NodeRecord& record);
 // dropdown.cpp / progress.cpp / tabs.cpp / tree.cpp / table.cpp.

@@ -704,3 +704,11 @@ that answers from the node tree.
   menu entries with a given `command` one. All are drawn in the text colour.
 
 Gallery: `drawgui_theme_gallery --titlebar 1`.
+
+## 滚动条：覆盖层、双轴、可样式化（ABI 0.13）
+
+- `scroll_view` 支持双轴：`overflow_x` / `overflow_y`（`hidden` | `auto` | `scroll`），或 `scroll_axis: "both"`。`scroll` 表示该轴滚动条始终显示。滚动轴上布局约束为无界。
+- 滚动条是**覆盖层**：固定在视口边缘，不参与布局、不预留槽（gutter），不随内容滚动。`scroll_view` 与惰性 `list` 共用同一实现（`compose_overlay_scrollbars`）。
+- 样式表：轨道 `.scrollbar`（另有 `.vertical` / `.horizontal`），滑块 `.scrollbar .thumb`，支持 `:hover` / `:active` / `:disabled`；默认样式表复刻原 Fluent 外观，可用应用/用户层样式覆盖。
+- 拖动、翻页、滚轮（含 Shift+滚轮横向）在两个轴上都生效；双轴同时显示时两条滚动条互不压住角落。
+- 变化：list 的行不再被滚动条挤窄，行右缘被滚动条覆盖。

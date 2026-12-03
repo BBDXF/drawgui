@@ -240,7 +240,9 @@ void after_prop_write(WinState& window, const NodeRecord& record, dg::NodeId tar
   }
   if (prop_id == DG_PROP_DISABLED || prop_id == DG_PROP_VISIBLE) {
     sync_disabled(window, record.id);
-  } else if (prop_id == DG_PROP_SCROLL_AXIS && record.kind == NodeKind::kScrollView) {
+  } else if ((prop_id == DG_PROP_SCROLL_AXIS || prop_id == DG_PROP_OVERFLOW_X ||
+              prop_id == DG_PROP_OVERFLOW_Y) &&
+             record.kind == NodeKind::kScrollView) {
     follow_scroll_axis(window, record);
   } else if (prop_id == DG_PROP_SCROLLBAR) {
     window.relaid = true;  // re-derive the bar's visibility at the next pump
@@ -617,7 +619,8 @@ Status Window::set_prop(NodeId node, std::uint16_t prop_id, const PropValue& val
     return app_detail::set_widget_prop(window, *record, prop_id, value);
   }
   if (record->kind == NodeKind::kList &&
-      (prop_id == DG_PROP_SCROLL_AXIS || prop_id == DG_PROP_FONT_SIZE)) {
+      (prop_id == DG_PROP_SCROLL_AXIS || prop_id == DG_PROP_OVERFLOW_X ||
+       prop_id == DG_PROP_OVERFLOW_Y || prop_id == DG_PROP_FONT_SIZE)) {
     return app_detail::set_list_prop(window, *record, prop_id, value);
   }
   if (is_editor_kind(record->kind) && app_detail::is_padding_prop(prop_id) &&

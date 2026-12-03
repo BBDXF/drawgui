@@ -153,6 +153,7 @@ if(DRAWGUI_HAVE_SDL3)
     unit/test_text_area.cpp
     unit/test_cursor.cpp
     unit/test_scrollbar_abi.cpp
+    unit/test_scroll_both_axes.cpp
     unit/test_ui_components.cpp
     unit/test_data_controls.cpp
     unit/test_app_events.cpp

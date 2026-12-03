@@ -2308,7 +2308,7 @@ const size_t kFunctionCount = sizeof(kFunctions) / sizeof(kFunctions[0]);
 
 const ConstEntry kConstants[] = {
     {"DG_ABI_VERSION_MAJOR", 0.0},
-    {"DG_ABI_VERSION_MINOR", 12.0},
+    {"DG_ABI_VERSION_MINOR", 13.0},
     {"DG_NODE_TYPE_BOX", 1.0},
     {"DG_NODE_TYPE_BUTTON", 2.0},
     {"DG_NODE_TYPE_LABEL", 3.0},
@@ -2525,6 +2525,8 @@ const ConstEntry kConstants[] = {
     {"DG_PROP_FONT_WEIGHT", 72.0},
     {"DG_PROP_FONT_FAMILY", 73.0},
     {"DG_PROP_WINDOW_DRAG", 74.0},
+    {"DG_PROP_OVERFLOW_X", 75.0},
+    {"DG_PROP_OVERFLOW_Y", 76.0},
     {"DG_OVERFLOW_VISIBLE", 0.0},
     {"DG_OVERFLOW_CLIP", 1.0},
     {"DG_DIRECTION_ROW", 0.0},
@@ -2559,6 +2561,7 @@ const ConstEntry kConstants[] = {
     {"DG_SCROLL_AXIS_NONE", 0.0},
     {"DG_SCROLL_AXIS_VERTICAL", 1.0},
     {"DG_SCROLL_AXIS_HORIZONTAL", 2.0},
+    {"DG_SCROLL_AXIS_BOTH", 3.0},
     {"DG_IMAGE_FIT_FILL", 0.0},
     {"DG_IMAGE_FIT_CONTAIN", 1.0},
     {"DG_IMAGE_FIT_COVER", 2.0},
@@ -2582,6 +2585,12 @@ const ConstEntry kConstants[] = {
     {"DG_TEXT_ALIGN_LEFT", 0.0},
     {"DG_TEXT_ALIGN_CENTER", 1.0},
     {"DG_TEXT_ALIGN_RIGHT", 2.0},
+    {"DG_OVERFLOW_X_HIDDEN", 0.0},
+    {"DG_OVERFLOW_X_AUTO", 1.0},
+    {"DG_OVERFLOW_X_SCROLL", 2.0},
+    {"DG_OVERFLOW_Y_HIDDEN", 0.0},
+    {"DG_OVERFLOW_Y_AUTO", 1.0},
+    {"DG_OVERFLOW_Y_SCROLL", 2.0},
     {"DG_TOKEN_INVALID", 0.0},
     {"DG_TOKEN_COLOR_SURFACE", 1.0},
     {"DG_TOKEN_COLOR_ON_SURFACE", 2.0},
@@ -2700,7 +2709,7 @@ const PropEntry kProps[] = {
     {"top", 43.0, "float", ""},
     {"right", 44.0, "float", ""},
     {"bottom", 45.0, "float", ""},
-    {"scroll_axis", 46.0, "enum", "none|vertical|horizontal"},
+    {"scroll_axis", 46.0, "enum", "none|vertical|horizontal|both"},
     {"image_source", 47.0, "image", ""},
     {"image_fit", 48.0, "enum", "fill|contain|cover|none"},
     {"image_placeholder_color", 49.0, "color", ""},
@@ -2729,6 +2738,8 @@ const PropEntry kProps[] = {
     {"font_weight", 72.0, "float", ""},
     {"font_family", 73.0, "text", ""},
     {"window_drag", 74.0, "bool", ""},
+    {"overflow_x", 75.0, "enum", "hidden|auto|scroll"},
+    {"overflow_y", 76.0, "enum", "hidden|auto|scroll"},
 };
 const size_t kPropCount = sizeof(kProps) / sizeof(kProps[0]);
 

@@ -621,6 +621,15 @@ PixelSize LayoutTree::Impl::measure_leaf(std::uint32_t index, const SizeLimits& 
                "to scroll within");
       }
       break;
+    case ScrollAxis::kBoth:
+      child_bound.max_width = kUnbounded;
+      child_bound.max_height = kUnbounded;
+      if (!is_bounded(limits.high_width) || !is_bounded(limits.high_height)) {
+        report(index,
+               "scroll_axis is both but this node's own width or height is unbounded; a "
+               "scrolling viewport needs a definite or max size on each scrolled axis");
+      }
+      break;
   }
 
   // A leaf still carries children - that is what a decorated box with one

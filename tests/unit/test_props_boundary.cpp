@@ -593,9 +593,10 @@ TEST_CASE("scroll_axis reaches the box style on a leaf, and is refused where a n
 
   check_scroll_axis_lands(fixture, DG_SCROLL_AXIS_VERTICAL, dg::ScrollAxis::kVertical);
   check_scroll_axis_lands(fixture, DG_SCROLL_AXIS_HORIZONTAL, dg::ScrollAxis::kHorizontal);
+  check_scroll_axis_lands(fixture, DG_SCROLL_AXIS_BOTH, dg::ScrollAxis::kBoth);
   check_scroll_axis_lands(fixture, DG_SCROLL_AXIS_NONE, dg::ScrollAxis::kNone);
 
-  expect_rejected(fixture.tree, fixture.leaf, DG_PROP_SCROLL_AXIS, PropValue::option(3),
+  expect_rejected(fixture.tree, fixture.leaf, DG_PROP_SCROLL_AXIS, PropValue::option(4),
                   PropStatus::kValueOutOfRange);
 }
 

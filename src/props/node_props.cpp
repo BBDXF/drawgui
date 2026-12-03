@@ -742,6 +742,9 @@ PropWrite apply_scroll_axis(Target& target, const PropValue& value) {
     case DG_SCROLL_AXIS_HORIZONTAL:
       target.box.scroll_axis = ScrollAxis::kHorizontal;
       break;
+    case DG_SCROLL_AXIS_BOTH:
+      target.box.scroll_axis = ScrollAxis::kBoth;
+      break;
     default:
       return out_of_range(
           target, "scroll_axis has no value with ordinal " + std::to_string(value.ordinal()));
@@ -1092,6 +1095,42 @@ PropWrite apply_checked(Target& target, const PropValue& /*value*/) {
   return unsupported(target, "checked",
                      "it is widget state - dg::Window::set_prop() / dg_node_set_prop() "
                      "apply it to a button, checkbox or radio");
+}
+
+PropWrite apply_overflow_axis(Target& target, const PropValue& value, bool horizontal) {
+  const char* name = horizontal ? "overflow_x" : "overflow_y";
+  const std::optional<PropWrite> gate = self_must_be_leaf(target, name);
+  if (gate.has_value()) {
+    return *gate;
+  }
+  if (value.ordinal() > DG_OVERFLOW_X_SCROLL) {
+    return out_of_range(target, std::string(name) + " has no value with ordinal " +
+                                    std::to_string(value.ordinal()));
+  }
+  const ScrollAxis axis = target.box.scroll_axis;
+  bool x = axis == ScrollAxis::kHorizontal || axis == ScrollAxis::kBoth;
+  bool y = axis == ScrollAxis::kVertical || axis == ScrollAxis::kBoth;
+  (horizontal ? x : y) = value.ordinal() != DG_OVERFLOW_X_HIDDEN;
+  const auto bit = static_cast<std::uint8_t>(horizontal ? 1U : 2U);
+  if (value.ordinal() == DG_OVERFLOW_X_SCROLL) {
+    target.box.scroll_always = static_cast<std::uint8_t>(target.box.scroll_always | bit);
+  } else {
+    target.box.scroll_always = static_cast<std::uint8_t>(target.box.scroll_always & ~bit);
+  }
+  target.box.scroll_axis = x && y   ? ScrollAxis::kBoth
+                           : x      ? ScrollAxis::kHorizontal
+                           : y      ? ScrollAxis::kVertical
+                                    : ScrollAxis::kNone;
+  target.box_changed = true;
+  return PropWrite{};
+}
+
+PropWrite apply_overflow_x(Target& target, const PropValue& value) {
+  return apply_overflow_axis(target, value, true);
+}
+
+PropWrite apply_overflow_y(Target& target, const PropValue& value) {
+  return apply_overflow_axis(target, value, false);
 }
 
 PropWrite apply_window_drag(Target& target, const PropValue& /*value*/) {
