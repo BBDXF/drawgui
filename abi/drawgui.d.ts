@@ -1158,6 +1158,16 @@ export declare namespace DrawguiAbi {
   // unknown property or selector is skipped and DG_ERR_INVALID_ARGUMENT is
   // returned (dg_last_error() names the first); the valid rules still apply.
   function dg_app_load_stylesheet(app: dg_app_t | null, css: string | null, layer: number): number;
+  // ABI 0.15: shows an already-decoded image on a LIVE DG_NODE_TYPE_IMAGE or
+  // DG_NODE_TYPE_BOX: `image_id` comes from
+  // dg_app_load_image()/_ex()/dg_app_load_image_file() (or an async
+  // DG_EVENT_IMAGE_LOADED item), so many nodes (e.g. lazy rows) share one decode.
+  // The node takes its own reference (the caller may dg_app_release_image() its
+  // handle at once; the image stays valid while any node shows it) and drops it
+  // when the picture is replaced, cleared or the node removed. 0 clears the
+  // picture. Keeps DG_PROP_IMAGE_FIT. DG_ERR_INVALID_ARGUMENT for an
+  // unknown/freed id, DG_ERR_UNSUPPORTED for another node type.
+  function dg_node_set_image_id(node: dg_node_t | null, image_id: number): number;
   // ABI 0.5: gives a LIVE DG_NODE_TYPE_BUTTON a leading icon: `image_id` comes
   // from dg_app_load_image()/dg_app_load_image_file() (PNG, JPEG, WebP or SVG;
   // the button keeps its own reference, so the caller may release its handle at

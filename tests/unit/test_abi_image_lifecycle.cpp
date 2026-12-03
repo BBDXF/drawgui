@@ -180,3 +180,36 @@ TEST_CASE("abi 0.7: async app image id, node rect") {
   CHECK(dg_node_scroll_to(list, 0, 10, 0) < 0);
   CHECK(dg_node_get_rect(nullptr, &x, &y, &w, &h) != DG_ERR_OK);
 }
+
+TEST_CASE("abi image: dg_node_set_image_id shares one decode, refcounted") {
+  Fixture f;
+  const std::vector<std::uint8_t> bytes = png(32, 32);
+  const std::int32_t id = dg_app_load_image(f.app, bytes.data(),
+                                            static_cast<std::uint32_t>(bytes.size()), 0);
+  REQUIRE(id > 0);
+  dg_node_t* img = f.image;
+  dg_window_opts opts{};
+  opts.size = sizeof(opts);
+  opts.title = "img2";
+  opts.width = 100;
+  opts.height = 100;
+  dg_window_t* w2 = dg_window_create(f.app, &opts);
+  REQUIRE(w2 != nullptr);
+  dg_node_t* box = dg_node_create(f.app, DG_NODE_TYPE_BOX);
+  REQUIRE(dg_window_set_root(w2, box) == DG_ERR_OK);
+
+  CHECK(dg_node_set_image_id(img, id) == DG_ERR_OK);
+  CHECK(dg_node_set_image_id(box, id) == DG_ERR_OK);
+  CHECK(dg_node_set_image_id(img, 0x7000) == DG_ERR_INVALID_ARGUMENT);
+  CHECK(dg_node_set_image_id(img, -1) == DG_ERR_INVALID_ARGUMENT);
+
+  // Release the caller's handle while both nodes still show it: still valid.
+  CHECK(dg_app_release_image(f.app, id) == DG_ERR_OK);
+  CHECK(dg_app_retain_image(f.app, id) == DG_ERR_OK);  // still alive: the nodes hold it
+  CHECK(dg_app_release_image(f.app, id) == DG_ERR_OK);
+
+  // Clearing one node keeps the other's picture; clearing both frees the refs.
+  CHECK(dg_node_set_image_id(box, 0) == DG_ERR_OK);
+  CHECK(dg_node_set_image_id(img, 0) == DG_ERR_OK);
+  CHECK(dg_wait_events(f.app, 0) >= 0);
+}

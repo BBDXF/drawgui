@@ -1061,6 +1061,16 @@ JSValue js_dg_app_load_stylesheet(JSContext* ctx, JSValueConst, int argc, JSValu
   return JS_NewInt32(ctx, r_);
 }
 
+JSValue js_dg_node_set_image_id(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_node_set_image_id");
+  dg_node_t* node = nullptr;
+  if (!c.handle(0, "node", dgq::kNode, reinterpret_cast<void**>(&node))) return JS_EXCEPTION;
+  int32_t image_id = 0;
+  if (!c.i32(1, "image_id", &image_id)) return JS_EXCEPTION;
+  const auto r_ = dg_node_set_image_id(node, image_id);
+  return JS_NewInt32(ctx, r_);
+}
+
 JSValue js_dg_node_set_icon(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   dgq::Call c(ctx, argc, argv, "dg_node_set_icon");
   dg_node_t* node = nullptr;
@@ -2236,6 +2246,7 @@ const FunctionEntry kFunctions[] = {
     {"dg_node_add_class", js_dg_node_add_class, 2},
     {"dg_node_remove_class", js_dg_node_remove_class, 2},
     {"dg_app_load_stylesheet", js_dg_app_load_stylesheet, 3},
+    {"dg_node_set_image_id", js_dg_node_set_image_id, 2},
     {"dg_node_set_icon", js_dg_node_set_icon, 2},
     {"dg_titlebar_create", js_dg_titlebar_create, 5},
     {"dg_titlebar_slot", js_dg_titlebar_slot, 1},
@@ -2319,7 +2330,7 @@ const size_t kFunctionCount = sizeof(kFunctions) / sizeof(kFunctions[0]);
 
 const ConstEntry kConstants[] = {
     {"DG_ABI_VERSION_MAJOR", 0.0},
-    {"DG_ABI_VERSION_MINOR", 14.0},
+    {"DG_ABI_VERSION_MINOR", 15.0},
     {"DG_NODE_TYPE_BOX", 1.0},
     {"DG_NODE_TYPE_BUTTON", 2.0},
     {"DG_NODE_TYPE_LABEL", 3.0},

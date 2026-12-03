@@ -37,13 +37,13 @@
 extern "C" {
 #endif
 
-/* MAJOR<<16 | MINOR. Current build: 0.14
+/* MAJOR<<16 | MINOR. Current build: 0.15
  * (design.md section 5.8 decision 4). Compare dg_abi_version() against
  * this at link time if the two might disagree (a plugin scenario);
  * this project's own examples do not, because they always link the
  * library they were built against. */
 #define DG_ABI_VERSION_MAJOR 0u
-#define DG_ABI_VERSION_MINOR 14u
+#define DG_ABI_VERSION_MINOR 15u
 
 /* -- Opaque handle types --------------------------------------------------- */
 
@@ -2029,6 +2029,17 @@ DG_EXPORT int32_t dg_node_remove_class(dg_node_t* node, const char* cls);
 /* unknown property or selector is skipped and DG_ERR_INVALID_ARGUMENT is */
 /* returned (dg_last_error() names the first); the valid rules still apply. */
 DG_EXPORT int32_t dg_app_load_stylesheet(dg_app_t* app, const char* css, int32_t layer);
+
+/* ABI 0.15: shows an already-decoded image on a LIVE DG_NODE_TYPE_IMAGE or */
+/* DG_NODE_TYPE_BOX: `image_id` comes from */
+/* dg_app_load_image()/_ex()/dg_app_load_image_file() (or an async */
+/* DG_EVENT_IMAGE_LOADED item), so many nodes (e.g. lazy rows) share one decode. */
+/* The node takes its own reference (the caller may dg_app_release_image() its */
+/* handle at once; the image stays valid while any node shows it) and drops it */
+/* when the picture is replaced, cleared or the node removed. 0 clears the */
+/* picture. Keeps DG_PROP_IMAGE_FIT. DG_ERR_INVALID_ARGUMENT for an */
+/* unknown/freed id, DG_ERR_UNSUPPORTED for another node type. */
+DG_EXPORT int32_t dg_node_set_image_id(dg_node_t* node, int32_t image_id);
 
 /* ABI 0.5: gives a LIVE DG_NODE_TYPE_BUTTON a leading icon: `image_id` comes */
 /* from dg_app_load_image()/dg_app_load_image_file() (PNG, JPEG, WebP or SVG; */

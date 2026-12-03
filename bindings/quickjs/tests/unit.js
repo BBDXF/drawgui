@@ -48,7 +48,7 @@ function live(type) {
 // --- surface ---------------------------------------------------------------------------------------
 test("surface: every ABI function is exported", () => {
   const fns = Object.keys(dg).filter((k) => k.startsWith("dg_"));
-  eq(fns.length, 165, "dg_* function count"); // = gen_qjs.py "(N in JS)": 166 ABI functions, one is C-callback-only
+  eq(fns.length, 166, "dg_* function count"); // = gen_qjs.py "(N in JS)": 167 ABI functions, one is C-callback-only
   eq(dg.dg_abi_version(), (K.DG_ABI_VERSION_MAJOR << 16) | K.DG_ABI_VERSION_MINOR, "abi version");
   eq(K.DG_EVENT_CLICK, 2, "DG_EVENT_CLICK");
   eq(K.DG_ERR_OK, 0, "DG_ERR_OK");

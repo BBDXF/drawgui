@@ -2373,6 +2373,30 @@ std::int32_t node_set_image_data(dg_node_t* node_h, const void* bytes, std::uint
                     "dg_node_set_image_data");
 }
 
+std::int32_t node_set_image_id(dg_node_t* node_h, std::int32_t image_id) {
+  LiveNode live = resolve_image_target(node_h);
+  if (live.status != DG_ERR_OK) {
+    return live.status;
+  }
+  if (image_id < 0 || image_id > 0xFFFF) {
+    return DG_ERR_INVALID_ARGUMENT;
+  }
+  const dg::ImageId id{static_cast<std::uint16_t>(image_id)};
+  if (id.is_valid() && !live.impl->app.images().retain(id)) {
+    return DG_ERR_INVALID_ARGUMENT;
+  }
+  const std::int32_t status = to_error_code(live.window->set_image(live.slot->node_id, id));
+  if (status != DG_ERR_OK) {
+    if (id.is_valid()) {
+      (void)live.impl->app.images().release(id);
+    }
+    return status;
+  }
+  release_owned_image(*live.impl, *live.slot);
+  live.slot->owned_image = id;
+  return DG_ERR_OK;
+}
+
 std::int32_t node_set_image_data_ex(dg_node_t* node_h, const void* bytes, std::uint32_t len,
                                     std::uint32_t svg_tint_argb, std::int32_t max_dimension,
                                     std::uint32_t flags) {
