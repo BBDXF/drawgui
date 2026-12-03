@@ -210,3 +210,30 @@ real engine content, which this standalone bench does not include.
 provider mode 202 frames, **0 unbound**. Bench (400 steps): events 363/402
 stale, provider 0/402; frame time unchanged (~324 µs avg both).
 Provider callback touching a node outside its row is refused (verified).
+
+## 7. Table on the lazy container (slice B, branch exp/table)
+- **Built as `ui.table(app, parent, opts)` in drawgui.js** (no new native node kind; the old
+  `DG_NODE_TYPE_TABLE` stays alongside, removal is not cheap: examples 25/27/29/33 use it).
+  Structure: horizontal SCROLL_VIEW > column box [header row (normal nodes), lazy LIST]. The
+  header scrolls horizontally with the body and stays fixed vertically; body rows are lazy
+  rows whose first-level children are one box per column (width = column width), cell content
+  is built per (row, col) by `column.build/bind` or a default Label (`column.text`).
+- Column model (JS): width, min, max, flex weight (fills a viewport wider than the columns),
+  resizable, sortable, align; shared by header and body (`version` counter -> rows re-apply widths on bind).
+- **New engine bit: `DG_EVENT_DRAG` + `dg_node_set_drag_events()`** (ABI 0.10, lock updated): press-drag
+  with pointer capture on a marked node (phase in `clicks`: 0 press, 1 move, 2 release; x/y pointer).
+  Used for the column dividers and as the header "click" (a Label/Box is not a widget so it gets no CLICK).
+  `host.write_file` added to the QuickJS host (screenshots from scripts).
+- Events at JS level: `onSort(col, asc)` (app sorts, then `rebind()`), `onResize(col, w)`,
+  `onSelect(row, activated)`; `cellOf(e)` -> {row, col} for controls inside cells.
+- **Measured** (`DG_BENCH=1 drawgui_qjs examples/42_js_table/main.js`, 100k rows x 5 cols, dummy driver,
+  Adwaita Sans, JS provider, wall time per scroll+layout+paint step): vertical scroll ~0.6 ms,
+  horizontal scroll ~0.35 ms, column resize step (header + rebind of the visible rows) ~0.8 ms,
+  0 stale frames of 617, 208 nodes.
+- **Limits / risks**: the body's vertical scrollbar is at the body's right edge, so with columns wider than the
+  viewport it is off-screen until scrolled right; the wheel scrolls the body vertically only; the horizontal
+  offset is not re-clamped by the app when columns shrink (scroll view clamps at the next scroll); header
+  colours are fixed props (no theme token binding from JS yet - slice A); cover images are colour swatches
+  (set_image_data per row not exercised); header uses DRAG press+release as click, so no hover/pressed visuals;
+  per-row `states` map entries of trimmed roots still leak (see 2a-bis). QuickJS build needs
+  `DRAWGUI_WERROR=OFF` here (old-style casts in quickjs.h macros).

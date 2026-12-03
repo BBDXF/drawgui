@@ -188,6 +188,7 @@ export const event_kind = {
   SUBMIT: 40,
   BLUR: 41,
   ROW_BIND: 43,
+  DRAG: 44,
   SCROLL: 42,
 } as const;
 
@@ -1164,6 +1165,11 @@ export declare namespace DrawguiAbi {
   // (kept when it is attached). 0 until set; gone with the node.
   // DG_ERR_INVALID_HANDLE for a removed or invalid handle.
   function dg_node_set_user_data(node: dg_node_t | null, value: bigint): number;
+  // ABI 0.10: makes a LIVE node report press-drags as DG_EVENT_DRAG (phase 0
+  // press, 1 moves while held, 2 release; x/y the pointer in device pixels).
+  // Nodes inside it (a label child) count as it. 0 turns it off. DG_ERR_NO_WINDOW
+  // for a pending node, DG_ERR_INVALID_HANDLE for a bad one.
+  function dg_node_set_drag_events(node: dg_node_t | null, enabled: number): number;
   // ABI 0.2: writes the value dg_node_set_user_data() stored (0 if never set) to
   // `out_value`. Pending or live. DG_ERR_INVALID_ARGUMENT for a null `out_value`;
   // DG_ERR_INVALID_HANDLE for a removed or invalid handle.

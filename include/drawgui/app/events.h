@@ -92,6 +92,17 @@ struct ScrollEvent {
   int y = 0;
 };
 
+// ABI 0.10: a press-drag on a node marked with Window::set_drag_events().
+// `phase` 0 = press, 1 = move (button held, pointer captured), 2 = release;
+// `x`/`y` the pointer in device pixels.
+struct DragEvent {
+  WindowId window;
+  std::optional<NodeId> node;
+  int x = 0;
+  int y = 0;
+  int phase = 0;
+};
+
 // Keyboard focus moved; `node` = the newly focused node (none = blurred).
 struct FocusChangedEvent {
   WindowId window;
@@ -274,7 +285,7 @@ using Event = std::variant<events::ClickEvent, events::ContextClickEvent, events
                            events::SliderEvent, events::RowPartEvent,
                            events::CloseRequestedEvent, events::AnimationFinishedEvent,
                            events::DropEvent, events::FileDialogEvent, events::EditorEvent, events::ScrollEvent,
-                           events::RowBindEvent>;
+                           events::RowBindEvent, events::DragEvent>;
 
 // std::visit(Overloaded{[](const events::ClickEvent& e) {...}, [](const auto&) {}}, event)
 template <class... F>

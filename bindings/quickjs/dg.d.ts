@@ -151,6 +151,7 @@ export function dg_titlebar_set_icon(titlebar: dg_node_t | null, image_id: numbe
 export function dg_node_set_item_icon(node: dg_node_t | null, index: number, image_id: number): number;
 export function dg_app_set_command_icon(app: dg_app_t | null, command: number, image_id: number): number;
 export function dg_node_set_user_data(node: dg_node_t | null, value: number | bigint): number;
+export function dg_node_set_drag_events(node: dg_node_t | null, enabled: number): number;
 export function dg_node_get_user_data(node: dg_node_t | null): { status: number; out_value: number | bigint };
 export function dg_app_set_tooltip_delay(app: dg_app_t | null, delay_ms: number): number;
 export function dg_dialog_open(window: dg_window_t | null, title: string | null, body: string | null, buttons: string[] | null, default_button: number, cancel_button: number): number;

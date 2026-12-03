@@ -544,6 +544,13 @@ dg_event to_dg_event(AppImpl& impl, const dg::Event& event) {
             out.x = e.x;
             out.y = e.y;
           },
+          [&](const dg::events::DragEvent& e) {
+            on_window(e.window);
+            out.node = node(e.node);
+            out.x = e.x;
+            out.y = e.y;
+            out.clicks = clicks_of(e.phase, 0);
+          },
           [&](const dg::events::EditorEvent& e) {
             on_window(e.window);
             out.node = node(e.node);
@@ -852,6 +859,7 @@ std::uint32_t dg_event_kind(const dg::Event& event) {
                                                                     : DG_EVENT_BLUR;
           },
           [](const dg::events::RowBindEvent&) -> std::uint32_t { return DG_EVENT_ROW_BIND; },
+          [](const dg::events::DragEvent&) -> std::uint32_t { return DG_EVENT_DRAG; },
           [](const dg::events::ListSelectEvent&) -> std::uint32_t {
             return DG_EVENT_LIST_SELECT;
           },

@@ -145,6 +145,8 @@ if(DRAWGUI_BUILD_TESTS)
     COMMAND drawgui_qjs --verify "${_dgq_root}/examples/40_js_minimal/main.js")
   add_test(NAME qjs.example_41_js_lazy
     COMMAND drawgui_qjs --verify "${_dgq_root}/examples/41_js_lazy/main.js")
+  add_test(NAME qjs.example_42_js_table
+    COMMAND drawgui_qjs --verify "${_dgq_root}/examples/42_js_table/main.js")
   add_executable(qjs_sandbox_test tests/sandbox_test.c)
   target_link_libraries(qjs_sandbox_test PRIVATE drawgui_js)
   set_target_properties(qjs_sandbox_test PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/examples")
@@ -155,6 +157,6 @@ if(DRAWGUI_BUILD_TESTS)
             "-DEXE_SUFFIX=${CMAKE_EXECUTABLE_SUFFIX}" "-DSRC=${_dgq_root}/tests/packs" "-DREPO=${_dgq_root}" "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/pack_test"
             -P "${_dgq_root}/tests/packs/bundle_test.cmake")
   set_tests_properties(qjs.pack_bundle PROPERTIES ENVIRONMENT "${_dgq_env}" TIMEOUT 180)
-  set_tests_properties(qjs.unit qjs.exit_codes qjs.example_40_js_minimal qjs.example_41_js_lazy PROPERTIES
+  set_tests_properties(qjs.unit qjs.exit_codes qjs.example_40_js_minimal qjs.example_41_js_lazy qjs.example_42_js_table PROPERTIES
     ENVIRONMENT "${_dgq_env}" TIMEOUT 120)
 endif()

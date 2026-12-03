@@ -60,15 +60,16 @@ TEST_CASE("app events: every alternative maps to a distinct DG_EVENT_* kind") {
   blur.kind = dg::events::EditorEvent::Kind::kBlur;
   events.emplace_back(blur);
 
+
   std::set<std::uint32_t> kinds;
   for (const dg::Event& event : events) {
     const std::uint32_t kind = dg::abi::dg_event_kind(event);
     CHECK(kind >= DG_EVENT_WINDOW_CLOSED);
-    CHECK(kind <= DG_EVENT_ROW_BIND);
+    CHECK(kind <= DG_EVENT_DRAG);
     kinds.insert(kind);
   }
   CHECK(kinds.size() == events.size());
   // ...and together they cover every variant-made DG_EVENT_* kind
   // (IMAGE_LOADED, 33, is queued by the ABI itself).
-  CHECK(kinds.size() == DG_EVENT_ROW_BIND - DG_EVENT_WINDOW_CLOSED + 1 - 1);
+  CHECK(kinds.size() == DG_EVENT_DRAG - DG_EVENT_WINDOW_CLOSED + 1 - 1);
 }
