@@ -108,6 +108,8 @@ std::int32_t lazy_rebind(dg_node_t* list);
 std::int32_t lazy_set_keys(dg_node_t* list, const std::uint64_t* keys, std::int32_t count);
 std::int32_t lazy_insert(dg_node_t* list, std::int32_t at, std::int32_t n);
 std::int32_t lazy_remove(dg_node_t* list, std::int32_t at, std::int32_t n);
+std::int32_t lazy_get_range(dg_node_t* list, std::int32_t* out_first, std::int32_t* out_last);
+std::int32_t lazy_scroll_to_row(dg_node_t* list, std::int32_t row, std::int32_t align);
 std::int32_t lazy_move(dg_node_t* list, std::int32_t from, std::int32_t n, std::int32_t to);
 dg_node_t* lazy_row_root(dg_node_t* list, std::int32_t row, std::int32_t* out_built);
 std::int32_t node_get_row(dg_node_t* node, dg_node_t** out_list, std::int32_t* out_row);

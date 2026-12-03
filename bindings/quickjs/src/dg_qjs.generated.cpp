@@ -2108,6 +2108,32 @@ JSValue js_dg_lazy_get_stats(JSContext* ctx, JSValueConst, int argc, JSValueCons
   return o_;
 }
 
+JSValue js_dg_lazy_get_range(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_lazy_get_range");
+  dg_node_t* list = nullptr;
+  if (!c.handle(0, "list", dgq::kNode, reinterpret_cast<void**>(&list))) return JS_EXCEPTION;
+  int32_t out_first = 0;
+  int32_t out_last = 0;
+  const auto r_ = dg_lazy_get_range(list, &out_first, &out_last);
+  JSValue o_ = JS_NewObject(ctx);
+  JS_SetPropertyStr(ctx, o_, "status", JS_NewInt32(ctx, r_));
+  JS_SetPropertyStr(ctx, o_, "out_first", dgq::num_i32(ctx, out_first));
+  JS_SetPropertyStr(ctx, o_, "out_last", dgq::num_i32(ctx, out_last));
+  return o_;
+}
+
+JSValue js_dg_lazy_scroll_to_row(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_lazy_scroll_to_row");
+  dg_node_t* list = nullptr;
+  if (!c.handle(0, "list", dgq::kNode, reinterpret_cast<void**>(&list))) return JS_EXCEPTION;
+  int32_t row = 0;
+  if (!c.i32(1, "row", &row)) return JS_EXCEPTION;
+  int32_t align = 0;
+  if (!c.i32(2, "align", &align)) return JS_EXCEPTION;
+  const auto r_ = dg_lazy_scroll_to_row(list, row, align);
+  return JS_NewInt32(ctx, r_);
+}
+
 }  // namespace
 
 namespace dgq {
@@ -2275,12 +2301,14 @@ const FunctionEntry kFunctions[] = {
     {"dg_lazy_move", js_dg_lazy_move, 4},
     {"dg_lazy_row_root", js_dg_lazy_row_root, 2},
     {"dg_lazy_get_stats", js_dg_lazy_get_stats, 1},
+    {"dg_lazy_get_range", js_dg_lazy_get_range, 1},
+    {"dg_lazy_scroll_to_row", js_dg_lazy_scroll_to_row, 3},
 };
 const size_t kFunctionCount = sizeof(kFunctions) / sizeof(kFunctions[0]);
 
 const ConstEntry kConstants[] = {
     {"DG_ABI_VERSION_MAJOR", 0.0},
-    {"DG_ABI_VERSION_MINOR", 11.0},
+    {"DG_ABI_VERSION_MINOR", 12.0},
     {"DG_NODE_TYPE_BOX", 1.0},
     {"DG_NODE_TYPE_BUTTON", 2.0},
     {"DG_NODE_TYPE_LABEL", 3.0},
@@ -2347,6 +2375,7 @@ const ConstEntry kConstants[] = {
     {"DG_EVENT_BLUR", 41.0},
     {"DG_EVENT_ROW_BIND", 43.0},
     {"DG_EVENT_DRAG", 44.0},
+    {"DG_EVENT_ROW_RELEASED", 45.0},
     {"DG_EVENT_SCROLL", 42.0},
     {"DG_FILE_DIALOG_OK", 0.0},
     {"DG_FILE_DIALOG_CANCELED", 1.0},

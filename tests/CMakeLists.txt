@@ -173,6 +173,7 @@ if(DRAWGUI_HAVE_SDL3)
     unit/test_abi_menus.cpp
     unit/test_abi_image_lifecycle.cpp
     unit/test_abi_wake_stress.cpp
+    unit/test_abi_lazy_a3.cpp
     unit/test_image_refcount.cpp
     unit/test_abi_platform.cpp)
   # test_abi_platform.cpp pushes synthetic SDL drop events.

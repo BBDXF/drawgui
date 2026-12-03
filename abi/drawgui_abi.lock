@@ -92,6 +92,7 @@ event_kind.SUBMIT=40
 event_kind.BLUR=41
 event_kind.ROW_BIND=43
 event_kind.DRAG=44
+event_kind.ROW_RELEASED=45
 event_kind.SCROLL=42
 file_dialog_status.OK=0
 file_dialog_status.CANCELED=1
@@ -331,4 +332,6 @@ dg_lazy_move: int32_t(dg_node_t*,int32_t,int32_t,int32_t)
 dg_lazy_row_root: dg_node_t*(dg_node_t*,int32_t,int32_t*)
 dg_node_get_row: int32_t(dg_node_t*,dg_node_t**,int32_t*)
 dg_lazy_get_stats: int32_t(dg_node_t*,uint64_t*,uint64_t*,uint64_t*,uint64_t*,uint64_t*,uint64_t*)
+dg_lazy_get_range: int32_t(dg_node_t*,int32_t*,int32_t*)
+dg_lazy_scroll_to_row: int32_t(dg_node_t*,int32_t,int32_t)
 

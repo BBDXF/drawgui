@@ -148,6 +148,29 @@ std::int32_t lazy_move(dg_node_t* list, std::int32_t from, std::int32_t n, std::
   return to_error_code(live.window->list(live.slot->node_id).value().move_rows(from, n, to));
 }
 
+std::int32_t lazy_get_range(dg_node_t* list, std::int32_t* out_first, std::int32_t* out_last) {
+  const Live live = list_of(list);
+  if (live.status != DG_ERR_OK) {
+    return live.status;
+  }
+  int first = -1;
+  int last = -1;
+  const dg::Status status = live.window->list(live.slot->node_id).value().visible_range(&first, &last);
+  if (status == dg::Status::kOk) {
+    if (out_first != nullptr) *out_first = first;
+    if (out_last != nullptr) *out_last = last;
+  }
+  return to_error_code(status);
+}
+
+std::int32_t lazy_scroll_to_row(dg_node_t* list, std::int32_t row, std::int32_t align) {
+  const Live live = list_of(list);
+  if (live.status != DG_ERR_OK) {
+    return live.status;
+  }
+  return to_error_code(live.window->list(live.slot->node_id).value().scroll_to_row(row, align));
+}
+
 std::int32_t lazy_rebind(dg_node_t* list) {
   const Live live = list_of(list);
   if (live.status != DG_ERR_OK) {

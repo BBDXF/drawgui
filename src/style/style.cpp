@@ -826,6 +826,15 @@ void Engine::set_state(NodeId id, std::uint8_t bit, bool on) {
   }
 }
 
+void Engine::set_state_deep(NodeId id, std::uint8_t bit, bool on) {
+  if (find(id) != nullptr) {
+    set_state(id, bit, on);
+  }
+  for (const NodeId child : host_->children(id)) {
+    set_state_deep(child, bit, on);
+  }
+}
+
 std::uint8_t Engine::state_of(NodeId id) const {
   const NodeInfo* n = find(id);
   return n == nullptr ? 0 : n->state;

@@ -117,6 +117,17 @@ struct RowBindEvent {
   int row = -1;
 };
 
+// ABI 0.12: a lazy container trimmed a row root (and its subtree): `node` = the
+// list, `row` the row it last showed (-1 if none), `user_data` the root's
+// Window::set_user_data() value (read before the removal), so an app can free
+// per-row state keyed by it.
+struct RowReleasedEvent {
+  WindowId window;
+  NodeId node;
+  int row = -1;
+  std::uint64_t user_data = 0;
+};
+
 struct ListSelectEvent {
   WindowId window;
   NodeId node;
@@ -285,7 +296,8 @@ using Event = std::variant<events::ClickEvent, events::ContextClickEvent, events
                            events::SliderEvent, events::RowPartEvent,
                            events::CloseRequestedEvent, events::AnimationFinishedEvent,
                            events::DropEvent, events::FileDialogEvent, events::EditorEvent, events::ScrollEvent,
-                           events::RowBindEvent, events::DragEvent>;
+                           events::RowBindEvent, events::DragEvent,
+                           events::RowReleasedEvent>;
 
 // std::visit(Overloaded{[](const events::ClickEvent& e) {...}, [](const auto&) {}}, event)
 template <class... F>

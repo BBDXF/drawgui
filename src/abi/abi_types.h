@@ -60,6 +60,9 @@ struct dg_window_s {
 struct dg_node_s {
   dg_app_t* app = nullptr;
   std::uint32_t index = 0;
+  // ABI 0.12: must equal NodeSlot::gen; a recycled lazy-row slot bumps it, so a
+  // stale handle to the old row stops resolving (DG_ERR_INVALID_HANDLE).
+  std::uint32_t gen = 0;
 };
 
 // 7-6: a loaded dg::Theme belongs to exactly one app (dg_theme_load_dir()'s
@@ -83,6 +86,7 @@ struct NodeSlot {
 
   State state = State::kPending;
   std::uint16_t type_id = 0;
+  std::uint32_t gen = 0;  // see dg_node_s::gen
 
   // Meaningful only when state == kLive.
   std::size_t window_index = 0;

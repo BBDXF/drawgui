@@ -301,7 +301,28 @@ export function lazyList(app, list, { rowHeight, count, rowType, types }) {
     return 0;
   };
   check(dg.dg_lazy_set(list, rowHeight, count, provider), "dg_lazy_set");
+  // The engine trims row roots (scroll away, shrink): drop their build() state (ROW_RELEASED
+  // carries the root's user data in e.y).
+  on(list, "row_released", (e) => states.delete(e.y));
   return {
+    // Selection (single; survives insert/remove/move/setKeys of a keyed list). The row root
+    // and its descendants carry :hover/:selected/:focus. "list_select" fires on user changes.
+    focus: () => dg.dg_node_focus(list),
+    selected: () => dg.dg_list_get_selected(list),
+    select: (row) => check(dg.dg_list_set_selected(list, row), "dg_list_set_selected"),
+    // Scroll: offset in px, visible rows {first,last} (-1/-1 empty), scrollToRow(row, align)
+    // with align "nearest" | "start" | "center" | "end".
+    scrollOffset: () => dg.dg_node_get_scroll_offset(list).y,
+    setScrollOffset: (y) => check(dg.dg_node_scroll_to(list, 0, y, 0), "dg_node_scroll_to"),
+    range: () => {
+      const r = dg.dg_lazy_get_range(list);
+      return { first: r.out_first, last: r.out_last };
+    },
+    scrollToRow: (row, align = "nearest") =>
+      check(
+        dg.dg_lazy_scroll_to_row(list, row, { nearest: 0, start: 1, center: 2, end: 3 }[align] ?? align),
+        "dg_lazy_scroll_to_row",
+      ),
     setCount: (n) => check(dg.dg_lazy_set_count(list, n), "dg_lazy_set_count"),
     rebind: () => check(dg.dg_lazy_rebind(list), "dg_lazy_rebind"),
     stateOf: (row) => {
@@ -328,6 +349,8 @@ const TABLE_CSS = `
 .dg-th-div { background-color: var(--color-border-strong); }
 .dg-th-div:hover, .dg-th-div:active { background-color: var(--color-primary); }
 .dg-th-div.dg-fixed { background-color: transparent; }
+.row:hover { background-color: var(--color-hover); }
+.row:selected { background-color: var(--color-selected); }
 `;
 let tableStyled = false;
 function loadTableStyle(app) {
@@ -350,8 +373,12 @@ function loadTableStyle(app) {
  *                 bind(state, row, col, cellBox) { ... },     // every time it shows `row`
  *                 text: (row, col) => "..." }],              // default cell: a Label showing text()
  *     onSort(col, ascending) {}, onResize(col, width) {}, onSelect(row, activated) {},
+ *     rowClass: (row) => "playing",   // extra classes of the row root (".row.playing"); re-evaluated on rebind()
  *   });
  *   t.setCount(n) t.rebind() t.insert/remove/move/setKeys   (as lazyList)
+ *   t.selected() t.select(row) t.range() t.scrollToRow(row, align) t.scrollOffset() t.setScrollOffset(y)
+ *   Rows are `.row` (+ rowClass): style `.row:hover`, `.row:selected`, `.row.playing`; the state also
+ *   reaches the cells (`.cell:selected` style: give cells a class via build()).
  *   t.setSort(col, asc)  (indicator)   t.widths()   t.cellOf(e) -> {row, col} | null
  *   t.stateOf(row) -> {cells: [state per column]}  t.setColumnWidth(col, px)
  *
@@ -467,7 +494,12 @@ export function table(app, parent, opts) {
           });
           return st;
         },
-        bind(st, row) {
+        bind(st, row, root) {
+          const cls = opts.rowClass ? `row ${opts.rowClass(row) ?? ""}`.trim() : "row";
+          if (st.cls !== cls) {
+            st.cls = cls;
+            check(dg.dg_node_set_class(root, cls), "dg_node_set_class");
+          }
           if (st.v !== version) {
             st.v = version;
             st.boxes.forEach((b, i) => setProp(b, "width", eff[i]));

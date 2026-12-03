@@ -37,13 +37,13 @@
 extern "C" {
 #endif
 
-/* MAJOR<<16 | MINOR. Current build: 0.11
+/* MAJOR<<16 | MINOR. Current build: 0.12
  * (design.md section 5.8 decision 4). Compare dg_abi_version() against
  * this at link time if the two might disagree (a plugin scenario);
  * this project's own examples do not, because they always link the
  * library they were built against. */
 #define DG_ABI_VERSION_MAJOR 0u
-#define DG_ABI_VERSION_MINOR 11u
+#define DG_ABI_VERSION_MINOR 12u
 
 /* -- Opaque handle types --------------------------------------------------- */
 
@@ -632,6 +632,12 @@ typedef int32_t (*dg_lazy_provider_fn)(dg_node_t* list, int32_t row, dg_node_t* 
 /* held (the pointer stays captured by the node even outside it), 2 = release. A */
 /* press on it queues no CLICK-less side effects beyond the usual press/click. */
 #define DG_EVENT_DRAG 44u
+/* ABI 0.12: a lazy container trimmed a row root (and its subtree) - its node */
+/* handles are dead now. `node` = the list, `item`/`x` = the row the root last */
+/* showed (-1 none), `y` = the root's dg_node_set_user_data() value (low 32 */
+/* bits) so per-row app state can be freed. Only queued when rows are trimmed or */
+/* the container is reset. */
+#define DG_EVENT_ROW_RELEASED 45u
 /* ABI 0.7: the user's mouse wheel was applied to a scroll view, list or text */
 /* area (also when it was already at its end): `node` is that container, `x`/`y` */
 /* its scroll offset afterwards (device pixels). Lets an app pause */
@@ -2565,6 +2571,18 @@ DG_EXPORT int32_t dg_lazy_get_stats(dg_node_t* list, uint64_t* out_frames,
                                     uint64_t* out_stale_frames, uint64_t* out_provider_calls,
                                     uint64_t* out_bind_events, uint64_t* out_nodes,
                                     uint64_t* out_abi_slots);
+
+/* ABI 0.12: the rows currently visible in the lazy container's viewport (not */
+/* the materialised margin): first/last, both -1 when empty (either out may be */
+/* NULL). DG_ERR_NOT_APPLICABLE on a non-lazy list. The scroll offset is */
+/* dg_node_get_scroll_offset()/dg_node_scroll_to(list, 0, y, 0). */
+DG_EXPORT int32_t dg_lazy_get_range(dg_node_t* list, int32_t* out_first, int32_t* out_last);
+
+/* ABI 0.12: scrolls the lazy container (immediately) so `row` sits per `align`: */
+/* 0 nearest (minimum scroll), 1 start, 2 center, 3 end, clamped to the */
+/* scrollable range. DG_ERR_VALUE_OUT_OF_RANGE for a bad row/align, */
+/* DG_ERR_NOT_APPLICABLE on a non-lazy list. */
+DG_EXPORT int32_t dg_lazy_scroll_to_row(dg_node_t* list, int32_t row, int32_t align);
 
 #ifdef __cplusplus
 } /* extern "C" */

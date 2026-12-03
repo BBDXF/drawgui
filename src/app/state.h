@@ -240,6 +240,9 @@ struct ListState {
   mutable std::vector<int> bound_row;
   mutable TemplateStats stats;
   int selected = -1;
+  // Lazy list: the row under the pointer (-1 none); with `selected` drives the
+  // :hover/:selected/:focus bits of the row roots (and their descendants).
+  int hover_row = -1;
   // The themed frame colours last written to the list node; a theme change
   // only replaces a colour that still equals these (an app's own
   // DG_PROP_BACKGROUND_COLOR / DG_PROP_BORDER_COLOR write survives).

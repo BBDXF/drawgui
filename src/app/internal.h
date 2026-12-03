@@ -133,6 +133,9 @@ void paint_list_rows(WinState& window, const NodeRecord& record,
 [[nodiscard]] std::optional<std::pair<dg::NodeId, int>> template_row_of(const WinState& window,
                                                                         dg::NodeId node);
 void repaint_list(WinState& window, const NodeRecord& record);
+// Lazy list: pushes :hover/:selected/:focus onto the row roots and descendants.
+void lazy_apply_states(WinState& window, const NodeRecord& record);
+void list_pointer_over(WinState& window, dg::PixelPoint at);
 void restyle_list_frame(WinState& window, const NodeRecord& record);
 void apply_scroll_result(WinState& window, dg::NodeId owner, const dg::ScrollResult& result);
 // Scrolls a scroll view / list / text area by (dx, dy) device pixels, clamped.

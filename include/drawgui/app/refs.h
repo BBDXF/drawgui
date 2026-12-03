@@ -110,6 +110,12 @@ class ListRef : public ComponentRef {
   Status set_lazy_keys(std::vector<std::uint64_t> keys);
   // Re-provides every materialised row (or re-announces them in poll mode).
   Status rebind_rows();
+  // Visible rows (without the materialised margin): first/last, -1/-1 when
+  // empty. kNotApplicable on a non-lazy list.
+  Status visible_range(int* first, int* last) const;
+  // Scrolls so `row` is placed per `align`: 0 nearest (minimum scroll), 1 start,
+  // 2 center, 3 end. Clamped; kValueOutOfRange for a bad row/align.
+  Status scroll_to_row(int row, int align);
   // The root box of materialised `row` (kNotApplicable otherwise). `built`
   // (may be null) = whether it was filled before (recycled); marks it filled.
   Expected<NodeId, Status> row_root(int row, bool* built);

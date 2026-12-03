@@ -219,3 +219,5 @@ export function dg_lazy_remove(list: dg_node_t | null, at: number, n: number): n
 export function dg_lazy_move(list: dg_node_t | null, from: number, n: number, to: number): number;
 export function dg_lazy_row_root(list: dg_node_t | null, row: number): { value: dg_node_t | null; out_built: number };
 export function dg_lazy_get_stats(list: dg_node_t | null): { status: number; out_frames: number | bigint; out_stale_frames: number | bigint; out_provider_calls: number | bigint; out_bind_events: number | bigint; out_nodes: number | bigint; out_abi_slots: number | bigint };
+export function dg_lazy_get_range(list: dg_node_t | null): { status: number; out_first: number; out_last: number };
+export function dg_lazy_scroll_to_row(list: dg_node_t | null, row: number, align: number): number;

@@ -129,6 +129,9 @@ class Engine {
   [[nodiscard]] std::string classes_of(NodeId id) const;
 
   void set_state(NodeId id, std::uint8_t bit, bool on);
+  // set_state() on `id` and every registered descendant (a lazy row's state
+  // reaches its cells: `.cell:selected`).
+  void set_state_deep(NodeId id, std::uint8_t bit, bool on);
   [[nodiscard]] std::uint8_t state_of(NodeId id) const;
   // The node wrote `prop` itself in a way the engine cannot replay (token
   // binding, text, shadow): the engine leaves it alone from now on.

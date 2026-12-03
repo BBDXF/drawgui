@@ -2591,3 +2591,35 @@ extern "C" DG_EXPORT int32_t dg_lazy_get_stats(dg_node_t* list, uint64_t* out_fr
     return DG_ERR_INTERNAL;
   }
 }
+
+extern "C" DG_EXPORT int32_t dg_lazy_get_range(dg_node_t* list, int32_t* out_first,
+                                               int32_t* out_last) {
+  try {
+    return dg::abi::lazy_get_range(list, out_first, out_last);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_lazy_get_range: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_lazy_get_range: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_lazy_get_range: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_lazy_scroll_to_row(dg_node_t* list, int32_t row,
+                                                   int32_t align) {
+  try {
+    return dg::abi::lazy_scroll_to_row(list, row, align);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_lazy_scroll_to_row: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_lazy_scroll_to_row: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_lazy_scroll_to_row: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}

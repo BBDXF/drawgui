@@ -178,7 +178,7 @@ async function verify() {
   await ui.sleep(100);
 
   // keyboard on the body: End selects the last row
-  dg.dg_node_focus(tbl.list);
+  tbl.focus();
   dg.dg_debug_post_text_field_key(window, 1, "End", 0);
   dg.dg_debug_post_text_field_key(window, 0, "End", 0);
   await ui.sleep(150);
@@ -187,7 +187,7 @@ async function verify() {
   expect(tbl.stats().out_stale_frames === 0, "0 stale frames");
 
   // a cell control reports row + column
-  dg.dg_node_scroll_to(tbl.list, 0, 0, 0);
+  tbl.setScrollOffset(0);
   await ui.sleep(100);
   const btn = rect(tbl.stateOf(1).cells[4].btn);
   let got = null;
@@ -208,7 +208,7 @@ async function bench() {
   await ui.sleep(100);
   const N = 600;
   const idle = await frames(N, () => {});
-  const v = await frames(N, (i) => dg.dg_node_scroll_to(tbl.list, 0, i * 53 + 1, 0));
+  const v = await frames(N, (i) => tbl.setScrollOffset(i * 53 + 1));
   const st = tbl.stats();
   // make the table wide, then scroll horizontally (header + body move together)
   tbl.setColumnWidth(1, 600);
@@ -228,7 +228,7 @@ async function shot() {
   tbl.setColumnWidth(2, 160);
   dg.dg_node_scroll_to(tbl.root, 0, 0, 0);
   tbl.setSort(1, true);
-  dg.dg_node_scroll_to(tbl.list, 0, 40 * 1234, 0);
+  tbl.setScrollOffset(40 * 1234);
   await ui.sleep(200);
   const png = dg.dg_debug_capture_png(window);
   if (png) host.write_file(`${SHOT}/table.png`, png);

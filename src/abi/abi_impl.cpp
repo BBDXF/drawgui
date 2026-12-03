@@ -222,7 +222,7 @@ NodeSlot* resolve_node_slot(dg_node_t* handle, bool restricted = true) {
     return nullptr;
   }
   NodeSlot& slot = impl->nodes[handle->index];
-  if (slot.state == NodeSlot::State::kRemoved) {
+  if (slot.gen != handle->gen || slot.state == NodeSlot::State::kRemoved) {
     return nullptr;
   }
   if (restricted && impl->provider_call.active && slot.state == NodeSlot::State::kLive) {
@@ -561,6 +561,13 @@ dg_event to_dg_event(AppImpl& impl, const dg::Event& event) {
             out.x = e.row;
             out.item = e.row;
           },
+          [&](const dg::events::RowReleasedEvent& e) {
+            on_window(e.window);
+            out.node = node(e.node);
+            out.x = e.row;
+            out.item = e.row;
+            out.y = static_cast<std::int32_t>(e.user_data);
+          },
           [&](const dg::events::ListSelectEvent& e) {
             on_window(e.window);
             out.node = node(e.node);
@@ -860,6 +867,7 @@ std::uint32_t dg_event_kind(const dg::Event& event) {
           },
           [](const dg::events::RowBindEvent&) -> std::uint32_t { return DG_EVENT_ROW_BIND; },
           [](const dg::events::DragEvent&) -> std::uint32_t { return DG_EVENT_DRAG; },
+          [](const dg::events::RowReleasedEvent&) -> std::uint32_t { return DG_EVENT_ROW_RELEASED; },
           [](const dg::events::ListSelectEvent&) -> std::uint32_t {
             return DG_EVENT_LIST_SELECT;
           },
@@ -1019,8 +1027,23 @@ dg_node_t* alloc_slot(dg_app_t* app, AppImpl& impl, const NodeSlot& slot) {
   if (!impl.free_slots.empty()) {
     const std::uint32_t index = impl.free_slots.back();
     impl.free_slots.pop_back();
-    dg_node_t* handle = impl.nodes[index].self_handle;
+    // Generation bump: the old handle stays dead; the slot gets a fresh handle
+    // (a retired wrapper is only reused after a long quarantine).
+    dg_node_t* old = impl.nodes[index].self_handle;
+    const std::uint32_t gen = impl.nodes[index].gen + 1;
+    static std::deque<dg_node_s*> retired;
+    retired.push_back(old);
+    dg_node_t* handle = nullptr;
+    if (retired.size() > 4096) {
+      handle = retired.front();
+      retired.pop_front();
+      *handle = dg_node_s{app, index, gen};
+    } else {
+      all_node_handles().emplace_back(dg_node_s{app, index, gen});
+      handle = &all_node_handles().back();
+    }
     impl.nodes[index] = slot;
+    impl.nodes[index].gen = gen;
     impl.nodes[index].self_handle = handle;
     return handle;
   }
@@ -1163,7 +1186,9 @@ dg_window_t* window_create(dg_app_t* app, const dg_window_opts* opts) {
         // alive, so the slot is reused (no growth when scrolling 100k rows).
         drop_row_images(*impl, *slot);
         dg_node_t* handle = slot->self_handle;
+        const std::uint32_t gen = slot->gen;
         *slot = NodeSlot{};
+        slot->gen = gen;
         slot->state = NodeSlot::State::kRemoved;
         slot->self_handle = handle;
         impl->free_slots.push_back(handle->index);

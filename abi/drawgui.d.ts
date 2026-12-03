@@ -189,6 +189,7 @@ export const event_kind = {
   BLUR: 41,
   ROW_BIND: 43,
   DRAG: 44,
+  ROW_RELEASED: 45,
   SCROLL: 42,
 } as const;
 
@@ -1568,4 +1569,14 @@ export declare namespace DrawguiAbi {
   // node handle slots in use by the whole app (trimmed rows give theirs back: it
   // stays flat while scrolling). Any out may be NULL.
   function dg_lazy_get_stats(list: dg_node_t | null, out_frames: BigUint64Array | null, out_stale_frames: BigUint64Array | null, out_provider_calls: BigUint64Array | null, out_bind_events: BigUint64Array | null, out_nodes: BigUint64Array | null, out_abi_slots: BigUint64Array | null): number;
+  // ABI 0.12: the rows currently visible in the lazy container's viewport (not
+  // the materialised margin): first/last, both -1 when empty (either out may be
+  // NULL). DG_ERR_NOT_APPLICABLE on a non-lazy list. The scroll offset is
+  // dg_node_get_scroll_offset()/dg_node_scroll_to(list, 0, y, 0).
+  function dg_lazy_get_range(list: dg_node_t | null, out_first: Int32Array | null, out_last: Int32Array | null): number;
+  // ABI 0.12: scrolls the lazy container (immediately) so `row` sits per `align`:
+  // 0 nearest (minimum scroll), 1 start, 2 center, 3 end, clamped to the
+  // scrollable range. DG_ERR_VALUE_OUT_OF_RANGE for a bad row/align,
+  // DG_ERR_NOT_APPLICABLE on a non-lazy list.
+  function dg_lazy_scroll_to_row(list: dg_node_t | null, row: number, align: number): number;
 }

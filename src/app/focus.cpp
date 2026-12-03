@@ -59,6 +59,12 @@ void follow_caret(WinState& window, dg::NodeId area) {
 // one FocusChangedEvent naming the newly focused node (none = blurred).
 void apply_focus_change(WinState& window, const dg::FocusChange& change) {
   style_focus_change(window, change);
+  for (const std::optional<dg::NodeId>& id : {change.blurred, change.focused}) {
+    const NodeRecord* record = id.has_value() ? record_of(window, *id) : nullptr;
+    if (record != nullptr && record->kind == NodeKind::kList) {
+      lazy_apply_states(window, *record);
+    }
+  }
   if (change.blurred.has_value()) {
     set_editor_focus(window, *change.blurred, false);
     if (window.tree.render().is_valid(*change.blurred) &&

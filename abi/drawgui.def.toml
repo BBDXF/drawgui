@@ -294,6 +294,9 @@ schema_version = 1
 #        for text fields; dg_node_scroll_to() (animated) and DG_EVENT_SCROLL (wheel); dg_table_set_cells() keeps the selection; more Fluent icons.
 #   0.11 style layer v2: dg_app_load_stylesheet(app, css, layer) + DG_STYLE_LAYER_*, per-state value slots
 #        (dg_node_set_prop_state, DG_STATE_*), CSS `transition` in the stylesheet subset.
+#   0.12 DG_EVENT_ROW_RELEASED, dg_lazy_get_range(), dg_lazy_scroll_to_row(); lazy row roots
+#        and descendants carry :hover/:selected/:focus; recycled node slots get a
+#        fresh handle (generation bump: stale handles -> DG_ERR_INVALID_HANDLE).
 #   0.10 DG_EVENT_DRAG, dg_node_set_drag_events() (press-drag with capture; table dividers).
 #   0.9  Composition: lazy containers (dg_lazy_*: arbitrary per-row subtrees,
 #        recycled by row type, LayoutKind kVirtual), the synchronous
@@ -302,7 +305,7 @@ schema_version = 1
 #        hand-written dg_exp_* experimental header (no compatibility kept).
 [meta]
 abi_major = 0
-abi_minor = 11
+abi_minor = 12
 
 # --- Opaque handle types -----------------------------------------------------
 #
@@ -498,6 +501,7 @@ values = [
   { name = "BLUR", id = 41, summary = "ABI 0.7: a DG_NODE_TYPE_TEXT_FIELD or DG_NODE_TYPE_TEXT_AREA lost keyboard focus (click elsewhere, Tab, dg_node_focus() on another node, dg_window_clear_focus()). `node` is the editor that was blurred; it is followed by the usual DG_EVENT_FOCUS_CHANGED for the newly focused node when focus moved to a node with a handle or was cleared.  Not queued when the editor is removed." },
   { name = "ROW_BIND", id = 43, summary = "ABI 0.9: the lazy container `node` materialised row `x` (also in `item`) as an empty placeholder (poll mode, no provider): fill it through dg_lazy_row_root(). Queued only while dg_lazy_set() got no provider; with one the callback runs instead, before paint." },
   { name = "DRAG", id = 44, summary = "ABI 0.10: a press-drag on a node marked with dg_node_set_drag_events() (a table's column divider, a splitter). `node` is that node, `x`/`y` the pointer in device pixels, `clicks` the PHASE: 0 = press, 1 = move while the button is held (the pointer stays captured by the node even outside it), 2 = release. A press on it queues no CLICK-less side effects beyond the usual press/click." },
+  { name = "ROW_RELEASED", id = 45, summary = "ABI 0.12: a lazy container trimmed a row root (and its subtree) - its node handles are dead now. `node` = the list, `item`/`x` = the row the root last showed (-1 none), `y` = the root's dg_node_set_user_data() value (low 32 bits) so per-row app state can be freed. Only queued when rows are trimmed or the container is reset." },
   { name = "SCROLL", id = 42, summary = "ABI 0.7: the user's mouse wheel was applied to a scroll view, list or text area (also when it was already at its end): `node` is that container, `x`/`y` its scroll offset afterwards (device pixels). Lets an app pause auto-scrolling while the user scrolls. Scrollbar drags, keyboard scrolling and dg_node_scroll_to() queue nothing. The wheel also cancels a running dg_node_scroll_to() animation of that node." },
 ]
 
@@ -1884,3 +1888,17 @@ ret = "int32_t"
 impl = "lazy_get_stats"
 params = [{ name = "list", type = "dg_node_t*" }, { name = "out_frames", type = "uint64_t*" }, { name = "out_stale_frames", type = "uint64_t*" }, { name = "out_provider_calls", type = "uint64_t*" }, { name = "out_bind_events", type = "uint64_t*" }, { name = "out_nodes", type = "uint64_t*" }, { name = "out_abi_slots", type = "uint64_t*" }]
 summary = "ABI 0.9 (diagnostic): counters of a lazy container since dg_lazy_set(): damaged frames painted, of which painted while a visible row was still unbound (poll mode: the app had not filled it yet; provider mode is always 0), provider calls (both calls of a materialisation count), ROW_BIND events queued, the number of row root nodes that currently exist, and the number of node handle slots in use by the whole app (trimmed rows give theirs back: it stays flat while scrolling). Any out may be NULL."
+
+[[function]]
+name = "dg_lazy_get_range"
+ret = "int32_t"
+impl = "lazy_get_range"
+params = [{ name = "list", type = "dg_node_t*" }, { name = "out_first", type = "int32_t*" }, { name = "out_last", type = "int32_t*" }]
+summary = "ABI 0.12: the rows currently visible in the lazy container's viewport (not the materialised margin): first/last, both -1 when empty (either out may be NULL). DG_ERR_NOT_APPLICABLE on a non-lazy list. The scroll offset is dg_node_get_scroll_offset()/dg_node_scroll_to(list, 0, y, 0)."
+
+[[function]]
+name = "dg_lazy_scroll_to_row"
+ret = "int32_t"
+impl = "lazy_scroll_to_row"
+params = [{ name = "list", type = "dg_node_t*" }, { name = "row", type = "int32_t" }, { name = "align", type = "int32_t" }]
+summary = "ABI 0.12: scrolls the lazy container (immediately) so `row` sits per `align`: 0 nearest (minimum scroll), 1 start, 2 center, 3 end, clamped to the scrollable range. DG_ERR_VALUE_OUT_OF_RANGE for a bad row/align, DG_ERR_NOT_APPLICABLE on a non-lazy list."

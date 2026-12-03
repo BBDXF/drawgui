@@ -95,6 +95,28 @@ placeholder root the app fills via `dg_lazy_row_root` (one shape, type 0).
 - Left: JS `states` map entries of trimmed roots are not released; table/tree on lazy;
   picture caching of rows.
 
+### 2a-ter. Row state, selection/scroll API, row release (A3, ABI 0.12)
+
+- **Row state classes.** A lazy row root (and every registered descendant) carries the
+  style states `:hover` (pointer over the row), `:selected` (the list's selected row) and
+  `:focus` (selected row while the list has focus). An ancestor pseudo (`.row:selected .cell`)
+  stays a parse error; instead the state propagates DOWN: style the cell itself,
+  `.cell:selected`, `.row:hover`. The app sets classes (`.row`, `.row.playing`) on the root in
+  its bind callback; the engine keeps the state bits in sync on recycle/bind.
+- **Selection.** Single selection (`dg_list_get/set_selected`, `DG_EVENT_LIST_SELECT`);
+  keyed lists keep it across insert/remove/move/set_keys. Multi-select (ctrl/shift ranges)
+  is not implemented.
+- **Scroll.** `dg_node_get_scroll_offset` / `dg_node_scroll_to(list,0,y,0)` for the offset,
+  `dg_lazy_get_range()` for the visible rows (no margin), `dg_lazy_scroll_to_row(row, align)`
+  (0 nearest, 1 start, 2 center, 3 end). JS: `selected/select/range/scrollToRow/scrollOffset/
+  setScrollOffset/focus` on `lazyList` and `ui.table`; `table({rowClass})`.
+- **Trim hook.** `DG_EVENT_ROW_RELEASED` (node = list, item = last row, y = root user data)
+  is queued whenever a row root is destroyed; `lazyList` uses it to drop its per-row state
+  (fixes the `states` Map leak).
+- **Handle generation.** A recycled node slot gets a fresh handle and a bumped generation:
+  a stale `dg_node_t*` of a trimmed row resolves to `DG_ERR_INVALID_HANDLE` (retired
+  wrappers are only reused after a 4096-entry quarantine).
+
 ## 3. ABI
 No compatibility required; old APIs may be removed/renamed. Naming stays
 `dg_*`/`DG_*`, generated from `def.toml` (+ lock regenerated). 0.9 carries
