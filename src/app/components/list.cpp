@@ -633,6 +633,24 @@ void lazy_apply_states(WinState& window, const NodeRecord& record) {
 
 // Materialises the rows of the scroll window (visible + margin) and frees /
 // recycles the rest. Idempotent: an unchanged window writes nothing.
+// The scroll offset that brings `row` into a viewport of `extent` per `align`
+// (0 nearest, 1 start, 2 center, 3 end), clamped to the content.
+int lazy_scroll_target(const ListState& st, int row, int align, int extent, int offset) {
+  const int top = st.offsets->offset_of(row);
+  const int height = st.offsets->height_of(row);
+  int target = offset;
+  switch (align) {
+    case 0:
+      if (top < offset) target = top;
+      else if (top + height > offset + extent) target = top + height - extent;
+      break;
+    case 1: target = top; break;
+    case 2: target = top + height / 2 - extent / 2; break;
+    default: target = top + height - extent; break;
+  }
+  return std::clamp(target, 0, std::max(0, st.offsets->total() - extent));
+}
+
 bool lazy_sync(WinState& window, const NodeRecord& record) {
   ListState& st = std::get<ListState>(const_cast<NodeRecord&>(record).state);
   if (!st.lazy || !st.offsets || !window.widgets.has(record.id)) {
@@ -642,6 +660,14 @@ bool lazy_sync(WinState& window, const NodeRecord& record) {
   const int count = st.count();
   const int extent = viewport_extent(window, record.id);
   st.offsets->set_count(count);
+  if (st.pending_scroll_row >= 0 && extent > 0) {
+    if (st.pending_scroll_row < count) {
+      dg::PixelPoint at = tree.scroll_offset(record.id);
+      at.y = lazy_scroll_target(st, st.pending_scroll_row, st.pending_scroll_align, extent, at.y);
+      tree.set_scroll_offset(record.id, at);
+    }
+    st.pending_scroll_row = -1;
+  }
   {
     dg::Widget& widget = lazy_widget(window, record.id);
     widget.list_item_count = count;
@@ -1630,7 +1656,10 @@ Status ListRef::visible_range(int* first, int* last) const {
   int lo = -1;
   int hi = -1;
   const int count = st.count();
-  const int extent = app_detail::viewport_extent(const_cast<app_detail::WinState&>(win), found.record->id);
+  const int extent = win.widgets.has(found.record->id)
+                         ? app_detail::viewport_extent(const_cast<app_detail::WinState&>(win),
+                                                       found.record->id)
+                         : 0;
   if (count > 0 && extent > 0) {
     const int scroll = win.tree.render().scroll_offset(found.record->id).y;
     lo = st.offsets->row_at(scroll);
@@ -1655,21 +1684,17 @@ Status ListRef::scroll_to_row(int row, int align) {
     return Status::kValueOutOfRange;
   }
   st.offsets->set_count(st.count());
-  const int extent = app_detail::viewport_extent(win, found.record->id);
-  const int top = st.offsets->offset_of(row);
-  const int height = st.offsets->height_of(row);
-  const int offset = win.tree.render().scroll_offset(found.record->id).y;
-  int target = offset;
-  switch (align) {
-    case 0:
-      if (top < offset) target = top;
-      else if (top + height > offset + extent) target = top + height - extent;
-      break;
-    case 1: target = top; break;
-    case 2: target = top + height / 2 - extent / 2; break;
-    default: target = top + height - extent; break;
+  const int extent =
+      win.widgets.has(found.record->id) ? app_detail::viewport_extent(win, found.record->id) : 0;
+  if (extent <= 0) {
+    // Not laid out (or collapsed): remember the target, apply at the first layout with a viewport.
+    st.pending_scroll_row = row;
+    st.pending_scroll_align = align;
+    return Status::kOk;
   }
-  target = std::clamp(target, 0, std::max(0, st.offsets->total() - extent));
+  st.pending_scroll_row = -1;
+  const int offset = win.tree.render().scroll_offset(found.record->id).y;
+  const int target = lazy_scroll_target(st, row, align, extent, offset);
   if (target != offset) {
     const std::vector<dg::ListSlot> rows = win.widgets.list_scroll_by(
         win.tree.render(), found.record->id, extent, 0, target - offset);
