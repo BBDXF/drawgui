@@ -30,6 +30,7 @@ export const EVENT = group("DG_EVENT_");
 /** Node types by short name: NODE.button === DG_NODE_TYPE_BUTTON. */
 export const NODE = group("DG_NODE_TYPE_");
 export const ERR = group("DG_ERR_");
+export const STYLE_LAYER = group("DG_STYLE_LAYER_");
 
 const eventNameToKind = EVENT;
 
@@ -100,6 +101,11 @@ export function createWindow(app, opts = {}) {
 // --- properties -------------------------------------------------------------------------
 
 /** 0xAARRGGBB number, or "#rgb" / "#rrggbb" / "#aarrggbb". */
+/** Loads a stylesheet into a cascade layer (STYLE_LAYER.DEFAULT/THEME/APP; default APP). */
+export function loadStyle(app, css, layer = K.DG_STYLE_LAYER_APP) {
+  return dg.dg_app_load_stylesheet(app, css, layer);
+}
+
 export function color(v) {
   if (typeof v === "number") return v >>> 0;
   const m = /^#([0-9a-f]+)$/i.exec(v);
@@ -327,7 +333,7 @@ let tableStyled = false;
 function loadTableStyle(app) {
   if (tableStyled) return;
   tableStyled = true;
-  dg.dg_app_load_stylesheet(app, TABLE_CSS); // unknown tokens fall back; ignore partial-skip errors
+  dg.dg_app_load_stylesheet(app, TABLE_CSS, K.DG_STYLE_LAYER_DEFAULT); // unknown tokens fall back; ignore partial-skip errors
 }
 
 /**

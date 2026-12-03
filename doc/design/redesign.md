@@ -157,7 +157,7 @@ Subset (no implementation in P0):
   (plus descendants only when the sheet has combinators); `flush()` once per pump before
   layout. Candidates come from buckets by id / first class / type / universal.
 - API: `Window::set_class/add_class/remove_class/set_name/set_behaviors`,
-  `App::load_stylesheet`; C ABI `dg_node_{set,add,remove}_class`, `dg_app_load_stylesheet`.
+  `App::load_stylesheet`; C ABI `dg_node_{set,add,remove}_class`, `dg_app_load_stylesheet(app, css, layer)` (`DG_STYLE_LAYER_*`, ABI 0.11); `transition:` in the subset animates state-change / re-resolve writes.
 - Behaviour layer (`app/style_layer.*`): `kControl` widget = a plain node that is pointer-
   interactive + focusable and paints nothing; bits pressable / toggle (draggable value =
   the slider's existing value model + `:active`/`:hover` on the slider). Interaction /

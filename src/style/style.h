@@ -35,6 +35,12 @@
 
 namespace dg::style {
 
+// Pseudo property carrying a node's `transition` declaration: a kText Resolved
+// whose text is `prop:ms:curve;...` (empty = none). Sorts after every real
+// prop, so on a node's first apply the values land before the declaration
+// (no transition from the initial value) and later changes animate.
+constexpr std::uint16_t kTransitionProp = 127;  // below the engine's 128 prop cells, above every DG_PROP_*
+
 enum State : std::uint8_t {
   kHover = 1,
   kActive = 2,
@@ -141,7 +147,8 @@ class Engine {
   [[nodiscard]] bool pending() const { return !dirty_.empty(); }
   void flush();
   // Theme switch / new sheet: everything under `root`, parents first.
-  void restyle_all(NodeId root);
+  // rematch=false (theme switch): rules are not re-matched, only token values re-resolved.
+  void restyle_all(NodeId root, bool rematch = true);
 
   [[nodiscard]] Stats stats() const { return stats_; }
   void reset_stats() { stats_ = Stats{}; }
@@ -167,6 +174,7 @@ class Engine {
     NodeId id{};
     bool used = false;
     bool queued = false;
+    bool matched = false;  // restyle_node() ran at least once (sheet is valid)
     bool rematch = false;  // queued for a full rule match (else just a slot re-pick)
     std::uint32_t type = 0;
     std::uint32_t name = 0;

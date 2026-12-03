@@ -80,7 +80,7 @@ void reapply_theme(AppState& app) {
       }
     }
     components::restyle(window);
-    style_restyle_all(window);
+    style_restyle_all(window, /*rematch=*/false);  // theme switch: rules unchanged
     window.widgets.refresh_subtree(window.tree.render(), dg::LayoutTree::root(),
                                    window.interaction);
   }

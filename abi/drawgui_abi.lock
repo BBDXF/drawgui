@@ -110,6 +110,9 @@ node_state.FOCUS=3
 node_state.CHECKED=4
 node_state.SELECTED=5
 node_state.DISABLED=6
+style_layer.DEFAULT=0
+style_layer.THEME=1
+style_layer.APP=2
 pointer_button.PRIMARY=1
 pointer_button.SECONDARY=2
 pointer_button.MIDDLE=3
@@ -251,7 +254,7 @@ dg_node_set_tooltip: int32_t(dg_node_t*,const char*)
 dg_node_set_class: int32_t(dg_node_t*,const char*)
 dg_node_add_class: int32_t(dg_node_t*,const char*)
 dg_node_remove_class: int32_t(dg_node_t*,const char*)
-dg_app_load_stylesheet: int32_t(dg_app_t*,const char*)
+dg_app_load_stylesheet: int32_t(dg_app_t*,const char*,int32_t)
 dg_node_set_icon: int32_t(dg_node_t*,int32_t)
 dg_titlebar_create: dg_node_t*(dg_window_t*,dg_node_t*,const char*,int32_t,uint32_t)
 dg_titlebar_slot: dg_node_t*(dg_node_t*)

@@ -130,6 +130,11 @@ int main() {
               full_us / static_cast<double>(nodes),
               static_cast<unsigned long long>(eng.stats().restyled / kFull),
               static_cast<unsigned long long>(eng.stats().rules_tested / kFull));
+  t0 = Clock::now();
+  for (int i = 0; i < kFull; ++i) {
+    eng.restyle_all(dg::LayoutTree::root(), /*rematch=*/false);
+  }
+  std::printf("restyle_all (token refresh, no rematch): %.0f us\n", us_since(t0) / kFull);
   auto theme = std::make_shared<dg::Theme>(dg::load_builtin_theme().value());
   app.set_theme(theme, dg::ThemeVariant::kLight);
   t0 = Clock::now();

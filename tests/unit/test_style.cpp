@@ -371,4 +371,91 @@ TEST_SUITE("style controls") {
     (void)t.pump(3);
     CHECK(tree.style(b).fill == theme->color_value(DG_TOKEN_COLOR_PRIMARY, ThemeVariant::kDark).value());
   }
+
+  TEST_CASE("transition: parsed into a pseudo-prop, applied after the first values") {
+    FakeHost h;
+    const NodeId root = h.add(0);
+    const NodeId a = h.add(root.index);
+    Engine e(&h);
+    std::string err;
+    CHECK_FALSE(e.load("Box{transition:wobble 100ms}", &err));
+    CHECK_FALSE(e.load("Box{transition:background fast}", &err));
+    CHECK(e.load("Box{background:#111;transition:background 100ms ease, opacity .2s linear}"));
+    e.register_node(root, "Root");
+    e.register_node(a, "Box");
+    e.flush();
+    const auto it = h.values.find({a.index, kTransitionProp});
+    REQUIRE(it != h.values.end());
+    CHECK(it->second.extra->text ==
+          std::to_string(DG_PROP_BACKGROUND_COLOR) + ":100:4;" + std::to_string(DG_PROP_OPACITY) + ":200:1;");
+    CHECK(Engine::inline_eligible(kTransitionProp) == false);
+  }
+
+  TEST_CASE("state change writes only the props that differ (layout props are ordinary writes)") {
+    FakeHost h;
+    const NodeId root = h.add(0);
+    const NodeId a = h.add(root.index);
+    const NodeId b = h.add(root.index);
+    Engine e(&h);
+    CHECK(e.load("Box{background:#111;padding:4px} .p:hover{padding:9px} .c:hover{background:#222}"));
+    e.register_node(root, "Root");
+    e.register_node(a, "Box");
+    e.register_node(b, "Box");
+    e.add_class(a, "p");
+    e.add_class(b, "c");
+    e.flush();
+    h.writes = 0;
+    e.set_state(b, kHover, true);
+    e.flush();
+    CHECK(h.writes == 1);  // paint-only: the fill alone
+    CHECK(h.bg(b) == rgb(0x22, 0x22, 0x22));
+    h.writes = 0;
+    e.set_state(a, kHover, true);
+    e.flush();
+    CHECK(h.writes == 4);  // padding t/r/b/l, no colour
+    CHECK(h.values[{a.index, DG_PROP_PADDING_T}].value.scalar() == 9.0F);
+    e.set_state(a, kHover, false);
+    e.flush();
+    CHECK(h.values[{a.index, DG_PROP_PADDING_T}].value.scalar() == 4.0F);
+  }
+
+  TEST_CASE("hover on a layout prop relayouts; a transition interpolates the fill") {
+    Rt t;
+    std::int64_t now_ms = dg::steady_anim_time().ms;
+    t.app.set_clock([&now_ms] { return dg::AnimTime{now_ms}; });
+    const NodeId pad = t.add(NodeKind::kButton);
+    t.set(pad, DG_PROP_WIDTH, PropValue::length(120.0F));
+    t.set(pad, DG_PROP_HEIGHT, PropValue::length(60.0F));
+    const NodeId kid = t.add(NodeKind::kBox, pad);
+    t.set(kid, DG_PROP_GROW, PropValue::number(1.0F));
+    t.set(kid, DG_PROP_HEIGHT, PropValue::length(10.0F));
+    const NodeId fade = t.add(NodeKind::kButton);
+    REQUIRE(t.win->add_class(pad, "pad") == Status::kOk);
+    REQUIRE(t.win->add_class(fade, "fade") == Status::kOk);
+    CHECK(t.app.load_stylesheet(
+              "Button.pad:hover{padding:20px}"
+              "Button.fade{background:#000000;transition:background 100ms linear}"
+              "Button.fade:hover{background:#ffffff}") == Status::kOk);
+    (void)t.pump(3);
+    RenderTree& tree = t.win->layout().render();
+    const PixelRect before = t.bounds(pad);
+    const int kid_w = t.bounds(kid).width;
+    t.wm().warp_pointer(t.win->id(), before.x + 100, before.y + 50);
+    (void)t.pump(3);
+    CHECK(t.bounds(kid).width < kid_w);  // padding differs between slots -> relayout
+    const PixelRect fr = t.bounds(fade);
+    CHECK(tree.style(fade).fill == Color::rgba(0, 0, 0));
+    t.wm().warp_pointer(t.win->id(), fr.x + 3, fr.y + 3);
+    (void)t.pump(3);
+    const Color start = tree.style(fade).fill;
+    CHECK(start.red() < 255);  // not snapped to the hover value
+    now_ms += 50;
+    (void)t.pump(3);
+    const Color mid = tree.style(fade).fill;
+    CHECK(mid.red() > start.red());
+    CHECK(mid.red() < 255);
+    now_ms += 200;
+    (void)t.pump(3);
+    CHECK(tree.style(fade).fill == Color::rgba(255, 255, 255));
+  }
 }

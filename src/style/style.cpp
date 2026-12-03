@@ -336,6 +336,7 @@ Resolved initial_value(std::uint16_t prop) {
       r.extra = std::make_shared<Extra>(Extra{ShadowStyle{}, true, {}});
       break;
     case DG_PROP_FONT_FAMILY:
+    case kTransitionProp:
       r.kind = Decl::Kind::kText;
       r.extra = std::make_shared<Extra>();
       break;
@@ -359,6 +360,86 @@ bool Resolved::same(const Resolved& o) const {
   }
   return extra->shadow == o.extra->shadow && extra->shadow_none == o.extra->shadow_none &&
          extra->text == o.extra->text;
+}
+
+// `transition: background 100ms ease, opacity .2s` -> one kText decl.
+static bool parse_transition(std::string_view value, std::vector<Decl>& out) {
+  struct Name { const char* css; std::uint16_t props[4]; int n; };
+  static const Name kNames[] = {
+      {"background", {DG_PROP_BACKGROUND_COLOR}, 1}, {"background-color", {DG_PROP_BACKGROUND_COLOR}, 1},
+      {"color", {DG_PROP_TEXT_COLOR}, 1}, {"border-color", {DG_PROP_BORDER_COLOR}, 1},
+      {"opacity", {DG_PROP_OPACITY}, 1}, {"width", {DG_PROP_WIDTH}, 1},
+      {"height", {DG_PROP_HEIGHT}, 1}, {"gap", {DG_PROP_GAP}, 1},
+      {"font-size", {DG_PROP_FONT_SIZE}, 1},
+      {"padding", {DG_PROP_PADDING_T, DG_PROP_PADDING_R, DG_PROP_PADDING_B, DG_PROP_PADDING_L}, 4},
+      {"margin", {DG_PROP_MARGIN_T, DG_PROP_MARGIN_R, DG_PROP_MARGIN_B, DG_PROP_MARGIN_L}, 4},
+      {"border-width", {DG_PROP_BORDER_WIDTH_T, DG_PROP_BORDER_WIDTH_R, DG_PROP_BORDER_WIDTH_B, DG_PROP_BORDER_WIDTH_L}, 4},
+      {"border-radius", {DG_PROP_BORDER_RADIUS_TL, DG_PROP_BORDER_RADIUS_TR, DG_PROP_BORDER_RADIUS_BR, DG_PROP_BORDER_RADIUS_BL}, 4},
+  };
+  std::string text;
+  if (trim(value) == "none") {
+    auto extra = std::make_shared<Extra>();
+    Decl d;
+    d.prop = kTransitionProp;
+    d.kind = Decl::Kind::kText;
+    d.extra = extra;
+    out.push_back(d);
+    return true;
+  }
+  for (const std::string_view item : split_top(value, ',')) {
+    const auto words = split_top(item, 0, true);
+    if (words.size() < 2 || words.size() > 3) {
+      return false;
+    }
+    const Name* found = nullptr;
+    for (const Name& nm : kNames) {
+      if (words[0] == nm.css) {
+        found = &nm;
+      }
+    }
+    if (found == nullptr) {
+      return false;
+    }
+    std::string w(words[1]);
+    char* end = nullptr;
+    const double num = std::strtod(w.c_str(), &end);
+    if (end == w.c_str() || num < 0) {
+      return false;
+    }
+    const std::string unit(end);
+    int ms = 0;
+    if (unit == "ms") {
+      ms = static_cast<int>(num);
+    } else if (unit == "s") {
+      ms = static_cast<int>(num * 1000.0);
+    } else {
+      return false;
+    }
+    int curve = 4;  // ease
+    if (words.size() == 3) {
+      const std::string_view c = words[2];
+      if (c == "linear") curve = 1;
+      else if (c == "ease-in") curve = 2;
+      else if (c == "ease-out") curve = 3;
+      else if (c == "ease" || c == "ease-in-out") curve = 4;
+      else return false;
+    }
+    for (int i = 0; i < found->n; ++i) {
+      text += std::to_string(found->props[i]) + ":" + std::to_string(ms) + ":" +
+              std::to_string(curve) + ";";
+    }
+  }
+  if (text.empty()) {
+    return false;
+  }
+  auto extra = std::make_shared<Extra>();
+  extra->text = text;
+  Decl d;
+  d.prop = kTransitionProp;
+  d.kind = Decl::Kind::kText;
+  d.extra = extra;
+  out.push_back(d);
+  return true;
 }
 
 bool parse_declaration(std::string_view name, std::string_view value, std::vector<Decl>& out) {
@@ -480,6 +561,8 @@ bool parse_declaration(std::string_view name, std::string_view value, std::vecto
     } else {
       ok = one(DG_PROP_FONT_WEIGHT, false);
     }
+  } else if (name == "transition") {
+    ok = parse_transition(value, out);
   } else if (name == "font-family") {
     Decl d;
     d.prop = DG_PROP_FONT_FAMILY;
@@ -1169,6 +1252,7 @@ void Engine::restyle_node(NodeId id) {
   }
   visit(universal_);
 
+  n.matched = true;
   n.sheet.clear();
   for (const std::uint32_t cell : touched) {
     n.sheet.push_back({static_cast<std::uint16_t>(cell / kSlots),
@@ -1389,7 +1473,7 @@ void Engine::flush() {
   dirty_.clear();
 }
 
-void Engine::restyle_all(NodeId root) {
+void Engine::restyle_all(NodeId root, bool rematch) {
   dirty_.clear();
   for (NodeInfo& n : infos_) {
     n.queued = false;
@@ -1400,7 +1484,17 @@ void Engine::restyle_all(NodeId root) {
   while (!stack.empty()) {
     const NodeId id = stack.back();
     stack.pop_back();
-    restyle_node(id);
+    if (rematch || !info(id).matched) {
+      restyle_node(id);
+    } else {
+      // Token / theme refresh: the matched rules did not change, only what
+      // their var()s resolve to. Re-merge (derived colours) and re-pick.
+      NodeInfo& n = info(id);
+      if (n.merged) {
+        merge(n);
+      }
+      apply(id);
+    }
     for (const NodeId child : host_->children(id)) {
       stack.push_back(child);
     }

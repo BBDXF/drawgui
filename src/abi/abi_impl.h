@@ -181,7 +181,7 @@ std::int32_t node_set_prop_state(dg_node_t* node, std::uint16_t prop_id, std::ui
                                  const dg_value* value);
 std::int32_t node_add_class(dg_node_t* node, const char* cls);
 std::int32_t node_remove_class(dg_node_t* node, const char* cls);
-std::int32_t app_load_stylesheet(dg_app_t* app, const char* css);
+std::int32_t app_load_stylesheet(dg_app_t* app, const char* css, std::int32_t layer);
 std::int32_t node_set_icon(dg_node_t* node, std::int32_t image_id);
 dg_node_t* titlebar_create(dg_window_t* window, dg_node_t* parent, const char* title,
                            std::int32_t icon_image, std::uint32_t flags);

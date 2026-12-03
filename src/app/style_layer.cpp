@@ -1,6 +1,7 @@
 #include "app/style_layer.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <memory>
 
 #include "app/internal.h"
@@ -51,6 +52,9 @@ Slider .thumb:focus  { border-color: var(--color-focus-ring); }
 Slider .track:disabled { background: var(--color-disabled); }
 Slider .fill:disabled  { background: var(--color-on-disabled); }
 Slider .thumb:disabled { background: var(--color-on-disabled); }
+
+/* ---- JS-composed rows / tabs: 100 ms hover fade ---- */
+.row, .tab { transition: background 100ms ease; }
 )CSS";
 
 class WindowStyleHost final : public dg::style::Host {
@@ -104,14 +108,49 @@ class WindowStyleHost final : public dg::style::Host {
       } else {
         (void)dg::set_shadow(window_.tree, id, value.prop, value.extra->shadow);
       }
+    } else if (value.prop == dg::style::kTransitionProp) {
+      declare_transitions(id, value.extra != nullptr ? value.extra->text : std::string());
     } else if (value.kind == Kind::kText && value.extra != nullptr) {
       (void)dg::set_text(window_.tree, id, value.prop, value.extra->text);
+    } else if (window_.animation.has_transition(id, value.prop)) {
+      // A declared `transition` interpolates the write (state change or sheet
+      // re-resolve); an inline write goes through Window::set_prop, which
+      // retargets/cancels the same way.
+      (void)transition_write(window_, id, value.prop, value.value);
     } else {
       (void)dg::set_prop(window_.tree, id, value.prop, value.value);
     }
   }
 
  private:
+  // `prop:ms:curve;...`; the old declaration is dropped first.
+  void declare_transitions(dg::NodeId id, const std::string& text) {
+    for (const std::uint16_t prop : kTransitionable) {
+      window_.animation.clear_transition(id, prop);
+    }
+    std::size_t at = 0;
+    while (at < text.size()) {
+      const std::size_t end = text.find(';', at);
+      const std::string item = text.substr(at, end == std::string::npos ? end : end - at);
+      at = end == std::string::npos ? text.size() : end + 1;
+      int prop = 0;
+      int ms = 0;
+      int curve = 0;
+      if (std::sscanf(item.c_str(), "%d:%d:%d", &prop, &ms, &curve) == 3 && ms > 0) {
+        window_.animation.set_transition(id, static_cast<std::uint16_t>(prop), ms,
+                                         static_cast<dg_curve_id>(curve));
+      }
+    }
+  }
+  static constexpr std::uint16_t kTransitionable[] = {
+      DG_PROP_BACKGROUND_COLOR, DG_PROP_TEXT_COLOR, DG_PROP_BORDER_COLOR, DG_PROP_OPACITY,
+      DG_PROP_WIDTH, DG_PROP_HEIGHT, DG_PROP_GAP, DG_PROP_FONT_SIZE,
+      DG_PROP_PADDING_T, DG_PROP_PADDING_R, DG_PROP_PADDING_B, DG_PROP_PADDING_L,
+      DG_PROP_MARGIN_T, DG_PROP_MARGIN_R, DG_PROP_MARGIN_B, DG_PROP_MARGIN_L,
+      DG_PROP_BORDER_WIDTH_T, DG_PROP_BORDER_WIDTH_R, DG_PROP_BORDER_WIDTH_B, DG_PROP_BORDER_WIDTH_L,
+      DG_PROP_BORDER_RADIUS_TL, DG_PROP_BORDER_RADIUS_TR, DG_PROP_BORDER_RADIUS_BR,
+      DG_PROP_BORDER_RADIUS_BL};
+
   WinState& window_;
 };
 
@@ -141,9 +180,9 @@ void style_part(WinState& window, dg::NodeId id, std::string_view cls) {
   window.style->add_class(id, cls);
 }
 
-void style_restyle_all(WinState& window) {
+void style_restyle_all(WinState& window, bool rematch) {
   if (window.style != nullptr) {
-    window.style->restyle_all(dg::LayoutTree::root());
+    window.style->restyle_all(dg::LayoutTree::root(), rematch);
   }
 }
 

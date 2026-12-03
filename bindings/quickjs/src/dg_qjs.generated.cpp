@@ -1055,7 +1055,9 @@ JSValue js_dg_app_load_stylesheet(JSContext* ctx, JSValueConst, int argc, JSValu
   if (!c.handle(0, "app", dgq::kApp, reinterpret_cast<void**>(&app))) return JS_EXCEPTION;
   const char* css = nullptr;
   if (!c.str(1, "css", &css, nullptr)) return JS_EXCEPTION;
-  const auto r_ = dg_app_load_stylesheet(app, css);
+  int32_t layer = 0;
+  if (!c.i32(2, "layer", &layer)) return JS_EXCEPTION;
+  const auto r_ = dg_app_load_stylesheet(app, css, layer);
   return JS_NewInt32(ctx, r_);
 }
 
@@ -2197,7 +2199,7 @@ const FunctionEntry kFunctions[] = {
     {"dg_node_set_class", js_dg_node_set_class, 2},
     {"dg_node_add_class", js_dg_node_add_class, 2},
     {"dg_node_remove_class", js_dg_node_remove_class, 2},
-    {"dg_app_load_stylesheet", js_dg_app_load_stylesheet, 2},
+    {"dg_app_load_stylesheet", js_dg_app_load_stylesheet, 3},
     {"dg_node_set_icon", js_dg_node_set_icon, 2},
     {"dg_titlebar_create", js_dg_titlebar_create, 5},
     {"dg_titlebar_slot", js_dg_titlebar_slot, 1},
@@ -2278,7 +2280,7 @@ const size_t kFunctionCount = sizeof(kFunctions) / sizeof(kFunctions[0]);
 
 const ConstEntry kConstants[] = {
     {"DG_ABI_VERSION_MAJOR", 0.0},
-    {"DG_ABI_VERSION_MINOR", 9.0},
+    {"DG_ABI_VERSION_MINOR", 11.0},
     {"DG_NODE_TYPE_BOX", 1.0},
     {"DG_NODE_TYPE_BUTTON", 2.0},
     {"DG_NODE_TYPE_LABEL", 3.0},
@@ -2363,6 +2365,9 @@ const ConstEntry kConstants[] = {
     {"DG_STATE_CHECKED", 4.0},
     {"DG_STATE_SELECTED", 5.0},
     {"DG_STATE_DISABLED", 6.0},
+    {"DG_STYLE_LAYER_DEFAULT", 0.0},
+    {"DG_STYLE_LAYER_THEME", 1.0},
+    {"DG_STYLE_LAYER_APP", 2.0},
     {"DG_POINTER_BUTTON_PRIMARY", 1.0},
     {"DG_POINTER_BUTTON_SECONDARY", 2.0},
     {"DG_POINTER_BUTTON_MIDDLE", 3.0},

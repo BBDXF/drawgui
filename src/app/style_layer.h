@@ -26,7 +26,7 @@ void style_register(WinState& window, dg::NodeId id, std::string_view type);
 // A composed child of a control: type "Part" + class `cls`.
 void style_part(WinState& window, dg::NodeId id, std::string_view cls);
 // Everything again (new stylesheet, theme switch).
-void style_restyle_all(WinState& window);
+void style_restyle_all(WinState& window, bool rematch = true);
 // Restyles the queued nodes; call before layout.
 void style_flush(WinState& window);
 

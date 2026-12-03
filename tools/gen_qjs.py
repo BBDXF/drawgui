@@ -594,6 +594,7 @@ def main(argv):
             root / gen_abi.gen_shortcuts.TOML_RELPATH,
         )
         outputs = build_outputs(defs, root)
+        exposed = sum(1 for fn in defs.functions if fn.name in MANUAL or not c_only(defs, fn))
     except gen_abi.GenError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
@@ -602,10 +603,10 @@ def main(argv):
         if drift:
             print(f"error: stale: {', '.join(drift)}; run `python3 {TOOL_NAME}`", file=sys.stderr)
             return 1
-        print(f"{len(defs.functions)} functions; QuickJS bindings are current")
+        print(f"{len(defs.functions)} functions ({exposed} in JS); QuickJS bindings are current")
         return 0
     n = gen_abi.write_outputs(outputs, root)
-    print(f"{len(defs.functions)} functions; {n} file(s) updated")
+    print(f"{len(defs.functions)} functions ({exposed} in JS); {n} file(s) updated")
     return 0
 
 

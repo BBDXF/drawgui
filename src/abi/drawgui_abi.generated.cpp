@@ -1347,9 +1347,10 @@ extern "C" DG_EXPORT int32_t dg_node_remove_class(dg_node_t* node, const char* c
   }
 }
 
-extern "C" DG_EXPORT int32_t dg_app_load_stylesheet(dg_app_t* app, const char* css) {
+extern "C" DG_EXPORT int32_t dg_app_load_stylesheet(dg_app_t* app, const char* css,
+                                                    int32_t layer) {
   try {
-    return dg::abi::app_load_stylesheet(app, css);
+    return dg::abi::app_load_stylesheet(app, css, layer);
   } catch (const std::bad_alloc&) {
     dg::abi::set_last_error("dg_app_load_stylesheet: out of memory");
     return DG_ERR_OOM;

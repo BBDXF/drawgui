@@ -235,13 +235,17 @@ std::int32_t node_remove_class(dg_node_t* node_h, const char* cls) {
       impl.windows[slot->window_index]->window->remove_class(slot->node_id, text_or_empty(cls)));
 }
 
-std::int32_t app_load_stylesheet(dg_app_t* app, const char* css) {
+std::int32_t app_load_stylesheet(dg_app_t* app, const char* css, std::int32_t layer) {
   AppImpl* impl = app_of(app);
   if (impl == nullptr) {
     return DG_ERR_INVALID_HANDLE;
   }
+  if (layer < DG_STYLE_LAYER_DEFAULT || layer > DG_STYLE_LAYER_APP) {
+    set_last_error("unknown style layer");
+    return DG_ERR_INVALID_ARGUMENT;
+  }
   std::string error;
-  const dg::Status status = impl->app.load_stylesheet(text_or_empty(css), &error);
+  const dg::Status status = impl->app.load_stylesheet(text_or_empty(css), &error, layer);
   if (status != dg::Status::kOk) {
     set_last_error(error);
   }

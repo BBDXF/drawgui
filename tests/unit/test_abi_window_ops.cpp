@@ -76,10 +76,10 @@ const dg_event* find_kind(const std::vector<dg_event>& events, std::uint32_t kin
 }  // namespace
 
 TEST_SUITE("abi window operations") {
-  TEST_CASE("dg_abi_version reports 0.9") {
+  TEST_CASE("dg_abi_version reports 0.11") {
     CHECK(DG_ABI_VERSION_MAJOR == 0U);
-    CHECK(DG_ABI_VERSION_MINOR == 9U);
-    CHECK(dg_abi_version() == ((0U << 16) | 9U));
+    CHECK(DG_ABI_VERSION_MINOR == 11U);
+    CHECK(dg_abi_version() == ((0U << 16) | 11U));
   }
 
   TEST_CASE("title round-trip") {
@@ -219,7 +219,7 @@ TEST_SUITE("abi window operations") {
           DG_ERR_INVALID_ARGUMENT);
     CHECK(dg_window_set_icon(f.window, pixels.data(), 8, 8, 31, DG_PIXEL_FORMAT_BGRA8888) ==
           DG_ERR_INVALID_ARGUMENT);
-    CHECK(dg_window_set_icon(f.window, pixels.data(), 8, 8, 32, 99U) ==
+    CHECK(dg_window_set_icon(f.window, pixels.data(), 8, 8, 32, 911U) ==
           DG_ERR_INVALID_ARGUMENT);
     for (const std::uint32_t format : {DG_PIXEL_FORMAT_BGRA8888, DG_PIXEL_FORMAT_RGBA8888}) {
       const std::int32_t status = dg_window_set_icon(f.window, pixels.data(), 8, 8, 32, format);

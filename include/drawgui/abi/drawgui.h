@@ -37,13 +37,13 @@
 extern "C" {
 #endif
 
-/* MAJOR<<16 | MINOR. Current build: 0.9
+/* MAJOR<<16 | MINOR. Current build: 0.11
  * (design.md section 5.8 decision 4). Compare dg_abi_version() against
  * this at link time if the two might disagree (a plugin scenario);
  * this project's own examples do not, because they always link the
  * library they were built against. */
 #define DG_ABI_VERSION_MAJOR 0u
-#define DG_ABI_VERSION_MINOR 9u
+#define DG_ABI_VERSION_MINOR 11u
 
 /* -- Opaque handle types --------------------------------------------------- */
 
@@ -696,6 +696,17 @@ typedef int32_t (*dg_lazy_provider_fn)(dg_node_t* list, int32_t row, dg_node_t* 
 #define DG_STATE_SELECTED 5u
 /* Disabled (own flag or an ancestor's). */
 #define DG_STATE_DISABLED 6u
+
+/* ABI 0.11: dg_app_load_stylesheet()'s cascade layer. A higher layer wins over */
+/* a lower one regardless of specificity or load order; within a layer */
+/* specificity then source order decide. */
+/* Lowest: the built-in controls' sheet level (a library overriding the */
+/* defaults). */
+#define DG_STYLE_LAYER_DEFAULT 0
+/* Theme-level rules, above the default sheet. */
+#define DG_STYLE_LAYER_THEME 1
+/* Application rules (the 0.9 behaviour): beat theme and default. */
+#define DG_STYLE_LAYER_APP 2
 
 /* ABI 0.2: dg_debug_post_pointer_button_ex()'s `button`. */
 /* The primary (usually left) button. */
@@ -1972,15 +1983,21 @@ DG_EXPORT int32_t dg_node_add_class(dg_node_t* node, const char* cls);
 /* incrementally. */
 DG_EXPORT int32_t dg_node_remove_class(dg_node_t* node, const char* cls);
 
-/* ABI 0.9 (style layer): appends the rules of `css` after the built-in default */
-/* stylesheet and restyles every window (and every window opened later). Subset: */
-/* type / .class / #name selectors, :hover :active :focus :checked :selected */
-/* :disabled, descendant and child combinators, comma lists; specificity then */
-/* source order; text properties inherit; var(--color-primary) etc. bind live to */
-/* the theme tokens (first dash after `--` stands for the token's dot). A rule */
-/* with an unknown property or selector is skipped and DG_ERR_INVALID_ARGUMENT */
-/* is returned (dg_last_error() names the first); the valid rules still apply. */
-DG_EXPORT int32_t dg_app_load_stylesheet(dg_app_t* app, const char* css);
+/* ABI 0.11: `layer` is a DG_STYLE_LAYER_* (unknown -> DG_ERR_INVALID_ARGUMENT); */
+/* a higher layer beats a lower regardless of order. Also supports `transition: */
+/* <prop> <ms> <ease>[, ...]` (props: background, color, border-color, opacity, */
+/* width, height, gap, font-size, padding, margin, border-width, border-radius; */
+/* ease: linear / ease-in / ease-out / ease / ease-in-out; ms or s) - a state */
+/* change or sheet re-resolve that changes the value animates. ABI 0.9 (style */
+/* layer): appends the rules of `css` after the built-in default stylesheet and */
+/* restyles every window (and every window opened later). Subset: type / .class */
+/* / #name selectors, :hover :active :focus :checked :selected :disabled, */
+/* descendant and child combinators, comma lists; specificity then source order; */
+/* text properties inherit; var(--color-primary) etc. bind live to the theme */
+/* tokens (first dash after `--` stands for the token's dot). A rule with an */
+/* unknown property or selector is skipped and DG_ERR_INVALID_ARGUMENT is */
+/* returned (dg_last_error() names the first); the valid rules still apply. */
+DG_EXPORT int32_t dg_app_load_stylesheet(dg_app_t* app, const char* css, int32_t layer);
 
 /* ABI 0.5: gives a LIVE DG_NODE_TYPE_BUTTON a leading icon: `image_id` comes */
 /* from dg_app_load_image()/dg_app_load_image_file() (PNG, JPEG, WebP or SVG; */

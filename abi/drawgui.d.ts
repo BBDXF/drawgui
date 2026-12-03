@@ -229,6 +229,15 @@ export const node_state = {
   DISABLED: 6,
 } as const;
 
+// ABI 0.11: dg_app_load_stylesheet()'s cascade layer. A higher layer wins over
+// a lower one regardless of specificity or load order; within a layer
+// specificity then source order decide.
+export const style_layer = {
+  DEFAULT: 0,
+  THEME: 1,
+  APP: 2,
+} as const;
+
 // ABI 0.2: dg_debug_post_pointer_button_ex()'s `button`.
 export const pointer_button = {
   PRIMARY: 1,
@@ -1112,15 +1121,21 @@ export declare namespace DrawguiAbi {
   // ABI 0.9 (style layer): removes one CSS class (no-op when absent) and restyles
   // incrementally.
   function dg_node_remove_class(node: dg_node_t | null, cls: string | null): number;
-  // ABI 0.9 (style layer): appends the rules of `css` after the built-in default
-  // stylesheet and restyles every window (and every window opened later). Subset:
-  // type / .class / #name selectors, :hover :active :focus :checked :selected
-  // :disabled, descendant and child combinators, comma lists; specificity then
-  // source order; text properties inherit; var(--color-primary) etc. bind live to
-  // the theme tokens (first dash after `--` stands for the token's dot). A rule
-  // with an unknown property or selector is skipped and DG_ERR_INVALID_ARGUMENT
-  // is returned (dg_last_error() names the first); the valid rules still apply.
-  function dg_app_load_stylesheet(app: dg_app_t | null, css: string | null): number;
+  // ABI 0.11: `layer` is a DG_STYLE_LAYER_* (unknown -> DG_ERR_INVALID_ARGUMENT);
+  // a higher layer beats a lower regardless of order. Also supports `transition:
+  // <prop> <ms> <ease>[, ...]` (props: background, color, border-color, opacity,
+  // width, height, gap, font-size, padding, margin, border-width, border-radius;
+  // ease: linear / ease-in / ease-out / ease / ease-in-out; ms or s) - a state
+  // change or sheet re-resolve that changes the value animates. ABI 0.9 (style
+  // layer): appends the rules of `css` after the built-in default stylesheet and
+  // restyles every window (and every window opened later). Subset: type / .class
+  // / #name selectors, :hover :active :focus :checked :selected :disabled,
+  // descendant and child combinators, comma lists; specificity then source order;
+  // text properties inherit; var(--color-primary) etc. bind live to the theme
+  // tokens (first dash after `--` stands for the token's dot). A rule with an
+  // unknown property or selector is skipped and DG_ERR_INVALID_ARGUMENT is
+  // returned (dg_last_error() names the first); the valid rules still apply.
+  function dg_app_load_stylesheet(app: dg_app_t | null, css: string | null, layer: number): number;
   // ABI 0.5: gives a LIVE DG_NODE_TYPE_BUTTON a leading icon: `image_id` comes
   // from dg_app_load_image()/dg_app_load_image_file() (PNG, JPEG, WebP or SVG;
   // the button keeps its own reference, so the caller may release its handle at
