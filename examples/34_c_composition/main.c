@@ -103,9 +103,7 @@ static void align_center(dg_node_t* node) {
 }
 
 static double now_us(void) {
-  struct timespec ts;
-  clock_gettime(CLOCK_MONOTONIC, &ts);
-  return ((double)ts.tv_sec * 1e6) + ((double)ts.tv_nsec / 1e3);
+  return ((double)clock() * 1e6) / (double)CLOCKS_PER_SEC;
 }
 
 /* ---- scene ----------------------------------------------------------------- */
