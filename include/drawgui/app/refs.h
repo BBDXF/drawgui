@@ -10,6 +10,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <string>
 #include <vector>
@@ -41,6 +42,16 @@ class ComponentRef {
 };
 
 // NodeKind::kList: a virtualised list of text rows.
+// EXPERIMENTAL: counters of a template list (frames painted, of which with an
+// unbound visible row, provider calls, ROW_BIND events queued).
+struct ListTemplateStats {
+  std::uint64_t frames = 0;
+  std::uint64_t stale_frames = 0;
+  std::uint64_t provider_calls = 0;
+  std::uint64_t bind_events = 0;
+  std::uint64_t row_nodes = 0;  // row roots that exist now
+};
+
 class ListRef : public ComponentRef {
  public:
   // Replaces every row and clears the selection. `item_height` > 0 changes
@@ -74,6 +85,41 @@ class ListRef : public ComponentRef {
   [[nodiscard]] Expected<std::uint64_t, Status> key_of(int index) const;
   [[nodiscard]] Expected<int, Status> index_of(std::uint64_t key) const;
   Status select_key(std::uint64_t key);
+
+  // -- Lazy container (doc/design/redesign.md) --------------------------------
+  // Row provider: `fn(root, row, built_type)`. root empty = type query (return
+  // the row's type id >= 0); else bind `root` (an empty or recycled row box;
+  // built_type == the queried type means recycled). Empty fn = poll mode
+  // (RowBindEvent + placeholder rows).
+  using RowProvider = std::function<int(std::optional<NodeId>, int, int)>;
+  // Makes the list lazy: `count` rows whose height is `row_height` until
+  // measured (rows are laid out at their content height; the estimate only
+  // sizes unmeasured rows and the scrollbar); only the visible window + a
+  // small margin exists as nodes. Drops existing rows and keys.
+  Status set_lazy(int row_height, int count, RowProvider provider);
+  // New row count; the window is re-provided.
+  Status set_row_count(int count);
+  // Data changes that keep selection, the scroll anchor (first visible row)
+  // and measured heights stable. Inserted rows start at the estimate (key 0).
+  Status insert_rows(int at, int n);
+  Status remove_rows(int at, int n);
+  // The n rows starting at `from` start at `to` afterwards.
+  Status move_rows(int from, int n, int to);
+  // Row keys (0 = none; empty vector = unkeyed). Existing rows are matched by
+  // key: heights, selection, anchor and bound rows follow their key.
+  Status set_lazy_keys(std::vector<std::uint64_t> keys);
+  // Re-provides every materialised row (or re-announces them in poll mode).
+  Status rebind_rows();
+  // Visible rows (without the materialised margin): first/last, -1/-1 when
+  // empty. kNotApplicable on a non-lazy list.
+  Status visible_range(int* first, int* last) const;
+  // Scrolls so `row` is placed per `align`: 0 nearest (minimum scroll), 1 start,
+  // 2 center, 3 end. Clamped; kValueOutOfRange for a bad row/align.
+  Status scroll_to_row(int row, int align);
+  // The root box of materialised `row` (kNotApplicable otherwise). `built`
+  // (may be null) = whether it was filled before (recycled); marks it filled.
+  Expected<NodeId, Status> row_root(int row, bool* built);
+  [[nodiscard]] Expected<ListTemplateStats, Status> template_stats() const;
 
  private:
   friend class Window;

@@ -1,5 +1,7 @@
 // Hand-written bindings the generator cannot derive (listed in MANUAL in
 // tools/gen_qjs.py).
+#include <cstdio>
+#include <map>
 #include <vector>
 
 #include "dgq.h"
@@ -50,6 +52,68 @@ JSValue manual_dg_debug_capture_png(JSContext* ctx, JSValueConst, int argc, JSVa
   if (p == nullptr) return JS_NULL;
   const uint32_t n = dg_debug_capture_png_len();
   return JS_NewArrayBufferCopy(ctx, reinterpret_cast<const uint8_t*>(p), n);
+}
+
+// -- dg_lazy_set: a JS function as the synchronous row provider --------------
+
+namespace {
+
+struct LazyProvider {
+  JSContext* ctx = nullptr;
+  JSValue fn = JS_UNDEFINED;
+};
+
+// One entry per list handle (a replaced provider's function is released).
+std::map<const void*, LazyProvider>& lazy_providers() {
+  static std::map<const void*, LazyProvider> providers;
+  return providers;
+}
+
+int32_t lazy_trampoline(dg_node_t* list, int32_t row, dg_node_t* root, int32_t built, void* user) {
+  auto* p = static_cast<LazyProvider*>(user);
+  JSValue args[4] = {JS_NewInt32(p->ctx, row), handle_to_js(p->ctx, kNode, root),
+                     JS_NewInt32(p->ctx, built), handle_to_js(p->ctx, kNode, list)};
+  JSValue r = JS_Call(p->ctx, p->fn, JS_UNDEFINED, 4, args);
+  int32_t out = 0;
+  if (JS_IsException(r)) {
+    JSValue ex = JS_GetException(p->ctx);
+    const char* msg = JS_ToCString(p->ctx, ex);
+    std::fprintf(stderr, "dg_lazy_set provider threw: %s\n", msg != nullptr ? msg : "?");
+    if (msg != nullptr) JS_FreeCString(p->ctx, msg);
+    JS_FreeValue(p->ctx, ex);
+  } else {
+    JS_ToInt32(p->ctx, &out, r);
+  }
+  JS_FreeValue(p->ctx, r);
+  for (JSValue& a : args) JS_FreeValue(p->ctx, a);
+  return out;
+}
+
+}  // namespace
+
+JSValue manual_dg_lazy_set(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  Call c(ctx, argc, argv, "dg_lazy_set");
+  void* list = nullptr;
+  int32_t row_height = 0;
+  int32_t count = 0;
+  if (!c.handle(0, "list", kNode, &list) || !c.i32(1, "row_height", &row_height) ||
+      !c.i32(2, "count", &count)) {
+    return JS_EXCEPTION;
+  }
+  const bool has_fn = argc > 3 && JS_IsFunction(ctx, argv[3]);
+  if (argc > 3 && !has_fn && !JS_IsNull(argv[3]) && !JS_IsUndefined(argv[3])) {
+    return JS_ThrowTypeError(ctx, "dg_lazy_set: provider must be a function or null");
+  }
+  auto& providers = lazy_providers();
+  LazyProvider& slot = providers[list];
+  if (!JS_IsUndefined(slot.fn)) {
+    JS_FreeValue(slot.ctx, slot.fn);
+  }
+  slot.ctx = ctx;
+  slot.fn = has_fn ? JS_DupValue(ctx, argv[3]) : JS_UNDEFINED;
+  const int32_t r = dg_lazy_set(static_cast<dg_node_t*>(list), row_height, count,
+                                has_fn ? &lazy_trampoline : nullptr, has_fn ? &slot : nullptr);
+  return JS_NewInt32(ctx, r);
 }
 
 }  // namespace dgq

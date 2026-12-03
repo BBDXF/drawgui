@@ -704,3 +704,14 @@ that answers from the node tree.
   menu entries with a given `command` one. All are drawn in the text colour.
 
 Gallery: `drawgui_theme_gallery --titlebar 1`.
+
+## 滚动条：覆盖层、双轴、可样式化（ABI 0.13）
+
+- `scroll_view` 支持双轴：`overflow_x` / `overflow_y`（`hidden` | `auto` | `scroll`），或 `scroll_axis: "both"`。`scroll` 表示该轴滚动条始终显示。滚动轴上布局约束为无界。
+- 百分比尺寸：滚动视图内子节点在无界滚动轴上的 `width/height: N%` 以视口（内容区）尺寸为基准（此前解析为 0）。
+- `sticky`（`none` | `top` | `left` | `both`，ABI 0.14）：滚动视图的子节点在对应轴上钉在视口内（如表头：`sticky: top`，横向仍随内容滚动）。只改变绘制/命中位置，不影响布局与兄弟节点；绘制在兄弟之上、命中优先。以最近的已滚动祖先为基准。
+- `dg_node_set_resize_events(node, 1)` 之后，节点布局尺寸变化时布局后产生 `DG_EVENT_RESIZED`（首次尺寸也会触发一次；`x/y` = 宽/高，逻辑像素；JS：`EVENT.resized`）。
+- 滚动条是**覆盖层**：固定在视口边缘，不参与布局、不预留槽（gutter），不随内容滚动。`scroll_view` 与惰性 `list` 共用同一实现（`compose_overlay_scrollbars`）。
+- 样式表：轨道 `.scrollbar`（另有 `.vertical` / `.horizontal`），滑块 `.scrollbar .thumb`，支持 `:hover` / `:active` / `:disabled`；默认样式表复刻原 Fluent 外观，可用应用/用户层样式覆盖。
+- 拖动、翻页、滚轮（含 Shift+滚轮横向）在两个轴上都生效；双轴同时显示时两条滚动条互不压住角落。
+- 变化：list 的行不再被滚动条挤窄，行右缘被滚动条覆盖。

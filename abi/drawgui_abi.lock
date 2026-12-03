@@ -90,6 +90,10 @@ event_kind.DROP_COMPLETE=38
 event_kind.FILE_DIALOG=39
 event_kind.SUBMIT=40
 event_kind.BLUR=41
+event_kind.ROW_BIND=43
+event_kind.DRAG=44
+event_kind.ROW_RELEASED=45
+event_kind.RESIZED=46
 event_kind.SCROLL=42
 file_dialog_status.OK=0
 file_dialog_status.CANCELED=1
@@ -101,6 +105,16 @@ pixel_format.RGBA8888=2
 length_unit.PX=0
 length_unit.PERCENT=1
 length_unit.AUTO=2
+node_state.NORMAL=0
+node_state.HOVER=1
+node_state.ACTIVE=2
+node_state.FOCUS=3
+node_state.CHECKED=4
+node_state.SELECTED=5
+node_state.DISABLED=6
+style_layer.DEFAULT=0
+style_layer.THEME=1
+style_layer.APP=2
 pointer_button.PRIMARY=1
 pointer_button.SECONDARY=2
 pointer_button.MIDDLE=3
@@ -143,6 +157,7 @@ error.UNSUPPORTED=-9
 error.ALREADY_ATTACHED=-10
 error.NO_WINDOW=-11
 error.NO_ACTIVE_THEME=-12
+error.REENTRANT=-14
 error.NOT_FOUND=-13
 theme_err.PARSE_ERROR=1
 theme_err.MISSING_FIELD=2
@@ -163,6 +178,7 @@ dg_window_create: dg_window_t*(dg_app_t*,const dg_window_opts*)
 dg_window_set_root: int32_t(dg_window_t*,dg_node_t*)
 dg_node_create: dg_node_t*(dg_app_t*,uint16_t)
 dg_node_set_prop: int32_t(dg_node_t*,uint16_t,const dg_value*)
+dg_node_set_prop_state: int32_t(dg_node_t*,uint16_t,uint32_t,const dg_value*)
 dg_node_set_text: int32_t(dg_node_t*,uint16_t,const char*,uint32_t)
 dg_node_get_checked: int32_t(dg_node_t*)
 dg_node_get_text: int32_t(dg_node_t*,char*,uint32_t,uint32_t*)
@@ -237,6 +253,10 @@ dg_dropdown_set_items: int32_t(dg_node_t*,const char* const*,uint32_t)
 dg_dropdown_get_selected: int32_t(dg_node_t*)
 dg_dropdown_set_selected: int32_t(dg_node_t*,int32_t)
 dg_node_set_tooltip: int32_t(dg_node_t*,const char*)
+dg_node_set_class: int32_t(dg_node_t*,const char*)
+dg_node_add_class: int32_t(dg_node_t*,const char*)
+dg_node_remove_class: int32_t(dg_node_t*,const char*)
+dg_app_load_stylesheet: int32_t(dg_app_t*,const char*,int32_t)
 dg_node_set_icon: int32_t(dg_node_t*,int32_t)
 dg_titlebar_create: dg_node_t*(dg_window_t*,dg_node_t*,const char*,int32_t,uint32_t)
 dg_titlebar_slot: dg_node_t*(dg_node_t*)
@@ -245,6 +265,8 @@ dg_titlebar_set_icon: int32_t(dg_node_t*,int32_t)
 dg_node_set_item_icon: int32_t(dg_node_t*,int32_t,int32_t)
 dg_app_set_command_icon: int32_t(dg_app_t*,int32_t,int32_t)
 dg_node_set_user_data: int32_t(dg_node_t*,uint64_t)
+dg_node_set_drag_events: int32_t(dg_node_t*,int32_t)
+dg_node_set_resize_events: int32_t(dg_node_t*,int32_t)
 dg_node_get_user_data: int32_t(dg_node_t*,uint64_t*)
 dg_app_set_tooltip_delay: int32_t(dg_app_t*,int32_t)
 dg_dialog_open: int32_t(dg_window_t*,const char*,const char*,const char* const*,uint32_t,int32_t,int32_t)
@@ -302,4 +324,16 @@ dg_event_get_text: int32_t(dg_app_t*,uint64_t,uint32_t,char*,uint32_t,uint32_t*)
 dg_app_set_clipboard_text: int32_t(dg_app_t*,const char*)
 dg_app_get_clipboard_text: int32_t(dg_app_t*,char*,uint32_t,uint32_t*)
 dg_debug_post_file_dialog_result: int32_t(dg_app_t*,dg_window_t*,uint32_t,int32_t,const char* const*,uint32_t)
+dg_lazy_set: int32_t(dg_node_t*,int32_t,int32_t,dg_lazy_provider_fn,void*)
+dg_lazy_set_count: int32_t(dg_node_t*,int32_t)
+dg_lazy_rebind: int32_t(dg_node_t*)
+dg_lazy_set_keys: int32_t(dg_node_t*,const uint64_t*,int32_t)
+dg_lazy_insert: int32_t(dg_node_t*,int32_t,int32_t)
+dg_lazy_remove: int32_t(dg_node_t*,int32_t,int32_t)
+dg_lazy_move: int32_t(dg_node_t*,int32_t,int32_t,int32_t)
+dg_lazy_row_root: dg_node_t*(dg_node_t*,int32_t,int32_t*)
+dg_node_get_row: int32_t(dg_node_t*,dg_node_t**,int32_t*)
+dg_lazy_get_stats: int32_t(dg_node_t*,uint64_t*,uint64_t*,uint64_t*,uint64_t*,uint64_t*,uint64_t*)
+dg_lazy_get_range: int32_t(dg_node_t*,int32_t*,int32_t*)
+dg_lazy_scroll_to_row: int32_t(dg_node_t*,int32_t,int32_t)
 

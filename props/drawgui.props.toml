@@ -74,7 +74,7 @@ schema_version = 1
 
 [meta]
 # The id the next new property must take. Bump it when appending.
-next_id = 75
+next_id = 78
 node_kinds = ["box", "flex", "wrap", "stack"]
 
 # ---------------------------------------------------------------------------
@@ -561,7 +561,7 @@ summary = "Inset from the stack content box; setting it positions the child."
 name = "scroll_axis"
 id = 46
 type = "enum"
-values = ["none", "vertical", "horizontal"]
+values = ["none", "vertical", "horizontal", "both"]
 group = "container"
 field = "scroll_axis"
 applies_to = ["box"]
@@ -940,3 +940,39 @@ group = "interaction"
 field = "window_drag"
 applies_to = ["box"]
 summary = "Marks the node (and its subtree) as a window drag region (a custom title bar) in a borderless window: pressing and dragging empty space inside it moves the window - the OS handles move, snap and double-click maximize. Buttons, inputs and every other interactive node inside the region stay clickable. Widget state: the runtime (dg::Window / dg_node_set_prop()) applies it."
+
+# ---------------------------------------------------------------------------
+# Per-axis overflow on a scroll view (ABI 0.13). Ids 75/76. They write the
+# same BoxStyle::scroll_axis as DG_PROP_SCROLL_AXIS (x/y -> horizontal/
+# vertical/both/none); `scroll` additionally keeps that axis' bar visible.
+# ---------------------------------------------------------------------------
+
+[[property]]
+name = "overflow_x"
+id = 75
+type = "enum"
+values = ["hidden", "auto", "scroll"]
+group = "container"
+field = "overflow_x"
+applies_to = ["box"]
+summary = "Horizontal overflow of a scroll view: hidden = not scrollable on x, auto = scrollable with the bar shown only while content overflows, scroll = scrollable with the bar always shown."
+
+[[property]]
+name = "overflow_y"
+id = 76
+type = "enum"
+values = ["hidden", "auto", "scroll"]
+group = "container"
+field = "overflow_y"
+applies_to = ["box"]
+summary = "Vertical overflow of a scroll view: hidden = not scrollable on y, auto = scrollable with the bar shown only while content overflows, scroll = scrollable with the bar always shown."
+
+[[property]]
+name = "sticky"
+id = 77
+type = "enum"
+values = ["none", "top", "left", "both"]
+group = "container"
+field = "sticky"
+applies_to = ["box"]
+summary = "ABI 0.14: pins a child of a scrolled container (scroll view content) on an axis: top = stays at its unscrolled y while the container scrolls vertically, left = same on x, both = both. Layout and siblings are unaffected; it paints above its siblings and is hit-tested at the pinned position. Pins against the nearest scrolled ancestor."

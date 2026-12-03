@@ -29,7 +29,7 @@ warning). Needs SDL3 like the C ABI itself.
 |---|---|
 | `import * as dg from "dg"` | every ABI function by its C name (`dg_node_create`, ...), plus `constants` (all `DG_*`), `prop`, `prop_info`, `token`. Generated: `tools/gen_qjs.py`; types in `dg.d.ts`. |
 | `import * as ui from "drawgui"` | `js/drawgui.js` (embedded): `createApp/createWindow`, `setProp`, `mount/patch` (keyed reconciler over `dg_node_insert_before`), `on/once/dispatch/run`, `sleep`, `check`. |
-| `import * as host from "host"` | `set_app`, `set_event_handler`, `quit`, `env`, `now`, `read_file`, `argv`, `test_post_from_thread`. |
+| `import * as host from "host"` | `set_app`, `set_event_handler`, `quit`, `env`, `now`, `read_file`, `write_file`, `argv`, `test_post_from_thread`. |
 | globals | `setTimeout/setInterval/clear*`, `queueMicrotask`, `console`, `print`. |
 
 ## Marshalling (summary; full rules in `tools/gen_qjs.py`)

@@ -364,6 +364,12 @@ enum class Overflow : std::uint8_t {
 // DG_PROP_SCROLLBAR, in the TOML's ordinal order (src/props/node_props.cpp
 // static_asserts it). Read by the widget layer's scrollbar sync
 // (WidgetSet::sync_scrollbar()), never by paint.
+// DG_PROP_STICKY: a child of a scrolled container that stays pinned in the
+// viewport on the named axis (kTop = pinned vertically while the container
+// scrolls vertically; kLeft likewise horizontally). Layout is unchanged: only
+// the node's (and its subtree's) painted/hit-tested position moves.
+enum class Sticky : std::uint8_t { kNone, kTop, kLeft, kBoth };
+
 enum class ScrollbarMode : std::uint8_t {
   kAuto,    // shown only while the content overflows the viewport
   kAlways,  // shown even when everything fits (the thumb then fills the track)
@@ -502,6 +508,10 @@ struct NodeStyle {
   // DG_PROP_SCROLLBAR. Not a paint input: only a kScrollView/kList with an
   // attached scrollbar reads it, at WidgetSet::sync_scrollbar() time.
   ScrollbarMode scrollbar = ScrollbarMode::kAuto;
+
+  // DG_PROP_STICKY. Read by RenderTree::reposition(); painted after (above) its
+  // non-sticky siblings and hit-tested before them.
+  Sticky sticky = Sticky::kNone;
 };
 
 // Smallest device-pixel rectangle covering `logical` at `scale` / smallest

@@ -1,0 +1,84 @@
+
+== list 10k rows 470x440 @ scale 1 (viewport 470x440 px) ==
+ [smooth scroll 3px/frame x400]
+  direct (blobs prebuilt)            hot avg     108 p50     102 p95     119 max    1754 us | cold avg      108 us | build        0 us/blk,        0 kB/blk
+  picture per block (translate)      hot avg     107 p50     105 p95     123 max     265 us | cold avg      107 us | build       33 us/blk,       10 kB/blk
+      blocks touched 3, resident 0.0 MB
+  bitmap per block (blit)            hot avg      84 p50      82 p95      95 max     121 us | cold avg       91 us | build      962 us/blk,     1292 kB/blk
+      blocks touched 3, resident 3.8 MB
+  scroll-blit + direct strip         hot avg     116 p50     110 p95     140 max     312 us | cold avg      116 us | build        0 us/blk,        0 kB/blk
+ [random jumps x120]
+  direct (blobs prebuilt)            hot avg     110 p50     105 p95     131 max     223 us | cold avg      110 us | build        0 us/blk,        0 kB/blk
+  picture per block (translate)      hot avg     111 p50     109 p95     128 max     182 us | cold avg      123 us | build        6 us/blk,       10 kB/blk
+      blocks touched 155, resident 1.6 MB
+  bitmap per block (blit)            hot avg     100 p50      97 p95     116 max     172 us | cold avg     1427 us | build     1021 us/blk,     1292 kB/blk
+      blocks touched 155, resident 195.6 MB
+  scroll-blit + direct strip         hot avg     109 p50     106 p95     130 max     166 us | cold avg      109 us | build        0 us/blk,        0 kB/blk
+ [static viewport, full repaint x200 at y=440]
+  direct                             hot avg     101 p50      99 p95     116 max     157 us | cold avg      101 us | build        0 us/blk,        0 kB/blk
+  picture                            hot avg     107 p50     105 p95     122 max     215 us | cold avg      107 us | build        0 us/blk,        0 kB/blk
+  bitmap                             hot avg      85 p50      82 p95      97 max     126 us | cold avg       85 us | build        0 us/blk,        0 kB/blk
+ [full document cached] pictures: 6.3 MB (record 5 ms total) | bitmaps: 788.9 MB (w*h*4)
+
+== text panel 300 lines 760x600 @ scale 1 (viewport 760x600 px) ==
+ [smooth scroll 3px/frame x400]
+  direct (blobs prebuilt)            hot avg     264 p50     254 p95     281 max    1856 us | cold avg      264 us | build        0 us/blk,        0 kB/blk
+  picture per block (translate)      hot avg     285 p50     258 p95     292 max    8473 us | cold avg      267 us | build       13 us/blk,        5 kB/blk
+      blocks touched 3, resident 0.0 MB
+  bitmap per block (blit)            hot avg     187 p50     180 p95     216 max     420 us | cold avg      189 us | build      403 us/blk,     1781 kB/blk
+      blocks touched 3, resident 5.2 MB
+  scroll-blit + direct strip         hot avg     274 p50     258 p95     349 max     666 us | cold avg      274 us | build        0 us/blk,        0 kB/blk
+ [random jumps x120]
+  direct (blobs prebuilt)            hot avg     262 p50     255 p95     285 max     478 us | cold avg      262 us | build        0 us/blk,        0 kB/blk
+  picture per block (translate)      hot avg     266 p50     258 p95     295 max     415 us | cold avg      263 us | build        7 us/blk,        5 kB/blk
+      blocks touched 10, resident 0.0 MB
+  bitmap per block (blit)            hot avg     277 p50     250 p95     469 max     591 us | cold avg      323 us | build      780 us/blk,     1781 kB/blk
+      blocks touched 10, resident 17.4 MB
+  scroll-blit + direct strip         hot avg     382 p50     363 p95     533 max     856 us | cold avg      382 us | build        0 us/blk,        0 kB/blk
+ [static viewport, full repaint x200 at y=600]
+  direct                             hot avg     292 p50     282 p95     348 max     600 us | cold avg      292 us | build        0 us/blk,        0 kB/blk
+  picture                            hot avg     262 p50     256 p95     283 max     346 us | cold avg      262 us | build        0 us/blk,        0 kB/blk
+  bitmap                             hot avg     187 p50     178 p95     232 max     492 us | cold avg      187 us | build        0 us/blk,        0 kB/blk
+ [full document cached] pictures: 0.0 MB (record 0 ms total) | bitmaps: 17.4 MB (w*h*4)
+
+== list 10k rows 470x440 @ scale 2 (viewport 940x880 px) ==
+ [smooth scroll 3px/frame x400]
+  direct (blobs prebuilt)            hot avg     293 p50     280 p95     339 max    1403 us | cold avg      293 us | build        0 us/blk,        0 kB/blk
+  picture per block (translate)      hot avg     293 p50     285 p95     334 max     461 us | cold avg      296 us | build       17 us/blk,       10 kB/blk
+      blocks touched 3, resident 0.0 MB
+  bitmap per block (blit)            hot avg     387 p50     372 p95     487 max     937 us | cold avg      395 us | build     2017 us/blk,     5170 kB/blk
+      blocks touched 3, resident 15.1 MB
+  scroll-blit + direct strip         hot avg     727 p50     564 p95    2109 max    2444 us | cold avg      727 us | build        0 us/blk,        0 kB/blk
+ [random jumps x120]
+  direct (blobs prebuilt)            hot avg     309 p50     293 p95     372 max     667 us | cold avg      309 us | build        0 us/blk,        0 kB/blk
+  picture per block (translate)      hot avg     323 p50     295 p95     381 max    1677 us | cold avg      310 us | build        6 us/blk,       10 kB/blk
+      blocks touched 155, resident 1.6 MB
+  bitmap per block (blit)            hot avg     430 p50     400 p95     618 max     727 us | cold avg     5758 us | build     3982 us/blk,     5170 kB/blk
+      blocks touched 155, resident 782.6 MB
+  scroll-blit + direct strip         hot avg     305 p50     290 p95     375 max     606 us | cold avg      305 us | build        0 us/blk,        0 kB/blk
+ [static viewport, full repaint x200 at y=440]
+  direct                             hot avg     289 p50     277 p95     341 max     548 us | cold avg      289 us | build        0 us/blk,        0 kB/blk
+  picture                            hot avg     297 p50     284 p95     348 max     565 us | cold avg      297 us | build        0 us/blk,        0 kB/blk
+  bitmap                             hot avg     376 p50     364 p95     461 max     560 us | cold avg      376 us | build        0 us/blk,        0 kB/blk
+ [full document cached] pictures: 6.3 MB (record 4 ms total) | bitmaps: 3155.5 MB (w*h*4)
+
+== text panel 300 lines 760x600 @ scale 2 (viewport 1520x1200 px) ==
+ [smooth scroll 3px/frame x400]
+  direct (blobs prebuilt)            hot avg     820 p50     756 p95    1149 max    4099 us | cold avg      820 us | build        0 us/blk,        0 kB/blk
+  picture per block (translate)      hot avg     967 p50     795 p95    1528 max    2111 us | cold avg      878 us | build       14 us/blk,        5 kB/blk
+      blocks touched 3, resident 0.0 MB
+  bitmap per block (blit)            hot avg    1437 p50    1365 p95    1866 max    2455 us | cold avg     1628 us | build     2487 us/blk,     7125 kB/blk
+      blocks touched 3, resident 20.9 MB
+  scroll-blit + direct strip         hot avg    2377 p50    2202 p95    3218 max    6809 us | cold avg     2377 us | build        0 us/blk,        0 kB/blk
+ [random jumps x120]
+  direct (blobs prebuilt)            hot avg     796 p50     754 p95    1145 max    1781 us | cold avg      796 us | build        0 us/blk,        0 kB/blk
+  picture per block (translate)      hot avg     790 p50     753 p95     986 max    1155 us | cold avg      791 us | build       16 us/blk,        5 kB/blk
+      blocks touched 10, resident 0.0 MB
+  bitmap per block (blit)            hot avg    1417 p50    1366 p95    1808 max    2098 us | cold avg     1773 us | build     3450 us/blk,     7125 kB/blk
+      blocks touched 10, resident 69.6 MB
+  scroll-blit + direct strip         hot avg    2110 p50    2054 p95    2494 max    3591 us | cold avg     2110 us | build        0 us/blk,        0 kB/blk
+ [static viewport, full repaint x200 at y=600]
+  direct                             hot avg     769 p50     721 p95    1062 max    1621 us | cold avg      769 us | build        0 us/blk,        0 kB/blk
+  picture                            hot avg     748 p50     730 p95     908 max    1148 us | cold avg      748 us | build        0 us/blk,        0 kB/blk
+  bitmap                             hot avg    1910 p50    1786 p95    2732 max    3604 us | cold avg     1910 us | build        0 us/blk,        0 kB/blk
+ [full document cached] pictures: 0.0 MB (record 0 ms total) | bitmaps: 69.6 MB (w*h*4)

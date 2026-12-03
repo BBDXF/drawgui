@@ -26,7 +26,9 @@
     "size.focus-width": 3,
     "size.shadow-blur": 10,
     "size.titlebar-height": 40,
-    "size.caption-width": 46
+    "size.caption-width": 46,
+    "size.hover-lighten": 12,
+    "size.press-darken": 20
   },
   "variants": {
     "light": {

@@ -71,7 +71,20 @@ std::uint32_t descend(const std::vector<Node>& nodes, std::uint32_t index, Pixel
   const bool descendable = !clips_subtree(node.style) ||
                            detail::clip_contains(node.absolute, node.style.radii, point);
   if (descendable) {
+    // Sticky children paint last, so they are hit first.
     for (auto child = node.children.rbegin(); child != node.children.rend(); ++child) {
+      if (nodes[*child].style.sticky == Sticky::kNone) {
+        continue;
+      }
+      const std::uint32_t hit = descend(nodes, *child, point, miss);
+      if (hit != miss) {
+        return hit;
+      }
+    }
+    for (auto child = node.children.rbegin(); child != node.children.rend(); ++child) {
+      if (nodes[*child].style.sticky != Sticky::kNone) {
+        continue;
+      }
       const std::uint32_t hit = descend(nodes, *child, point, miss);
       if (hit != miss) {
         return hit;

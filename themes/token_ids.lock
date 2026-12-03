@@ -63,3 +63,5 @@
    52  color.caption-close-hover
    53  size.titlebar-height
    54  size.caption-width
+   55  size.hover-lighten
+   56  size.press-darken

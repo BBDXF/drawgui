@@ -101,6 +101,23 @@ std::int32_t debug_post_text_input(dg_window_t* window, const char* utf8);
 std::int32_t debug_post_text_field_key(dg_window_t* window, std::int32_t down,
                                        const char* key_name, std::int32_t shift);
 
+std::int32_t lazy_set(dg_node_t* list, std::int32_t row_height, std::int32_t count,
+                      dg_lazy_provider_fn fn, void* user);
+std::int32_t lazy_set_count(dg_node_t* list, std::int32_t count);
+std::int32_t lazy_rebind(dg_node_t* list);
+std::int32_t lazy_set_keys(dg_node_t* list, const std::uint64_t* keys, std::int32_t count);
+std::int32_t lazy_insert(dg_node_t* list, std::int32_t at, std::int32_t n);
+std::int32_t lazy_remove(dg_node_t* list, std::int32_t at, std::int32_t n);
+std::int32_t lazy_get_range(dg_node_t* list, std::int32_t* out_first, std::int32_t* out_last);
+std::int32_t lazy_scroll_to_row(dg_node_t* list, std::int32_t row, std::int32_t align);
+std::int32_t lazy_move(dg_node_t* list, std::int32_t from, std::int32_t n, std::int32_t to);
+dg_node_t* lazy_row_root(dg_node_t* list, std::int32_t row, std::int32_t* out_built);
+std::int32_t node_get_row(dg_node_t* node, dg_node_t** out_list, std::int32_t* out_row);
+std::int32_t lazy_get_stats(dg_node_t* list, std::uint64_t* out_frames,
+                            std::uint64_t* out_stale_frames, std::uint64_t* out_provider_calls,
+                            std::uint64_t* out_bind_events, std::uint64_t* out_nodes,
+                            std::uint64_t* out_abi_slots);
+
 std::int32_t node_focus(dg_node_t* node);
 dg_node_t* window_get_focus(dg_window_t* window);
 std::int32_t window_clear_focus(dg_window_t* window);
@@ -161,6 +178,12 @@ std::int32_t dropdown_set_selected(dg_node_t* node, std::int32_t index);
 std::int32_t slider_get_value(dg_node_t* node, float* out_value);
 std::int32_t radio_select(dg_node_t* node);
 std::int32_t node_set_tooltip(dg_node_t* node, const char* utf8);
+std::int32_t node_set_class(dg_node_t* node, const char* classes);
+std::int32_t node_set_prop_state(dg_node_t* node, std::uint16_t prop_id, std::uint32_t state,
+                                 const dg_value* value);
+std::int32_t node_add_class(dg_node_t* node, const char* cls);
+std::int32_t node_remove_class(dg_node_t* node, const char* cls);
+std::int32_t app_load_stylesheet(dg_app_t* app, const char* css, std::int32_t layer);
 std::int32_t node_set_icon(dg_node_t* node, std::int32_t image_id);
 dg_node_t* titlebar_create(dg_window_t* window, dg_node_t* parent, const char* title,
                            std::int32_t icon_image, std::uint32_t flags);
@@ -170,6 +193,8 @@ std::int32_t titlebar_set_icon(dg_node_t* titlebar, std::int32_t image_id);
 std::int32_t node_set_item_icon(dg_node_t* node, std::int32_t index, std::int32_t image_id);
 std::int32_t app_set_command_icon(dg_app_t* app, std::int32_t command, std::int32_t image_id);
 std::int32_t node_set_user_data(dg_node_t* node, std::uint64_t value);
+std::int32_t node_set_drag_events(dg_node_t* node, std::int32_t enabled);
+std::int32_t node_set_resize_events(dg_node_t* node, std::int32_t enabled);
 std::int32_t node_get_user_data(dg_node_t* node, std::uint64_t* out_value);
 std::int32_t app_set_tooltip_delay(dg_app_t* app, std::int32_t delay_ms);
 std::int32_t window_set_close_confirmation(dg_window_t* window, std::int32_t enabled);

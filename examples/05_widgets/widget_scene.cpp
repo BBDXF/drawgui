@@ -463,6 +463,9 @@ std::string describe(const Scene& scene, NodeId id) {
     case WidgetKind::kTextArea:
       kind = "text area";
       break;
+    case WidgetKind::kControl:
+      kind = "control";
+      break;
     case WidgetKind::kList:
       kind = "list";
       break;

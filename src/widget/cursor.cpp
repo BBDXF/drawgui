@@ -12,6 +12,7 @@ Cursor widget_default_cursor(WidgetKind kind) {
     case WidgetKind::kPanel:
     case WidgetKind::kLabel:
     case WidgetKind::kButton:
+    case WidgetKind::kControl:
     case WidgetKind::kCheckbox:
     case WidgetKind::kScrollView:
     case WidgetKind::kSlider:

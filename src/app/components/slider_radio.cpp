@@ -15,6 +15,7 @@
 
 #include "app/components/components.h"
 #include "app/internal.h"
+#include "app/style_layer.h"
 
 namespace dg::app_detail::components {
 namespace {
@@ -29,43 +30,6 @@ constexpr float kPageFraction = 0.1F;
 // The radio button: the checkbox's theme colours (style_control()), round.
 // A radio is a size.indicator ring with a dot half its size in the middle.
 int radio_dot(const dg::ControlStyle& cs) { return std::max(2, (cs.indicator / 2) & ~1); }
-
-// The track and thumb fills from the active theme (color.border and
-// color.primary through dg::ControlStyle), both fully rounded.
-void paint_slider(WinState& window, const NodeRecord& record) {
-  if (!window.widgets.has(record.id)) {
-    return;
-  }
-  const dg::ControlStyle style = control_style(window.app);
-  dg::RenderTree& tree = window.tree.render();
-  const dg::Widget& widget = window.widgets.at(record.id);
-  const int thumb_size = wrapper_height(window, record, style.slider_thumb);
-  const float track_radius = static_cast<float>(style.slider_track) / 2.0F;
-  // The slider node is a transparent hit area; the visible track, its
-  // filled part and the thumb are its children.
-  dg::NodeStyle area = tree.style(record.id);
-  area.fill = dg::Color{};
-  area.radii = dg::Radii::all(0.0F);
-  tree.set_style(record.id, area);
-  const std::vector<dg::NodeId> kids = tree.children(record.id);
-  if (kids.size() >= 3) {
-    dg::NodeStyle track = tree.style(kids[0]);
-    track.fill = style.border_strong;
-    track.radii = dg::Radii::all(track_radius);
-    tree.set_style(kids[0], track);
-    dg::NodeStyle fill = tree.style(kids[1]);
-    fill.fill = style.accent;
-    fill.radii = dg::Radii::all(track_radius);
-    tree.set_style(kids[1], fill);
-  }
-  dg::NodeStyle thumb_style = tree.style(widget.thumb);
-  thumb_style.fill = style.accent;
-  thumb_style.radii = dg::Radii::all(static_cast<float>(thumb_size) / 2.0F);
-  thumb_style.border_width =
-      dg::BorderWidths::all(static_cast<float>(std::max(2, thumb_size / 5)));
-  thumb_style.border_color = style.control;
-  tree.set_style(widget.thumb, thumb_style);
-}
 
 // A user change: the value, then a SliderEvent when it moved.
 void move_slider(WinState& window, const NodeRecord& record, float value) {
@@ -130,11 +94,14 @@ void compose_slider(WinState& window, NodeRecord& record) {
   const dg::ControlStyle cs = control_style(window.app);
   const int size = wrapper_height(window, record, cs.slider_thumb);
   const int top = std::max(0, (size - cs.slider_track) / 2);
+  // Slider = track + fill + thumb primitives + the draggable-value behaviour;
+  // every colour / radius / border is the default stylesheet's (.track/.fill/.thumb).
+  behaviours_attach(window, record, kBehaviourDraggable);
   dg::BoxStyle track_box;
   track_box.percent.width = 100.0F;
   track_box.height = cs.slider_track;
   track_box.margin.top = top;
-  (void)window.tree.add_child(record.id, track_box, dg::NodeStyle{});
+  const dg::NodeId track = window.tree.add_child(record.id, track_box, dg::NodeStyle{});
   dg::BoxStyle fill_box;
   fill_box.width = 0;
   fill_box.height = cs.slider_track;
@@ -146,16 +113,21 @@ void compose_slider(WinState& window, NodeRecord& record) {
   const dg::NodeId thumb = window.tree.add_child(record.id, thumb_box, dg::NodeStyle{});
   dg::Widget widget;
   widget.kind = dg::WidgetKind::kSlider;
+  widget.styled = true;
   widget.thumb = thumb;
   widget.slider_fill = fill;
   widget.min_value = 0.0F;
   widget.max_value = kSliderDefaultMax;
   widget.value = 0.0F;
   window.widgets.attach(record.id, widget);
-  window.widgets.attach(thumb, dg::Widget{});
-  window.widgets.attach(fill, dg::Widget{});
-  window.widgets.attach(window.tree.render().children(record.id)[0], dg::Widget{});
-  paint_slider(window, record);
+  dg::Widget part;
+  part.styled = true;
+  window.widgets.attach(thumb, part);
+  window.widgets.attach(fill, part);
+  window.widgets.attach(track, part);
+  style_part(window, track, "track");
+  style_part(window, fill, "fill");
+  style_part(window, thumb, "thumb");
   window.relaid = true;
 }
 
@@ -192,17 +164,26 @@ bool control_pointer(WinState& window, NodeRecord& record, SliderState& state,
     // A press on the track jumps the thumb there and starts a drag; the
     // slider takes focus like any other pressed focusable widget.
     state.dragging = true;
+    window.style->set_state(record.id, dg::style::kActive, true);
     apply_focus_change(window, window.focus.set(record.id));
     move_slider(window, record, window.widgets.slider_value_at(tree, record.id, at.x));
     return true;
   }
+  // :hover follows the pointer over the slider, :active is the drag.
+  {
+    const bool inside = event.action != dg::PointerAction::kLeave &&
+                        dg::contains(tree.absolute_bounds(record.id), at);
+    window.style->set_state(record.id, dg::style::kHover, inside);
+  }
   if (!state.dragging) {
+    window.style->set_state(record.id, dg::style::kActive, false);
     return false;
   }
   switch (event.action) {
     case dg::PointerAction::kMove:
       if (dg::is_disabled(tree, record.id)) {
         state.dragging = false;
+        window.style->set_state(record.id, dg::style::kActive, false);
         return false;
       }
       move_slider(window, record, window.widgets.slider_value_at(tree, record.id, at.x));
@@ -212,9 +193,11 @@ bool control_pointer(WinState& window, NodeRecord& record, SliderState& state,
         return false;
       }
       state.dragging = false;
+        window.style->set_state(record.id, dg::style::kActive, false);
       return true;
     case dg::PointerAction::kLeave:
       state.dragging = false;
+        window.style->set_state(record.id, dg::style::kActive, false);
       return false;
     case dg::PointerAction::kDown:
     case dg::PointerAction::kWheel:
@@ -302,9 +285,7 @@ void restyle_state(WinState& window, NodeRecord& record, RadioState& /*state*/) 
   style_control(window, record);
 }
 
-void restyle_state(WinState& window, NodeRecord& record, SliderState& /*state*/) {
-  paint_slider(window, record);
-}
+void restyle_state(WinState& /*window*/, NodeRecord& /*record*/, SliderState& /*state*/) {}
 
 std::optional<dg::Status> set_prop_state(WinState& window, NodeRecord& record,
                                          SliderState& /*state*/, std::uint16_t prop_id,
@@ -404,7 +385,6 @@ void after_prop_state(WinState& window, NodeRecord& record, SliderState& /*state
   thumb_box.width = height;
   thumb_box.height = height;
   window.tree.set_box(thumb, thumb_box);
-  paint_slider(window, record);
   window.relaid = true;
 }
 

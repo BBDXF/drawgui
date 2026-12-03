@@ -18,6 +18,13 @@ namespace dg::abi {
 AppImpl* app_of(dg_app_t* handle);
 WindowImpl* window_of(dg_window_t* handle);
 NodeSlot* slot_of(dg_node_t* handle);
+// Like slot_of() but without the provider-callback row restriction (the list
+// itself, for dg_list_template_row_child()).
+NodeSlot* slot_of_unrestricted(dg_node_t* handle);
+// True when the last slot_of()/resolve refused a handle only because a
+// provider callback is running and the node is outside its row: callers that
+// can carry an error return DG_ERR_REENTRANT instead of DG_ERR_INVALID_HANDLE.
+bool slot_refused_reentrant();
 
 // The DG_ERR_* a runtime Status means.
 [[nodiscard]] std::int32_t to_error_code(dg::Status status);
@@ -34,5 +41,10 @@ void drain_events(AppImpl& impl);
 // dg_tabs_add() panel): live from the start.
 dg_node_t* adopt_node(dg_app_t* app, std::size_t window_index, dg::NodeId id,
                       std::uint16_t type_id);
+
+// abi_lazy.cpp: the handle of a runtime-created node (a lazy row root), adopted
+// on first use.
+dg_node_t* handle_of_clone(dg_app_t* app, AppImpl& impl, std::size_t window_index,
+                           dg::NodeId id, std::uint16_t type_id);
 
 }  // namespace dg::abi

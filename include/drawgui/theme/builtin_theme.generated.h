@@ -40,7 +40,9 @@ inline constexpr char kBuiltinThemeJson[] = R"DGTHEMEJSON(
     "size.focus-width": 2,
     "size.shadow-blur": 16,
     "size.titlebar-height": 36,
-    "size.caption-width": 46
+    "size.caption-width": 46,
+    "size.hover-lighten": 12,
+    "size.press-darken": 20
   },
   "variants": {
     "light": {

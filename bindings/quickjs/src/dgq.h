@@ -116,6 +116,8 @@ JSValue manual_dg_poll_events(JSContext* ctx, JSValueConst this_val, int argc, J
 JSValue manual_dg_debug_capture_png(JSContext* ctx, JSValueConst this_val, int argc,
                                     JSValueConst* argv);
 
+JSValue manual_dg_lazy_set(JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv);
+
 // dg_poll_events() as a JS array of event objects (also used by the host loop).
 JSValue poll_events_to_array(JSContext* ctx, dg_app_t* app, int32_t max);
 

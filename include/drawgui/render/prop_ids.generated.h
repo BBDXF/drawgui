@@ -199,7 +199,7 @@ inline constexpr dg_prop_id DG_PROP_BOTTOM = 45;
 // -- container ---------------------------------------------------
 // Which axis, if any, this node hands its child an unbounded constraint on.
 // type=enum; applies_to=box
-// values: none | vertical | horizontal
+// values: none | vertical | horizontal | both
 inline constexpr dg_prop_id DG_PROP_SCROLL_AXIS = 46;
 
 // -- visual ------------------------------------------------------
@@ -316,6 +316,20 @@ inline constexpr dg_prop_id DG_PROP_FONT_FAMILY = 73;
 // type=bool; applies_to=box
 inline constexpr dg_prop_id DG_PROP_WINDOW_DRAG = 74;
 
+// -- container ---------------------------------------------------
+// Horizontal overflow of a scroll view: hidden = not scrollable on x, auto = scrollable with the bar shown only while content overflows, scroll = scrollable with the bar always shown.
+// type=enum; applies_to=box
+// values: hidden | auto | scroll
+inline constexpr dg_prop_id DG_PROP_OVERFLOW_X = 75;
+// Vertical overflow of a scroll view: hidden = not scrollable on y, auto = scrollable with the bar shown only while content overflows, scroll = scrollable with the bar always shown.
+// type=enum; applies_to=box
+// values: hidden | auto | scroll
+inline constexpr dg_prop_id DG_PROP_OVERFLOW_Y = 76;
+// ABI 0.14: pins a child of a scrolled container (scroll view content) on an axis: top = stays at its unscrolled y while the container scrolls vertically, left = same on x, both = both. Layout and siblings are unaffected; it paints above its siblings and is hit-tested at the pinned position. Pins against the nearest scrolled ancestor.
+// type=enum; applies_to=box
+// values: none | top | left | both
+inline constexpr dg_prop_id DG_PROP_STICKY = 77;
+
 // -- enum property values ----------------------------------------------
 //
 // An enum-typed property travels as an ORDINAL, so the order of each
@@ -372,6 +386,7 @@ inline constexpr std::uint32_t DG_ALIGN_SELF_BASELINE = 5;
 inline constexpr std::uint32_t DG_SCROLL_AXIS_NONE = 0;
 inline constexpr std::uint32_t DG_SCROLL_AXIS_VERTICAL = 1;
 inline constexpr std::uint32_t DG_SCROLL_AXIS_HORIZONTAL = 2;
+inline constexpr std::uint32_t DG_SCROLL_AXIS_BOTH = 3;
 // image_fit
 inline constexpr std::uint32_t DG_IMAGE_FIT_FILL = 0;
 inline constexpr std::uint32_t DG_IMAGE_FIT_CONTAIN = 1;
@@ -399,11 +414,24 @@ inline constexpr std::uint32_t DG_SCROLLBAR_NEVER = 2;
 inline constexpr std::uint32_t DG_TEXT_ALIGN_LEFT = 0;
 inline constexpr std::uint32_t DG_TEXT_ALIGN_CENTER = 1;
 inline constexpr std::uint32_t DG_TEXT_ALIGN_RIGHT = 2;
+// overflow_x
+inline constexpr std::uint32_t DG_OVERFLOW_X_HIDDEN = 0;
+inline constexpr std::uint32_t DG_OVERFLOW_X_AUTO = 1;
+inline constexpr std::uint32_t DG_OVERFLOW_X_SCROLL = 2;
+// overflow_y
+inline constexpr std::uint32_t DG_OVERFLOW_Y_HIDDEN = 0;
+inline constexpr std::uint32_t DG_OVERFLOW_Y_AUTO = 1;
+inline constexpr std::uint32_t DG_OVERFLOW_Y_SCROLL = 2;
+// sticky
+inline constexpr std::uint32_t DG_STICKY_NONE = 0;
+inline constexpr std::uint32_t DG_STICKY_TOP = 1;
+inline constexpr std::uint32_t DG_STICKY_LEFT = 2;
+inline constexpr std::uint32_t DG_STICKY_BOTH = 3;
 
 // Highest id currently assigned. Boundary code uses it to reject out of
 // range ids before dispatching; it grows as properties are appended.
-inline constexpr std::uint16_t kDgPropMaxId = 74;
+inline constexpr std::uint16_t kDgPropMaxId = 77;
 
 // Number of properties defined. Not an ABI value - retired ids leave gaps,
 // so this is not the same as kDgPropMaxId.
-inline constexpr std::uint16_t kDgPropCount = 74;
+inline constexpr std::uint16_t kDgPropCount = 77;

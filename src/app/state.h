@@ -11,6 +11,7 @@
 
 #pragma once
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -48,14 +49,200 @@
 #include "drawgui/widget/widget_set.h"
 #include "drawgui/window/popup_host.h"
 #include "drawgui/window/window_manager.h"
+#include "style/style.h"
 
 namespace dg::app_detail {
 
 // NodeKind::kList: the rows list_set_items() copied, and the selected row -
 // the data the recycled pool rows are painted from.
+// Where rows sit along the scroll axis. The lazy container only ever asks
+// this interface (row offsets, hit rows, content extent). Heights are an
+// estimate until a row has been materialised and measured after layout.
+struct RowOffsets {
+  virtual ~RowOffsets() = default;
+  virtual void set_count(int count) = 0;
+  [[nodiscard]] virtual int count() const = 0;
+  [[nodiscard]] virtual int offset_of(int row) const = 0;  // top of `row`, content px
+  [[nodiscard]] virtual int height_of(int row) const = 0;
+  [[nodiscard]] virtual int row_at(int offset) const = 0;  // row containing `offset`, clamped
+  [[nodiscard]] virtual int total() const = 0;             // content extent
+};
+
+// Variable row heights: per-row height (estimate until measured) + a Fenwick
+// tree of prefix sums. offset_of / row_at / set_height are O(log n);
+// insert / erase / move rebuild the tree in O(n) (sub-ms at 100k rows).
+class FenwickRowOffsets final : public RowOffsets {
+ public:
+  explicit FenwickRowOffsets(int estimate) : estimate_(std::max(1, estimate)) {}
+
+  void set_count(int count) override {
+    count = std::max(0, count);
+    if (count == static_cast<int>(h_.size())) {
+      return;
+    }
+    h_.resize(static_cast<std::size_t>(count), estimate_);
+    measured_.resize(static_cast<std::size_t>(count), 0);
+    rebuild();
+  }
+  [[nodiscard]] int count() const override { return static_cast<int>(h_.size()); }
+  [[nodiscard]] int offset_of(int row) const override {
+    row = std::clamp(row, 0, count());
+    long long sum = 0;
+    for (int i = row; i > 0; i -= i & -i) {
+      sum += tree_[static_cast<std::size_t>(i)];
+    }
+    return static_cast<int>(sum);
+  }
+  [[nodiscard]] int height_of(int row) const override {
+    return row >= 0 && row < count() ? h_[static_cast<std::size_t>(row)] : estimate_;
+  }
+  [[nodiscard]] int row_at(int offset) const override {
+    const int n = count();
+    if (n <= 0) {
+      return 0;
+    }
+    int pos = 0;
+    long long rest = std::max(0, offset);
+    int pw = 1;
+    while (pw * 2 <= n) {
+      pw *= 2;
+    }
+    for (; pw > 0; pw >>= 1) {
+      if (pos + pw <= n && tree_[static_cast<std::size_t>(pos + pw)] <= rest) {
+        pos += pw;
+        rest -= tree_[static_cast<std::size_t>(pos)];
+      }
+    }
+    return std::min(pos, n - 1);
+  }
+  [[nodiscard]] int total() const override { return offset_of(count()); }
+
+  [[nodiscard]] int estimate() const { return estimate_; }
+  [[nodiscard]] bool measured(int row) const {
+    return row >= 0 && row < count() && measured_[static_cast<std::size_t>(row)] != 0;
+  }
+  // Records a measured height; true when it changed the model.
+  bool set_height(int row, int height) {
+    if (row < 0 || row >= count() || height <= 0) {
+      return false;
+    }
+    const auto i = static_cast<std::size_t>(row);
+    measured_[i] = 1;
+    if (h_[i] == height) {
+      return false;
+    }
+    const int delta = height - h_[i];
+    h_[i] = height;
+    for (int k = row + 1; k <= count(); k += k & -k) {
+      tree_[static_cast<std::size_t>(k)] += delta;
+    }
+    return true;
+  }
+  void forget(int row) {  // back to the estimate
+    if (row >= 0 && row < count()) {
+      measured_[static_cast<std::size_t>(row)] = 0;
+      (void)set_height_raw(row, estimate_);
+    }
+  }
+  void insert(int at, int n) {
+    at = std::clamp(at, 0, count());
+    h_.insert(h_.begin() + at, static_cast<std::size_t>(n), estimate_);
+    measured_.insert(measured_.begin() + at, static_cast<std::size_t>(n), 0);
+    rebuild();
+  }
+  void erase(int at, int n) {
+    h_.erase(h_.begin() + at, h_.begin() + at + n);
+    measured_.erase(measured_.begin() + at, measured_.begin() + at + n);
+    rebuild();
+  }
+  // Rows [from, from+n) end up starting at `to` (in the result).
+  void move(int from, int n, int to) {
+    rotate_block(h_, from, n, to);
+    rotate_block(measured_, from, n, to);
+    rebuild();
+  }
+  [[nodiscard]] std::vector<int> heights() const { return h_; }
+  [[nodiscard]] std::vector<char> measured_flags() const { return measured_; }
+  void assign(std::vector<int> h, std::vector<char> m) {
+    h_ = std::move(h);
+    measured_ = std::move(m);
+    rebuild();
+  }
+
+ private:
+  template <typename V>
+  static void rotate_block(V& v, int from, int n, int to) {
+    if (to > from) {
+      std::rotate(v.begin() + from, v.begin() + from + n, v.begin() + to + n);
+    } else if (to < from) {
+      std::rotate(v.begin() + to, v.begin() + from, v.begin() + from + n);
+    }
+  }
+  bool set_height_raw(int row, int height) {
+    const int delta = height - h_[static_cast<std::size_t>(row)];
+    if (delta == 0) {
+      return false;
+    }
+    h_[static_cast<std::size_t>(row)] = height;
+    for (int k = row + 1; k <= count(); k += k & -k) {
+      tree_[static_cast<std::size_t>(k)] += delta;
+    }
+    return true;
+  }
+  void rebuild() {
+    const std::size_t n = h_.size();
+    tree_.assign(n + 1, 0);
+    for (std::size_t i = 1; i <= n; ++i) {
+      tree_[i] += h_[i - 1];
+      const std::size_t parent = i + (i & (~i + 1));
+      if (parent <= n) {
+        tree_[parent] += tree_[i];
+      }
+    }
+  }
+  int estimate_;
+  std::vector<int> h_;
+  std::vector<char> measured_;
+  std::vector<long long> tree_;
+};
+
+// What a lazy container counted (see dg_lazy_get_stats()).
+struct TemplateStats {
+  std::uint64_t frames = 0;        // damaged frames painted while the list was lazy
+  std::uint64_t stale_frames = 0;  // ...of which a visible row was still unbound
+  std::uint64_t provider_calls = 0;
+  std::uint64_t bind_events = 0;
+};
+
 struct ListState {
   std::vector<std::string> items;
+  // Rows of the list: the items' count, or the lazy container's row count
+  // (a lazy list keeps no per-row strings).
+  int lazy_count = 0;
+  [[nodiscard]] std::size_t rows_size() const { return static_cast<std::size_t>(count()); }
+  [[nodiscard]] int count() const {
+    return lazy ? lazy_count : static_cast<int>(items.size());
+  }
+  // Lazy container (dg_lazy_set()). Row roots live in WidgetSet's
+  // list_pool/list_assigned (assigned -1 = free, parked invisible, kept for
+  // recycling by type); the parallel vectors below are indexed by pool slot.
+  //   lazy_type[slot]  the type the slot's subtree was built for, -1 = empty
+  //   bound_row[slot]  the row the slot was last bound for (stale statistic)
+  // `provider(root, row, built_type)`: root empty = type query (returns the
+  // row's type); else bind (return ignored). Empty provider = poll mode
+  // (RowBindEvent + placeholder).
+  bool lazy = false;
+  std::shared_ptr<FenwickRowOffsets> offsets;
+  // Optional row keys (dg_lazy_set_keys); empty = unkeyed.
+  std::vector<std::uint64_t> keys;
+  std::function<int(std::optional<dg::NodeId>, int, int)> provider;
+  std::vector<int> lazy_type;
+  mutable std::vector<int> bound_row;
+  mutable TemplateStats stats;
   int selected = -1;
+  // Lazy list: the row under the pointer (-1 none); with `selected` drives the
+  // :hover/:selected/:focus bits of the row roots (and their descendants).
+  int hover_row = -1;
   // The themed frame colours last written to the list node; a theme change
   // only replaces a colour that still equals these (an app's own
   // DG_PROP_BACKGROUND_COLOR / DG_PROP_BORDER_COLOR write survives).
@@ -177,9 +364,15 @@ struct NodeRecord {
   std::string placeholder_text;
   // Window::set_user_data(): opaque to the runtime, never dereferenced.
   std::uint64_t user_data = 0;
+  // Behaviour bits attached to this node (app/style_layer.h).
+  std::uint8_t behaviours = 0;
   // Window chrome: DG_PROP_WINDOW_DRAG, and which caption button this is
   // (0 none, 1 minimize, 2 maximize / restore, 3 close).
   bool drag = false;
+  bool resize_events = false;  // ABI 0.14: ResizedEvent after layout
+  int resize_w = -1;
+  int resize_h = -1;
+  bool drag_events = false;  // ABI 0.10: DragEvent on press-drag
   std::uint8_t caption = 0;
 };
 
@@ -206,12 +399,17 @@ struct WinState {
   dg::LayoutTree tree;
   dg::WidgetSet widgets;
   dg::Interaction interaction;
+  // The CSS-like style layer (src/style); host = this window.
+  std::unique_ptr<dg::style::Host> style_host;
+  std::unique_ptr<dg::style::Engine> style;
   std::optional<dg::RasterSurface> surface;
   bool closed = false;
 
   // A layout pass re-placed nodes since the composed children of scroll
   // views/lists/text areas were last re-derived (resync_widgets()).
   bool relaid = true;
+  // True while a trimmed lazy row subtree is being removed (the ABI recycles its slots).
+  bool row_teardown = false;
 
   // The click count of the latest primary press (PointerEvent::clicks),
   // reported by the ClickEvent its release completes.
@@ -220,6 +418,7 @@ struct WinState {
   // count: click_offset is subtracted from PointerEvent::clicks.
   bool key_since_press = false;
   int click_offset = 0;
+  std::optional<dg::NodeId> drag_node;  // DragEvent capture
 
   // Set once by the first parentless create(); a second is kAlreadyAttached.
   std::optional<dg::NodeId> root;
@@ -336,6 +535,8 @@ struct AppState {
   std::shared_ptr<const dg::Theme> theme;
   dg::ThemeVariant variant = dg::ThemeVariant::kLight;
 
+  // App::load_stylesheet() texts, replayed into every new window.
+  std::vector<std::pair<dg::style::Layer, std::string>> stylesheets;
   std::vector<dg::Event> pending_events;
   // App::quit() during App::run().
   bool quit_requested = false;

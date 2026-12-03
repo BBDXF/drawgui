@@ -1,0 +1,271 @@
+#include "app/style_layer.h"
+
+#include <algorithm>
+#include <cstdio>
+#include <memory>
+
+#include "app/internal.h"
+
+namespace dg::app_detail {
+namespace {
+
+// Fluent 2 look of the three rebuilt controls, written against the theme
+// tokens (var(--color-primary) == token "color.primary"). Layout sizes stay in
+// the components' defaults; this is only the visuals.
+constexpr std::string_view kDefaultSheet = R"CSS(
+/* ---- Button ---- */
+Button { background: var(--color-primary); color: var(--color-on-primary);
+         font-size: var(--size-font);
+         border-radius: var(--radius-control); }
+Button:hover  { background: var(--color-primary-hover); }
+Button:active { background: var(--color-primary-pressed); }
+Button.toggle { background: var(--color-control); color: var(--color-on-surface);
+                border: var(--size-border-width) solid var(--color-border-strong); }
+Button.toggle:hover   { background: var(--color-hover); }
+Button.toggle:active  { background: var(--color-pressed); }
+Button.toggle:checked { background: var(--color-selected); border-color: var(--color-primary); }
+Button:focus, Button.toggle:focus { box-shadow: 0 0 0 2px var(--color-focus-ring); }
+Button:disabled, Button.toggle:disabled { background: var(--color-disabled);
+         color: var(--color-on-disabled); }
+
+/* ---- Checkbox ---- */
+Checkbox { background: var(--color-control); border: var(--size-border-width) solid var(--color-border-strong);
+           border-radius: var(--radius-sm); }
+Checkbox:hover   { border-color: var(--color-primary); }
+Checkbox:active  { border-color: var(--color-primary-pressed); }
+Checkbox:checked { background: var(--color-primary); border-color: var(--color-primary); }
+Checkbox:focus   { border-color: var(--color-focus-ring); }
+Checkbox:disabled { background: var(--color-disabled); border-color: var(--color-disabled); }
+Checkbox .indicator { color: transparent; font-size: 12px; border-radius: 3px; }
+Checkbox .indicator:checked  { color: var(--color-on-primary); }
+Checkbox .indicator:disabled { color: var(--color-on-disabled); }
+
+/* ---- Slider ---- */
+Slider .track { background: var(--color-border-strong); border-radius: 100px; }
+Slider .fill  { background: var(--color-primary); border-radius: 100px; }
+Slider .thumb { background: var(--color-primary); border-radius: 100px;
+                border: 4px solid var(--color-control); }
+/* Composed parts mirror their owner's state, so a part's own pseudo works. */
+Slider .thumb:hover  { background: var(--color-primary-hover); }
+Slider .thumb:active { background: var(--color-primary-pressed); }
+Slider .thumb:focus  { border-color: var(--color-focus-ring); }
+Slider .track:disabled { background: var(--color-disabled); }
+Slider .fill:disabled  { background: var(--color-on-disabled); }
+Slider .thumb:disabled { background: var(--color-on-disabled); }
+
+/* ---- Scrollbars (scroll view + lazy list): overlay parts, `.scrollbar` is the
+   track and `.thumb` the draggable pill; both follow their own :hover/:active ---- */
+.scrollbar { background: var(--color-scrollbar-track); border-radius: 100px; }
+.scrollbar .thumb { background: var(--color-scrollbar-thumb); border-radius: 100px;
+                    border: 2px solid var(--color-scrollbar-track); }
+.scrollbar .thumb:hover  { background: var(--color-scrollbar-thumb-hover); border-width: 1px; }
+.scrollbar .thumb:active { background: var(--color-scrollbar-thumb-pressed); border-width: 1px; }
+.scrollbar:disabled { background: var(--color-disabled); }
+.scrollbar .thumb:disabled { background: var(--color-on-disabled); border-color: var(--color-disabled); }
+
+/* ---- JS-composed rows / tabs: 100 ms hover fade ---- */
+.row, .tab { transition: background 100ms ease; }
+)CSS";
+
+class WindowStyleHost final : public dg::style::Host {
+ public:
+  explicit WindowStyleHost(WinState& window) : window_(window) {}
+
+  [[nodiscard]] dg::NodeId parent(dg::NodeId id) const override {
+    return window_.tree.render().parent(id);
+  }
+  [[nodiscard]] std::vector<dg::NodeId> children(dg::NodeId id) const override {
+    return window_.tree.render().children(id);
+  }
+  [[nodiscard]] bool alive(dg::NodeId id) const override {
+    return window_.tree.render().is_valid(id);
+  }
+  [[nodiscard]] bool disabled(dg::NodeId id) const override {
+    return dg::is_disabled(window_.tree.render(), id);
+  }
+  [[nodiscard]] std::optional<dg::Color> token_color(std::uint16_t token) const override {
+    const auto [theme, variant] = theme_for(window_.app);
+    return theme != nullptr ? theme->color_value(static_cast<dg_token_id>(token), variant)
+                            : std::nullopt;
+  }
+  [[nodiscard]] std::optional<int> token_int(std::uint16_t token) const override {
+    const auto [theme, variant] = theme_for(window_.app);
+    // A theme that leaves a token unset gets the same fallback the control
+    // metrics always had (dg::ControlStyle's defaults).
+    if (theme != nullptr) {
+      if (const std::optional<int> v = theme->int_value(static_cast<dg_token_id>(token))) {
+        return v;
+      }
+    }
+    const dg::ControlStyle d;
+    switch (token) {
+      case DG_TOKEN_SIZE_BORDER_WIDTH: return d.border_width;
+      case DG_TOKEN_RADIUS_MD: return d.radius;
+      case DG_TOKEN_RADIUS_SM: return 4;
+      case DG_TOKEN_RADIUS_CONTROL: return d.radius_control;
+      case DG_TOKEN_SIZE_FONT: return static_cast<int>(d.font_size);
+      case DG_TOKEN_SIZE_FOCUS_WIDTH: return d.focus_width;
+      default: return std::nullopt;
+    }
+  }
+  void write(dg::NodeId id, const dg::style::Resolved& value) override {
+    using Kind = dg::style::Decl::Kind;
+    if (value.kind == Kind::kShadow && value.extra != nullptr) {
+      if (value.extra->shadow_none) {
+        dg::NodeStyle style = window_.tree.render().style(id);
+        style.shadow.reset();
+        window_.tree.render().set_style(id, style);
+      } else {
+        (void)dg::set_shadow(window_.tree, id, value.prop, value.extra->shadow);
+      }
+    } else if (value.prop == dg::style::kTransitionProp) {
+      declare_transitions(id, value.extra != nullptr ? value.extra->text : std::string());
+    } else if (value.kind == Kind::kText && value.extra != nullptr) {
+      (void)dg::set_text(window_.tree, id, value.prop, value.extra->text);
+    } else if (window_.animation.has_transition(id, value.prop)) {
+      // A declared `transition` interpolates the write (state change or sheet
+      // re-resolve); an inline write goes through Window::set_prop, which
+      // retargets/cancels the same way.
+      (void)transition_write(window_, id, value.prop, value.value);
+    } else {
+      (void)dg::set_prop(window_.tree, id, value.prop, value.value);
+    }
+  }
+
+ private:
+  // `prop:ms:curve;...`; the old declaration is dropped first.
+  void declare_transitions(dg::NodeId id, const std::string& text) {
+    for (const std::uint16_t prop : kTransitionable) {
+      window_.animation.clear_transition(id, prop);
+    }
+    std::size_t at = 0;
+    while (at < text.size()) {
+      const std::size_t end = text.find(';', at);
+      const std::string item = text.substr(at, end == std::string::npos ? end : end - at);
+      at = end == std::string::npos ? text.size() : end + 1;
+      int prop = 0;
+      int ms = 0;
+      int curve = 0;
+      if (std::sscanf(item.c_str(), "%d:%d:%d", &prop, &ms, &curve) == 3 && ms > 0) {
+        window_.animation.set_transition(id, static_cast<std::uint16_t>(prop), ms,
+                                         static_cast<dg_curve_id>(curve));
+      }
+    }
+  }
+  static constexpr std::uint16_t kTransitionable[] = {
+      DG_PROP_BACKGROUND_COLOR, DG_PROP_TEXT_COLOR, DG_PROP_BORDER_COLOR, DG_PROP_OPACITY,
+      DG_PROP_WIDTH, DG_PROP_HEIGHT, DG_PROP_GAP, DG_PROP_FONT_SIZE,
+      DG_PROP_PADDING_T, DG_PROP_PADDING_R, DG_PROP_PADDING_B, DG_PROP_PADDING_L,
+      DG_PROP_MARGIN_T, DG_PROP_MARGIN_R, DG_PROP_MARGIN_B, DG_PROP_MARGIN_L,
+      DG_PROP_BORDER_WIDTH_T, DG_PROP_BORDER_WIDTH_R, DG_PROP_BORDER_WIDTH_B, DG_PROP_BORDER_WIDTH_L,
+      DG_PROP_BORDER_RADIUS_TL, DG_PROP_BORDER_RADIUS_TR, DG_PROP_BORDER_RADIUS_BR,
+      DG_PROP_BORDER_RADIUS_BL};
+
+  WinState& window_;
+};
+
+}  // namespace
+
+std::string_view default_stylesheet() { return kDefaultSheet; }
+
+void style_init(WinState& window) {
+  window.style_host = std::make_unique<WindowStyleHost>(window);
+  window.style = std::make_unique<dg::style::Engine>(window.style_host.get());
+  std::string error;
+  (void)window.style->load(kDefaultSheet, &error, dg::style::kLayerDefault);
+  // Layers make the result independent of load order.
+  for (const auto& [layer, sheet] : window.app.stylesheets) {
+    (void)window.style->load(sheet, nullptr, layer);
+  }
+}
+
+void style_register(WinState& window, dg::NodeId id, std::string_view type) {
+  if (window.style != nullptr) {
+    window.style->register_node(id, type);
+  }
+}
+
+void style_part(WinState& window, dg::NodeId id, std::string_view cls) {
+  style_register(window, id, "Part");
+  window.style->add_class(id, cls);
+}
+
+void style_restyle_all(WinState& window, bool rematch) {
+  if (window.style != nullptr) {
+    window.style->restyle_all(dg::LayoutTree::root(), rematch);
+  }
+}
+
+void style_flush(WinState& window) {
+  if (window.style != nullptr && window.style->pending()) {
+    window.style->flush();
+  }
+}
+
+void style_pointer_change(WinState& window, const dg::InteractionChange& change) {
+  if (window.style == nullptr) {
+    return;
+  }
+  const std::optional<dg::NodeId> touched[] = {change.left, change.entered, change.pressed,
+                                               change.released, change.clicked};
+  for (const std::optional<dg::NodeId>& id : touched) {
+    if (!id.has_value() || !window.tree.render().is_valid(*id)) {
+      continue;
+    }
+    const dg::PointerState s = window.interaction.state_of(*id);
+    window.style->set_state(*id, dg::style::kHover, s.hovered);
+    window.style->set_state(*id, dg::style::kActive, s.pressed);
+  }
+}
+
+void style_focus_change(WinState& window, const dg::FocusChange& change) {
+  if (window.style == nullptr) {
+    return;
+  }
+  if (change.blurred.has_value() && window.tree.render().is_valid(*change.blurred)) {
+    window.style->set_state(*change.blurred, dg::style::kFocus, false);
+  }
+  if (change.focused.has_value()) {
+    window.style->set_state(*change.focused, dg::style::kFocus, true);
+  }
+}
+
+void style_disabled_changed(WinState& window, dg::NodeId node) {
+  if (window.style != nullptr) {
+    window.style->invalidate_subtree(node);
+  }
+}
+
+void behaviours_attach(WinState& window, NodeRecord& record, std::uint8_t mask) {
+  record.behaviours = static_cast<std::uint8_t>(record.behaviours | mask);
+  if ((mask & (kBehaviourPressable | kBehaviourToggle)) != 0) {
+    dg::Widget widget = window.widgets.has(record.id) ? window.widgets.at(record.id) : dg::Widget{};
+    if (!window.widgets.has(record.id)) {
+      widget.kind = dg::WidgetKind::kControl;
+    }
+    widget.styled = true;
+    widget.toggles = (record.behaviours & kBehaviourToggle) != 0;
+    window.widgets.attach(record.id, widget);
+  }
+}
+
+void behaviour_set_checked(WinState& window, dg::NodeId id, bool checked) {
+  if (window.style != nullptr) {
+    window.style->set_state(id, dg::style::kChecked, checked);
+  }
+}
+
+bool behaviour_click(WinState& window, dg::NodeId clicked) {
+  if (!window.widgets.has(clicked)) {
+    return false;
+  }
+  const dg::Widget& widget = window.widgets.at(clicked);
+  if (widget.kind != dg::WidgetKind::kControl || !widget.toggles) {
+    return false;
+  }
+  (void)window.widgets.toggle(clicked);
+  behaviour_set_checked(window, clicked, window.widgets.is_checked(clicked));
+  return true;
+}
+
+}  // namespace dg::app_detail

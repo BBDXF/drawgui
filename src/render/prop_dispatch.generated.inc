@@ -280,6 +280,16 @@ switch (prop_id) {
   case DG_PROP_WINDOW_DRAG:
     DG_PROP_ASSIGN(window_drag, bool);
     break;
+  // -- container -------------------------------------------------
+  case DG_PROP_OVERFLOW_X:
+    DG_PROP_ASSIGN(overflow_x, enum);
+    break;
+  case DG_PROP_OVERFLOW_Y:
+    DG_PROP_ASSIGN(overflow_y, enum);
+    break;
+  case DG_PROP_STICKY:
+    DG_PROP_ASSIGN(sticky, enum);
+    break;
   // No implicit fall-through: an unhandled id is reported, never dropped.
   case DG_PROP_INVALID:
   default:

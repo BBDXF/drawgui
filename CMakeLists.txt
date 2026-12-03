@@ -282,6 +282,8 @@ if(DRAWGUI_HAVE_SDL3)
 
     # The popup components (Menu/Dropdown/Tooltip/Dialog) are built on
     # PopupHost, so they need the same WindowManager-backed build.
+    src/app/style_layer.cpp
+    src/style/style.cpp
     src/ui/control_visuals.cpp
     src/ui/dialog.cpp
     src/ui/dropdown.cpp
@@ -343,6 +345,7 @@ if(DRAWGUI_HAVE_SDL3)
   set(DRAWGUI_ABI_SOURCES
     src/abi/abi_components.cpp
     src/abi/abi_enterprise.cpp
+    src/abi/abi_lazy.cpp
     src/abi/abi_impl.cpp
     src/abi/abi_res.cpp
     src/abi/drawgui_abi.generated.cpp)

@@ -210,7 +210,10 @@ WindowImpl* resolve_window(dg_window_t* handle) {
   return window;
 }
 
-NodeSlot* resolve_node_slot(dg_node_t* handle) {
+thread_local bool g_slot_refused_reentrant = false;
+
+NodeSlot* resolve_node_slot(dg_node_t* handle, bool restricted = true) {
+  g_slot_refused_reentrant = false;
   if (handle == nullptr) {
     return nullptr;
   }
@@ -219,10 +222,32 @@ NodeSlot* resolve_node_slot(dg_node_t* handle) {
     return nullptr;
   }
   NodeSlot& slot = impl->nodes[handle->index];
-  if (slot.state == NodeSlot::State::kRemoved) {
+  if (slot.gen != handle->gen || slot.state == NodeSlot::State::kRemoved) {
     return nullptr;
   }
+  if (restricted && impl->provider_call.active && slot.state == NodeSlot::State::kLive) {
+    // Inside a provider callback only the given row's subtree may be touched.
+    const auto& call = impl->provider_call;
+    const auto row = slot.window_index == call.window
+                         ? impl->windows[slot.window_index]->window->row_context(slot.node_id)
+                         : std::nullopt;
+    if (!row.has_value() || row->first != call.list || row->second != call.row) {
+      set_last_error("DG_ERR_REENTRANT: a provider callback touched a node outside its row");
+      g_slot_refused_reentrant = true;
+      return nullptr;
+    }
+  }
   return &slot;
+}
+
+// True (and last error set) while a provider callback runs.
+bool reentrant(dg_app_t* app, const char* what) {
+  AppImpl* impl = resolve_app(app);
+  if (impl != nullptr && impl->provider_call.active) {
+    set_last_error(std::string("DG_ERR_REENTRANT: ") + what + " inside a provider callback");
+    return true;
+  }
+  return false;
 }
 
 ThemeImpl* resolve_theme(dg_theme_t* handle) {
@@ -237,13 +262,8 @@ ThemeImpl* resolve_theme(dg_theme_t* handle) {
 }
 
 dg_node_t* find_node_handle(AppImpl& impl, std::size_t window_index, dg::NodeId node_id) {
-  for (NodeSlot& slot : impl.nodes) {
-    if (slot.state == NodeSlot::State::kLive && slot.window_index == window_index &&
-        slot.node_id == node_id) {
-      return slot.self_handle;
-    }
-  }
-  return nullptr;
+  NodeSlot* slot = impl.find_live(window_index, node_id);
+  return slot != nullptr ? slot->self_handle : nullptr;
 }
 
 // The window an event names (closed ones included: DG_EVENT_WINDOW_CLOSED
@@ -349,6 +369,8 @@ const char* layout_kind_name(dg::LayoutKind kind) {
       return "wrap_column";
     case dg::LayoutKind::kAbsolute:
       return "absolute";
+    case dg::LayoutKind::kVirtual:
+      return "virtual";
   }
   return "unknown";
 }
@@ -464,8 +486,22 @@ dg_event to_dg_event(AppImpl& impl, const dg::Event& event) {
     }
   };
   const auto node = [&](std::optional<dg::NodeId> id) -> dg_node_t* {
-    return id.has_value() && out.window != nullptr ? find_node_handle(impl, window_index, *id)
-                                                   : nullptr;
+    if (!id.has_value() || out.window == nullptr) {
+      return nullptr;
+    }
+    dg_node_t* found = find_node_handle(impl, window_index, *id);
+    if (found == nullptr) {
+      // EXPERIMENTAL: a control inside a template list row has no handle until
+      // an event names it.
+      WindowImpl& w = *impl.windows[window_index];
+      if (w.window->row_context(*id).has_value()) {
+        if (const auto kind = w.window->kind_of(*id); kind.has_value()) {
+          found = handle_of_clone(out.window->app, impl, window_index, *id,
+                                  static_cast<std::uint16_t>(*kind));
+        }
+      }
+    }
+    return found;
   };
   std::visit(
       Overloaded{
@@ -508,9 +544,35 @@ dg_event to_dg_event(AppImpl& impl, const dg::Event& event) {
             out.x = e.x;
             out.y = e.y;
           },
+          [&](const dg::events::ResizedEvent& e) {
+            on_window(e.window);
+            out.node = node(e.node);
+            out.x = e.width;
+            out.y = e.height;
+          },
+          [&](const dg::events::DragEvent& e) {
+            on_window(e.window);
+            out.node = node(e.node);
+            out.x = e.x;
+            out.y = e.y;
+            out.clicks = clicks_of(e.phase, 0);
+          },
           [&](const dg::events::EditorEvent& e) {
             on_window(e.window);
             out.node = node(e.node);
+          },
+          [&](const dg::events::RowBindEvent& e) {
+            on_window(e.window);
+            out.node = node(e.node);
+            out.x = e.row;
+            out.item = e.row;
+          },
+          [&](const dg::events::RowReleasedEvent& e) {
+            on_window(e.window);
+            out.node = node(e.node);
+            out.x = e.row;
+            out.item = e.row;
+            out.y = static_cast<std::int32_t>(e.user_data);
           },
           [&](const dg::events::ListSelectEvent& e) {
             on_window(e.window);
@@ -636,7 +698,7 @@ LiveNode resolve_live(dg_node_t* node_h) {
   LiveNode out;
   out.slot = resolve_node_slot(node_h);
   if (out.slot == nullptr) {
-    out.status = DG_ERR_INVALID_HANDLE;
+    out.status = slot_refused_reentrant() ? DG_ERR_REENTRANT : DG_ERR_INVALID_HANDLE;
     return out;
   }
   if (out.slot->state != NodeSlot::State::kLive) {
@@ -749,8 +811,16 @@ WindowImpl* window_of(dg_window_t* handle) {
   return resolve_window(handle);
 }
 
+bool slot_refused_reentrant() {
+  return g_slot_refused_reentrant;
+}
+
 NodeSlot* slot_of(dg_node_t* handle) {
   return resolve_node_slot(handle);
+}
+
+NodeSlot* slot_of_unrestricted(dg_node_t* handle) {
+  return resolve_node_slot(handle, false);
 }
 
 std::int32_t to_error_code(dg::Status status) {
@@ -801,6 +871,10 @@ std::uint32_t dg_event_kind(const dg::Event& event) {
             return e.kind == dg::events::EditorEvent::Kind::kSubmit ? DG_EVENT_SUBMIT
                                                                     : DG_EVENT_BLUR;
           },
+          [](const dg::events::RowBindEvent&) -> std::uint32_t { return DG_EVENT_ROW_BIND; },
+          [](const dg::events::DragEvent&) -> std::uint32_t { return DG_EVENT_DRAG; },
+          [](const dg::events::ResizedEvent&) -> std::uint32_t { return DG_EVENT_RESIZED; },
+          [](const dg::events::RowReleasedEvent&) -> std::uint32_t { return DG_EVENT_ROW_RELEASED; },
           [](const dg::events::ListSelectEvent&) -> std::uint32_t {
             return DG_EVENT_LIST_SELECT;
           },
@@ -955,6 +1029,39 @@ void drain_events(AppImpl& impl) {
   append_events(impl, impl.app.poll());
 }
 
+// A NodeSlot for `slot`: a recycled one (lazy rows trimmed earlier) or a new one.
+dg_node_t* alloc_slot(dg_app_t* app, AppImpl& impl, const NodeSlot& slot) {
+  if (!impl.free_slots.empty()) {
+    const std::uint32_t index = impl.free_slots.back();
+    impl.free_slots.pop_back();
+    // Generation bump: the old handle stays dead; the slot gets a fresh handle
+    // (a retired wrapper is only reused after a long quarantine).
+    dg_node_t* old = impl.nodes[index].self_handle;
+    const std::uint32_t gen = impl.nodes[index].gen + 1;
+    static std::deque<dg_node_s*> retired;
+    retired.push_back(old);
+    dg_node_t* handle = nullptr;
+    if (retired.size() > 4096) {
+      handle = retired.front();
+      retired.pop_front();
+      *handle = dg_node_s{app, index, gen};
+    } else {
+      all_node_handles().emplace_back(dg_node_s{app, index, gen});
+      handle = &all_node_handles().back();
+    }
+    impl.nodes[index] = slot;
+    impl.nodes[index].gen = gen;
+    impl.nodes[index].self_handle = handle;
+    return handle;
+  }
+  impl.nodes.push_back(slot);
+  all_node_handles().emplace_back(
+      dg_node_s{app, static_cast<std::uint32_t>(impl.nodes.size() - 1)});
+  dg_node_t* handle = &all_node_handles().back();
+  impl.nodes.back().self_handle = handle;
+  return handle;
+}
+
 dg_node_t* adopt_node(dg_app_t* app, std::size_t window_index, dg::NodeId id,
                       std::uint16_t type_id) {
   AppImpl* impl = resolve_app(app);
@@ -963,11 +1070,8 @@ dg_node_t* adopt_node(dg_app_t* app, std::size_t window_index, dg::NodeId id,
   slot.state = NodeSlot::State::kLive;
   slot.window_index = window_index;
   slot.node_id = id;
-  impl->nodes.push_back(slot);
-  all_node_handles().emplace_back(
-      dg_node_s{app, static_cast<std::uint32_t>(impl->nodes.size() - 1)});
-  dg_node_t* handle = &all_node_handles().back();
-  impl->nodes.back().self_handle = handle;
+  dg_node_t* handle = alloc_slot(app, *impl, slot);
+  impl->index_live(window_index, id, handle->index);
   return handle;
 }
 
@@ -1001,6 +1105,9 @@ dg_app_t* app_create(const dg_app_opts* opts) {
 }
 
 void app_destroy(dg_app_t* app) {
+  if (reentrant(app, "dg_app_destroy")) {
+    return;
+  }
   AppImpl* impl = resolve_app(app);
   if (impl == nullptr) {
     set_last_error("dg_app_destroy: invalid handle");
@@ -1077,11 +1184,21 @@ dg_window_t* window_create(dg_app_t* app, const dg_window_opts* opts) {
   // stops resolving, so a NodeId a later add_child() may reuse is never
   // reached through it.
   window->window->set_on_removed([impl, index = window->self_index](dg::NodeId id) {
-    for (NodeSlot& slot : impl->nodes) {
-      if (slot.state == NodeSlot::State::kLive && slot.window_index == index &&
-          slot.node_id == id) {
-        slot.state = NodeSlot::State::kRemoved;
-        release_owned_image(*impl, slot);
+    if (NodeSlot* slot = impl->find_live(index, id)) {
+      slot->state = NodeSlot::State::kRemoved;
+      release_owned_image(*impl, *slot);
+      impl->unindex_live(index, id);
+      if (impl->windows[index]->window->in_row_teardown()) {
+        // A trimmed lazy row: nothing outside the provider holds these handles
+        // alive, so the slot is reused (no growth when scrolling 100k rows).
+        drop_row_images(*impl, *slot);
+        dg_node_t* handle = slot->self_handle;
+        const std::uint32_t gen = slot->gen;
+        *slot = NodeSlot{};
+        slot->gen = gen;
+        slot->state = NodeSlot::State::kRemoved;
+        slot->self_handle = handle;
+        impl->free_slots.push_back(handle->index);
       }
     }
   });
@@ -1095,6 +1212,9 @@ dg_window_t* window_create(dg_app_t* app, const dg_window_opts* opts) {
 }
 
 std::int32_t window_set_root(dg_window_t* window_h, dg_node_t* node_h) {
+  if (window_h != nullptr && reentrant(window_h->app, "dg_window_set_root")) {
+    return DG_ERR_REENTRANT;
+  }
   if (window_h == nullptr || node_h == nullptr) {
     return DG_ERR_INVALID_ARGUMENT;
   }
@@ -1124,6 +1244,7 @@ std::int32_t window_set_root(dg_window_t* window_h, dg_node_t* node_h) {
   slot.state = NodeSlot::State::kLive;
   slot.window_index = window_h->index;
   slot.node_id = created.value();
+  impl->index_live(slot.window_index, slot.node_id, node_h->index);
   (void)window->window->set_user_data(slot.node_id, slot.pending_user_data);
   return DG_ERR_OK;
 }
@@ -1141,12 +1262,7 @@ dg_node_t* node_create(dg_app_t* app, std::uint16_t type_id) {
 
   NodeSlot slot;
   slot.type_id = type_id;
-  impl->nodes.push_back(slot);
-  all_node_handles().emplace_back(
-      dg_node_s{app, static_cast<std::uint32_t>(impl->nodes.size() - 1)});
-  dg_node_t* handle = &all_node_handles().back();
-  impl->nodes.back().self_handle = handle;
-  return handle;
+  return alloc_slot(app, *impl, slot);
 }
 
 std::int32_t node_set_prop(dg_node_t* node_h, std::uint16_t prop_id, const dg_value* value) {
@@ -1197,6 +1313,24 @@ std::int32_t node_set_prop(dg_node_t* node_h, std::uint16_t prop_id, const dg_va
   return to_error_code(live.window->set_prop(live.slot->node_id, prop_id, *prop_value));
 }
 
+std::int32_t node_set_prop_state(dg_node_t* node_h, std::uint16_t prop_id, std::uint32_t state,
+                                 const dg_value* value) {
+  if (node_h == nullptr || value == nullptr || value->size < sizeof(dg_value) ||
+      value->type == DG_VALUE_TOKEN) {
+    return DG_ERR_INVALID_ARGUMENT;
+  }
+  const LiveNode live = resolve_live(node_h);
+  if (live.status != DG_ERR_OK) {
+    return live.status;
+  }
+  const std::optional<dg::PropValue> prop_value = to_prop_value(*value);
+  if (!prop_value.has_value()) {
+    return DG_ERR_INVALID_ARGUMENT;
+  }
+  return to_error_code(live.window->set_prop_state(live.slot->node_id, prop_id,
+                                                   static_cast<int>(state), *prop_value));
+}
+
 std::int32_t node_set_text(dg_node_t* node_h, std::uint16_t prop_id, const char* utf8,
                            std::uint32_t len) {
   if (node_h == nullptr || (utf8 == nullptr && len != 0)) {
@@ -1219,14 +1353,14 @@ std::int32_t node_insert_before(dg_node_t* parent_h, dg_node_t* child_h, dg_node
   }
   NodeSlot* parent_slot = resolve_node_slot(parent_h);
   if (parent_slot == nullptr) {
-    return DG_ERR_INVALID_HANDLE;
+    return slot_refused_reentrant() ? DG_ERR_REENTRANT : DG_ERR_INVALID_HANDLE;
   }
   if (parent_slot->state != NodeSlot::State::kLive) {
     return DG_ERR_NO_WINDOW;
   }
   NodeSlot* child_slot = resolve_node_slot(child_h);
   if (child_slot == nullptr) {
-    return DG_ERR_INVALID_HANDLE;
+    return slot_refused_reentrant() ? DG_ERR_REENTRANT : DG_ERR_INVALID_HANDLE;
   }
   AppImpl* impl = resolve_app(parent_h->app);
   if (impl == nullptr) {
@@ -1267,6 +1401,7 @@ std::int32_t node_insert_before(dg_node_t* parent_h, dg_node_t* child_h, dg_node
     child_slot->state = NodeSlot::State::kLive;
     child_slot->window_index = parent_slot->window_index;
     child_slot->node_id = created.value();
+    impl->index_live(child_slot->window_index, child_slot->node_id, child_h->index);
     (void)window.set_user_data(child_slot->node_id, child_slot->pending_user_data);
     return DG_ERR_OK;
   }
@@ -1282,7 +1417,7 @@ std::int32_t node_insert_before(dg_node_t* parent_h, dg_node_t* child_h, dg_node
 std::int32_t node_remove(dg_node_t* node_h) {
   NodeSlot* slot = resolve_node_slot(node_h);
   if (slot == nullptr) {
-    return DG_ERR_INVALID_HANDLE;
+    return slot_refused_reentrant() ? DG_ERR_REENTRANT : DG_ERR_INVALID_HANDLE;
   }
   // A PENDING node was never attached to any window's tree at all, so
   // tombstoning the ABI handle below is the whole of what removing one
@@ -1296,6 +1431,9 @@ std::int32_t node_remove(dg_node_t* node_h) {
     if (status != DG_ERR_OK) {
       return status;
     }
+  }
+  if (slot->state == NodeSlot::State::kLive) {
+    resolve_app(node_h->app)->unindex_live(slot->window_index, slot->node_id);
   }
   slot->state = NodeSlot::State::kRemoved;
   release_owned_image(*resolve_app(node_h->app), *slot);
@@ -1353,6 +1491,9 @@ std::int32_t node_scope_action(dg_node_t* node_h, std::uint16_t action_id) {
 }
 
 std::int32_t wait_events(dg_app_t* app, std::int32_t timeout_ms) {
+  if (reentrant(app, "dg_wait_events")) {
+    return -1;
+  }
   AppImpl* impl = resolve_app(app);
   if (impl == nullptr) {
     set_last_error("dg_wait_events: invalid app handle");
@@ -1369,6 +1510,9 @@ std::int32_t wait_events(dg_app_t* app, std::int32_t timeout_ms) {
 }
 
 std::int32_t poll_events(dg_app_t* app, dg_event* out, std::int32_t max) {
+  if (reentrant(app, "dg_poll_events")) {
+    return -1;
+  }
   AppImpl* impl = resolve_app(app);
   if (impl == nullptr) {
     set_last_error("dg_poll_events: invalid app handle");
@@ -1988,6 +2132,9 @@ std::int32_t node_focus(dg_node_t* node_h) {
 }
 
 dg_node_t* window_get_focus(dg_window_t* window_h) {
+  if (window_h != nullptr && reentrant(window_h->app, "dg_window_get_focus")) {
+    return nullptr;
+  }
   WindowImpl* window = resolve_window(window_h);
   if (window == nullptr) {
     set_last_error("dg_window_get_focus: invalid window handle");
@@ -2019,6 +2166,9 @@ std::int32_t window_set_close_confirmation(dg_window_t* window_h, std::int32_t e
 }
 
 std::int32_t window_close(dg_window_t* window_h) {
+  if (window_h != nullptr && reentrant(window_h->app, "dg_window_close")) {
+    return DG_ERR_REENTRANT;
+  }
   WindowImpl* window = resolve_window(window_h);
   if (window == nullptr) {
     return DG_ERR_INVALID_HANDLE;

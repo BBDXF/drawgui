@@ -11,6 +11,7 @@
 
 #include "app/components/components.h"
 #include "app/internal.h"
+#include "app/style_layer.h"
 
 namespace dg {
 
@@ -88,6 +89,7 @@ Expected<Window*, AppError> App::create_window(const WindowOptions& options) {
   // (process_pump()'s pumped.text_input loop only ever delivers to
   // window.focus.current(), and only when it names an editor).
   app.wm.start_text_input(state->sdl_window, PixelRect{0, 0, 1, 1});
+  app_detail::style_init(*state);
   app_detail::components::init_window(*state);
   state->resizable = options.resizable;
   if (options.borderless) {

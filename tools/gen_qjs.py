@@ -71,6 +71,14 @@ MANUAL = {
     ),
 }
 
+MANUAL["dg_lazy_set"] = (
+    "(list: dg_node_t, row_height: number, count: number, provider: "
+    "((row: number, root: dg_node_t | null, built_type: number, list: dg_node_t) => number) | null): number",
+    "takes a JS function as the synchronous row provider (type query: root null, returns the row's "
+    "type; bind: root + built_type)",
+    4,
+)
+
 COUNT_NAMES = {"count", "filter_count", "menu_count", "entry_total"}
 SCALARS = {
     "int32_t": "i32",
@@ -169,12 +177,19 @@ def ts_scalar(t):
     return "number | bigint" if t == "uint64_t" else "number"
 
 
+def c_only(defs, fn):
+    """Functions taking a C callback (dg_*_fn) have no QuickJS binding: the JS host wires provider
+    callbacks by hand (dgq_manual.cpp) once it needs them."""
+    names = {c.name for c in defs.callbacks}
+    return any(p.type in names or p.type == 'void*' or p.type.endswith('**') for p in fn.params)
+
+
 def build_all(defs):
     opaque = {o.name for o in defs.opaque_types}
     structs = {s.name: s for s in defs.structs}
     sigs = {}
     for fn in defs.functions:
-        if fn.name in MANUAL:
+        if fn.name in MANUAL or c_only(defs, fn):
             continue
         sigs[fn.name] = classify(fn, opaque, structs)
     return opaque, structs, sigs
@@ -396,6 +411,8 @@ def render_cpp(defs):
 
     table = []
     for fn in defs.functions:
+        if c_only(defs, fn) and fn.name not in MANUAL:
+            continue
         if fn.name in MANUAL:
             L.append(f"// {fn.name}: hand-written ({MANUAL[fn.name][1]}), see dgq_manual.cpp")
             L.append("")
@@ -526,6 +543,8 @@ def render_dts(defs):
     L.append("export const token: { readonly [name: string]: number };")
     L.append("")
     for fn in defs.functions:
+        if c_only(defs, fn) and fn.name not in MANUAL:
+            continue
         if fn.name in MANUAL:
             L.append(f"export function {fn.name}{MANUAL[fn.name][0]};")
             continue
@@ -575,6 +594,7 @@ def main(argv):
             root / gen_abi.gen_shortcuts.TOML_RELPATH,
         )
         outputs = build_outputs(defs, root)
+        exposed = sum(1 for fn in defs.functions if fn.name in MANUAL or not c_only(defs, fn))
     except gen_abi.GenError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
@@ -583,10 +603,10 @@ def main(argv):
         if drift:
             print(f"error: stale: {', '.join(drift)}; run `python3 {TOOL_NAME}`", file=sys.stderr)
             return 1
-        print(f"{len(defs.functions)} functions; QuickJS bindings are current")
+        print(f"{len(defs.functions)} functions ({exposed} in JS); QuickJS bindings are current")
         return 0
     n = gen_abi.write_outputs(outputs, root)
-    print(f"{len(defs.functions)} functions; {n} file(s) updated")
+    print(f"{len(defs.functions)} functions ({exposed} in JS); {n} file(s) updated")
     return 0
 
 

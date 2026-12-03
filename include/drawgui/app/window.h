@@ -18,6 +18,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "drawgui/anim/curve.h"
@@ -97,6 +98,12 @@ class Window {
   // container properties go to its content, an editor's text properties to
   // its text). Statuses as dg::set_prop() reports them.
   Status set_prop(NodeId node, std::uint16_t prop_id, const PropValue& value);
+  // Inline value of `prop_id` in one state slot (0 normal = set_prop(), 1 hover,
+  // 2 active, 3 focus, 4 checked, 5 selected, 6 disabled - DG_STATE_*). Shown
+  // while the node is in that state (priority disabled > active > hover > focus
+  // > selected > checked > normal); beats the stylesheet in that slot. Visual
+  // props only (colours, borders, spacing, sizes, text) -> kUnsupported else.
+  Status set_prop_state(NodeId node, std::uint16_t prop_id, int state, const PropValue& value);
   // Typed form of set_prop() (drawgui/app/prop.h). The list form applies
   // every setting and answers the first refusal, or kOk.
   Status set(NodeId node, const prop::Setting& setting);
@@ -115,10 +122,24 @@ class Window {
   // key input (a press in progress produces no ClickEvent) and lose focus.
   Status set_disabled(NodeId node, bool disabled);
   Status set_tooltip(NodeId node, std::string text);
+  // Style layer (doc/design/redesign.md sec 4): the node's CSS classes and
+  // #name for the stylesheet's selectors. Props written with set_prop() are
+  // inline style and beat the sheet.
+  Status set_class(NodeId node, std::string_view classes);
+  Status add_class(NodeId node, std::string_view cls);
+  Status remove_class(NodeId node, std::string_view cls);
+  Status set_name(NodeId node, std::string_view name);
+  // Behaviour layer: attaches pressable (1) / toggle (2) to a plain node, so a
+  // Box becomes interactive (:hover :active :focus :checked state bits).
+  Status set_behaviors(NodeId node, std::uint32_t mask);
   // An opaque per-node value for the caller (an index, a pointer cast to an
   // integer): the runtime stores it and never reads or dereferences it.
   // 0 until set; gone with the node. Events do not carry it.
   Status set_user_data(NodeId node, std::uint64_t value);
+  // ABI 0.10: press-drag on `node` queues DragEvent (pointer captured).
+  Status set_drag_events(NodeId node, bool enabled);
+  // ABI 0.14: queue ResizedEvent whenever `node`'s laid-out size changes.
+  Status set_resize_events(NodeId node, bool enabled);
   [[nodiscard]] Expected<std::uint64_t, Status> user_data(NodeId node) const;
   Status set_image(NodeId node, ImageId image);
   // A leading icon for a DG_NODE_TYPE_BUTTON (an invalid id removes it). The
@@ -181,6 +202,11 @@ class Window {
   // The typed ref of a component node: kInvalidNode when `node` is not a
   // live create() node of this window, kUnsupported when it is another kind.
   [[nodiscard]] Expected<ListRef, Status> list(NodeId node);
+  // The lazy container and row `node` lives in (a descendant of a row root or
+  // the root itself); nullopt outside a lazy container.
+  [[nodiscard]] std::optional<std::pair<NodeId, int>> row_context(NodeId node) const;
+  // True inside the on_removed callbacks of a trimmed lazy row subtree.
+  [[nodiscard]] bool in_row_teardown() const;
   [[nodiscard]] Expected<DropdownRef, Status> dropdown(NodeId node);
   [[nodiscard]] Expected<TabsRef, Status> tabs(NodeId node);
   [[nodiscard]] Expected<TreeRef, Status> tree(NodeId node);

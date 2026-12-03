@@ -65,6 +65,7 @@ export function dg_window_create(app: dg_app_t | null, opts: Partial<dg_window_o
 export function dg_window_set_root(window: dg_window_t | null, node: dg_node_t | null): number;
 export function dg_node_create(app: dg_app_t | null, type_id: number): dg_node_t | null;
 export function dg_node_set_prop(node: dg_node_t | null, prop_id: number, value: Partial<dg_value> | null): number;
+export function dg_node_set_prop_state(node: dg_node_t | null, prop_id: number, state: number, value: Partial<dg_value> | null): number;
 export function dg_node_set_text(node: dg_node_t | null, prop_id: number, utf8: string | null): number;
 export function dg_node_get_checked(node: dg_node_t | null): number;
 export function dg_node_get_text(node: dg_node_t | null): { status: number; text: string };
@@ -139,6 +140,10 @@ export function dg_dropdown_set_items(node: dg_node_t | null, items: string[] | 
 export function dg_dropdown_get_selected(node: dg_node_t | null): number;
 export function dg_dropdown_set_selected(node: dg_node_t | null, index: number): number;
 export function dg_node_set_tooltip(node: dg_node_t | null, utf8: string | null): number;
+export function dg_node_set_class(node: dg_node_t | null, classes: string | null): number;
+export function dg_node_add_class(node: dg_node_t | null, cls: string | null): number;
+export function dg_node_remove_class(node: dg_node_t | null, cls: string | null): number;
+export function dg_app_load_stylesheet(app: dg_app_t | null, css: string | null, layer: number): number;
 export function dg_node_set_icon(node: dg_node_t | null, image_id: number): number;
 export function dg_titlebar_create(window: dg_window_t | null, parent: dg_node_t | null, title: string | null, icon_image: number, flags: number): dg_node_t | null;
 export function dg_titlebar_slot(titlebar: dg_node_t | null): dg_node_t | null;
@@ -147,6 +152,8 @@ export function dg_titlebar_set_icon(titlebar: dg_node_t | null, image_id: numbe
 export function dg_node_set_item_icon(node: dg_node_t | null, index: number, image_id: number): number;
 export function dg_app_set_command_icon(app: dg_app_t | null, command: number, image_id: number): number;
 export function dg_node_set_user_data(node: dg_node_t | null, value: number | bigint): number;
+export function dg_node_set_drag_events(node: dg_node_t | null, enabled: number): number;
+export function dg_node_set_resize_events(node: dg_node_t | null, enabled: number): number;
 export function dg_node_get_user_data(node: dg_node_t | null): { status: number; out_value: number | bigint };
 export function dg_app_set_tooltip_delay(app: dg_app_t | null, delay_ms: number): number;
 export function dg_dialog_open(window: dg_window_t | null, title: string | null, body: string | null, buttons: string[] | null, default_button: number, cancel_button: number): number;
@@ -204,3 +211,14 @@ export function dg_event_get_text(app: dg_app_t | null, token: number | bigint, 
 export function dg_app_set_clipboard_text(app: dg_app_t | null, utf8: string | null): number;
 export function dg_app_get_clipboard_text(app: dg_app_t | null): { status: number; text: string };
 export function dg_debug_post_file_dialog_result(app: dg_app_t | null, window: dg_window_t | null, request_id: number, status: number, paths: string[] | null): number;
+export function dg_lazy_set(list: dg_node_t, row_height: number, count: number, provider: ((row: number, root: dg_node_t | null, built_type: number, list: dg_node_t) => number) | null): number;
+export function dg_lazy_set_count(list: dg_node_t | null, count: number): number;
+export function dg_lazy_rebind(list: dg_node_t | null): number;
+export function dg_lazy_set_keys(list: dg_node_t | null, keys: ArrayLike<number | bigint> | null, count: number): number;
+export function dg_lazy_insert(list: dg_node_t | null, at: number, n: number): number;
+export function dg_lazy_remove(list: dg_node_t | null, at: number, n: number): number;
+export function dg_lazy_move(list: dg_node_t | null, from: number, n: number, to: number): number;
+export function dg_lazy_row_root(list: dg_node_t | null, row: number): { value: dg_node_t | null; out_built: number };
+export function dg_lazy_get_stats(list: dg_node_t | null): { status: number; out_frames: number | bigint; out_stale_frames: number | bigint; out_provider_calls: number | bigint; out_bind_events: number | bigint; out_nodes: number | bigint; out_abi_slots: number | bigint };
+export function dg_lazy_get_range(list: dg_node_t | null): { status: number; out_first: number; out_last: number };
+export function dg_lazy_scroll_to_row(list: dg_node_t | null, row: number, align: number): number;

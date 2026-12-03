@@ -568,6 +568,7 @@ PixelSize LayoutTree::Impl::measure(std::uint32_t index, const BoxConstraints& c
 
   switch (box.kind) {
     case LayoutKind::kLeaf:
+    case LayoutKind::kVirtual:
       return measure_leaf(index, limits, inner);
     case LayoutKind::kRow:
       return measure_flex(index, limits, inner, Axis{true});
@@ -620,6 +621,15 @@ PixelSize LayoutTree::Impl::measure_leaf(std::uint32_t index, const SizeLimits& 
                "to scroll within");
       }
       break;
+    case ScrollAxis::kBoth:
+      child_bound.max_width = kUnbounded;
+      child_bound.max_height = kUnbounded;
+      if (!is_bounded(limits.high_width) || !is_bounded(limits.high_height)) {
+        report(index,
+               "scroll_axis is both but this node's own width or height is unbounded; a "
+               "scrolling viewport needs a definite or max size on each scrolled axis");
+      }
+      break;
   }
 
   // A leaf still carries children - that is what a decorated box with one
@@ -629,12 +639,18 @@ PixelSize LayoutTree::Impl::measure_leaf(std::uint32_t index, const SizeLimits& 
   // to; the child itself keeps its full natural extent in `local`, which is
   // exactly the rectangle RenderTree::set_scroll_offset moves within.
   PixelSize content;
+  const PixelSize viewport_ref{inner.max_width, inner.max_height};
   for (const std::uint32_t child : children) {
-    set_percent_base(child, PixelSize{child_bound.max_width, child_bound.max_height});
+    set_percent_base(child, PixelSize{child_bound.max_width, child_bound.max_height},
+                     box.scroll_axis != ScrollAxis::kNone ? &viewport_ref : nullptr);
     const EdgeInsets margin = nodes[child].used.margin;
     const PixelSize size = layout_node(child, child_bound.loosened().deflate(margin));
-    nodes[child].local =
-        PixelRect{insets.left + margin.left, insets.top + margin.top, size.width, size.height};
+    const int virtual_top = box.kind == LayoutKind::kVirtual && nodes[child].used.top.has_value()
+                                ? *nodes[child].used.top
+                                : 0;
+    nodes[child].local = PixelRect{insets.left + margin.left,
+                                   insets.top + margin.top + virtual_top, size.width,
+                                   size.height};
     content.width = std::max(content.width, size.width + margin.horizontal());
     content.height = std::max(content.height, size.height + margin.vertical());
   }

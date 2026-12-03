@@ -119,9 +119,23 @@ dg::Status set_editor_padding(WinState& window, const NodeRecord& record,
 
 // -- components/list.cpp ----------------------------------------------------------
 
+// Lazy container: materialises the scroll window's rows (provider / ROW_BIND),
+// recycles by type, trims the pool. Idempotent.
+bool lazy_sync(WinState& window, const NodeRecord& record);
+void lazy_resync(WinState& window, const NodeRecord& record);
+void lazy_release_all(WinState& window, const NodeRecord& record);
+void lazy_drop_rows(WinState& window, const NodeRecord& record);
+// Per damaged frame: counts frames / frames with an unbound visible row.
+void count_template_frame(WinState& window);
 void paint_list_rows(WinState& window, const NodeRecord& record,
-                     const std::vector<dg::ListSlot>& rows);
+                     const std::vector<dg::ListSlot>& rows, bool bind = false);
+// The lazy container and row `node` sits in.
+[[nodiscard]] std::optional<std::pair<dg::NodeId, int>> template_row_of(const WinState& window,
+                                                                        dg::NodeId node);
 void repaint_list(WinState& window, const NodeRecord& record);
+// Lazy list: pushes :hover/:selected/:focus onto the row roots and descendants.
+void lazy_apply_states(WinState& window, const NodeRecord& record);
+void list_pointer_over(WinState& window, dg::PixelPoint at);
 void restyle_list_frame(WinState& window, const NodeRecord& record);
 void apply_scroll_result(WinState& window, dg::NodeId owner, const dg::ScrollResult& result);
 // Scrolls a scroll view / list / text area by (dx, dy) device pixels, clamped.
@@ -135,6 +149,7 @@ void resync_list(WinState& window, const NodeRecord& record);
 bool ensure_list_pool(WinState& window, const NodeRecord& record, int viewport);
 // A pointer move: shows a hovered row action's tooltip (borrowed onto the
 // list record while hovered).
+void list_pointer_clear(WinState& window);
 void hover_list_actions(WinState& window, dg::PixelPoint at);
 
 // -- Row parts (list.cpp / tree.cpp / table.cpp) -----------------------------------

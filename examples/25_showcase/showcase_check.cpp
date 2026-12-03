@@ -127,8 +127,7 @@ class Check {
     check(tree.style(w_.layout().render().parent(n.click_count)).fill != card_before,
           "a theme-token-bound card surface changes too");
     check(tree.style(n.click_count).text.color != text_before, "muted text changes colour");
-    check(w_.widgets().at(n.primary_button).fill_normal !=
-              w_.widgets().at(n.secondary_button).fill_normal,
+    check(tree.style(n.primary_button).fill != tree.style(n.secondary_button).fill,
           "buttons are re-coloured from the new theme (primary differs from secondary)");
     check(demo_.status_text() == "主题：深色", "the status line names the event");
     click(n.theme_button);

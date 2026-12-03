@@ -155,7 +155,15 @@ void RenderTree::Impl::paint_node_and_children(const PaintPass& pass,
   }
 
   for (const std::uint32_t child : node.children) {
-    paint_subtree(pass, child);
+    if (nodes[child].style.sticky == Sticky::kNone) {
+      paint_subtree(pass, child);
+    }
+  }
+  // Sticky children paint above their siblings.
+  for (const std::uint32_t child : node.children) {
+    if (nodes[child].style.sticky != Sticky::kNone) {
+      paint_subtree(pass, child);
+    }
   }
 
   if (clipping) {

@@ -8,6 +8,7 @@
 
 #include "app/components/components.h"
 #include "app/internal.h"
+#include "app/style_layer.h"
 #include "drawgui/widget/cursor.h"
 
 namespace dg::app_detail {
@@ -21,6 +22,7 @@ constexpr float kWheelStepPx = 40.0F;
 // 05_widgets/widget_scene.cpp) - asking dg::Interaction::state_of() for each
 // touched widget rather than deriving an appearance from the event kind.
 void refresh_touched(WinState& window, const dg::InteractionChange& change) {
+  style_pointer_change(window, change);
   const std::optional<dg::NodeId> touched[] = {change.left, change.entered, change.pressed,
                                                change.released, change.clicked};
   for (const std::optional<dg::NodeId>& id : touched) {
@@ -105,6 +107,14 @@ bool is_ancestor_or_self(const dg::RenderTree& tree, dg::NodeId ancestor, dg::No
 
 void scroll_container_by_impl(WinState& window, dg::NodeId id, int dx, int dy) {
   dg::RenderTree& tree = window.tree.render();
+  {  // A horizontal-only scroller takes the plain vertical wheel too.
+    const dg::Widget& w = window.widgets.at(id);
+    const dg::ScrollAxis axis = w.kind == dg::WidgetKind::kList ? w.list_axis : w.scroll_axis;
+    if (axis == dg::ScrollAxis::kHorizontal && dx == 0 && !is_text_area(window, id)) {
+      dx = dy;
+      dy = 0;
+    }
+  }
   if (window.widgets.at(id).kind == dg::WidgetKind::kList) {
     const std::vector<dg::ListSlot> rows =
         window.widgets.list_scroll_by(tree, id, viewport_extent(window, id), dx, dy);
@@ -136,8 +146,12 @@ void wheel_scroll(WinState& window, const dg::PointerEvent& event) {
   if (!hit.has_value()) {
     return;
   }
-  const int dx = static_cast<int>(-event.wheel_x * kWheelStepPx);
-  const int dy = static_cast<int>(-event.wheel_y * kWheelStepPx);
+  int dx = static_cast<int>(-event.wheel_x * kWheelStepPx);
+  int dy = static_cast<int>(-event.wheel_y * kWheelStepPx);
+  if (event.shift && dx == 0) {
+    dx = dy;  // Shift+wheel scrolls horizontally
+    dy = 0;
+  }
   // The innermost of the two climbs wins: a list inside a scroll view
   // scrolls itself.
   const std::optional<dg::NodeId> list = window.widgets.list_owner_of(tree, *hit);
@@ -182,15 +196,6 @@ void context_click(WinState& window, const dg::PointerEvent& event) {
   }
   emit(window.app, dg::events::ContextClickEvent{window.sdl_window, node, event.x, event.y,
                                                  event.clicks, row.item, row.column, row.key});
-}
-
-// A completed click on a toggle button (DG_PROP_CHECKED written on a
-// kButton) flips it before its ClickEvent, like a checkbox.
-void flip_toggle(WinState& window, std::optional<dg::NodeId> clicked) {
-  NodeRecord* record = clicked.has_value() ? record_of(window, *clicked) : nullptr;
-  if (record != nullptr && components::is_toggle_button(*record)) {
-    components::flip_toggle_button(window, *record);
-  }
 }
 
 // PointerEvent::clicks (WindowManager's count), restarted at 1 when a key
@@ -262,6 +267,10 @@ void process_pointer_event(WinState& window, const dg::PointerEvent& event) {
       change =
           window.interaction.moved_over(window.widgets.widget_at(window.tree.render(), at));
       drag_held(window, at);
+      if (window.drag_node.has_value()) {
+        emit(window.app, dg::events::DragEvent{window.sdl_window, window.drag_node, event.x,
+                                               event.y, 1});
+      }
       hover_list_actions(window, at);
       break;
     }
@@ -272,6 +281,19 @@ void process_pointer_event(WinState& window, const dg::PointerEvent& event) {
       window.last_press_clicks = effective_clicks(window, event.clicks);
       const std::optional<dg::NodeId> hit = window.widgets.widget_at(window.tree.render(), at);
       change = window.interaction.pressed_on(hit);
+      {
+        std::optional<dg::NodeId> cur = window.tree.render().hit_test(at);
+        while (cur.has_value()) {
+          const NodeRecord* rec = record_of(window, *cur);
+          if (rec != nullptr && rec->drag_events) {
+            window.drag_node = cur;
+            emit(window.app, dg::events::DragEvent{window.sdl_window, cur, event.x, event.y, 0});
+            break;
+          }
+          const dg::NodeId parent = window.tree.render().parent(*cur);
+          cur = parent == *cur ? std::nullopt : std::optional<dg::NodeId>(parent);
+        }
+      }
       // 8-3d: a press on a focusable widget focuses it (blurring whatever
       // held focus before), a press anywhere else blurs - the identical
       // rule examples/21_focus/focus_scene.cpp's own dispatch_pointer()
@@ -287,6 +309,13 @@ void process_pointer_event(WinState& window, const dg::PointerEvent& event) {
         break;
       }
       std::optional<dg::NodeId> new_focus = hit_is_focusable ? hit : std::nullopt;
+      if (hit.has_value()) {
+        // EXPERIMENTAL: a press on a control inside a template list row keeps
+        // the keyboard on the list (Up/Down keep moving the selection).
+        if (const auto row = template_row_of(window, *hit); row.has_value()) {
+          new_focus = row->first;
+        }
+      }
       if (!hit.has_value()) {
         new_focus = list_at(window, at);  // a press on a list's empty area
       }
@@ -304,9 +333,15 @@ void process_pointer_event(WinState& window, const dg::PointerEvent& event) {
       change =
           window.interaction.released_on(window.widgets.widget_at(window.tree.render(), at));
       window.widgets.scrollbar_release();
+      if (window.drag_node.has_value()) {
+        emit(window.app, dg::events::DragEvent{window.sdl_window, window.drag_node, event.x,
+                                               event.y, 2});
+        window.drag_node.reset();
+      }
       break;
     case dg::PointerAction::kLeave:
       change = window.interaction.left_window();
+      list_pointer_clear(window);
       break;
     case dg::PointerAction::kWheel:
       wheel_scroll(window, event);
@@ -335,16 +370,23 @@ void process_pointer_event(WinState& window, const dg::PointerEvent& event) {
       window.widgets.refresh(window.tree.render(), other, window.interaction.state_of(other));
     }
   }
-  flip_toggle(window, change.clicked);
+  if (change.clicked.has_value()) {
+    (void)behaviour_click(window, *change.clicked);
+  }
   if (change.clicked.has_value() && chrome_caption_click(window, *change.clicked)) {
     return;  // minimize / maximize / close: the runtime's own buttons, no ClickEvent
   }
   if (change.clicked.has_value()) {
     // The release carries no count of its own; the press that started this
     // click did, and Interaction only clicks on a release after a press.
-    emit(window.app,
-         dg::events::ClickEvent{window.sdl_window, exact_node(window, *change.clicked), event.x,
-                                event.y, window.last_press_clicks});
+    dg::events::ClickEvent click{window.sdl_window, exact_node(window, *change.clicked), event.x,
+                                 event.y, window.last_press_clicks};
+    // EXPERIMENTAL: a click inside a template list row bubbles to the list.
+    if (const auto row = template_row_of(window, *change.clicked); row.has_value()) {
+      click.container = row->first;
+      click.item = row->second;
+    }
+    emit(window.app, click);
   }
 }
 

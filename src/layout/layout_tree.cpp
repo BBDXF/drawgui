@@ -37,6 +37,8 @@ const char* kind_name(LayoutKind kind) {
       return "wrap-column";
     case LayoutKind::kAbsolute:
       return "absolute";
+    case LayoutKind::kVirtual:
+      return "virtual";
   }
   return "?";
 }
@@ -201,7 +203,8 @@ PixelSize LayoutTree::Impl::layout_node(std::uint32_t index,
   // cache key - but only for a node that has percentages, so a tree without
   // any revisits exactly the nodes it did before.
   const bool same_reference =
-      !node.box.percent.any() || node.cached_percent_base == node.percent_base;
+      node.cached_scroll_ref == node.scroll_ref &&
+      (!node.box.percent.any() || node.cached_percent_base == node.percent_base);
   if (!node.needs_layout && node.has_cached && node.constraints == constraints &&
       node.relayout_boundary == boundary && same_reference) {
     return node.size;
@@ -212,6 +215,7 @@ PixelSize LayoutTree::Impl::layout_node(std::uint32_t index,
   node.relayout_boundary = boundary;
   node.has_cached = true;
   node.cached_percent_base = node.percent_base;
+  node.cached_scroll_ref = node.scroll_ref;
 
   const PixelSize size = measure(index, constraints);
 
@@ -266,8 +270,16 @@ std::vector<std::uint32_t> LayoutTree::Impl::shown_children(std::uint32_t index)
   return shown;
 }
 
-void LayoutTree::Impl::set_percent_base(std::uint32_t index, PixelSize base) {
+void LayoutTree::Impl::set_percent_base(std::uint32_t index, PixelSize base,
+                                        const PixelSize* scroll_ref) {
   LayoutNode& node = nodes[index];
+  node.scroll_ref = scroll_ref != nullptr ? *scroll_ref : nodes[node.parent].scroll_ref;
+  if (!is_bounded(base.width) && is_bounded(node.scroll_ref.width)) {
+    base.width = node.scroll_ref.width;
+  }
+  if (!is_bounded(base.height) && is_bounded(node.scroll_ref.height)) {
+    base.height = node.scroll_ref.height;
+  }
   node.percent_base = base;
   if (node.box.percent.any()) {
     node.used = resolve_percents(node.box, base);

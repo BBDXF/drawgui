@@ -152,6 +152,11 @@ enum class WidgetKind : std::uint8_t {
   // optional scrollbar from attach_scrollbar(). Enter inserts '\n'; Tab
   // stays focus traversal.
   kTextArea,
+
+  // A behaviour carrier (redesign.md sec 1/4): a plain node that is pointer-
+  // interactive and focusable but paints nothing of its own - hover/press/
+  // checked reach it as style state bits (src/style). Pressable / toggle.
+  kControl,
 };
 
 // Whether `kind` is one of the two text editors (kTextField, kTextArea) -
@@ -218,6 +223,10 @@ struct Widget {
   TextStyle check_text;
 
   bool checked = false;
+  // kControl: a click flips `checked` (toggle behaviour).
+  bool toggles = false;
+  // Appearance is the style engine's: refresh()/the disabled dimming leave it alone.
+  bool styled = false;
 
   // kCheckbox only. Unset: an ordinary checkbox, and `toggle()` flips
   // `checked` exactly as it always has. Set: a RADIO BUTTON - clicking it
@@ -237,6 +246,8 @@ struct Widget {
   // against. NOT the offset itself - RenderTree::scroll_offset() is the only
   // copy of that, on purpose.
   ScrollAxis scroll_axis = ScrollAxis::kNone;
+  // Mirrors BoxStyle::scroll_always (bit 0 = x, bit 1 = y): that axis keeps its bar shown.
+  std::uint8_t scroll_always = 0;
   NodeId scroll_content;
 
   // kSlider only. `thumb` is the single child node this widget MOVES rather
@@ -315,6 +326,13 @@ struct Widget {
   std::vector<int> list_assigned;
   int list_item_count = 0;
   int list_item_extent = 0;
+  // Lazy container (dg_lazy_set()): `list_content_extent` >= 0 overrides
+  // list_item_count * list_item_extent as the scrollable content (the app's
+  // row-offset model owns it), and list_scroll_by() does not recycle slots:
+  // it returns ONE marker slot (logical_index -1) when the offset moved, and
+  // the app re-materialises the window.
+  bool list_lazy = false;
+  int list_content_extent = -1;
 
   // kDropdown only. `label` is the plain child showing the currently
   // selected option's text - the same shape kTextField's `content` already
@@ -336,6 +354,13 @@ struct Widget {
   NodeId scrollbar_track;
   NodeId scrollbar_thumb;
   NodeId scrollbar_of;
+  // A kScrollView scrolling on both axes: the second (horizontal) bar, the
+  // first pair then being the vertical one. root() = none.
+  NodeId scrollbar_track_x;
+  NodeId scrollbar_thumb_x;
+  // kScrollbar parts only: true on the parts of the horizontal bar of a
+  // both-axes scroll view (the "x" pair above).
+  bool scrollbar_secondary = false;
 
   // kTextArea only. `selection_layer` is a plain child (painted under
   // `content`) whose children are `highlight_pool` - one node per visible
@@ -490,6 +515,9 @@ class WidgetSet {
   [[nodiscard]] bool has(NodeId id) const;
   [[nodiscard]] std::size_t count() const;
   [[nodiscard]] const Widget& at(NodeId id) const;
+  // The mutable widget of `id` (nullptr if none). The pointer is invalidated
+  // by attach()/detach() of any node: re-fetch after creating nodes.
+  [[nodiscard]] Widget* mutable_widget(NodeId id) { return find(id); }
 
   [[nodiscard]] bool accepts_pointer(NodeId id) const;
   [[nodiscard]] bool is_checked(NodeId id) const;
@@ -646,6 +674,8 @@ class WidgetSet {
   // never focusable) and are painted once here. A no-op unless `id` is a
   // kScrollView or kList.
   void attach_scrollbar(RenderTree& tree, NodeId id, NodeId track, NodeId thumb);
+  // The horizontal bar of a both-axes scroll view (the first pair is vertical).
+  void attach_scrollbar_x(RenderTree& tree, NodeId id, NodeId track, NodeId thumb);
 
   void set_scrollbar_style(const ScrollbarStyle& style);
   [[nodiscard]] const ScrollbarStyle& scrollbar_style() const;
@@ -658,8 +688,10 @@ class WidgetSet {
   // `auto` and the content fits. The thumb is
   // track * viewport / content long, clamped to [min_thumb_length, track],
   // and travels (track - thumb) pixels as the offset goes 0..max_offset.
+  // `secondary` picks the horizontal bar of a both-axes scroll view.
   [[nodiscard]] ScrollbarGeometry scrollbar_geometry(const RenderTree& tree, NodeId id,
-                                                     int viewport_extent) const;
+                                                     int viewport_extent,
+                                                     bool secondary = false) const;
 
   // Moves the track and thumb to scrollbar_geometry() (a hidden bar
   // collapses both to empty rects, which hit testing never finds). The
@@ -1008,7 +1040,8 @@ class WidgetSet {
 
   // Moves `id` (kScrollView or kList) to `offset` along its axis, through
   // scroll_by()/list_scroll_by() so every side effect they have happens.
-  ScrollResult scroll_to(RenderTree& tree, NodeId id, int viewport_extent, int offset);
+  ScrollResult scroll_to(RenderTree& tree, NodeId id, int viewport_extent, int offset,
+                         bool horizontal_bar = false);
 
   // The thumb drag in progress: which thumb, and how far from the thumb's
   // leading edge it was grabbed.

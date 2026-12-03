@@ -18,6 +18,7 @@
 
 #include "app/components/components.h"
 #include "app/internal.h"
+#include "app/style_layer.h"
 
 namespace dg::app_detail {
 namespace {
@@ -45,6 +46,7 @@ void repaint_and_present(WinState& window) {
   if (!window.surface.has_value()) {
     return;
   }
+  style_flush(window);
   relayout(window);
   const bool damaged = !window.tree.render().damage().is_empty();
   if (!damaged && !chrome_ring_stale(window)) {
@@ -52,6 +54,7 @@ void repaint_and_present(WinState& window) {
   }
   std::vector<dg::PixelRect> device_rects;
   if (damaged) {
+    count_template_frame(window);
     window.tree.render().repaint(*window.surface);
   }
   chrome_paint_ring(window, damaged, device_rects);
@@ -176,12 +179,23 @@ void resync_widgets(WinState& window) {
   const bool relaid = window.relaid;
   window.relaid = false;
   for (NodeRecord* record : records_in_order(window)) {
+    if (relaid && record->resize_events) {
+      const dg::PixelRect size = tree.local_bounds(record->id);
+      if (size.width != record->resize_w || size.height != record->resize_h) {
+        record->resize_w = size.width;
+        record->resize_h = size.height;
+        emit(app, dg::events::ResizedEvent{window.sdl_window, record->id, size.width,
+                                           size.height});
+      }
+    }
     if (!window.widgets.has(record->id)) {
       continue;
     }
     if (record->kind == NodeKind::kTextArea && app.fonts.has_value()) {
       window.widgets.text_area_refresh(tree, *app.fonts, record->id);
     } else if (relaid && record->kind == NodeKind::kScrollView) {
+      // Content shrank: pull the offset back into the new range.
+      (void)window.widgets.scroll_by(tree, record->id, window.tree.content_bounds(record->id), 0, 0);
       window.widgets.sync_scrollbar(tree, record->id, viewport_extent(window, record->id));
     } else if (relaid && record->kind == NodeKind::kList) {
       resync_list(window, *record);
@@ -377,6 +391,7 @@ void process_pump(AppState& app, int timeout_ms) {
     if (!window.closed) {
       report_focus_drift(window);
       tick_animations(window);
+      style_flush(window);
       components::tick(window);
       chrome_tick(window);
       // A relayout re-places a text area's composed children at its content

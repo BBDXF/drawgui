@@ -41,6 +41,9 @@ struct ClickEvent {
   // The row's app key (RowItem/TreeEntry::key, TableRef::set_row_keys());
   // 0 = none.
   std::uint64_t item_key = 0;
+  // EXPERIMENTAL (composition prototype): a click on a node inside a template
+  // list row bubbles to the list - `container` is the list and `item` the row.
+  std::optional<NodeId> container = std::nullopt;
 };
 
 // A secondary-button press on the nearest created node under the pointer.
@@ -89,10 +92,49 @@ struct ScrollEvent {
   int y = 0;
 };
 
+// ABI 0.10: a press-drag on a node marked with Window::set_drag_events().
+// `phase` 0 = press, 1 = move (button held, pointer captured), 2 = release;
+// `x`/`y` the pointer in device pixels.
+struct DragEvent {
+  WindowId window;
+  std::optional<NodeId> node;
+  int x = 0;
+  int y = 0;
+  int phase = 0;
+};
+
+// ABI 0.14: a node marked with Window::set_resize_events() got a new laid-out
+// size (also once for its first size). `width`/`height` are logical pixels.
+struct ResizedEvent {
+  WindowId window;
+  NodeId node;
+  int width = 0;
+  int height = 0;
+};
+
 // Keyboard focus moved; `node` = the newly focused node (none = blurred).
 struct FocusChangedEvent {
   WindowId window;
   std::optional<NodeId> node;
+};
+
+// Poll mode of a lazy container (no provider): `node` materialised `row` as a
+// placeholder box; fill it via the row root (dg_lazy_row_root()).
+struct RowBindEvent {
+  WindowId window;
+  NodeId node;
+  int row = -1;
+};
+
+// ABI 0.12: a lazy container trimmed a row root (and its subtree): `node` = the
+// list, `row` the row it last showed (-1 if none), `user_data` the root's
+// Window::set_user_data() value (read before the removal), so an app can free
+// per-row state keyed by it.
+struct RowReleasedEvent {
+  WindowId window;
+  NodeId node;
+  int row = -1;
+  std::uint64_t user_data = 0;
 };
 
 struct ListSelectEvent {
@@ -262,7 +304,9 @@ using Event = std::variant<events::ClickEvent, events::ContextClickEvent, events
                            events::WindowClosedEvent, events::TimerEvent, events::UserEvent,
                            events::SliderEvent, events::RowPartEvent,
                            events::CloseRequestedEvent, events::AnimationFinishedEvent,
-                           events::DropEvent, events::FileDialogEvent, events::EditorEvent, events::ScrollEvent>;
+                           events::DropEvent, events::FileDialogEvent, events::EditorEvent, events::ScrollEvent,
+                           events::RowBindEvent, events::DragEvent,
+                           events::RowReleasedEvent, events::ResizedEvent>;
 
 // std::visit(Overloaded{[](const events::ClickEvent& e) {...}, [](const auto&) {}}, event)
 template <class... F>

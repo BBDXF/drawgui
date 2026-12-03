@@ -778,6 +778,7 @@ struct WindowManager::Impl {
           PointerEvent wheel{WindowId{entry->sdl_id}, PointerAction::kWheel, at.x, at.y};
           wheel.wheel_x = sign * event.wheel.x;
           wheel.wheel_y = sign * event.wheel.y;
+          wheel.shift = (SDL_GetModState() & SDL_KMOD_SHIFT) != 0;
           result.pointer.push_back(wheel);
         }
         break;

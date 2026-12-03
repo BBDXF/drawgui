@@ -66,6 +66,22 @@ void RenderTree::Impl::reposition(std::uint32_t root_index) {
       const Node& parent = nodes[node.parent];
       node.absolute = node.local.offset_by(parent.absolute.x - parent.scroll_offset.x,
                                            parent.absolute.y - parent.scroll_offset.y);
+      if (node.style.sticky != Sticky::kNone) {
+        // Pinned: undo the scroll of the nearest scrolled ancestor on the
+        // sticky axes, so the node keeps its unscrolled position in the viewport.
+        for (std::uint32_t up = node.parent;; up = nodes[up].parent) {
+          const PixelPoint off = nodes[up].scroll_offset;
+          if (off.x != 0 || off.y != 0) {
+            const bool pin_x = node.style.sticky == Sticky::kLeft || node.style.sticky == Sticky::kBoth;
+            const bool pin_y = node.style.sticky == Sticky::kTop || node.style.sticky == Sticky::kBoth;
+            node.absolute = node.absolute.offset_by(pin_x ? off.x : 0, pin_y ? off.y : 0);
+            break;
+          }
+          if (up == 0) {
+            break;
+          }
+        }
+      }
 
       // The clip a child inherits is everything its ancestors impose, and
       // this is where "nested clips intersect" is actually implemented: the
@@ -379,8 +395,9 @@ void RenderTree::set_style(NodeId id, const NodeStyle& style) {
 
   // Hiding or showing a node adds or removes its whole subtree's pixels.
   const bool visibility_changed = node.style.visible != style.visible;
+  const bool sticky_changed = node.style.sticky != style.sticky;
 
-  if (clip_changed || shadow_changed || visibility_changed) {
+  if (clip_changed || shadow_changed || visibility_changed || sticky_changed) {
     impl_->damage_subtree(id.index);
   }
 
@@ -389,7 +406,7 @@ void RenderTree::set_style(NodeId id, const NodeStyle& style) {
   }
   node.style = style;
   node.clip_atomic = clips_atomically(style);
-  if (clip_changed) {
+  if (clip_changed || sticky_changed) {
     impl_->reposition(id.index);
   }
   impl_->invalidate(id.index);

@@ -78,6 +78,40 @@ export interface dg_theme_err {
   status: number;
 }
 
+// ABI 0.9: synchronous row provider of a lazy container (dg_lazy_set()). Called
+// on the UI thread from the layout / scroll step, BEFORE the frame is painted,
+// whenever `row` becomes part of the materialised window (visible rows + a
+// small margin), and again for the visible rows on
+// dg_lazy_set_count()/dg_lazy_rebind(). Two calls per materialisation. CALL 1
+// (type query): `root` is NULL, built_type -1: touch nothing, return the row's
+// TYPE (an app-chosen id >= 0; rows of the same type have the same subtree
+// shape). CALL 2 (bind): `root` is an empty-or-recycled BOX that is the row
+// (width = the list's content width, positioned by the engine; its height is
+// yours: unset = the content height, or set DG_PROP_HEIGHT - the engine
+// measures it after layout). `built_type` is the type the subtree under `root`
+// was built for: == the type returned by call 1 means a recycled subtree of
+// that type - only rebind (set text/checked/...) its existing descendants (keep
+// their handles in a struct you hang on the root with dg_node_set_user_data()
+// when building and read back with dg_node_get_user_data()); -1 means a fresh
+// empty root - build the subtree: dg_node_create(), set props,
+// dg_node_insert_before(root, child, NULL). The return value of call 2 is
+// ignored (return 0). Rows may differ arbitrarily; recycling is per type, so
+// the pool holds at most a viewport's worth of subtrees. REENTRANCY (uniform
+// rule): the callback may only touch `root` and nodes inside it, and nodes it
+// created itself and has not yet inserted: property/text/checked/image setters,
+// dg_node_create(), dg_node_insert_before() / dg_node_remove() with a parent /
+// node inside the row. Everything else - any other node handle, the event pump
+// (dg_wait_events()/dg_poll_events()), dg_window_close(), dg_window_set_root(),
+// dg_app_destroy(), dg_lazy_*() - fails: functions returning int32_t return
+// DG_ERR_REENTRANT; functions that cannot carry an error (returning a
+// pointer/handle: NULL; returning a value) return NULL/their failure value and
+// ALWAYS set dg_last_error() to a message starting with "DG_ERR_REENTRANT:". It
+// must not block and must not longjmp or throw out. In-row controls are
+// mouse-only (not Tab stops); events from them name the row (dg_node_get_row(),
+// dg_event.item). `user` is the pointer given to dg_lazy_set() and must stay
+// valid until replaced or the list is removed.
+export type dg_lazy_provider_fn = unknown;
+
 // dg_node_create()'s type_id - the minimum vocabulary the acceptance criterion
 // needs.
 export const node_type = {
@@ -153,6 +187,10 @@ export const event_kind = {
   FILE_DIALOG: 39,
   SUBMIT: 40,
   BLUR: 41,
+  ROW_BIND: 43,
+  DRAG: 44,
+  ROW_RELEASED: 45,
+  RESIZED: 46,
   SCROLL: 42,
 } as const;
 
@@ -180,6 +218,26 @@ export const length_unit = {
   PX: 0,
   PERCENT: 1,
   AUTO: 2,
+} as const;
+
+// dg_node_set_prop_state(): which state slot a value belongs to.
+export const node_state = {
+  NORMAL: 0,
+  HOVER: 1,
+  ACTIVE: 2,
+  FOCUS: 3,
+  CHECKED: 4,
+  SELECTED: 5,
+  DISABLED: 6,
+} as const;
+
+// ABI 0.11: dg_app_load_stylesheet()'s cascade layer. A higher layer wins over
+// a lower one regardless of specificity or load order; within a layer
+// specificity then source order decide.
+export const style_layer = {
+  DEFAULT: 0,
+  THEME: 1,
+  APP: 2,
 } as const;
 
 // ABI 0.2: dg_debug_post_pointer_button_ex()'s `button`.
@@ -273,6 +331,7 @@ export const error = {
   ALREADY_ATTACHED: -10,
   NO_WINDOW: -11,
   NO_ACTIVE_THEME: -12,
+  REENTRANT: -14,
   NOT_FOUND: -13,
 } as const;
 
@@ -341,6 +400,7 @@ export const prop_enum = {
     none: 0,
     vertical: 1,
     horizontal: 2,
+    both: 3,
   },
   image_fit: {
     fill: 0,
@@ -372,6 +432,22 @@ export const prop_enum = {
     left: 0,
     center: 1,
     right: 2,
+  },
+  overflow_x: {
+    hidden: 0,
+    auto: 1,
+    scroll: 2,
+  },
+  overflow_y: {
+    hidden: 0,
+    auto: 1,
+    scroll: 2,
+  },
+  sticky: {
+    none: 0,
+    top: 1,
+    left: 2,
+    both: 3,
   },
 } as const;
 
@@ -451,6 +527,9 @@ export const prop = {
   font_weight: 72,
   font_family: 73,
   window_drag: 74,
+  overflow_x: 75,
+  overflow_y: 76,
+  sticky: 77,
 } as const;
 
 // Token ids (7-6) - themes/schema.toml, re-emitted (see gen_abi.py).
@@ -509,6 +588,8 @@ export const token = {
   'color.caption-close-hover': 52,
   'size.titlebar-height': 53,
   'size.caption-width': 54,
+  'size.hover-lighten': 55,
+  'size.press-darken': 56,
 } as const;
 
 export declare namespace DrawguiAbi {
@@ -547,6 +628,18 @@ export declare namespace DrawguiAbi {
   function dg_node_create(app: dg_app_t | null, type_id: number): dg_node_t | null;
   // dg::set_prop() at the ABI boundary. Works on pending or live nodes.
   function dg_node_set_prop(node: dg_node_t | null, prop_id: number, value: dg_value): number;
+  // Style layer: inline value of a visual property (colours, borders, radii,
+  // padding/margin, sizes, opacity, text props) for ONE state slot `state` (a
+  // DG_STATE_*). DG_STATE_NORMAL is exactly dg_node_set_prop(). The slot's value
+  // is shown while the node is in that state (priority disabled > active > hover
+  // > focus > selected > checked > normal; an unset slot falls back to normal)
+  // and beats stylesheet rules in that slot. Only literal values (not
+  // DG_VALUE_TOKEN). A Button/Checkbox whose normal background is set but has no
+  // hover/active slot gets them derived (theme tokens size.hover-lighten /
+  // size.press-darken). DG_ERR_UNSUPPORTED for a non-visual property,
+  // DG_ERR_TYPE_MISMATCH for a wrong value type, DG_ERR_INVALID_ARGUMENT for an
+  // unknown state; otherwise as dg_node_set_prop().
+  function dg_node_set_prop_state(node: dg_node_t | null, prop_id: number, state: number, value: dg_value): number;
   // P6 sub-step a1: dg::set_text() at the ABI boundary - the dedicated-setter
   // channel's fifth client (design.md section 5.9.5), for the same reason
   // dg_node_set_gradient/_shadow/_image would be: a UTF-8 string cannot ride
@@ -1037,6 +1130,34 @@ export declare namespace DrawguiAbi {
   // leaving the window hides it. dg_wait_events() wakes for the delay by itself.
   // Null or empty removes the tooltip. Removing the node removes its tooltip.
   function dg_node_set_tooltip(node: dg_node_t | null, utf8: string | null): number;
+  // ABI 0.9 (style layer): replaces the node's CSS classes with the
+  // space-separated list `classes` (copied; null/empty = none) and restyles it -
+  // and, when the stylesheet has combinator rules, its descendants. Selectors
+  // match classes with `.name`; the node's type (Button, Checkbox, Slider, Box,
+  // ...) matches a type selector. Props written with dg_node_set_prop() are
+  // inline style and always beat the stylesheet.
+  function dg_node_set_class(node: dg_node_t | null, classes: string | null): number;
+  // ABI 0.9 (style layer): adds one CSS class (no-op when present) and restyles
+  // incrementally.
+  function dg_node_add_class(node: dg_node_t | null, cls: string | null): number;
+  // ABI 0.9 (style layer): removes one CSS class (no-op when absent) and restyles
+  // incrementally.
+  function dg_node_remove_class(node: dg_node_t | null, cls: string | null): number;
+  // ABI 0.11: `layer` is a DG_STYLE_LAYER_* (unknown -> DG_ERR_INVALID_ARGUMENT);
+  // a higher layer beats a lower regardless of order. Also supports `transition:
+  // <prop> <ms> <ease>[, ...]` (props: background, color, border-color, opacity,
+  // width, height, gap, font-size, padding, margin, border-width, border-radius;
+  // ease: linear / ease-in / ease-out / ease / ease-in-out; ms or s) - a state
+  // change or sheet re-resolve that changes the value animates. ABI 0.9 (style
+  // layer): appends the rules of `css` after the built-in default stylesheet and
+  // restyles every window (and every window opened later). Subset: type / .class
+  // / #name selectors, :hover :active :focus :checked :selected :disabled,
+  // descendant and child combinators, comma lists; specificity then source order;
+  // text properties inherit; var(--color-primary) etc. bind live to the theme
+  // tokens (first dash after `--` stands for the token's dot). A rule with an
+  // unknown property or selector is skipped and DG_ERR_INVALID_ARGUMENT is
+  // returned (dg_last_error() names the first); the valid rules still apply.
+  function dg_app_load_stylesheet(app: dg_app_t | null, css: string | null, layer: number): number;
   // ABI 0.5: gives a LIVE DG_NODE_TYPE_BUTTON a leading icon: `image_id` comes
   // from dg_app_load_image()/dg_app_load_image_file() (PNG, JPEG, WebP or SVG;
   // the button keeps its own reference, so the caller may release its handle at
@@ -1106,6 +1227,16 @@ export declare namespace DrawguiAbi {
   // (kept when it is attached). 0 until set; gone with the node.
   // DG_ERR_INVALID_HANDLE for a removed or invalid handle.
   function dg_node_set_user_data(node: dg_node_t | null, value: bigint): number;
+  // ABI 0.10: makes a LIVE node report press-drags as DG_EVENT_DRAG (phase 0
+  // press, 1 moves while held, 2 release; x/y the pointer in device pixels).
+  // Nodes inside it (a label child) count as it. 0 turns it off. DG_ERR_NO_WINDOW
+  // for a pending node, DG_ERR_INVALID_HANDLE for a bad one.
+  function dg_node_set_drag_events(node: dg_node_t | null, enabled: number): number;
+  // ABI 0.14: makes a LIVE node report its laid-out size as DG_EVENT_RESIZED
+  // (once for the first size, then once per change; x/y = width/height in logical
+  // pixels). 0 turns it off. DG_ERR_NO_WINDOW for a pending node,
+  // DG_ERR_INVALID_HANDLE for a bad one.
+  function dg_node_set_resize_events(node: dg_node_t | null, enabled: number): number;
   // ABI 0.2: writes the value dg_node_set_user_data() stored (0 if never set) to
   // `out_value`. Pending or live. DG_ERR_INVALID_ARGUMENT for a null `out_value`;
   // DG_ERR_INVALID_HANDLE for a removed or invalid handle.
@@ -1392,4 +1523,86 @@ export declare namespace DrawguiAbi {
   // dialog callback would (from any thread, via the wake mechanism); `window` may
   // be null. For ERROR, paths[0] is the message.
   function dg_debug_post_file_dialog_result(app: dg_app_t | null, window: dg_window_t | null, request_id: number, status: number, paths: BigUint64Array | null, count: number): number;
+  // ABI 0.9: makes `list` (DG_NODE_TYPE_LIST) a LAZY CONTAINER of `count` rows
+  // whose rows (heights vary: `row_height` is only the ESTIMATE used for
+  // unmeasured rows and the scrollbar; a materialised row is measured after
+  // layout and the scroll position stays anchored to the first visible row) are
+  // arbitrary subtrees built by the provider `fn`; only the visible window plus a
+  // small margin exists as nodes (100k rows cost about a screenful of nodes).
+  // With fn NULL (poll fallback) the engine instead queues DG_EVENT_ROW_BIND for
+  // each row entering the window and shows an empty placeholder box until the app
+  // fills it through dg_lazy_row_root(). May be called again to change row height
+  // / count / provider (existing rows are dropped and the window re-provided).
+  // The list stays one focus item and the Tab stop:
+  // Up/Down/Home/End/PageUp/PageDown move the selection (DG_EVENT_LIST_SELECT),
+  // Enter activates it (DG_EVENT_LIST_SELECT with clicks 2). DG_ERR_UNSUPPORTED
+  // for a non-list, DG_ERR_INVALID_ARGUMENT for row_height <= 0 or count outside
+  // 0..2^24, DG_ERR_REENTRANT from inside a provider.
+  function dg_lazy_set(list: dg_node_t | null, row_height: number, count: number, fn: dg_lazy_provider_fn, user: unknown): number;
+  // ABI 0.9: the new row count (data added/removed); the visible rows are
+  // provided again. DG_ERR_NOT_APPLICABLE on a list that is not lazy,
+  // DG_ERR_INVALID_ARGUMENT for count < 0, DG_ERR_REENTRANT inside a provider.
+  function dg_lazy_set_count(list: dg_node_t | null, count: number): number;
+  // ABI 0.9: re-provides every materialised row (the app's data changed): the
+  // provider is called again (type query + bind; a row whose type changed is
+  // rebuilt in a different recycled subtree), or DG_EVENT_ROW_BIND is queued per
+  // visible row in poll mode.
+  function dg_lazy_rebind(list: dg_node_t | null): number;
+  // ABI 0.9: row keys of a lazy list (0 = no key for that row; keys must be
+  // unique). `count` must equal the row count, or keys NULL / count 0 makes the
+  // list unkeyed. When the list already had keys, rows are matched by key:
+  // measured heights, the selection, the scroll anchor (first visible row) and
+  // the bound rows follow their key to the new index; rows that vanished are
+  // dropped, new ones are provided. Call it after dg_lazy_set_count() when the
+  // data was replaced by a different set. DG_ERR_NOT_APPLICABLE on a non-lazy
+  // list, DG_ERR_INVALID_ARGUMENT for a wrong count or duplicate keys.
+  function dg_lazy_set_keys(list: dg_node_t | null, keys: BigUint64Array | null, count: number): number;
+  // ABI 0.9: n new rows at index `at` (0..count). The data model change only:
+  // selection, the scroll anchor (first visible row stays at the same screen y)
+  // and measured heights of the rows after `at` shift with them, materialised
+  // rows keep their binding under the new index, and only the new rows are
+  // provided (at the estimated height until measured). On a keyed list the new
+  // rows have key 0 until dg_lazy_set_keys(). DG_ERR_INVALID_ARGUMENT for at/n
+  // out of range or too many rows.
+  function dg_lazy_insert(list: dg_node_t | null, at: number, n: number): number;
+  // ABI 0.9: removes rows [at, at+n). Selection inside the range is cleared,
+  // after it shifts; scroll anchor and measured heights are kept (an anchor row
+  // inside the range falls back to the row now at `at`).
+  function dg_lazy_remove(list: dg_node_t | null, at: number, n: number): number;
+  // ABI 0.9: moves the n rows starting at `from` so that they start at `to`
+  // afterwards. Selection, anchor, measured heights and bound rows follow their
+  // rows.
+  function dg_lazy_move(list: dg_node_t | null, from: number, n: number, to: number): number;
+  // ABI 0.9: the root BOX of the materialised row `row`, NULL when that row is
+  // not in the window right now (dg_last_error() says why when refused).
+  // *out_built (may be NULL) = 0 when the row's subtree was filled before (a
+  // recycled row: only rebind it), -1 when it is empty (build into it); in poll
+  // mode the call marks it filled (a provider-mode row's built state is the
+  // provider's own). Poll-mode apps use it from their DG_EVENT_ROW_BIND handler;
+  // poll-mode rows are all one type (0). Counts as binding the row for
+  // dg_lazy_get_stats().
+  function dg_lazy_row_root(list: dg_node_t | null, row: number, out_built: Int32Array | null): dg_node_t | null;
+  // ABI 0.9: the lazy container and row a node inside a row lives in (either out
+  // may be NULL). DG_ERR_NOT_APPLICABLE outside a lazy container. Events from
+  // controls inside a row (DG_EVENT_CLICK on a row's button) carry the ROW in
+  // dg_event.item (the list is the one dg_node_get_row() returns).
+  function dg_node_get_row(node: dg_node_t | null, out_list: dg_node_t | null, out_row: Int32Array | null): number;
+  // ABI 0.9 (diagnostic): counters of a lazy container since dg_lazy_set():
+  // damaged frames painted, of which painted while a visible row was still
+  // unbound (poll mode: the app had not filled it yet; provider mode is always
+  // 0), provider calls (both calls of a materialisation count), ROW_BIND events
+  // queued, the number of row root nodes that currently exist, and the number of
+  // node handle slots in use by the whole app (trimmed rows give theirs back: it
+  // stays flat while scrolling). Any out may be NULL.
+  function dg_lazy_get_stats(list: dg_node_t | null, out_frames: BigUint64Array | null, out_stale_frames: BigUint64Array | null, out_provider_calls: BigUint64Array | null, out_bind_events: BigUint64Array | null, out_nodes: BigUint64Array | null, out_abi_slots: BigUint64Array | null): number;
+  // ABI 0.12: the rows currently visible in the lazy container's viewport (not
+  // the materialised margin): first/last, both -1 when empty (either out may be
+  // NULL). DG_ERR_NOT_APPLICABLE on a non-lazy list. The scroll offset is
+  // dg_node_get_scroll_offset()/dg_node_scroll_to(list, 0, y, 0).
+  function dg_lazy_get_range(list: dg_node_t | null, out_first: Int32Array | null, out_last: Int32Array | null): number;
+  // ABI 0.12: scrolls the lazy container (immediately) so `row` sits per `align`:
+  // 0 nearest (minimum scroll), 1 start, 2 center, 3 end, clamped to the
+  // scrollable range. DG_ERR_VALUE_OUT_OF_RANGE for a bad row/align,
+  // DG_ERR_NOT_APPLICABLE on a non-lazy list.
+  function dg_lazy_scroll_to_row(list: dg_node_t | null, row: number, align: number): number;
 }

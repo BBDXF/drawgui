@@ -57,6 +57,12 @@ set_target_properties(drawgui_js PROPERTIES
   VISIBILITY_INLINES_HIDDEN ON
   POSITION_INDEPENDENT_CODE ON
   LINKER_LANGUAGE CXX)
+# quickjs.h macros (JS_NewInt32 etc.) use C casts that expand in our code
+# (must come AFTER drawgui_warnings on the link line so it wins)
+add_library(drawgui_qjs_nocast INTERFACE)
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+  target_compile_options(drawgui_qjs_nocast INTERFACE $<$<COMPILE_LANGUAGE:CXX>:-Wno-old-style-cast>)
+endif()
 target_compile_features(drawgui_js PUBLIC cxx_std_20)
 target_compile_definitions(drawgui_js
   PRIVATE DRAWGUI_JS_BUILD
@@ -74,14 +80,14 @@ target_compile_definitions(qjs PRIVATE BUILDING_QJS_SHARED)
 set_target_properties(qjs PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_link_libraries(drawgui_js
   PUBLIC drawgui::drawgui_shared
-  PRIVATE $<LINK_LIBRARY:WHOLE_ARCHIVE,qjs> drawgui_warnings drawgui_sanitizers)
+  PRIVATE $<LINK_LIBRARY:WHOLE_ARCHIVE,qjs> drawgui_warnings drawgui_qjs_nocast drawgui_sanitizers)
 if(UNIX AND NOT APPLE)
   set_target_properties(drawgui_js PROPERTIES INSTALL_RPATH "$ORIGIN")
 endif()
 add_library(drawgui::js ALIAS drawgui_js)
 
 add_executable(drawgui_qjs src/qjs_main.cpp)
-target_link_libraries(drawgui_qjs PRIVATE drawgui_js drawgui_warnings drawgui_sanitizers)
+target_link_libraries(drawgui_qjs PRIVATE drawgui_js drawgui_warnings drawgui_qjs_nocast drawgui_sanitizers)
 set_target_properties(drawgui_qjs PROPERTIES
   LINKER_LANGUAGE CXX
   RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/examples")
@@ -101,7 +107,7 @@ set_source_files_properties(${CMAKE_CURRENT_LIST_DIR}/../../third_party/miniz-3.
 set_target_properties(drawgui_pack PROPERTIES EXPORT_NAME pack)
 add_executable(drawgui::pack ALIAS drawgui_pack)
 target_include_directories(drawgui_pack PRIVATE ${CMAKE_CURRENT_LIST_DIR}/../../third_party/miniz-3.0.2)
-target_link_libraries(drawgui_pack PRIVATE drawgui_js drawgui_warnings drawgui_sanitizers)
+target_link_libraries(drawgui_pack PRIVATE drawgui_js drawgui_warnings drawgui_qjs_nocast drawgui_sanitizers)
 set_target_properties(drawgui_pack PROPERTIES
   LINKER_LANGUAGE CXX
   RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/examples")
@@ -143,6 +149,10 @@ if(DRAWGUI_BUILD_TESTS)
             "-DDIR=${CMAKE_CURRENT_LIST_DIR}/tests" -P "${CMAKE_CURRENT_LIST_DIR}/tests/exit_codes.cmake")
   add_test(NAME qjs.example_40_js_minimal
     COMMAND drawgui_qjs --verify "${_dgq_root}/examples/40_js_minimal/main.js")
+  add_test(NAME qjs.example_41_js_lazy
+    COMMAND drawgui_qjs --verify "${_dgq_root}/examples/41_js_lazy/main.js")
+  add_test(NAME qjs.example_42_js_table
+    COMMAND drawgui_qjs --verify "${_dgq_root}/examples/42_js_table/main.js")
   add_executable(qjs_sandbox_test tests/sandbox_test.c)
   target_link_libraries(qjs_sandbox_test PRIVATE drawgui_js)
   set_target_properties(qjs_sandbox_test PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/examples")
@@ -153,6 +163,6 @@ if(DRAWGUI_BUILD_TESTS)
             "-DEXE_SUFFIX=${CMAKE_EXECUTABLE_SUFFIX}" "-DSRC=${_dgq_root}/tests/packs" "-DREPO=${_dgq_root}" "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/pack_test"
             -P "${_dgq_root}/tests/packs/bundle_test.cmake")
   set_tests_properties(qjs.pack_bundle PROPERTIES ENVIRONMENT "${_dgq_env}" TIMEOUT 180)
-  set_tests_properties(qjs.unit qjs.exit_codes qjs.example_40_js_minimal PROPERTIES
+  set_tests_properties(qjs.unit qjs.exit_codes qjs.example_40_js_minimal qjs.example_41_js_lazy qjs.example_42_js_table PROPERTIES
     ENVIRONMENT "${_dgq_env}" TIMEOUT 120)
 endif()

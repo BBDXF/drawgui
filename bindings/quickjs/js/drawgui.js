@@ -30,6 +30,7 @@ export const EVENT = group("DG_EVENT_");
 /** Node types by short name: NODE.button === DG_NODE_TYPE_BUTTON. */
 export const NODE = group("DG_NODE_TYPE_");
 export const ERR = group("DG_ERR_");
+export const STYLE_LAYER = group("DG_STYLE_LAYER_");
 
 const eventNameToKind = EVENT;
 
@@ -100,6 +101,11 @@ export function createWindow(app, opts = {}) {
 // --- properties -------------------------------------------------------------------------
 
 /** 0xAARRGGBB number, or "#rgb" / "#rrggbb" / "#aarrggbb". */
+/** Loads a stylesheet into a cascade layer (STYLE_LAYER.DEFAULT/THEME/APP; default APP). */
+export function loadStyle(app, css, layer = K.DG_STYLE_LAYER_APP) {
+  return dg.dg_app_load_stylesheet(app, css, layer);
+}
+
 export function color(v) {
   if (typeof v === "number") return v >>> 0;
   const m = /^#([0-9a-f]+)$/i.exec(v);
@@ -112,49 +118,58 @@ export function color(v) {
   throw new Error(`bad color '${v}'`);
 }
 
+const STATES = ["normal", "hover", "active", "focus", "checked", "selected", "disabled"];
+
 /**
  * setProp(node, "width", 120) - writes one property, picking the dg_value
  * shape from the property's type (dg.prop_info):
  *   float   number            length  number (px) | "50%" | "auto"
  *   color   see color()       enum    value name ("row") or ordinal
  *   bool    boolean           text    string (dg_node_set_text)
+ * Optional 4th argument: a state slot ("hover" | "active" | "focus" | "checked" |
+ * "selected" | "disabled", or a DG_STATE_* number): sets that slot's value
+ * (dg_node_set_prop_state); default "normal". Visual props only.
  * gradient/shadow/transform/image properties have dedicated ABI setters and
  * are not reachable through this helper.
  */
-export function setProp(node, name, v) {
+export function setProp(node, name, v, state) {
   const info = dg.prop_info[name];
   if (!info) throw new Error(`unknown property '${name}'`);
+  const slot = state === undefined ? 0 : typeof state === "string" ? STATES.indexOf(state) : state;
+  if (slot < 0) throw new Error(`unknown state '${state}' (${STATES.join("|")})`);
+  const put = slot === 0 ? dg.dg_node_set_prop : (n, id, val) => dg.dg_node_set_prop_state(n, id, slot, val);
   let r;
   switch (info.type) {
     case "float":
-      r = dg.dg_node_set_prop(node, info.id, { type: K.DG_VALUE_FLOAT, number: v });
+      r = put(node, info.id, { type: K.DG_VALUE_FLOAT, number: v });
       break;
     case "length":
       if (v === "auto") {
-        r = dg.dg_node_set_prop(node, info.id, { type: K.DG_VALUE_LENGTH, bits: K.DG_LENGTH_UNIT_AUTO });
+        r = put(node, info.id, { type: K.DG_VALUE_LENGTH, bits: K.DG_LENGTH_UNIT_AUTO });
       } else if (typeof v === "string" && v.endsWith("%")) {
-        r = dg.dg_node_set_prop(node, info.id, {
+        r = put(node, info.id, {
           type: K.DG_VALUE_LENGTH,
           number: parseFloat(v),
           bits: K.DG_LENGTH_UNIT_PERCENT,
         });
       } else {
-        r = dg.dg_node_set_prop(node, info.id, { type: K.DG_VALUE_LENGTH, number: v, bits: K.DG_LENGTH_UNIT_PX });
+        r = put(node, info.id, { type: K.DG_VALUE_LENGTH, number: v, bits: K.DG_LENGTH_UNIT_PX });
       }
       break;
     case "color":
-      r = dg.dg_node_set_prop(node, info.id, { type: K.DG_VALUE_COLOR, bits: color(v) });
+      r = put(node, info.id, { type: K.DG_VALUE_COLOR, bits: color(v) });
       break;
     case "enum": {
       const ord = typeof v === "string" ? info.values.indexOf(v) : v;
       if (ord < 0) throw new Error(`'${v}' is not a value of ${name} (${info.values.join("|")})`);
-      r = dg.dg_node_set_prop(node, info.id, { type: K.DG_VALUE_ENUM, bits: ord });
+      r = put(node, info.id, { type: K.DG_VALUE_ENUM, bits: ord });
       break;
     }
     case "bool":
-      r = dg.dg_node_set_prop(node, info.id, { type: K.DG_VALUE_BOOL, bits: v ? 1 : 0 });
+      r = put(node, info.id, { type: K.DG_VALUE_BOOL, bits: v ? 1 : 0 });
       break;
     case "text":
+      if (slot !== 0) throw new Error("text properties have no state slots");
       r = dg.dg_node_set_text(node, info.id, String(v));
       break;
     default:
@@ -229,6 +244,369 @@ function mountInto(app, parent, ref, spec) {
   if (spec.ref) spec.ref(node);
   mountChildren(app, m, spec.children);
   return m;
+}
+
+/** Builds `spec` (same shape as mount()) as the last child of the live node `parent`. Returns the node. */
+export function append(app, parent, spec) {
+  return mountInto(app, parent, null, spec).node;
+}
+
+/**
+ * Lazy container over a LIST node `list` (dg_lazy_set): `count` rows whose height is
+ * `rowHeight` px until they have been laid out (an ESTIMATE: rows size themselves from
+ * their content, or from a `height` the build/bind sets; the engine measures them and keeps
+ * the first visible row anchored), each an arbitrary subtree built on demand by a JS provider that the engine calls
+ * synchronously during layout/scroll (so no stale frame is ever painted).
+ *
+ *   lazyList(app, list, {
+ *     rowHeight: 40, count: 100000,
+ *     rowType: (row) => (row % 10 === 0 ? "header" : "item"),   // optional; default: first type
+ *     types: {
+ *       item:   { build(root) { ...return state }, bind(state, row, root) { ... } },
+ *       header: { ... },
+ *     },
+ *   })
+ *
+ * build(root) runs once per fresh row root (use append()/setProp() on `root` and its
+ * children, return the controls you will rebind); bind() runs every time the row shows
+ * data row `row`, on a fresh OR recycled subtree of that type. Only visible rows plus a
+ * small margin exist; recycling is per type. Events from controls inside a row carry the
+ * row in e.item; stateOf(row) returns that row's build() state to tell the controls apart.
+ * A provider may only touch its own `root` subtree (anything else: DG_ERR_REENTRANT).
+ */
+export function lazyList(app, list, { rowHeight, count, rowType, types }) {
+  const names = Object.keys(types);
+  const states = new Map();
+  let nextId = 1;
+  const typeOf = (row) => {
+    const i = rowType ? names.indexOf(rowType(row)) : 0;
+    if (i < 0) throw new Error(`lazyList: rowType(${row}) is not one of ${names.join("|")}`);
+    return i;
+  };
+  const stateAt = (root) => states.get(Number(dg.dg_node_get_user_data(root).out_value));
+  const provider = (row, root, built) => {
+    const t = typeOf(row);
+    if (root === null) return t; // call 1: the row's type
+    const def = types[names[t]];
+    let st;
+    if (built < 0) {
+      st = def.build(root);
+      const id = nextId++;
+      states.set(id, st);
+      check(dg.dg_node_set_user_data(root, id), "dg_node_set_user_data");
+    } else {
+      st = stateAt(root);
+    }
+    def.bind(st, row, root);
+    return 0;
+  };
+  check(dg.dg_lazy_set(list, rowHeight, count, provider), "dg_lazy_set");
+  // The engine trims row roots (scroll away, shrink): drop their build() state (ROW_RELEASED
+  // carries the root's user data in e.y).
+  on(list, "row_released", (e) => states.delete(e.y));
+  return {
+    // Selection (single; survives insert/remove/move/setKeys of a keyed list). The row root
+    // and its descendants carry :hover/:selected/:focus. "list_select" fires on user changes.
+    focus: () => dg.dg_node_focus(list),
+    selected: () => dg.dg_list_get_selected(list),
+    select: (row) => check(dg.dg_list_set_selected(list, row), "dg_list_set_selected"),
+    // Scroll: offset in px, visible rows {first,last} (-1/-1 empty), scrollToRow(row, align)
+    // with align "nearest" | "start" | "center" | "end".
+    scrollOffset: () => dg.dg_node_get_scroll_offset(list).y,
+    setScrollOffset: (y) => check(dg.dg_node_scroll_to(list, 0, y, 0), "dg_node_scroll_to"),
+    range: () => {
+      const r = dg.dg_lazy_get_range(list);
+      return { first: r.out_first, last: r.out_last };
+    },
+    scrollToRow: (row, align = "nearest") =>
+      check(
+        dg.dg_lazy_scroll_to_row(list, row, { nearest: 0, start: 1, center: 2, end: 3 }[align] ?? align),
+        "dg_lazy_scroll_to_row",
+      ),
+    setCount: (n) => check(dg.dg_lazy_set_count(list, n), "dg_lazy_set_count"),
+    rebind: () => check(dg.dg_lazy_rebind(list), "dg_lazy_rebind"),
+    stateOf: (row) => {
+      const r = dg.dg_lazy_row_root(list, row);
+      return r.value === null ? undefined : stateAt(r.value);
+    },
+    stats: () => dg.dg_lazy_get_stats(list),
+    // Data changes (selection, measured heights and the scroll anchor stay stable):
+    insert: (at, n) => check(dg.dg_lazy_insert(list, at, n), "dg_lazy_insert"),
+    remove: (at, n) => check(dg.dg_lazy_remove(list, at, n), "dg_lazy_remove"),
+    move: (from, n, to) => check(dg.dg_lazy_move(list, from, n, to), "dg_lazy_move"),
+    // Optional unique row keys (BigInt/number, 0 = none): rows are matched by key afterwards.
+    setKeys: (keys) => check(dg.dg_lazy_set_keys(list, keys, keys ? keys.length : 0), "dg_lazy_set_keys"),
+  };
+}
+
+// Default header look: theme tokens + :hover/:active on sortable header cells. An app
+// restyles it with its own stylesheet loaded later (.dg-th-row, .dg-th, .dg-sortable, .dg-th-div).
+const TABLE_CSS = `
+.dg-th-row { background-color: var(--color-surface-alt); }
+.dg-th { color: var(--color-on-surface); font-weight: 600; }
+.dg-th.dg-sortable:hover { background-color: var(--color-hover); }
+.dg-th.dg-sortable:active { background-color: var(--color-pressed); }
+.dg-th-div { background-color: var(--color-border-strong); }
+.dg-th-div:hover, .dg-th-div:active { background-color: var(--color-primary); }
+.dg-th-div.dg-fixed { background-color: transparent; }
+.row:hover { background-color: var(--color-hover); }
+.row:selected { background-color: var(--color-selected); }
+`;
+let tableStyled = false;
+function loadTableStyle(app) {
+  if (tableStyled) return;
+  tableStyled = true;
+  dg.dg_app_load_stylesheet(app, TABLE_CSS, K.DG_STYLE_LAYER_DEFAULT); // unknown tokens fall back; ignore partial-skip errors
+}
+
+/**
+ * Table on the lazy container (doc/design/redesign.md, "Table"): a column model shared by a
+ * header row and the lazy body, horizontal scrolling when the columns are wider than the
+ * viewport (the header scrolls with the body, stays fixed vertically), resizable columns
+ * (drag the header divider), sortable headers, arbitrary cell content.
+ *
+ *   const t = table(app, parent, {
+ *     count: 100000, rowHeight: 40, headerHeight: 32,
+ *     columns: [{ title: "Title", width: 200, min: 60, max: 600, flex: 1, resizable: true,
+ *                 sortable: true, align: "left",
+ *                 build(cellBox, col) { return state },      // once per fresh cell (optional)
+ *                 bind(state, row, col, cellBox) { ... },     // every time it shows `row`
+ *                 text: (row, col) => "..." }],              // default cell: a Label showing text()
+ *     onSort(col, ascending) {}, onResize(col, width) {}, onSelect(row, activated) {},
+ *     rowClass: (row) => "playing",   // extra classes of the row root (".row.playing"); re-evaluated on rebind()
+ *   });
+ *   t.setCount(n) t.rebind() t.insert/remove/move/setKeys   (as lazyList)
+ *   t.selected() t.select(row) t.range() t.scrollToRow(row, align) t.scrollOffset() t.setScrollOffset(y)
+ *   Rows are `.row` (+ rowClass): style `.row:hover`, `.row:selected`, `.row.playing`; the state also
+ *   reaches the cells (`.cell:selected` style: give cells a class via build()).
+ *   t.setSort(col, asc)  (indicator)   t.widths()   t.cellOf(e) -> {row, col} | null
+ *   t.stateOf(row) -> {cells: [state per column]}  t.setColumnWidth(col, px)
+ *
+ * With no state to build, a cell is a Label; with build() the cell box is yours (a row
+ * container sized to the column: add an Image, a Button, ...). Events from controls in a cell
+ * carry the row in e.item; t.cellOf(e) names the column. The whole body stays one focus item:
+ * Up/Down/PageUp/PageDown/Home/End select a row, Enter activates it (onSelect(row, true)).
+ * Sizing: the table is a layout item (width/height 100% of its parent; pass grow:1 for a flex
+ * child, or width/height in px). Flex columns re-fill on DG_EVENT_RESIZED; there is no resize().
+ * The body's vertical scrollbar is pinned to the viewport edge, also while h-scrolled.
+ */
+export function table(app, parent, opts) {
+  const cols = opts.columns.map((c) => ({
+    title: "",
+    width: 120,
+    min: 24,
+    max: 1e6,
+    flex: 0,
+    resizable: true,
+    sortable: false,
+    align: "left",
+    ...c,
+  }));
+  // Size: a normal layout item (100% of the parent by default; give `grow`/`width`/`height`
+  // to place it yourself). The viewport width arrives with DG_EVENT_RESIZED; flex columns
+  // re-fill from it. opts.width / opts.height (px) are optional fixed sizes.
+  let W = typeof opts.width === "number" ? opts.width : 0;
+  const hh = opts.headerHeight ?? 32;
+  const rh = opts.rowHeight ?? 36;
+  const divW = 6;
+  loadTableStyle(app);
+  const clampW = (c, w) => Math.max(c.min, Math.min(c.max, Math.round(w)));
+  const eff = cols.map((c) => clampW(c, c.width));
+  const base = cols.map((c) => clampW(c, c.width)); // flex columns' unstretched width
+  let version = 1;
+  const total = () => eff.reduce((a, b) => a + b, 0);
+  const layout = () => {
+    cols.forEach((c, i) => {
+      if (c.flex > 0) eff[i] = base[i];
+    });
+    const sum = total();
+    const flex = cols.reduce((a, c) => a + (c.flex > 0 ? c.flex : 0), 0);
+    if (sum < W && flex > 0) {
+      const extra = W - sum;
+      cols.forEach((c, i) => {
+        if (c.flex > 0) eff[i] = clampW(c, eff[i] + Math.floor((extra * c.flex) / flex));
+      });
+    }
+    ++version;
+  };
+  layout();
+  const span = () => Math.max(total(), W);
+
+  // ONE horizontal scroll viewport; the column inside holds the header row and the lazy body.
+  // The body's own vertical bar is pinned to the viewport's right edge by the engine, so it
+  // stays visible however wide the columns are.
+  const sv = append(app, parent, {
+    type: "scroll_view",
+    props: {
+      width: typeof opts.width === "number" ? opts.width : "100%",
+      height: typeof opts.height === "number" ? opts.height : "100%",
+      scroll_axis: "horizontal",
+      ...(opts.grow !== undefined ? { grow: opts.grow } : {}),
+    },
+  });
+  const inner = append(app, sv, { type: "box", props: { direction: "column", width: span(), height: "100%" } });
+  const header = append(app, inner, {
+    type: "box",
+    props: { direction: "row", width: span(), height: hh, ...(opts.headerBackground ? { background_color: opts.headerBackground } : {}) },
+  });
+  check(dg.dg_node_set_class(header, "dg-th-row"), "dg_node_set_class");
+  const hcells = [];
+  const hlabels = [];
+  const dividers = [];
+  cols.forEach((c, i) => {
+    const cell = append(app, header, { type: "box", props: { direction: "row", align: "center", width: eff[i], height: hh } });
+    const label = append(app, cell, {
+      type: "label",
+      props: { grow: 1, height: hh, text_align: c.align, padding_l: 8, padding_r: 8 },
+      text: c.title,
+    });
+    const div = append(app, cell, {
+      type: "box",
+      props: { width: divW, height: hh - 12, cursor: c.resizable ? "resize_ew" : "default" },
+    });
+    check(dg.dg_node_set_class(div, c.resizable ? "dg-th-div" : "dg-th-div dg-fixed"), "dg_node_set_class");
+    check(dg.dg_node_set_class(cell, c.sortable ? "dg-th dg-sortable" : "dg-th"), "dg_node_set_class");
+    if (c.resizable) check(dg.dg_node_set_drag_events(div, 1), "dg_node_set_drag_events");
+    hcells.push(cell);
+    hlabels.push(label);
+    dividers.push(div);
+  });
+  const list = append(app, inner, { type: "list", props: { width: span(), grow: 1 } });
+
+  let sortCol = -1;
+  let sortAsc = true;
+  const paintTitles = () =>
+    cols.forEach((c, i) => setText(hlabels[i], c.title + (i === sortCol ? (sortAsc ? "  \u25B2" : "  \u25BC") : "")));
+  const applyWidths = () => {
+    const t = span();
+    setProp(inner, "width", t);
+    setProp(header, "width", t);
+    setProp(list, "width", t);
+    cols.forEach((_, i) => setProp(hcells[i], "width", eff[i]));
+  };
+
+  const rows = lazyList(app, list, {
+    rowHeight: rh,
+    count: opts.count,
+    types: {
+      row: {
+        build(root) {
+          setProp(root, "direction", "row");
+          setProp(root, "height", rh);
+          const st = { v: 0, boxes: [], cells: [] };
+          cols.forEach((c, i) => {
+            const box = append(app, root, {
+              type: "box",
+              props: { direction: "row", align: "center", width: eff[i], height: rh, padding_l: 8, padding_r: 8 },
+            });
+            st.boxes.push(box);
+            st.cells.push(
+              c.build
+                ? c.build(box, i)
+                : append(app, box, { type: "label", props: { grow: 1, text_align: c.align, height: rh - 8 } }),
+            );
+          });
+          return st;
+        },
+        bind(st, row, root) {
+          const cls = opts.rowClass ? `row ${opts.rowClass(row) ?? ""}`.trim() : "row";
+          if (st.cls !== cls) {
+            st.cls = cls;
+            check(dg.dg_node_set_class(root, cls), "dg_node_set_class");
+          }
+          if (st.v !== version) {
+            st.v = version;
+            st.boxes.forEach((b, i) => setProp(b, "width", eff[i]));
+          }
+          cols.forEach((c, i) => {
+            if (c.bind) c.bind(st.cells[i], row, i, st.boxes[i]);
+            else setText(st.cells[i], c.text ? c.text(row, i) : "");
+          });
+        },
+      },
+    },
+  });
+
+  // header: sort on click, resize on divider drag
+  // (a Label is not a widget, so it gets no CLICK: a press + release on it via DRAG events is the click)
+  hlabels.forEach((lab, i) => {
+    if (!cols[i].sortable) return;
+    check(dg.dg_node_set_drag_events(hcells[i], 1), "dg_node_set_drag_events");
+    let down = null;
+    on(hcells[i], "drag", (e) => {
+      if (e.clicks === 0) down = e.x;
+      else if (e.clicks === 2 && down !== null) {
+        const moved = Math.abs(e.x - down) > 4;
+        down = null;
+        if (moved) return;
+        const asc = sortCol === i ? !sortAsc : true;
+        sortCol = i;
+        sortAsc = asc;
+        paintTitles();
+        if (opts.onSort) opts.onSort(i, asc);
+      }
+    });
+  });
+  let drag = null;
+  const setWidth = (i, w) => {
+    const nw = clampW(cols[i], w);
+    if (nw === eff[i]) return false;
+    eff[i] = nw;
+    cols[i].flex = 0;
+    base[i] = nw;
+    ++version;
+    applyWidths();
+    rows.rebind();
+    return true;
+  };
+  dividers.forEach((div, i) => {
+    on(div, "drag", (e) => {
+      if (e.clicks === 0) drag = { col: i, x: e.x, w: eff[i] };
+      else if (drag && e.clicks === 1) setWidth(drag.col, drag.w + (e.x - drag.x));
+      else if (drag && e.clicks === 2) {
+        if (opts.onResize) opts.onResize(i, eff[i]);
+        drag = null;
+      }
+    });
+  });
+  const fit = (w) => {
+    if (w === W) return;
+    W = w;
+    layout();
+    applyWidths();
+    rows.rebind();
+  };
+  check(dg.dg_node_set_resize_events(sv, 1), "dg_node_set_resize_events");
+  on(sv, "resized", (e) => fit(e.x));
+  if (opts.onSelect) on(list, "list_select", (e) => opts.onSelect(e.x, e.clicks === 2));
+
+  return {
+    root: sv,
+    list,
+    header,
+    ...rows,
+    viewportWidth: () => W,
+    widths: () => [...eff],
+    setColumnWidth: (i, w) => setWidth(i, w),
+    setSort(col, asc = true) {
+      sortCol = col;
+      sortAsc = asc;
+      paintTitles();
+    },
+    cellOf(e) {
+      if (e.item < 0) return null;
+      const st = rows.stateOf(e.item);
+      if (!st) return null;
+      for (let i = 0; i < cols.length; ++i) {
+        const cell = st.cells[i];
+        if (cell === e.node || st.boxes[i] === e.node) return { row: e.item, col: i };
+        if (cell !== null && typeof cell === "object" && Object.values(cell).includes(e.node)) {
+          return { row: e.item, col: i };
+        }
+      }
+      return null;
+    },
+  };
 }
 
 /** Mounts `spec` as the root of `window`. Returns the mounted tree for patch(). */

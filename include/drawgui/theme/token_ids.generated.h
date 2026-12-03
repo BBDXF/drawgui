@@ -215,6 +215,12 @@ inline constexpr dg_token_id DG_TOKEN_SIZE_TITLEBAR_HEIGHT = 53;  // "size.title
 // Width of the minimize / maximize / close buttons.
 // type=int
 inline constexpr dg_token_id DG_TOKEN_SIZE_CAPTION_WIDTH = 54;  // "size.caption-width"
+// Percent a caller-set fill is mixed toward white to derive its :hover look (default 12).
+// type=int
+inline constexpr dg_token_id DG_TOKEN_SIZE_HOVER_LIGHTEN = 55;  // "size.hover-lighten"
+// Percent a caller-set fill is mixed toward black to derive its :active look (default 20).
+// type=int
+inline constexpr dg_token_id DG_TOKEN_SIZE_PRESS_DARKEN = 56;  // "size.press-darken"
 
-inline constexpr std::uint16_t kDgTokenMaxId = 54;
-inline constexpr std::uint16_t kDgTokenCount = 54;
+inline constexpr std::uint16_t kDgTokenMaxId = 56;
+inline constexpr std::uint16_t kDgTokenCount = 56;
