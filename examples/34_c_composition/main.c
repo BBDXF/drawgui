@@ -16,6 +16,9 @@
  *   drawgui_c_composition --bench provider|poll|list [frames]
  *                                          scroll cost, 100 000 rows
  *   drawgui_c_composition --shot DIR       screenshot(s) into DIR
+ *   drawgui_c_composition --vbench [frames] variable heights (32-120 px): scroll cost,
+ *                                          anchor jump test, insert/remove/move, slot leak check
+ *   drawgui_c_composition --vshot DIR      screenshot of the variable-height list
  *
  * DG_FONT_DIR / DG_FONT_FAMILY pick the font (default: the generated test font).
  */
@@ -132,6 +135,7 @@ static void build_row(Scene* s, dg_node_t* root, int type) {
   RowW* w = (RowW*)calloc(1, sizeof *w);
   dg_node_t* texts;
   ++s->builds;
+  set_len(root, DG_PROP_HEIGHT, ROW_H); /* rows size themselves; this one is fixed */
   direction(root, DG_DIRECTION_ROW); /* before ALIGN/GAP: it makes the leaf a container */
   align_center(root);
   set(root, DG_PROP_PADDING_L, value(DG_VALUE_FLOAT, 10, 0));
@@ -530,7 +534,7 @@ static int run_verify(void) {
   check(dg_lazy_row_root(s.list, 0, NULL) == NULL, "row 0 is no longer materialised");
   {
     uint64_t nodes = 0;
-    (void)dg_lazy_get_stats(s.list, NULL, NULL, NULL, NULL, &nodes);
+    (void)dg_lazy_get_stats(s.list, NULL, NULL, NULL, NULL, &nodes, NULL);
     check(nodes > 0 && nodes < 60, "row root pool stays at about one window");
     check(s.builds < 60, "subtrees are recycled by type (builds << binds)");
     printf("  row roots: %d, builds: %d, binds: %d\n", (int)nodes, s.builds, s.binds);
@@ -583,7 +587,7 @@ static long rss_kb(void) {
 static void print_stats(Scene* s) {
   uint64_t frames = 0, stale = 0, calls = 0, events = 0;
   uint64_t row_nodes = 0;
-  (void)dg_lazy_get_stats(s->list, &frames, &stale, &calls, &events, &row_nodes);
+  (void)dg_lazy_get_stats(s->list, &frames, &stale, &calls, &events, &row_nodes, NULL);
   printf("  stats: frames painted %llu, with unbound rows %llu, provider calls %llu, "
          "ROW_BIND events %llu, row roots %llu\n",
          (unsigned long long)frames, (unsigned long long)stale, (unsigned long long)calls,
@@ -610,7 +614,7 @@ static uint64_t scroll_stale(int mode, int* rc_violation, int* ptr_null) {
       (void)react(&s, &events[k]);
     }
   }
-  (void)dg_lazy_get_stats(s.list, &frames, &stale, NULL, NULL, NULL);
+  (void)dg_lazy_get_stats(s.list, &frames, &stale, NULL, NULL, NULL, NULL);
   printf("  %s: 200 fast-scroll steps: %llu frames painted, %llu with unbound rows\n",
          mode == 2 ? "provider" : "events  ", (unsigned long long)frames,
          (unsigned long long)stale);
@@ -666,6 +670,185 @@ static int run_bench(int use_template, int frames) {
   return 0;
 }
 
+/* ---- variable-height bench ------------------------------------------------- */
+
+/* Row heights 32..120 px, deterministic per row. The provider sets the root's
+ * height on every bind (recycled roots change height); ROW_H is only the estimate. */
+static int vh(int row) { return 32 + (int)(((unsigned)row * 2654435761U >> 8) % 89U); }
+
+static int32_t vprovider(dg_node_t* list, int32_t row, dg_node_t* root, int32_t built, void* user) {
+  Scene* s = (Scene*)user;
+  char text[48];
+  dg_node_t* label;
+  (void)list;
+  if (root == NULL) {
+    return 0;
+  }
+  if (built < 0) {
+    label = add(s, root, DG_NODE_TYPE_LABEL);
+    set_len(label, DG_PROP_WIDTH, 430);
+    set(label, DG_PROP_TEXT_ALIGN, value(DG_VALUE_ENUM, 0, DG_TEXT_ALIGN_LEFT));
+    direction(root, DG_DIRECTION_COLUMN);
+    set(root, DG_PROP_PADDING_L, value(DG_VALUE_FLOAT, 10, 0));
+    set(root, DG_PROP_PADDING_T, value(DG_VALUE_FLOAT, 3, 0));
+    (void)dg_node_set_user_data(root, (uint64_t)(uintptr_t)label);
+  } else {
+    uint64_t v = 0;
+    (void)dg_node_get_user_data(root, &v);
+    label = (dg_node_t*)(uintptr_t)v;
+  }
+  set_len(root, DG_PROP_HEIGHT, (float)vh(row));
+  /* a row's own fill belongs to the list (selection): tint a child that fills the row */
+  set_len(label, DG_PROP_HEIGHT, (float)vh(row) - 6.0F);
+  set(label, DG_PROP_BACKGROUND_COLOR,
+      value(DG_VALUE_COLOR, 0, row % 2 == 0 ? 0xFF2A3A55U : 0xFF3A4A66U));
+  snprintf(text, sizeof text, "Row %d  (h=%d)", row, vh(row));
+  set_text(label, text);
+  ++s->binds;
+  return 0;
+}
+
+/* The y of row `row` inside the window, read from its root's layout bounds
+ * (absolute "bounds" in dg_dump_layout_tree). -1 when not materialised. */
+static int row_screen_y(Scene* s, int row) {
+  dg_node_t* root = dg_lazy_row_root(s->list, row, NULL);
+  const char* json = root != NULL ? dg_dump_layout_tree(root) : NULL;
+  const char* b = json != NULL ? strstr(json, "\"bounds\"") : NULL;
+  int x, y, w, h;
+  if (b == NULL || sscanf(b, "\"bounds\":{\"x\":%d,\"y\":%d,\"w\":%d,\"h\":%d", &x, &y, &w, &h) != 4) {
+    return -1000000;
+  }
+  return y;
+}
+
+static int first_visible_row(Scene* s, int* screen_y) {
+  int32_t ox = 0, oy = 0;
+  int row;
+  (void)dg_node_get_scroll_offset(s->list, &ox, &oy);
+  /* rows are 32..120 px: the row at the viewport top (y = 21) is in this range */
+  for (row = oy / 120 > 3 ? oy / 120 - 3 : 0; row <= oy / 32 + 3 && row < ROWS; ++row) {
+    const int y = row_screen_y(s, row);
+    if (y != -1000000 && y <= 21 && y + vh(row) > 21) {
+      *screen_y = y;
+      return row;
+    }
+  }
+  return -1;
+}
+
+static int run_vbench(int frames) {
+  Scene s;
+  double* t;
+  double sum = 0.0;
+  uint64_t fr = 0, stale = 0, slots0 = 0, slots1 = 0, slots2 = 0;
+  int i;
+  int anchor;
+  int y0;
+  int y1;
+  int jumps = 0;
+  int worst = 0;
+  if (!build(&s, 2)) {
+    return 1;
+  }
+  (void)dg_lazy_set(s.list, ROW_H, ROWS, vprovider, &s);
+  (void)pump(&s, 0, NULL);
+  (void)dg_lazy_get_stats(s.list, NULL, NULL, NULL, NULL, NULL, &slots0);
+  t = (double*)malloc(sizeof(double) * (size_t)frames);
+  aim_wheel(&s);
+  for (i = 0; i < frames; ++i) {
+    const double t0 = now_us();
+    dg_event events[64];
+    int32_t n, k;
+    (void)dg_debug_post_wheel(s.window, 0, i < frames / 2 ? -1.0F : 1.0F);
+    (void)dg_wait_events(s.app, 0);
+    n = dg_poll_events(s.app, events, 64);
+    for (k = 0; k < n; ++k) {
+      (void)react(&s, &events[k]);
+    }
+    t[i] = now_us() - t0;
+    sum += t[i];
+  }
+  qsort(t, (size_t)frames, sizeof(double), cmp_double);
+  (void)dg_lazy_get_stats(s.list, &fr, &stale, NULL, NULL, NULL, &slots1);
+  printf("variable-height lazy (rows 32-120 px, estimate %d), %d scroll frames, 100000 rows: "
+         "avg %.0f us, p50 %.0f, p95 %.0f, max %.0f; stale frames %llu/%llu; abi slots %llu -> %llu\n",
+         ROW_H, frames, sum / frames, t[frames / 2], t[(frames * 95) / 100], t[frames - 1],
+         (unsigned long long)stale, (unsigned long long)fr, (unsigned long long)slots0,
+         (unsigned long long)slots1);
+  free(t);
+
+  /* jump test 1: scroll deep (unmeasured territory) in small steps; the first
+   * visible row must not move on screen while the measurements arrive. */
+  (void)dg_node_scroll_to(s.list, 0, 40000, 0);
+  (void)pump(&s, 0, NULL);
+  (void)pump(&s, 0, NULL);
+  for (i = 0; i < 40; ++i) {
+    anchor = first_visible_row(&s, &y0);
+    (void)dg_debug_post_wheel(s.window, 0, 1.0F); /* up: new rows appear ABOVE the anchor */
+    (void)pump(&s, 0, NULL);
+    y1 = row_screen_y(&s, anchor);
+    /* one wheel step scrolls 40 px (y grows by 40); anything else is a jump */
+    if (anchor >= 0 && y1 != -1000000 && y1 - y0 != 40) {
+      ++jumps;
+      worst = y1 - y0;
+    }
+  }
+  printf("  jump test (scroll): %d jumps in 40 steps (worst delta %d)\n", jumps, worst);
+
+  /* jump test 2: insert / remove above the viewport; the anchor row keeps its y */
+  jumps = 0;
+  anchor = first_visible_row(&s, &y0);
+  (void)dg_lazy_insert(s.list, 10, 500);
+  (void)pump(&s, 0, NULL);
+  y1 = row_screen_y(&s, anchor + 500);
+  printf("  insert 500 above: anchor row %d y %d -> (row %d) y %d  %s\n", anchor, y0, anchor + 500,
+         y1, y0 == y1 ? "ok" : "JUMP");
+  jumps += y0 != y1;
+  y0 = y1;
+  anchor += 500;
+  (void)dg_lazy_remove(s.list, 20, 300);
+  (void)pump(&s, 0, NULL);
+  y1 = row_screen_y(&s, anchor - 300);
+  printf("  remove 300 above: y %d -> %d  %s\n", y0, y1, y0 == y1 ? "ok" : "JUMP");
+  jumps += y0 != y1;
+  y0 = y1;
+  anchor -= 300;
+  (void)dg_lazy_move(&*s.list, 30, 50, 5);
+  (void)pump(&s, 0, NULL);
+  y1 = row_screen_y(&s, anchor);
+  printf("  move 50 rows (above, within): y %d -> %d  %s\n", y0, y1, y0 == y1 ? "ok" : "JUMP");
+  jumps += y0 != y1;
+  /* leak check: scroll through the whole list, count ABI slots before/after */
+  for (i = 0; i < 400; ++i) {
+    (void)dg_node_scroll_to(s.list, 0, (i * 9973) % 4000000, 0);
+    (void)pump(&s, 0, NULL);
+  }
+  (void)dg_lazy_get_stats(s.list, NULL, NULL, NULL, NULL, NULL, &slots2);
+  printf("  abi slots after 400 random jumps: %llu (was %llu): %s\n", (unsigned long long)slots2,
+         (unsigned long long)slots0, slots2 <= slots0 + 40 ? "ok" : "LEAK");
+  printf(jumps == 0 && stale == 0 ? "PASS\n" : "FAIL\n");
+  dg_app_destroy(s.app);
+  return jumps == 0 && stale == 0 ? 0 : 1;
+}
+
+static int run_vshot(const char* dir) {
+  Scene s;
+  char path[512];
+  if (!build(&s, 2)) {
+    return 1;
+  }
+  (void)dg_lazy_set(s.list, ROW_H, ROWS, vprovider, &s);
+  (void)pump(&s, 0, NULL);
+  aim_wheel(&s);
+  (void)dg_debug_post_wheel(s.window, 0, -30.0F);
+  (void)pump(&s, 0, NULL);
+  (void)pump(&s, 0, NULL);
+  snprintf(path, sizeof path, "%s/vlist-variable-heights.png", dir);
+  shot(&s, path);
+  dg_app_destroy(s.app);
+  return 0;
+}
+
 static int run_shot(const char* dir) {
   Scene s;
   char path[512];
@@ -705,6 +888,12 @@ int main(int argc, char** argv) {
   if (argc > 2 && strcmp(argv[1], "--bench") == 0) {
     return run_bench(strcmp(argv[2], "provider") == 0 ? 2 : strcmp(argv[2], "poll") == 0,
                      argc > 3 ? atoi(argv[3]) : 400);
+  }
+  if (argc > 1 && strcmp(argv[1], "--vbench") == 0) {
+    return run_vbench(argc > 2 ? atoi(argv[2]) : 400);
+  }
+  if (argc > 2 && strcmp(argv[1], "--vshot") == 0) {
+    return run_vshot(argv[2]);
   }
   if (argc > 2 && strcmp(argv[1], "--shot") == 0) {
     return run_shot(argv[2]);

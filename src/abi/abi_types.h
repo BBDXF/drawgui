@@ -145,6 +145,8 @@ class AppImpl {
   dg::App app;
   std::vector<std::unique_ptr<WindowImpl>> windows;
   std::vector<NodeSlot> nodes;
+  // Indices of `nodes` freed by trimming lazy rows (reused by node creation).
+  std::vector<std::uint32_t> free_slots;
 
   // (window_index, NodeId) -> index into `nodes` for every LIVE slot: the O(1)
   // reverse lookup event conversion and clone adoption use (it was a linear

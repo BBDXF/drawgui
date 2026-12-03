@@ -185,6 +185,8 @@ class Window {
   // The lazy container and row `node` lives in (a descendant of a row root or
   // the root itself); nullopt outside a lazy container.
   [[nodiscard]] std::optional<std::pair<NodeId, int>> row_context(NodeId node) const;
+  // True inside the on_removed callbacks of a trimmed lazy row subtree.
+  [[nodiscard]] bool in_row_teardown() const;
   [[nodiscard]] Expected<DropdownRef, Status> dropdown(NodeId node);
   [[nodiscard]] Expected<TabsRef, Status> tabs(NodeId node);
   [[nodiscard]] Expected<TreeRef, Status> tree(NodeId node);

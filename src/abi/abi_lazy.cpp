@@ -4,6 +4,7 @@
 // dg::ListRef / dg::Window::row_context.
 
 #include <cstdint>
+#include <vector>
 
 #include "abi_impl.h"
 #include "abi_internal.h"
@@ -110,6 +111,43 @@ std::int32_t lazy_set_count(dg_node_t* list, std::int32_t count) {
   return to_error_code(live.window->list(live.slot->node_id).value().set_row_count(count));
 }
 
+std::int32_t lazy_set_keys(dg_node_t* list, const std::uint64_t* keys, std::int32_t count) {
+  const Live live = list_of(list);
+  if (live.status != DG_ERR_OK) {
+    return live.status;
+  }
+  if (count < 0 || (keys == nullptr && count > 0)) {
+    return DG_ERR_INVALID_ARGUMENT;
+  }
+  return to_error_code(live.window->list(live.slot->node_id)
+                           .value()
+                           .set_lazy_keys(std::vector<std::uint64_t>(keys, keys + count)));
+}
+
+std::int32_t lazy_insert(dg_node_t* list, std::int32_t at, std::int32_t n) {
+  const Live live = list_of(list);
+  if (live.status != DG_ERR_OK) {
+    return live.status;
+  }
+  return to_error_code(live.window->list(live.slot->node_id).value().insert_rows(at, n));
+}
+
+std::int32_t lazy_remove(dg_node_t* list, std::int32_t at, std::int32_t n) {
+  const Live live = list_of(list);
+  if (live.status != DG_ERR_OK) {
+    return live.status;
+  }
+  return to_error_code(live.window->list(live.slot->node_id).value().remove_rows(at, n));
+}
+
+std::int32_t lazy_move(dg_node_t* list, std::int32_t from, std::int32_t n, std::int32_t to) {
+  const Live live = list_of(list);
+  if (live.status != DG_ERR_OK) {
+    return live.status;
+  }
+  return to_error_code(live.window->list(live.slot->node_id).value().move_rows(from, n, to));
+}
+
 std::int32_t lazy_rebind(dg_node_t* list) {
   const Live live = list_of(list);
   if (live.status != DG_ERR_OK) {
@@ -160,7 +198,8 @@ std::int32_t node_get_row(dg_node_t* node, dg_node_t** out_list, std::int32_t* o
 
 std::int32_t lazy_get_stats(dg_node_t* list, std::uint64_t* out_frames,
                             std::uint64_t* out_stale_frames, std::uint64_t* out_provider_calls,
-                            std::uint64_t* out_bind_events, std::uint64_t* out_nodes) {
+                            std::uint64_t* out_bind_events, std::uint64_t* out_nodes,
+                            std::uint64_t* out_abi_slots) {
   const Live live = live_of(list);
   if (live.status != DG_ERR_OK) {
     return live.status;
@@ -174,6 +213,9 @@ std::int32_t lazy_get_stats(dg_node_t* list, std::uint64_t* out_frames,
   if (out_provider_calls != nullptr) *out_provider_calls = stats.value().provider_calls;
   if (out_bind_events != nullptr) *out_bind_events = stats.value().bind_events;
   if (out_nodes != nullptr) *out_nodes = stats.value().row_nodes;
+  if (out_abi_slots != nullptr) {
+    *out_abi_slots = live.impl->nodes.size() - live.impl->free_slots.size();
+  }
   return DG_ERR_OK;
 }
 

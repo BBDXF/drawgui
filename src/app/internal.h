@@ -121,7 +121,8 @@ dg::Status set_editor_padding(WinState& window, const NodeRecord& record,
 
 // Lazy container: materialises the scroll window's rows (provider / ROW_BIND),
 // recycles by type, trims the pool. Idempotent.
-void lazy_sync(WinState& window, const NodeRecord& record);
+bool lazy_sync(WinState& window, const NodeRecord& record);
+void lazy_resync(WinState& window, const NodeRecord& record);
 void lazy_release_all(WinState& window, const NodeRecord& record);
 void lazy_drop_rows(WinState& window, const NodeRecord& record);
 // Per damaged frame: counts frames / frames with an unbound visible row.

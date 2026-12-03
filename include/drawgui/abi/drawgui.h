@@ -214,13 +214,14 @@ typedef struct dg_theme_err {
 /* (type query): `root` is NULL, built_type -1: touch nothing, return the row's */
 /* TYPE (an app-chosen id >= 0; rows of the same type have the same subtree */
 /* shape). CALL 2 (bind): `root` is an empty-or-recycled BOX that is the row */
-/* (height = the fixed row height, width = the list's content width; the engine */
-/* positions it). `built_type` is the type the subtree under `root` was built */
-/* for: == the type returned by call 1 means a recycled subtree of that type - */
-/* only rebind (set text/checked/...) its existing descendants (keep their */
-/* handles in a struct you hang on the root with dg_node_set_user_data() when */
-/* building and read back with dg_node_get_user_data()); -1 means a fresh empty */
-/* root - build the subtree: dg_node_create(), set props, */
+/* (width = the list's content width, positioned by the engine; its height is */
+/* yours: unset = the content height, or set DG_PROP_HEIGHT - the engine */
+/* measures it after layout). `built_type` is the type the subtree under `root` */
+/* was built for: == the type returned by call 1 means a recycled subtree of */
+/* that type - only rebind (set text/checked/...) its existing descendants (keep */
+/* their handles in a struct you hang on the root with dg_node_set_user_data() */
+/* when building and read back with dg_node_get_user_data()); -1 means a fresh */
+/* empty root - build the subtree: dg_node_create(), set props, */
 /* dg_node_insert_before(root, child, NULL). The return value of call 2 is */
 /* ignored (return 0). Rows may differ arbitrarily; recycling is per type, so */
 /* the pool holds at most a viewport's worth of subtrees. REENTRANCY (uniform */
@@ -2388,19 +2389,21 @@ DG_EXPORT int32_t dg_debug_post_file_dialog_result(dg_app_t* app, dg_window_t* w
                                                    uint32_t request_id, int32_t status,
                                                    const char* const* paths, uint32_t count);
 
-/* ABI 0.9: makes `list` (DG_NODE_TYPE_LIST) a LAZY CONTAINER of `count` rows of */
-/* `row_height` px (fixed for now) whose rows are arbitrary subtrees built by */
-/* the provider `fn`; only the visible window plus a small margin exists as */
-/* nodes (100k rows cost about a screenful of nodes). With fn NULL (poll */
-/* fallback) the engine instead queues DG_EVENT_ROW_BIND for each row entering */
-/* the window and shows an empty placeholder box until the app fills it through */
-/* dg_lazy_row_root(). May be called again to change row height / count / */
-/* provider (existing rows are dropped and the window re-provided). The list */
-/* stays one focus item and the Tab stop: Up/Down/Home/End/PageUp/PageDown move */
-/* the selection (DG_EVENT_LIST_SELECT), Enter activates it */
-/* (DG_EVENT_LIST_SELECT with clicks 2). DG_ERR_UNSUPPORTED for a non-list, */
-/* DG_ERR_INVALID_ARGUMENT for row_height <= 0 or count outside 0..2^24, */
-/* DG_ERR_REENTRANT from inside a provider. */
+/* ABI 0.9: makes `list` (DG_NODE_TYPE_LIST) a LAZY CONTAINER of `count` rows */
+/* whose rows (heights vary: `row_height` is only the ESTIMATE used for */
+/* unmeasured rows and the scrollbar; a materialised row is measured after */
+/* layout and the scroll position stays anchored to the first visible row) are */
+/* arbitrary subtrees built by the provider `fn`; only the visible window plus a */
+/* small margin exists as nodes (100k rows cost about a screenful of nodes). */
+/* With fn NULL (poll fallback) the engine instead queues DG_EVENT_ROW_BIND for */
+/* each row entering the window and shows an empty placeholder box until the app */
+/* fills it through dg_lazy_row_root(). May be called again to change row height */
+/* / count / provider (existing rows are dropped and the window re-provided). */
+/* The list stays one focus item and the Tab stop: */
+/* Up/Down/Home/End/PageUp/PageDown move the selection (DG_EVENT_LIST_SELECT), */
+/* Enter activates it (DG_EVENT_LIST_SELECT with clicks 2). DG_ERR_UNSUPPORTED */
+/* for a non-list, DG_ERR_INVALID_ARGUMENT for row_height <= 0 or count outside */
+/* 0..2^24, DG_ERR_REENTRANT from inside a provider. */
 DG_EXPORT int32_t dg_lazy_set(dg_node_t* list, int32_t row_height, int32_t count,
                               dg_lazy_provider_fn fn, void* user);
 
@@ -2414,6 +2417,35 @@ DG_EXPORT int32_t dg_lazy_set_count(dg_node_t* list, int32_t count);
 /* rebuilt in a different recycled subtree), or DG_EVENT_ROW_BIND is queued per */
 /* visible row in poll mode. */
 DG_EXPORT int32_t dg_lazy_rebind(dg_node_t* list);
+
+/* ABI 0.9: row keys of a lazy list (0 = no key for that row; keys must be */
+/* unique). `count` must equal the row count, or keys NULL / count 0 makes the */
+/* list unkeyed. When the list already had keys, rows are matched by key: */
+/* measured heights, the selection, the scroll anchor (first visible row) and */
+/* the bound rows follow their key to the new index; rows that vanished are */
+/* dropped, new ones are provided. Call it after dg_lazy_set_count() when the */
+/* data was replaced by a different set. DG_ERR_NOT_APPLICABLE on a non-lazy */
+/* list, DG_ERR_INVALID_ARGUMENT for a wrong count or duplicate keys. */
+DG_EXPORT int32_t dg_lazy_set_keys(dg_node_t* list, const uint64_t* keys, int32_t count);
+
+/* ABI 0.9: n new rows at index `at` (0..count). The data model change only: */
+/* selection, the scroll anchor (first visible row stays at the same screen y) */
+/* and measured heights of the rows after `at` shift with them, materialised */
+/* rows keep their binding under the new index, and only the new rows are */
+/* provided (at the estimated height until measured). On a keyed list the new */
+/* rows have key 0 until dg_lazy_set_keys(). DG_ERR_INVALID_ARGUMENT for at/n */
+/* out of range or too many rows. */
+DG_EXPORT int32_t dg_lazy_insert(dg_node_t* list, int32_t at, int32_t n);
+
+/* ABI 0.9: removes rows [at, at+n). Selection inside the range is cleared, */
+/* after it shifts; scroll anchor and measured heights are kept (an anchor row */
+/* inside the range falls back to the row now at `at`). */
+DG_EXPORT int32_t dg_lazy_remove(dg_node_t* list, int32_t at, int32_t n);
+
+/* ABI 0.9: moves the n rows starting at `from` so that they start at `to` */
+/* afterwards. Selection, anchor, measured heights and bound rows follow their */
+/* rows. */
+DG_EXPORT int32_t dg_lazy_move(dg_node_t* list, int32_t from, int32_t n, int32_t to);
 
 /* ABI 0.9: the root BOX of the materialised row `row`, NULL when that row is */
 /* not in the window right now (dg_last_error() says why when refused). */
@@ -2435,11 +2467,13 @@ DG_EXPORT int32_t dg_node_get_row(dg_node_t* node, dg_node_t** out_list, int32_t
 /* damaged frames painted, of which painted while a visible row was still */
 /* unbound (poll mode: the app had not filled it yet; provider mode is always */
 /* 0), provider calls (both calls of a materialisation count), ROW_BIND events */
-/* queued, and the number of row root nodes that currently exist. Any out may be */
-/* NULL. */
+/* queued, the number of row root nodes that currently exist, and the number of */
+/* node handle slots in use by the whole app (trimmed rows give theirs back: it */
+/* stays flat while scrolling). Any out may be NULL. */
 DG_EXPORT int32_t dg_lazy_get_stats(dg_node_t* list, uint64_t* out_frames,
                                     uint64_t* out_stale_frames, uint64_t* out_provider_calls,
-                                    uint64_t* out_bind_events, uint64_t* out_nodes);
+                                    uint64_t* out_bind_events, uint64_t* out_nodes,
+                                    uint64_t* out_abi_slots);
 
 #ifdef __cplusplus
 } /* extern "C" */

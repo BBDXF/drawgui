@@ -2,6 +2,9 @@
 //
 //   drawgui_qjs examples/41_js_lazy/main.js
 //
+// Rows have different heights: every row sizes itself from its content (a wrapped
+// multi-line Label on some rows); rowHeight is only the estimate until a row has been
+// laid out, and the scroll position stays anchored to the first visible row.
 // Two row types built by JS provider callbacks that the engine runs synchronously
 // during layout/scroll (ui.lazyList -> dg_lazy_set): "item" rows hold a Checkbox, a
 // Label and a Button; every 10th row is a "header" row with just a Label. Only the
@@ -15,7 +18,7 @@ import { dg } from "drawgui";
 
 const VERIFY = ui.env("DG_VERIFY") === "1";
 const ROWS = 100000;
-const ROW_H = 40;
+const ROW_H = 40; // the ESTIMATE; real heights vary (wrapped text)
 const W = 480;
 const H = 400;
 
@@ -35,6 +38,11 @@ ui.mount(app, window, {
 });
 
 const checked = new Set(); // the model: checked rows
+// Every 4th row has a long description that wraps onto 2-4 lines.
+const rowText = (row) =>
+  row % 4 === 3
+    ? `Track ${row + 1}: ` + "a longer description that wraps ".repeat(1 + (row % 3) * 2).trim()
+    : `Track ${row + 1}`;
 
 const rows = ui.lazyList(app, list, {
   rowHeight: ROW_H,
@@ -47,19 +55,25 @@ const rows = ui.lazyList(app, list, {
         ui.setProp(root, "align", "center");
         ui.setProp(root, "gap", 10);
         ui.setProp(root, "padding_l", 10);
+        ui.setProp(root, "padding_t", 6);
+        ui.setProp(root, "padding_b", 6);
         const st = {};
         st.check = ui.append(app, root, { type: "checkbox" });
-        st.label = ui.append(app, root, { type: "label", props: { width: 260, height: 24, text_align: "left" } });
+        st.label = ui.append(app, root, {
+          type: "label",
+          props: { width: 260, text_align: "left", wrap_text: true },
+        });
         st.button = ui.append(app, root, { type: "button", props: { width: 60, height: 28 }, text: "Del" });
         return st;
       },
       bind(st, row) {
-        ui.setText(st.label, `Track ${row + 1}`);
+        ui.setText(st.label, rowText(row));
         ui.setProp(st.check, "checked", checked.has(row));
       },
     },
     header: {
       build(root) {
+        ui.setProp(root, "height", ROW_H); // headers have a fixed height
         ui.setProp(root, "direction", "row");
         ui.setProp(root, "align", "center");
         ui.setProp(root, "padding_l", 10);
@@ -112,7 +126,7 @@ async function verify() {
   expect(rows.stateOf(0).label !== undefined && rows.stateOf(1).check !== undefined, "two row types materialised");
 
   // click row 1's checkbox: list frame left 8+1, padding 10 -> x ~ 30; row 1 centre y
-  click(8 + 1 + 10 + 10, 8 + 1 + ROW_H + ROW_H / 2);
+  click(8 + 1 + 10 + 10, 8 + 1 + ROW_H + 22);
   await ui.sleep(100);
   expect(checked.has(1), "a click on a row's Checkbox reached the app with the row index");
 
@@ -126,6 +140,13 @@ async function verify() {
   expect(dg.dg_debug_node_count(window) < 300, "node count still bounded after scrolling 100 000 rows");
   stats = rows.stats();
   expect(stats.out_stale_frames === 0, "still no stale frame");
+
+  // data changes keep the model stable: insert above, remove, move
+  rows.insert(5, 3);
+  rows.remove(5, 3);
+  rows.move(10, 2, 20);
+  await ui.sleep(100);
+  expect(rows.stats().out_stale_frames === 0, "no stale frame after insert/remove/move");
 
   console.log("VERIFY OK");
   ui.quit(0);

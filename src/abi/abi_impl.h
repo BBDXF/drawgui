@@ -105,11 +105,16 @@ std::int32_t lazy_set(dg_node_t* list, std::int32_t row_height, std::int32_t cou
                       dg_lazy_provider_fn fn, void* user);
 std::int32_t lazy_set_count(dg_node_t* list, std::int32_t count);
 std::int32_t lazy_rebind(dg_node_t* list);
+std::int32_t lazy_set_keys(dg_node_t* list, const std::uint64_t* keys, std::int32_t count);
+std::int32_t lazy_insert(dg_node_t* list, std::int32_t at, std::int32_t n);
+std::int32_t lazy_remove(dg_node_t* list, std::int32_t at, std::int32_t n);
+std::int32_t lazy_move(dg_node_t* list, std::int32_t from, std::int32_t n, std::int32_t to);
 dg_node_t* lazy_row_root(dg_node_t* list, std::int32_t row, std::int32_t* out_built);
 std::int32_t node_get_row(dg_node_t* node, dg_node_t** out_list, std::int32_t* out_row);
 std::int32_t lazy_get_stats(dg_node_t* list, std::uint64_t* out_frames,
                             std::uint64_t* out_stale_frames, std::uint64_t* out_provider_calls,
-                            std::uint64_t* out_bind_events, std::uint64_t* out_nodes);
+                            std::uint64_t* out_bind_events, std::uint64_t* out_nodes,
+                            std::uint64_t* out_abi_slots);
 
 std::int32_t node_focus(dg_node_t* node);
 dg_node_t* window_get_focus(dg_window_t* window);

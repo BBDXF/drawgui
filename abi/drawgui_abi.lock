@@ -307,7 +307,11 @@ dg_debug_post_file_dialog_result: int32_t(dg_app_t*,dg_window_t*,uint32_t,int32_
 dg_lazy_set: int32_t(dg_node_t*,int32_t,int32_t,dg_lazy_provider_fn,void*)
 dg_lazy_set_count: int32_t(dg_node_t*,int32_t)
 dg_lazy_rebind: int32_t(dg_node_t*)
+dg_lazy_set_keys: int32_t(dg_node_t*,const uint64_t*,int32_t)
+dg_lazy_insert: int32_t(dg_node_t*,int32_t,int32_t)
+dg_lazy_remove: int32_t(dg_node_t*,int32_t,int32_t)
+dg_lazy_move: int32_t(dg_node_t*,int32_t,int32_t,int32_t)
 dg_lazy_row_root: dg_node_t*(dg_node_t*,int32_t,int32_t*)
 dg_node_get_row: int32_t(dg_node_t*,dg_node_t**,int32_t*)
-dg_lazy_get_stats: int32_t(dg_node_t*,uint64_t*,uint64_t*,uint64_t*,uint64_t*,uint64_t*)
+dg_lazy_get_stats: int32_t(dg_node_t*,uint64_t*,uint64_t*,uint64_t*,uint64_t*,uint64_t*,uint64_t*)
 

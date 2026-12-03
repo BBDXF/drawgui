@@ -3,6 +3,8 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <functional>
+#include <unordered_map>
 #include <optional>
 #include <string>
 #include <utility>
@@ -174,7 +176,7 @@ void count_template_frame(WinState& window) {
     bool stale = false;
     for (std::size_t i = 0; i < widget.list_assigned.size(); ++i) {
       const int row = widget.list_assigned[i];
-      if (row >= 0 && static_cast<std::size_t>(row) < state.items.size() &&
+      if (row >= 0 && static_cast<std::size_t>(row) < state.rows_size() &&
           (i >= state.bound_row.size() || state.bound_row[i] != row)) {
         stale = true;
       }
@@ -197,7 +199,7 @@ void paint_list_rows(WinState& window, const NodeRecord& record,
   }
   for (const dg::ListSlot& row : rows) {
     const bool in_range = row.logical_index >= 0 &&
-                          static_cast<std::size_t>(row.logical_index) < list.items.size();
+                          static_cast<std::size_t>(row.logical_index) < list.rows_size();
     if (list.lazy) {
       // Lazy rows: the provider/app owns the row's content; only the
       // selection fill is ours.
@@ -281,7 +283,7 @@ ListRowAt list_row_at(WinState& window, dg::PixelPoint at) {
     if (slot != widget.list_pool.end()) {
       const auto i = static_cast<std::size_t>(slot - widget.list_pool.begin());
       const int index = i < widget.list_assigned.size() ? widget.list_assigned[i] : -1;
-      if (index < 0 || static_cast<std::size_t>(index) >= state.items.size()) {
+      if (index < 0 || static_cast<std::size_t>(index) >= state.rows_size()) {
         return {};
       }
       ListRowAt out{record, index, kRowParts};
@@ -476,13 +478,13 @@ void resync_list(WinState& window, const NodeRecord& record) {
   dg::RenderTree& tree = window.tree.render();
   const int extent = viewport_extent(window, record.id);
   if (std::get<ListState>(record.state).lazy) {
-    lazy_sync(window, record);
-    window.widgets.sync_scrollbar(tree, record.id, extent);
+    lazy_resync(window, record);
+    window.widgets.sync_scrollbar(tree, record.id, viewport_extent(window, record.id));
     return;
   }
   ensure_list_pool(window, record, extent);
   const std::vector<dg::ListSlot> slots = window.widgets.list_reset(
-      tree, record.id, static_cast<int>(std::get<ListState>(record.state).items.size()), extent);
+      tree, record.id, static_cast<int>(std::get<ListState>(record.state).count()), extent);
   paint_list_rows(window, record, slots);
   window.widgets.sync_scrollbar(tree, record.id, extent);
 }
@@ -507,14 +509,18 @@ void set_row_visible(WinState& window, dg::NodeId node, bool visible) {
   }
 }
 
-// The engine owns a row root's size and position: fixed height, the list's
-// content width, `top` from the row-offset model (its own layout kind - leaf,
-// row, column - stays the app's). Writes only on a change.
-void place_row_root(WinState& window, dg::NodeId node, int height, int top) {
+// The engine owns a row root's width and position: the list's content width,
+// `top` from the row-offset model (its own layout kind - leaf, row, column -
+// stays the app's). The height is the app's (auto = content, measured after
+// layout) in provider mode; poll-mode placeholders get the estimate. Writes
+// only on a change.
+void place_row_root(WinState& window, dg::NodeId node, std::optional<int> fixed_height, int top) {
   dg::BoxStyle box = window.tree.box(node);
-  if (box.height != height || box.width.has_value() ||
+  if ((fixed_height.has_value() && box.height != fixed_height) || box.width.has_value() ||
       box.percent.width != 100.0F || box.top != top || !box.visible) {
-    box.height = height;
+    if (fixed_height.has_value()) {
+      box.height = fixed_height;
+    }
     box.width.reset();
     box.percent.width = 100.0F;
     box.top = top;
@@ -549,24 +555,26 @@ void drop_slot(WinState& window, const NodeRecord& record, std::size_t slot) {
   widget.list_assigned.erase(widget.list_assigned.begin() + static_cast<std::ptrdiff_t>(slot));
   st.lazy_type.erase(st.lazy_type.begin() + static_cast<std::ptrdiff_t>(slot));
   st.bound_row.erase(st.bound_row.begin() + static_cast<std::ptrdiff_t>(slot));
+  window.row_teardown = true;  // the ABI recycles the NodeSlots of these nodes
   if (window.records.contains(node)) {
     (void)window.self->remove(node);
   } else {
     (void)dg::remove_subtree(window.tree, node, components::tables_of(window));
   }
+  window.row_teardown = false;
 }
 
 }  // namespace
 
 // Materialises the rows of the scroll window (visible + margin) and frees /
 // recycles the rest. Idempotent: an unchanged window writes nothing.
-void lazy_sync(WinState& window, const NodeRecord& record) {
+bool lazy_sync(WinState& window, const NodeRecord& record) {
   ListState& st = std::get<ListState>(const_cast<NodeRecord&>(record).state);
   if (!st.lazy || !st.offsets || !window.widgets.has(record.id)) {
-    return;
+    return false;
   }
   dg::RenderTree& tree = window.tree.render();
-  const int count = static_cast<int>(st.items.size());
+  const int count = st.count();
   const int extent = viewport_extent(window, record.id);
   st.offsets->set_count(count);
   {
@@ -607,7 +615,8 @@ void lazy_sync(WinState& window, const NodeRecord& record) {
         changed = true;
       } else {
         have[static_cast<std::size_t>(row - lo)] = 1;
-        place_row_root(window, widget.list_pool[i], st.offsets->height_of(row),
+        place_row_root(window, widget.list_pool[i],
+                       st.provider ? std::nullopt : std::optional<int>(st.offsets->height_of(row)),
                        st.offsets->offset_of(row));
       }
     }
@@ -644,6 +653,11 @@ void lazy_sync(WinState& window, const NodeRecord& record) {
     }
     if (slot == std::string::npos) {
       const dg::NodeId root = attach_new(window, NodeKind::kBox, record.id);
+      if (st.provider) {  // a kBox defaults to 120 px; provider rows size themselves
+        dg::BoxStyle box = window.tree.box(root);
+        box.height.reset();
+        window.tree.set_box(root, box);
+      }
       dg::Widget& widget = lazy_widget(window, record.id);
       widget.list_pool.push_back(root);
       widget.list_assigned.push_back(-1);
@@ -652,7 +666,8 @@ void lazy_sync(WinState& window, const NodeRecord& record) {
       slot = widget.list_pool.size() - 1;
     }
     const dg::NodeId root = lazy_widget(window, record.id).list_pool[slot];
-    const int height = st.offsets->height_of(row);
+    const std::optional<int> height =
+        st.provider ? std::nullopt : std::optional<int>(st.offsets->height_of(row));
     const int top = st.offsets->offset_of(row);
     const int built = st.lazy_type[slot] == type ? type : -1;
     lazy_widget(window, record.id).list_assigned[slot] = row;  // row_context() sees it
@@ -693,6 +708,54 @@ void lazy_sync(WinState& window, const NodeRecord& record) {
     repaint_list(window, record);
     window.relaid = true;
   }
+  return changed;
+}
+
+// After layout (provider mode): reads every materialised row's laid-out
+// height into the offset model. The first visible row stays where it is on
+// screen: scroll moves by whatever the corrections above it added.
+bool lazy_measure(WinState& window, const NodeRecord& record) {
+  ListState& st = std::get<ListState>(const_cast<NodeRecord&>(record).state);
+  if (!st.lazy || !st.provider || !st.offsets || !window.widgets.has(record.id)) {
+    return false;
+  }
+  dg::RenderTree& tree = window.tree.render();
+  const dg::Widget& widget = lazy_widget(window, record.id);
+  const int scroll = tree.scroll_offset(record.id).y;
+  const int anchor = st.offsets->row_at(scroll);
+  const int delta = st.offsets->offset_of(anchor) - scroll;
+  bool changed = false;
+  for (std::size_t i = 0; i < widget.list_pool.size() && i < widget.list_assigned.size(); ++i) {
+    const int row = widget.list_assigned[i];
+    if (row < 0) {
+      continue;
+    }
+    changed |= st.offsets->set_height(row, tree.local_bounds(widget.list_pool[i]).height);
+  }
+  if (!changed) {
+    return false;
+  }
+  const int extent = viewport_extent(window, record.id);
+  const int wanted =
+      std::clamp(st.offsets->offset_of(anchor) - delta, 0, std::max(0, st.offsets->total() - extent));
+  if (wanted != scroll) {
+    tree.set_scroll_offset(record.id, dg::PixelPoint{tree.scroll_offset(record.id).x, wanted});
+  }
+  return true;
+}
+
+// Measure -> re-place -> provide until the window and the heights agree (a few
+// passes at most), so the frame that paints already has corrected positions.
+void lazy_resync(WinState& window, const NodeRecord& record) {
+  for (int pass = 0; pass < 6; ++pass) {
+    window.tree.layout();
+    const bool measured = lazy_measure(window, record);
+    const bool synced = lazy_sync(window, record);
+    if (!measured && !synced) {
+      return;
+    }
+  }
+  window.relaid = true;
 }
 
 // Un-assigns every materialised row (roots stay, for recycling by type).
@@ -780,10 +843,12 @@ namespace {
 // rule, with this list's own item extent and content viewport).
 void reveal_list_row(WinState& window, const NodeRecord& record, int row) {
   dg::RenderTree& tree = window.tree.render();
-  const int extent = std::max(1, window.widgets.at(record.id).list_item_extent);
+  const ListState& st = std::get<ListState>(record.state);
   const int height = viewport_extent(window, record.id);
   const int offset = tree.scroll_offset(record.id).y;
-  const int top = row * extent;
+  const int extent = st.lazy && st.offsets ? st.offsets->height_of(row)
+                                           : std::max(1, window.widgets.at(record.id).list_item_extent);
+  const int top = st.lazy && st.offsets ? st.offsets->offset_of(row) : row * extent;
   int target = offset;
   if (top < offset) {
     target = top;
@@ -869,7 +934,7 @@ bool control_key(WinState& window, NodeRecord& record, ListState& state,
     return true;
   }
   const std::optional<int> target = list_nav_target(
-      window, record, event.key, state.selected, static_cast<int>(state.items.size()));
+      window, record, event.key, state.selected, static_cast<int>(state.count()));
   if (!target.has_value()) {
     return false;
   }
@@ -918,13 +983,13 @@ Status ListRef::set_items(std::vector<std::string> items, int item_height) {
       win.tree.set_box(row, box);
     }
   }
-  updated.list_item_count = static_cast<int>(state.items.size());
+  updated.list_item_count = static_cast<int>(state.count());
   win.widgets.attach(record.id, updated);
   const int extent = app_detail::viewport_extent(win, record.id);
   app_detail::ensure_list_pool(win, record, extent);
   app_detail::paint_list_rows(
       win, record,
-      win.widgets.list_reset(tree, record.id, static_cast<int>(state.items.size()), extent));
+      win.widgets.list_reset(tree, record.id, static_cast<int>(state.count()), extent));
   win.widgets.sync_scrollbar(tree, record.id, extent);
   win.relaid = true;
   return Status::kOk;
@@ -942,13 +1007,13 @@ Status ListRef::update_items(int first, std::vector<std::string> items, int tota
   ListState& state = *found.state;
   const app_detail::NodeRecord& record = *found.record;
   if (total < 0) {
-    total = static_cast<int>(state.items.size());
+    total = static_cast<int>(state.count());
   }
   if (first < 0 || static_cast<std::size_t>(total) > limits::kListMaxItems ||
       static_cast<std::size_t>(first) + items.size() > static_cast<std::size_t>(total)) {
     return Status::kInvalidArgument;
   }
-  const bool resized = static_cast<std::size_t>(total) != state.items.size();
+  const bool resized = static_cast<std::size_t>(total) != state.rows_size();
   state.items.resize(static_cast<std::size_t>(total));
   if (!state.rows.empty()) {
     state.rows.resize(static_cast<std::size_t>(total));
@@ -991,7 +1056,7 @@ Status ListRef::select(int index) {
   if (found.status != Status::kOk) {
     return found.status;
   }
-  if (index < -1 || index >= static_cast<int>(found.state->items.size())) {
+  if (index < -1 || index >= static_cast<int>(found.state->count())) {
     return Status::kValueOutOfRange;
   }
   found.state->selected = index;
@@ -1062,7 +1127,7 @@ Expected<bool, Status> ListRef::row_checked(int row) const {
     return Unexpected(found.status);
   }
   const ListState& state = *found.state;
-  if (row < 0 || static_cast<std::size_t>(row) >= state.items.size()) {
+  if (row < 0 || static_cast<std::size_t>(row) >= state.rows_size()) {
     return Unexpected(Status::kValueOutOfRange);
   }
   const std::optional<bool> check = static_cast<std::size_t>(row) < state.rows.size()
@@ -1084,7 +1149,7 @@ Expected<std::uint64_t, Status> ListRef::key_of(int index) const {
     return Unexpected(found.status);
   }
   const ListState& state = *found.state;
-  if (index < 0 || static_cast<std::size_t>(index) >= state.items.size()) {
+  if (index < 0 || static_cast<std::size_t>(index) >= state.rows_size()) {
     return Unexpected(Status::kValueOutOfRange);
   }
   return static_cast<std::size_t>(index) < state.rows.size()
@@ -1115,10 +1180,10 @@ Status ListRef::set_row_keys(std::vector<std::uint64_t> keys) {
     return found.status;
   }
   ListState& state = *found.state;
-  if (keys.size() != state.items.size()) {
+  if (keys.size() != state.rows_size()) {
     return Status::kInvalidArgument;
   }
-  if (state.rows.size() != state.items.size()) {
+  if (state.rows.size() != state.rows_size()) {
     state.rows.clear();
     for (const std::string& text : state.items) {
       RowItem row;
@@ -1205,14 +1270,15 @@ Status ListRef::set_lazy(int row_height, int count, RowProvider provider) {
   } else {
     app_detail::lazy_drop_rows(win, record);
   }
+  state.items.clear();
+  state.items.shrink_to_fit();
   state.lazy = true;
   state.provider = std::move(provider);
   state.stats = {};
-  auto offsets = std::make_shared<app_detail::FixedRowOffsets>();
-  offsets->height = row_height;
-  offsets->rows = count;
-  state.offsets = std::move(offsets);
-  state.items.assign(static_cast<std::size_t>(count), std::string());
+  state.offsets = std::make_shared<app_detail::FenwickRowOffsets>(row_height);
+  state.offsets->set_count(count);
+  state.lazy_count = count;
+  state.keys.clear();
   state.selected = -1;
   dg::Widget& widget = *win.widgets.mutable_widget(record.id);
   widget.list_lazy = true;
@@ -1239,11 +1305,223 @@ Status ListRef::set_row_count(int count) {
     return Status::kInvalidArgument;
   }
   ListState& state = *found.state;
-  state.items.resize(static_cast<std::size_t>(count));
+  state.lazy_count = count;
+  state.offsets->set_count(count);
+  if (!state.keys.empty()) {
+    state.keys.resize(static_cast<std::size_t>(count), 0);
+  }
   if (state.selected >= count) {
     state.selected = -1;
   }
   return rebind_rows();
+}
+
+namespace app_detail {
+namespace {
+
+// Applies a data change to a lazy list and keeps the world stable: `op`
+// mutates the model (offsets/keys/count), `map(old_row)` gives the row's new
+// index (-1 = gone). Selection follows; materialised rows keep their binding
+// under the new index (only rows that appear are provided); the first visible
+// row keeps its screen position.
+void lazy_apply(WinState& win, const NodeRecord& record, int fallback_anchor,
+                const std::function<void()>& op, const std::function<int(int)>& map) {
+  ListState& st = std::get<ListState>(const_cast<NodeRecord&>(record).state);
+  dg::RenderTree& tree = win.tree.render();
+  const int scroll = tree.scroll_offset(record.id).y;
+  const int old_count = st.count();
+  const int anchor = old_count > 0 ? st.offsets->row_at(scroll) : 0;
+  const int delta = old_count > 0 ? st.offsets->offset_of(anchor) - scroll : 0;
+  op();
+  st.lazy_count = st.offsets->count();
+  if (st.selected >= 0) {
+    st.selected = map(st.selected);
+  }
+  dg::Widget& widget = *win.widgets.mutable_widget(record.id);
+  widget.list_assigned.resize(widget.list_pool.size(), -1);
+  for (std::size_t i = 0; i < widget.list_pool.size(); ++i) {
+    const int row = widget.list_assigned[i];
+    if (row < 0) {
+      continue;
+    }
+    const int moved = map(row);
+    widget.list_assigned[i] = moved;
+    if (i < st.bound_row.size()) {
+      st.bound_row[i] = moved;
+    }
+    if (moved < 0) {
+      set_row_visible(win, widget.list_pool[i], false);
+    }
+  }
+  int new_anchor = old_count > 0 ? map(anchor) : 0;
+  int new_delta = delta;
+  if (new_anchor < 0) {
+    new_anchor = std::clamp(fallback_anchor, 0, std::max(0, st.count() - 1));
+    new_delta = 0;
+  }
+  const int extent = viewport_extent(win, record.id);
+  const int wanted = std::clamp(st.offsets->offset_of(new_anchor) - new_delta, 0,
+                                std::max(0, st.offsets->total() - extent));
+  tree.set_scroll_offset(record.id, dg::PixelPoint{tree.scroll_offset(record.id).x, wanted});
+  lazy_resync(win, record);
+  win.widgets.sync_scrollbar(tree, record.id, viewport_extent(win, record.id));
+  win.relaid = true;
+}
+
+}  // namespace
+}  // namespace app_detail
+
+Status ListRef::insert_rows(int at, int n) {
+  app_detail::WinState& win = window();
+  const auto found = component_of<ListState>(win, node());
+  if (found.status != Status::kOk) {
+    return found.status;
+  }
+  ListState& st = *found.state;
+  if (!st.lazy) {
+    return Status::kNotApplicable;
+  }
+  if (at < 0 || at > st.count() || n <= 0 ||
+      static_cast<std::size_t>(st.count()) + static_cast<std::size_t>(n) > limits::kListMaxItems) {
+    return Status::kInvalidArgument;
+  }
+  app_detail::lazy_apply(
+      win, *found.record, at,
+      [&] {
+        st.offsets->insert(at, n);
+        if (!st.keys.empty()) {
+          st.keys.insert(st.keys.begin() + at, static_cast<std::size_t>(n), 0);
+        }
+      },
+      [at, n](int r) { return r >= at ? r + n : r; });
+  return Status::kOk;
+}
+
+Status ListRef::remove_rows(int at, int n) {
+  app_detail::WinState& win = window();
+  const auto found = component_of<ListState>(win, node());
+  if (found.status != Status::kOk) {
+    return found.status;
+  }
+  ListState& st = *found.state;
+  if (!st.lazy) {
+    return Status::kNotApplicable;
+  }
+  if (at < 0 || n <= 0 || static_cast<long long>(at) + n > st.count()) {
+    return Status::kInvalidArgument;
+  }
+  app_detail::lazy_apply(
+      win, *found.record, at,
+      [&] {
+        st.offsets->erase(at, n);
+        if (!st.keys.empty()) {
+          st.keys.erase(st.keys.begin() + at, st.keys.begin() + at + n);
+        }
+      },
+      [at, n](int r) { return r < at ? r : (r < at + n ? -1 : r - n); });
+  return Status::kOk;
+}
+
+Status ListRef::move_rows(int from, int n, int to) {
+  app_detail::WinState& win = window();
+  const auto found = component_of<ListState>(win, node());
+  if (found.status != Status::kOk) {
+    return found.status;
+  }
+  ListState& st = *found.state;
+  if (!st.lazy) {
+    return Status::kNotApplicable;
+  }
+  const int count = st.count();
+  if (from < 0 || n <= 0 || static_cast<long long>(from) + n > count || to < 0 ||
+      static_cast<long long>(to) + n > count) {
+    return Status::kInvalidArgument;
+  }
+  if (from == to) {
+    return Status::kOk;
+  }
+  app_detail::lazy_apply(
+      win, *found.record, from,
+      [&] {
+        st.offsets->move(from, n, to);
+        if (!st.keys.empty()) {
+          if (to > from) {
+            std::rotate(st.keys.begin() + from, st.keys.begin() + from + n,
+                        st.keys.begin() + to + n);
+          } else {
+            std::rotate(st.keys.begin() + to, st.keys.begin() + from, st.keys.begin() + from + n);
+          }
+        }
+      },
+      [from, n, to](int r) {
+        if (r >= from && r < from + n) {
+          return to + (r - from);
+        }
+        if (to > from) {
+          return (r >= from + n && r < to + n) ? r - n : r;
+        }
+        return (r >= to && r < from) ? r + n : r;
+      });
+  return Status::kOk;
+}
+
+Status ListRef::set_lazy_keys(std::vector<std::uint64_t> keys) {
+  app_detail::WinState& win = window();
+  const auto found = component_of<ListState>(win, node());
+  if (found.status != Status::kOk) {
+    return found.status;
+  }
+  ListState& st = *found.state;
+  if (!st.lazy) {
+    return Status::kNotApplicable;
+  }
+  if (!keys.empty() && static_cast<int>(keys.size()) != st.count()) {
+    return Status::kInvalidArgument;
+  }
+  std::unordered_map<std::uint64_t, int> now;  // new key -> new row
+  now.reserve(keys.size());
+  for (std::size_t i = 0; i < keys.size(); ++i) {
+    if (keys[i] != 0 && !now.emplace(keys[i], static_cast<int>(i)).second) {
+      return Status::kInvalidArgument;  // duplicate key
+    }
+  }
+  const std::vector<std::uint64_t> old = st.keys;
+  const bool had_keys = !old.empty();
+  std::vector<int> new_of;  // old row -> new row (-1 gone)
+  if (had_keys) {
+    new_of.assign(old.size(), -1);
+    for (std::size_t i = 0; i < old.size(); ++i) {
+      const auto it = old[i] != 0 ? now.find(old[i]) : now.end();
+      if (it != now.end()) {
+        new_of[i] = it->second;
+      }
+    }
+  }
+  app_detail::lazy_apply(
+      win, *found.record, 0,
+      [&] {
+        if (had_keys) {
+          const std::vector<int> h = st.offsets->heights();
+          const std::vector<char> m = st.offsets->measured_flags();
+          std::vector<int> nh(h.size(), st.offsets->estimate());
+          std::vector<char> nm(h.size(), 0);
+          for (std::size_t i = 0; i < new_of.size(); ++i) {
+            if (new_of[i] >= 0) {
+              nh[static_cast<std::size_t>(new_of[i])] = h[i];
+              nm[static_cast<std::size_t>(new_of[i])] = m[i];
+            }
+          }
+          st.offsets->assign(std::move(nh), std::move(nm));
+        }
+        st.keys = std::move(keys);
+      },
+      [&](int r) {
+        if (!had_keys) {
+          return r;
+        }
+        return r < static_cast<int>(new_of.size()) ? new_of[static_cast<std::size_t>(r)] : -1;
+      });
+  return Status::kOk;
 }
 
 Status ListRef::rebind_rows() {
@@ -1258,7 +1536,7 @@ Status ListRef::rebind_rows() {
   // Drop every materialised row's assignment (the roots stay for recycling by
   // type) so lazy_sync() provides the whole window again.
   app_detail::lazy_release_all(win, *found.record);
-  app_detail::lazy_sync(win, *found.record);
+  app_detail::lazy_resync(win, *found.record);
   win.widgets.sync_scrollbar(win.tree.render(), found.record->id,
                              app_detail::viewport_extent(win, found.record->id));
   return Status::kOk;
@@ -1300,6 +1578,8 @@ Expected<ListTemplateStats, Status> ListRef::template_stats() const {
   return ListTemplateStats{st.frames, st.stale_frames, st.provider_calls, st.bind_events,
                            widget.list_pool.size()};
 }
+
+bool Window::in_row_teardown() const { return state_->row_teardown; }
 
 std::optional<std::pair<NodeId, int>> Window::row_context(NodeId node) const {
   return app_detail::template_row_of(*state_, node);

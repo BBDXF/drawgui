@@ -92,11 +92,22 @@ class ListRef : public ComponentRef {
   // built_type == the queried type means recycled). Empty fn = poll mode
   // (RowBindEvent + placeholder rows).
   using RowProvider = std::function<int(std::optional<NodeId>, int, int)>;
-  // Makes the list lazy: `count` rows of fixed `row_height`; only the visible
-  // window + a small margin exists as nodes. Drops existing rows.
+  // Makes the list lazy: `count` rows whose height is `row_height` until
+  // measured (rows are laid out at their content height; the estimate only
+  // sizes unmeasured rows and the scrollbar); only the visible window + a
+  // small margin exists as nodes. Drops existing rows and keys.
   Status set_lazy(int row_height, int count, RowProvider provider);
   // New row count; the window is re-provided.
   Status set_row_count(int count);
+  // Data changes that keep selection, the scroll anchor (first visible row)
+  // and measured heights stable. Inserted rows start at the estimate (key 0).
+  Status insert_rows(int at, int n);
+  Status remove_rows(int at, int n);
+  // The n rows starting at `from` start at `to` afterwards.
+  Status move_rows(int from, int n, int to);
+  // Row keys (0 = none; empty vector = unkeyed). Existing rows are matched by
+  // key: heights, selection, anchor and bound rows follow their key.
+  Status set_lazy_keys(std::vector<std::uint64_t> keys);
   // Re-provides every materialised row (or re-announces them in poll mode).
   Status rebind_rows();
   // The root box of materialised `row` (kNotApplicable otherwise). `built`

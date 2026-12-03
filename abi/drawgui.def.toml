@@ -1741,14 +1741,14 @@ summary = "TEST-ONLY. ABI 0.2: delivers a DG_EVENT_FILE_DIALOG exactly as the pl
 name = "dg_lazy_provider_fn"
 ret = "int32_t"
 params = [{ name = "list", type = "dg_node_t*" }, { name = "row", type = "int32_t" }, { name = "root", type = "dg_node_t*" }, { name = "built_type", type = "int32_t" }, { name = "user", type = "void*" }]
-summary = "ABI 0.9: synchronous row provider of a lazy container (dg_lazy_set()). Called on the UI thread from the layout / scroll step, BEFORE the frame is painted, whenever `row` becomes part of the materialised window (visible rows + a small margin), and again for the visible rows on dg_lazy_set_count()/dg_lazy_rebind(). Two calls per materialisation. CALL 1 (type query): `root` is NULL, built_type -1: touch nothing, return the row's TYPE (an app-chosen id >= 0; rows of the same type have the same subtree shape). CALL 2 (bind): `root` is an empty-or-recycled BOX that is the row (height = the fixed row height, width = the list's content width; the engine positions it). `built_type` is the type the subtree under `root` was built for: == the type returned by call 1 means a recycled subtree of that type - only rebind (set text/checked/...) its existing descendants (keep their handles in a struct you hang on the root with dg_node_set_user_data() when building and read back with dg_node_get_user_data()); -1 means a fresh empty root - build the subtree: dg_node_create(), set props, dg_node_insert_before(root, child, NULL). The return value of call 2 is ignored (return 0). Rows may differ arbitrarily; recycling is per type, so the pool holds at most a viewport's worth of subtrees. REENTRANCY (uniform rule): the callback may only touch `root` and nodes inside it, and nodes it created itself and has not yet inserted: property/text/checked/image setters, dg_node_create(), dg_node_insert_before() / dg_node_remove() with a parent / node inside the row. Everything else - any other node handle, the event pump (dg_wait_events()/dg_poll_events()), dg_window_close(), dg_window_set_root(), dg_app_destroy(), dg_lazy_*() - fails: functions returning int32_t return DG_ERR_REENTRANT; functions that cannot carry an error (returning a pointer/handle: NULL; returning a value) return NULL/their failure value and ALWAYS set dg_last_error() to a message starting with \"DG_ERR_REENTRANT:\". It must not block and must not longjmp or throw out. In-row controls are mouse-only (not Tab stops); events from them name the row (dg_node_get_row(), dg_event.item). `user` is the pointer given to dg_lazy_set() and must stay valid until replaced or the list is removed."
+summary = "ABI 0.9: synchronous row provider of a lazy container (dg_lazy_set()). Called on the UI thread from the layout / scroll step, BEFORE the frame is painted, whenever `row` becomes part of the materialised window (visible rows + a small margin), and again for the visible rows on dg_lazy_set_count()/dg_lazy_rebind(). Two calls per materialisation. CALL 1 (type query): `root` is NULL, built_type -1: touch nothing, return the row's TYPE (an app-chosen id >= 0; rows of the same type have the same subtree shape). CALL 2 (bind): `root` is an empty-or-recycled BOX that is the row (width = the list's content width, positioned by the engine; its height is yours: unset = the content height, or set DG_PROP_HEIGHT - the engine measures it after layout). `built_type` is the type the subtree under `root` was built for: == the type returned by call 1 means a recycled subtree of that type - only rebind (set text/checked/...) its existing descendants (keep their handles in a struct you hang on the root with dg_node_set_user_data() when building and read back with dg_node_get_user_data()); -1 means a fresh empty root - build the subtree: dg_node_create(), set props, dg_node_insert_before(root, child, NULL). The return value of call 2 is ignored (return 0). Rows may differ arbitrarily; recycling is per type, so the pool holds at most a viewport's worth of subtrees. REENTRANCY (uniform rule): the callback may only touch `root` and nodes inside it, and nodes it created itself and has not yet inserted: property/text/checked/image setters, dg_node_create(), dg_node_insert_before() / dg_node_remove() with a parent / node inside the row. Everything else - any other node handle, the event pump (dg_wait_events()/dg_poll_events()), dg_window_close(), dg_window_set_root(), dg_app_destroy(), dg_lazy_*() - fails: functions returning int32_t return DG_ERR_REENTRANT; functions that cannot carry an error (returning a pointer/handle: NULL; returning a value) return NULL/their failure value and ALWAYS set dg_last_error() to a message starting with \"DG_ERR_REENTRANT:\". It must not block and must not longjmp or throw out. In-row controls are mouse-only (not Tab stops); events from them name the row (dg_node_get_row(), dg_event.item). `user` is the pointer given to dg_lazy_set() and must stay valid until replaced or the list is removed."
 
 [[function]]
 name = "dg_lazy_set"
 ret = "int32_t"
 impl = "lazy_set"
 params = [{ name = "list", type = "dg_node_t*" }, { name = "row_height", type = "int32_t" }, { name = "count", type = "int32_t" }, { name = "fn", type = "dg_lazy_provider_fn" }, { name = "user", type = "void*" }]
-summary = "ABI 0.9: makes `list` (DG_NODE_TYPE_LIST) a LAZY CONTAINER of `count` rows of `row_height` px (fixed for now) whose rows are arbitrary subtrees built by the provider `fn`; only the visible window plus a small margin exists as nodes (100k rows cost about a screenful of nodes). With fn NULL (poll fallback) the engine instead queues DG_EVENT_ROW_BIND for each row entering the window and shows an empty placeholder box until the app fills it through dg_lazy_row_root(). May be called again to change row height / count / provider (existing rows are dropped and the window re-provided). The list stays one focus item and the Tab stop: Up/Down/Home/End/PageUp/PageDown move the selection (DG_EVENT_LIST_SELECT), Enter activates it (DG_EVENT_LIST_SELECT with clicks 2). DG_ERR_UNSUPPORTED for a non-list, DG_ERR_INVALID_ARGUMENT for row_height <= 0 or count outside 0..2^24, DG_ERR_REENTRANT from inside a provider."
+summary = "ABI 0.9: makes `list` (DG_NODE_TYPE_LIST) a LAZY CONTAINER of `count` rows whose rows (heights vary: `row_height` is only the ESTIMATE used for unmeasured rows and the scrollbar; a materialised row is measured after layout and the scroll position stays anchored to the first visible row)  are arbitrary subtrees built by the provider `fn`; only the visible window plus a small margin exists as nodes (100k rows cost about a screenful of nodes). With fn NULL (poll fallback) the engine instead queues DG_EVENT_ROW_BIND for each row entering the window and shows an empty placeholder box until the app fills it through dg_lazy_row_root(). May be called again to change row height / count / provider (existing rows are dropped and the window re-provided). The list stays one focus item and the Tab stop: Up/Down/Home/End/PageUp/PageDown move the selection (DG_EVENT_LIST_SELECT), Enter activates it (DG_EVENT_LIST_SELECT with clicks 2). DG_ERR_UNSUPPORTED for a non-list, DG_ERR_INVALID_ARGUMENT for row_height <= 0 or count outside 0..2^24, DG_ERR_REENTRANT from inside a provider."
 
 [[function]]
 name = "dg_lazy_set_count"
@@ -1763,6 +1763,34 @@ ret = "int32_t"
 impl = "lazy_rebind"
 params = [{ name = "list", type = "dg_node_t*" }]
 summary = "ABI 0.9: re-provides every materialised row (the app's data changed): the provider is called again (type query + bind; a row whose type changed is rebuilt in a different recycled subtree), or DG_EVENT_ROW_BIND is queued per visible row in poll mode."
+
+[[function]]
+name = "dg_lazy_set_keys"
+ret = "int32_t"
+impl = "lazy_set_keys"
+params = [{ name = "list", type = "dg_node_t*" }, { name = "keys", type = "const uint64_t*" }, { name = "count", type = "int32_t" }]
+summary = "ABI 0.9: row keys of a lazy list (0 = no key for that row; keys must be unique). `count` must equal the row count, or keys NULL / count 0 makes the list unkeyed. When the list already had keys, rows are matched by key: measured heights, the selection, the scroll anchor (first visible row) and the bound rows follow their key to the new index; rows that vanished are dropped, new ones are provided. Call it after dg_lazy_set_count() when the data was replaced by a different set. DG_ERR_NOT_APPLICABLE on a non-lazy list, DG_ERR_INVALID_ARGUMENT for a wrong count or duplicate keys."
+
+[[function]]
+name = "dg_lazy_insert"
+ret = "int32_t"
+impl = "lazy_insert"
+params = [{ name = "list", type = "dg_node_t*" }, { name = "at", type = "int32_t" }, { name = "n", type = "int32_t" }]
+summary = "ABI 0.9: n new rows at index `at` (0..count). The data model change only: selection, the scroll anchor (first visible row stays at the same screen y) and measured heights of the rows after `at` shift with them, materialised rows keep their binding under the new index, and only the new rows are provided (at the estimated height until measured). On a keyed list the new rows have key 0 until dg_lazy_set_keys(). DG_ERR_INVALID_ARGUMENT for at/n out of range or too many rows."
+
+[[function]]
+name = "dg_lazy_remove"
+ret = "int32_t"
+impl = "lazy_remove"
+params = [{ name = "list", type = "dg_node_t*" }, { name = "at", type = "int32_t" }, { name = "n", type = "int32_t" }]
+summary = "ABI 0.9: removes rows [at, at+n). Selection inside the range is cleared, after it shifts; scroll anchor and measured heights are kept (an anchor row inside the range falls back to the row now at `at`)."
+
+[[function]]
+name = "dg_lazy_move"
+ret = "int32_t"
+impl = "lazy_move"
+params = [{ name = "list", type = "dg_node_t*" }, { name = "from", type = "int32_t" }, { name = "n", type = "int32_t" }, { name = "to", type = "int32_t" }]
+summary = "ABI 0.9: moves the n rows starting at `from` so that they start at `to` afterwards. Selection, anchor, measured heights and bound rows follow their rows."
 
 [[function]]
 name = "dg_lazy_row_root"
@@ -1782,5 +1810,5 @@ summary = "ABI 0.9: the lazy container and row a node inside a row lives in (eit
 name = "dg_lazy_get_stats"
 ret = "int32_t"
 impl = "lazy_get_stats"
-params = [{ name = "list", type = "dg_node_t*" }, { name = "out_frames", type = "uint64_t*" }, { name = "out_stale_frames", type = "uint64_t*" }, { name = "out_provider_calls", type = "uint64_t*" }, { name = "out_bind_events", type = "uint64_t*" }, { name = "out_nodes", type = "uint64_t*" }]
-summary = "ABI 0.9 (diagnostic): counters of a lazy container since dg_lazy_set(): damaged frames painted, of which painted while a visible row was still unbound (poll mode: the app had not filled it yet; provider mode is always 0), provider calls (both calls of a materialisation count), ROW_BIND events queued, and the number of row root nodes that currently exist. Any out may be NULL."
+params = [{ name = "list", type = "dg_node_t*" }, { name = "out_frames", type = "uint64_t*" }, { name = "out_stale_frames", type = "uint64_t*" }, { name = "out_provider_calls", type = "uint64_t*" }, { name = "out_bind_events", type = "uint64_t*" }, { name = "out_nodes", type = "uint64_t*" }, { name = "out_abi_slots", type = "uint64_t*" }]
+summary = "ABI 0.9 (diagnostic): counters of a lazy container since dg_lazy_set(): damaged frames painted, of which painted while a visible row was still unbound (poll mode: the app had not filled it yet; provider mode is always 0), provider calls (both calls of a materialisation count), ROW_BIND events queued, the number of row root nodes that currently exist, and the number of node handle slots in use by the whole app (trimmed rows give theirs back: it stays flat while scrolling). Any out may be NULL."

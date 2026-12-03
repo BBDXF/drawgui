@@ -1,8 +1,9 @@
 # drawgui redesign (branch exp/composition) — source of truth
 
 Status: P0 done (this file, provider ABI skeleton, cache measurement).
-**P1a done: lazy container** (fixed row height) - see section 2a. Next: variable
-row heights (Fenwick), table/tree on the lazy container, P2+ styling/paint cache.
+**P1a done: lazy container** - see section 2a. **P1b done: variable row heights**
+(Fenwick offsets, estimate+measure, anchor), keys + insert/remove/move, slot recycling,
+see 2a-bis. Next: table/tree on the lazy container, P2+ styling/paint cache.
 Supersedes the sketches in `composition.md` where they differ.
 
 ## 1. Composition model
@@ -74,6 +75,25 @@ placeholder root the app fills via `dg_lazy_row_root` (one shape, type 0).
   key-anchored scroll, `ListState::items` (one empty string per row) replaced
   by a plain count (32 B/row today), freeing ABI handle slots of trimmed rows
   (their `NodeSlot`s are leaked), bitmap/picture caching of rows.
+
+### 2a-bis. Variable heights, keys, data changes (P1b)
+- `row_height` is the ESTIMATE. Provider rows size themselves (root height auto
+  = content, or a `height` the provider sets on every bind); poll-mode placeholders
+  keep the fixed estimate. `FenwickRowOffsets` (state.h): O(log n) offset_of/row_at/
+  set_height; insert/erase/move rebuild in O(n).
+- After layout `resync_list` loops layout -> `lazy_measure` (laid-out heights into the
+  tree; scroll moves by what changed above the first visible row) -> `lazy_sync`
+  (<= 6 passes), all before paint: no visible jump, 0 stale frames.
+- `dg_lazy_insert(list,at,n)`, `dg_lazy_remove(list,at,n)`, `dg_lazy_move(list,from,n,to)`,
+  `dg_lazy_set_keys(list,keys,count)`: selection, anchor, measured heights and bound
+  rows follow their rows (by index math; by key after set_keys); only new rows are provided.
+- `ListState::items` is gone for lazy lists (plain count). NodeSlots of trimmed rows are
+  recycled (`dg_lazy_get_stats` got `out_abi_slots`). JS: `lazyList().insert/remove/move/setKeys`.
+- Measured (`drawgui_c_composition --vbench`, 100k rows 32-120 px, dummy driver, 800 frames):
+  avg ~200 us (p95 ~310), 0 stale frames, jump test 0 (22/40 without the anchor),
+  insert 500 / remove 300 / move above the viewport: anchor y unchanged, ABI slots flat.
+- Left: JS `states` map entries of trimmed roots are not released; table/tree on lazy;
+  picture caching of rows.
 
 ## 3. ABI
 No compatibility required; old APIs may be removed/renamed. Naming stays

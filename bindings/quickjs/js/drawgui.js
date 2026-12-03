@@ -237,8 +237,10 @@ export function append(app, parent, spec) {
 }
 
 /**
- * Lazy container over a LIST node `list` (dg_lazy_set): `count` rows of fixed `rowHeight`
- * px, each an arbitrary subtree built on demand by a JS provider that the engine calls
+ * Lazy container over a LIST node `list` (dg_lazy_set): `count` rows whose height is
+ * `rowHeight` px until they have been laid out (an ESTIMATE: rows size themselves from
+ * their content, or from a `height` the build/bind sets; the engine measures them and keeps
+ * the first visible row anchored), each an arbitrary subtree built on demand by a JS provider that the engine calls
  * synchronously during layout/scroll (so no stale frame is ever painted).
  *
  *   lazyList(app, list, {
@@ -292,6 +294,12 @@ export function lazyList(app, list, { rowHeight, count, rowType, types }) {
       return r.value === null ? undefined : stateAt(r.value);
     },
     stats: () => dg.dg_lazy_get_stats(list),
+    // Data changes (selection, measured heights and the scroll anchor stay stable):
+    insert: (at, n) => check(dg.dg_lazy_insert(list, at, n), "dg_lazy_insert"),
+    remove: (at, n) => check(dg.dg_lazy_remove(list, at, n), "dg_lazy_remove"),
+    move: (from, n, to) => check(dg.dg_lazy_move(list, from, n, to), "dg_lazy_move"),
+    // Optional unique row keys (BigInt/number, 0 = none): rows are matched by key afterwards.
+    setKeys: (keys) => check(dg.dg_lazy_set_keys(list, keys), "dg_lazy_set_keys"),
   };
 }
 

@@ -1950,6 +1950,57 @@ JSValue js_dg_lazy_rebind(JSContext* ctx, JSValueConst, int argc, JSValueConst* 
   return JS_NewInt32(ctx, r_);
 }
 
+JSValue js_dg_lazy_set_keys(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_lazy_set_keys");
+  dg_node_t* list = nullptr;
+  if (!c.handle(0, "list", dgq::kNode, reinterpret_cast<void**>(&list))) return JS_EXCEPTION;
+  std::vector<uint64_t> keys__v;
+  bool keys__p = false;
+  if (!c.num_array_u64(1, "keys", &keys__v, &keys__p)) return JS_EXCEPTION;
+  int32_t count = 0;
+  if (!c.i32(2, "count", &count)) return JS_EXCEPTION;
+  const auto r_ = dg_lazy_set_keys(list, (keys__p ? keys__v.data() : nullptr), count);
+  return JS_NewInt32(ctx, r_);
+}
+
+JSValue js_dg_lazy_insert(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_lazy_insert");
+  dg_node_t* list = nullptr;
+  if (!c.handle(0, "list", dgq::kNode, reinterpret_cast<void**>(&list))) return JS_EXCEPTION;
+  int32_t at = 0;
+  if (!c.i32(1, "at", &at)) return JS_EXCEPTION;
+  int32_t n = 0;
+  if (!c.i32(2, "n", &n)) return JS_EXCEPTION;
+  const auto r_ = dg_lazy_insert(list, at, n);
+  return JS_NewInt32(ctx, r_);
+}
+
+JSValue js_dg_lazy_remove(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_lazy_remove");
+  dg_node_t* list = nullptr;
+  if (!c.handle(0, "list", dgq::kNode, reinterpret_cast<void**>(&list))) return JS_EXCEPTION;
+  int32_t at = 0;
+  if (!c.i32(1, "at", &at)) return JS_EXCEPTION;
+  int32_t n = 0;
+  if (!c.i32(2, "n", &n)) return JS_EXCEPTION;
+  const auto r_ = dg_lazy_remove(list, at, n);
+  return JS_NewInt32(ctx, r_);
+}
+
+JSValue js_dg_lazy_move(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_lazy_move");
+  dg_node_t* list = nullptr;
+  if (!c.handle(0, "list", dgq::kNode, reinterpret_cast<void**>(&list))) return JS_EXCEPTION;
+  int32_t from = 0;
+  if (!c.i32(1, "from", &from)) return JS_EXCEPTION;
+  int32_t n = 0;
+  if (!c.i32(2, "n", &n)) return JS_EXCEPTION;
+  int32_t to = 0;
+  if (!c.i32(3, "to", &to)) return JS_EXCEPTION;
+  const auto r_ = dg_lazy_move(list, from, n, to);
+  return JS_NewInt32(ctx, r_);
+}
+
 JSValue js_dg_lazy_row_root(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   dgq::Call c(ctx, argc, argv, "dg_lazy_row_root");
   dg_node_t* list = nullptr;
@@ -1973,7 +2024,8 @@ JSValue js_dg_lazy_get_stats(JSContext* ctx, JSValueConst, int argc, JSValueCons
   uint64_t out_provider_calls = 0;
   uint64_t out_bind_events = 0;
   uint64_t out_nodes = 0;
-  const auto r_ = dg_lazy_get_stats(list, &out_frames, &out_stale_frames, &out_provider_calls, &out_bind_events, &out_nodes);
+  uint64_t out_abi_slots = 0;
+  const auto r_ = dg_lazy_get_stats(list, &out_frames, &out_stale_frames, &out_provider_calls, &out_bind_events, &out_nodes, &out_abi_slots);
   JSValue o_ = JS_NewObject(ctx);
   JS_SetPropertyStr(ctx, o_, "status", JS_NewInt32(ctx, r_));
   JS_SetPropertyStr(ctx, o_, "out_frames", dgq::num_u64(ctx, out_frames));
@@ -1981,6 +2033,7 @@ JSValue js_dg_lazy_get_stats(JSContext* ctx, JSValueConst, int argc, JSValueCons
   JS_SetPropertyStr(ctx, o_, "out_provider_calls", dgq::num_u64(ctx, out_provider_calls));
   JS_SetPropertyStr(ctx, o_, "out_bind_events", dgq::num_u64(ctx, out_bind_events));
   JS_SetPropertyStr(ctx, o_, "out_nodes", dgq::num_u64(ctx, out_nodes));
+  JS_SetPropertyStr(ctx, o_, "out_abi_slots", dgq::num_u64(ctx, out_abi_slots));
   return o_;
 }
 
@@ -2139,6 +2192,10 @@ const FunctionEntry kFunctions[] = {
     {"dg_lazy_set", dgq::manual_dg_lazy_set, 4},
     {"dg_lazy_set_count", js_dg_lazy_set_count, 2},
     {"dg_lazy_rebind", js_dg_lazy_rebind, 1},
+    {"dg_lazy_set_keys", js_dg_lazy_set_keys, 3},
+    {"dg_lazy_insert", js_dg_lazy_insert, 3},
+    {"dg_lazy_remove", js_dg_lazy_remove, 3},
+    {"dg_lazy_move", js_dg_lazy_move, 4},
     {"dg_lazy_row_root", js_dg_lazy_row_root, 2},
     {"dg_lazy_get_stats", js_dg_lazy_get_stats, 1},
 };

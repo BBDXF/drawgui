@@ -207,5 +207,9 @@ export function dg_debug_post_file_dialog_result(app: dg_app_t | null, window: d
 export function dg_lazy_set(list: dg_node_t, row_height: number, count: number, provider: ((row: number, root: dg_node_t | null, built_type: number, list: dg_node_t) => number) | null): number;
 export function dg_lazy_set_count(list: dg_node_t | null, count: number): number;
 export function dg_lazy_rebind(list: dg_node_t | null): number;
+export function dg_lazy_set_keys(list: dg_node_t | null, keys: ArrayLike<number | bigint> | null, count: number): number;
+export function dg_lazy_insert(list: dg_node_t | null, at: number, n: number): number;
+export function dg_lazy_remove(list: dg_node_t | null, at: number, n: number): number;
+export function dg_lazy_move(list: dg_node_t | null, from: number, n: number, to: number): number;
 export function dg_lazy_row_root(list: dg_node_t | null, row: number): { value: dg_node_t | null; out_built: number };
-export function dg_lazy_get_stats(list: dg_node_t | null): { status: number; out_frames: number | bigint; out_stale_frames: number | bigint; out_provider_calls: number | bigint; out_bind_events: number | bigint; out_nodes: number | bigint };
+export function dg_lazy_get_stats(list: dg_node_t | null): { status: number; out_frames: number | bigint; out_stale_frames: number | bigint; out_provider_calls: number | bigint; out_bind_events: number | bigint; out_nodes: number | bigint; out_abi_slots: number | bigint };

@@ -1006,6 +1006,24 @@ void drain_events(AppImpl& impl) {
   append_events(impl, impl.app.poll());
 }
 
+// A NodeSlot for `slot`: a recycled one (lazy rows trimmed earlier) or a new one.
+dg_node_t* alloc_slot(dg_app_t* app, AppImpl& impl, const NodeSlot& slot) {
+  if (!impl.free_slots.empty()) {
+    const std::uint32_t index = impl.free_slots.back();
+    impl.free_slots.pop_back();
+    dg_node_t* handle = impl.nodes[index].self_handle;
+    impl.nodes[index] = slot;
+    impl.nodes[index].self_handle = handle;
+    return handle;
+  }
+  impl.nodes.push_back(slot);
+  all_node_handles().emplace_back(
+      dg_node_s{app, static_cast<std::uint32_t>(impl.nodes.size() - 1)});
+  dg_node_t* handle = &all_node_handles().back();
+  impl.nodes.back().self_handle = handle;
+  return handle;
+}
+
 dg_node_t* adopt_node(dg_app_t* app, std::size_t window_index, dg::NodeId id,
                       std::uint16_t type_id) {
   AppImpl* impl = resolve_app(app);
@@ -1014,12 +1032,8 @@ dg_node_t* adopt_node(dg_app_t* app, std::size_t window_index, dg::NodeId id,
   slot.state = NodeSlot::State::kLive;
   slot.window_index = window_index;
   slot.node_id = id;
-  impl->nodes.push_back(slot);
-  impl->index_live(window_index, id, impl->nodes.size() - 1);
-  all_node_handles().emplace_back(
-      dg_node_s{app, static_cast<std::uint32_t>(impl->nodes.size() - 1)});
-  dg_node_t* handle = &all_node_handles().back();
-  impl->nodes.back().self_handle = handle;
+  dg_node_t* handle = alloc_slot(app, *impl, slot);
+  impl->index_live(window_index, id, handle->index);
   return handle;
 }
 
@@ -1136,6 +1150,16 @@ dg_window_t* window_create(dg_app_t* app, const dg_window_opts* opts) {
       slot->state = NodeSlot::State::kRemoved;
       release_owned_image(*impl, *slot);
       impl->unindex_live(index, id);
+      if (impl->windows[index]->window->in_row_teardown()) {
+        // A trimmed lazy row: nothing outside the provider holds these handles
+        // alive, so the slot is reused (no growth when scrolling 100k rows).
+        drop_row_images(*impl, *slot);
+        dg_node_t* handle = slot->self_handle;
+        *slot = NodeSlot{};
+        slot->state = NodeSlot::State::kRemoved;
+        slot->self_handle = handle;
+        impl->free_slots.push_back(handle->index);
+      }
     }
   });
   impl->windows.push_back(std::move(window));
@@ -1198,12 +1222,7 @@ dg_node_t* node_create(dg_app_t* app, std::uint16_t type_id) {
 
   NodeSlot slot;
   slot.type_id = type_id;
-  impl->nodes.push_back(slot);
-  all_node_handles().emplace_back(
-      dg_node_s{app, static_cast<std::uint32_t>(impl->nodes.size() - 1)});
-  dg_node_t* handle = &all_node_handles().back();
-  impl->nodes.back().self_handle = handle;
-  return handle;
+  return alloc_slot(app, *impl, slot);
 }
 
 std::int32_t node_set_prop(dg_node_t* node_h, std::uint16_t prop_id, const dg_value* value) {
