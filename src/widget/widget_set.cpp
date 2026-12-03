@@ -401,6 +401,30 @@ bool WidgetSet::scroll_by(RenderTree& tree, NodeId id, const PixelRect& viewport
   sync_scrollbar(tree, id,
                  widget->scroll_axis == ScrollAxis::kHorizontal ? viewport_content.width
                                                                 : viewport_content.height);
+  // Lists inside this view pin their vertical bar to its viewport edge.
+  if (offset.x != 0 || dx != 0) {
+    for (std::size_t i = 0; i < widgets_.size(); ++i) {
+      const std::optional<Widget>& slot = widgets_[i];
+      if (!slot.has_value() || slot->kind != WidgetKind::kList) {
+        continue;
+      }
+      const NodeId list{static_cast<std::uint32_t>(i)};
+      bool inside = false;
+      for (NodeId up = tree.parent(list); up != RenderTree::root(); up = tree.parent(up)) {
+        if (up == id) {
+          inside = true;
+          break;
+        }
+      }
+      if (inside) {
+        const PixelRect own = tree.local_bounds(list);
+        const BorderWidths& b = tree.style(list).border_width;
+        const int frame_h = std::max(0, static_cast<int>(std::lround(b.top)) +
+                                            static_cast<int>(std::lround(b.bottom)));
+        sync_scrollbar(tree, list, std::max(0, own.height - frame_h));
+      }
+    }
+  }
   return true;
 }
 
@@ -758,7 +782,24 @@ void WidgetSet::sync_scrollbar(RenderTree& tree, NodeId id, int viewport_extent)
     // what pins the overlay bar to the viewport edge.
     const PixelPoint offset = tree.scroll_offset(id);
     const PixelRect track = geometry.visible ? geometry.track : PixelRect{};
-    const PixelRect placed{track.x + offset.x, track.y + offset.y, track.width, track.height};
+    PixelRect placed{track.x + offset.x, track.y + offset.y, track.width, track.height};
+    if (!secondary && geometry.visible && widget->kind == WidgetKind::kList) {
+      // A list inside a horizontally scrolled view (a table body): keep the
+      // vertical bar at the VIEWPORT's right edge, not the (scrolled-away)
+      // right edge of the wide list.
+      for (NodeId up = tree.parent(id); up != RenderTree::root(); up = tree.parent(up)) {
+        const Widget* anc = find(up);
+        if (anc != nullptr && anc->kind == WidgetKind::kScrollView) {
+          const PixelRect view = tree.absolute_bounds(up);
+          const PixelRect own = tree.absolute_bounds(id);
+          const int shift = (view.x + view.width) - (own.x + own.width);
+          if (shift < 0) {
+            placed.x += shift;
+          }
+          break;
+        }
+      }
+    }
     if (tree.local_bounds(track_node) != placed) {
       tree.set_local_bounds(track_node, placed);
     }

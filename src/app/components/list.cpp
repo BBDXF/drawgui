@@ -755,6 +755,16 @@ bool lazy_sync(WinState& window, const NodeRecord& record) {
     }
   }
 
+  // The overlay bars stay above (paint + hit) rows materialised after them.
+  if (changed) {
+    const dg::Widget& bars = lazy_widget(window, record.id);
+    for (const dg::NodeId track : {bars.scrollbar_track, bars.scrollbar_track_x}) {
+      if (track != dg::RenderTree::root()) {
+        (void)tree.move_child(track, record.id, std::nullopt);
+      }
+    }
+  }
+
   // 3. Trim the free rows (viewport shrank / types churned).
   const auto max_free = static_cast<std::size_t>((hi - lo + 1) / 2 + 4);
   while (true) {

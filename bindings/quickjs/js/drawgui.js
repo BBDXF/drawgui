@@ -366,7 +366,7 @@ function loadTableStyle(app) {
  * (drag the header divider), sortable headers, arbitrary cell content.
  *
  *   const t = table(app, parent, {
- *     width: 640, height: 400, count: 100000, rowHeight: 40, headerHeight: 32,
+ *     count: 100000, rowHeight: 40, headerHeight: 32,
  *     columns: [{ title: "Title", width: 200, min: 60, max: 600, flex: 1, resizable: true,
  *                 sortable: true, align: "left",
  *                 build(cellBox, col) { return state },      // once per fresh cell (optional)
@@ -386,9 +386,9 @@ function loadTableStyle(app) {
  * container sized to the column: add an Image, a Button, ...). Events from controls in a cell
  * carry the row in e.item; t.cellOf(e) names the column. The whole body stays one focus item:
  * Up/Down/PageUp/PageDown/Home/End select a row, Enter activates it (onSelect(row, true)).
- * Known limits: the body's vertical scrollbar sits at the body's right edge (off-screen while
- * horizontally scrolled left, when the columns are wider than the viewport); the wheel scrolls
- * the body vertically only.
+ * Sizing: the table is a layout item (width/height 100% of its parent; pass grow:1 for a flex
+ * child, or width/height in px). Flex columns re-fill on DG_EVENT_RESIZED; there is no resize().
+ * The body's vertical scrollbar is pinned to the viewport edge, also while h-scrolled.
  */
 export function table(app, parent, opts) {
   const cols = opts.columns.map((c) => ({
@@ -402,38 +402,52 @@ export function table(app, parent, opts) {
     align: "left",
     ...c,
   }));
-  let H = opts.height;
-  let W = opts.width;
+  // Size: a normal layout item (100% of the parent by default; give `grow`/`width`/`height`
+  // to place it yourself). The viewport width arrives with DG_EVENT_RESIZED; flex columns
+  // re-fill from it. opts.width / opts.height (px) are optional fixed sizes.
+  let W = typeof opts.width === "number" ? opts.width : 0;
   const hh = opts.headerHeight ?? 32;
   const rh = opts.rowHeight ?? 36;
-  const gutter = opts.hscrollGutter ?? 12;
   const divW = 6;
   loadTableStyle(app);
   const clampW = (c, w) => Math.max(c.min, Math.min(c.max, Math.round(w)));
   const eff = cols.map((c) => clampW(c, c.width));
+  const base = cols.map((c) => clampW(c, c.width)); // flex columns' unstretched width
   let version = 1;
+  const total = () => eff.reduce((a, b) => a + b, 0);
   const layout = () => {
-    const sum = eff.reduce((a, b) => a + b, 0);
-    const flex = cols.reduce((a, c) => a + c.flex, 0);
+    cols.forEach((c, i) => {
+      if (c.flex > 0) eff[i] = base[i];
+    });
+    const sum = total();
+    const flex = cols.reduce((a, c) => a + (c.flex > 0 ? c.flex : 0), 0);
     if (sum < W && flex > 0) {
-      let extra = W - sum;
-      for (let i = 0; i < cols.length; ++i) {
-        if (cols[i].flex > 0) eff[i] = clampW(cols[i], eff[i] + Math.floor((extra * cols[i].flex) / flex));
-      }
+      const extra = W - sum;
+      cols.forEach((c, i) => {
+        if (c.flex > 0) eff[i] = clampW(c, eff[i] + Math.floor((extra * c.flex) / flex));
+      });
     }
     ++version;
   };
   layout();
-  const total = () => eff.reduce((a, b) => a + b, 0);
+  const span = () => Math.max(total(), W);
 
-  const sv = append(app, parent, { type: "scroll_view", props: { width: W, height: H, scroll_axis: "horizontal" } });
-  const inner = append(app, sv, {
-    type: "box",
-    props: { direction: "column", width: total(), height: H - gutter },
+  // ONE horizontal scroll viewport; the column inside holds the header row and the lazy body.
+  // The body's own vertical bar is pinned to the viewport's right edge by the engine, so it
+  // stays visible however wide the columns are.
+  const sv = append(app, parent, {
+    type: "scroll_view",
+    props: {
+      width: typeof opts.width === "number" ? opts.width : "100%",
+      height: typeof opts.height === "number" ? opts.height : "100%",
+      scroll_axis: "horizontal",
+      ...(opts.grow !== undefined ? { grow: opts.grow } : {}),
+    },
   });
+  const inner = append(app, sv, { type: "box", props: { direction: "column", width: span(), height: "100%" } });
   const header = append(app, inner, {
     type: "box",
-    props: { direction: "row", width: total(), height: hh, ...(opts.headerBackground ? { background_color: opts.headerBackground } : {}) },
+    props: { direction: "row", width: span(), height: hh, ...(opts.headerBackground ? { background_color: opts.headerBackground } : {}) },
   });
   check(dg.dg_node_set_class(header, "dg-th-row"), "dg_node_set_class");
   const hcells = [];
@@ -457,14 +471,14 @@ export function table(app, parent, opts) {
     hlabels.push(label);
     dividers.push(div);
   });
-  const list = append(app, inner, { type: "list", props: { width: total(), height: H - gutter - hh } });
+  const list = append(app, inner, { type: "list", props: { width: span(), grow: 1 } });
 
   let sortCol = -1;
   let sortAsc = true;
   const paintTitles = () =>
     cols.forEach((c, i) => setText(hlabels[i], c.title + (i === sortCol ? (sortAsc ? "  \u25B2" : "  \u25BC") : "")));
   const applyWidths = () => {
-    const t = total();
+    const t = span();
     setProp(inner, "width", t);
     setProp(header, "width", t);
     setProp(list, "width", t);
@@ -539,6 +553,7 @@ export function table(app, parent, opts) {
     if (nw === eff[i]) return false;
     eff[i] = nw;
     cols[i].flex = 0;
+    base[i] = nw;
     ++version;
     applyWidths();
     rows.rebind();
@@ -554,6 +569,15 @@ export function table(app, parent, opts) {
       }
     });
   });
+  const fit = (w) => {
+    if (w === W) return;
+    W = w;
+    layout();
+    applyWidths();
+    rows.rebind();
+  };
+  check(dg.dg_node_set_resize_events(sv, 1), "dg_node_set_resize_events");
+  on(sv, "resized", (e) => fit(e.x));
   if (opts.onSelect) on(list, "list_select", (e) => opts.onSelect(e.x, e.clicks === 2));
 
   return {
@@ -561,21 +585,8 @@ export function table(app, parent, opts) {
     list,
     header,
     ...rows,
+    viewportWidth: () => W,
     widths: () => [...eff],
-    // viewport size (px); flex columns re-fill, widths of fixed columns are kept
-    resize(w, h) {
-      if (w === W && h === H) return;
-      W = w;
-      H = h;
-      setProp(sv, "width", W);
-      setProp(sv, "height", H);
-      setProp(inner, "height", H - gutter);
-      setProp(list, "height", H - gutter - hh);
-      for (let i = 0; i < cols.length; ++i) if (cols[i].flex > 0) eff[i] = clampW(cols[i], cols[i].width);
-      layout();
-      applyWidths();
-      rows.rebind();
-    },
     setColumnWidth: (i, w) => setWidth(i, w),
     setSort(col, asc = true) {
       sortCol = col;
