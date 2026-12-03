@@ -19,7 +19,7 @@ Button { background: var(--color-primary); color: var(--color-on-primary);
 Button:hover  { background: var(--color-primary-hover); }
 Button:active { background: var(--color-primary-pressed); }
 Button.toggle { background: var(--color-control); color: var(--color-on-surface);
-                border-color: var(--color-border-strong); }
+                border: var(--size-border-width) solid var(--color-border-strong); }
 Button.toggle:hover   { background: var(--color-hover); }
 Button.toggle:active  { background: var(--color-pressed); }
 Button.toggle:checked { background: var(--color-selected); border-color: var(--color-primary); }
@@ -29,7 +29,7 @@ Button:disabled, Button.toggle:disabled { background: var(--color-disabled);
 
 /* ---- Checkbox ---- */
 Checkbox { background: var(--color-control); border: var(--size-border-width) solid var(--color-border-strong);
-           border-radius: var(--radius-md); }
+           border-radius: var(--radius-sm); }
 Checkbox:hover   { background: var(--color-hover); }
 Checkbox:active  { background: var(--color-pressed); }
 Checkbox:checked { background: var(--color-primary); border-color: var(--color-primary); }
@@ -74,7 +74,23 @@ class WindowStyleHost final : public dg::style::Host {
   }
   [[nodiscard]] std::optional<int> token_int(std::uint16_t token) const override {
     const auto [theme, variant] = theme_for(window_.app);
-    return theme != nullptr ? theme->int_value(static_cast<dg_token_id>(token)) : std::nullopt;
+    // A theme that leaves a token unset gets the same fallback the control
+    // metrics always had (dg::ControlStyle's defaults).
+    if (theme != nullptr) {
+      if (const std::optional<int> v = theme->int_value(static_cast<dg_token_id>(token))) {
+        return v;
+      }
+    }
+    const dg::ControlStyle d;
+    switch (token) {
+      case DG_TOKEN_SIZE_BORDER_WIDTH: return d.border_width;
+      case DG_TOKEN_RADIUS_MD: return d.radius;
+      case DG_TOKEN_RADIUS_SM: return 4;
+      case DG_TOKEN_RADIUS_CONTROL: return d.radius_control;
+      case DG_TOKEN_SIZE_FONT: return static_cast<int>(d.font_size);
+      case DG_TOKEN_SIZE_FOCUS_WIDTH: return d.focus_width;
+      default: return std::nullopt;
+    }
   }
   void write(dg::NodeId id, const dg::style::Resolved& value) override {
     using Kind = dg::style::Decl::Kind;

@@ -1,6 +1,6 @@
 # drawgui redesign (branch exp/composition) — source of truth
 
-Status: P0 done (this file, provider ABI skeleton, cache measurement).
+Status: **style slice A done (exp/style, section 4a)**. P0 done (this file, provider ABI skeleton, cache measurement).
 **P1a done: lazy container** - see section 2a. **P1b done: variable row heights**
 (Fenwick offsets, estimate+measure, anchor), keys + insert/remove/move, slot recycling,
 see 2a-bis. Next: table/tree on the lazy container, P2+ styling/paint cache.
@@ -134,6 +134,46 @@ Subset (no implementation in P0):
   checked/selected/disabled, class set, structure); a change restyles only the
   affected node/subtree via per-state rule buckets, not a full tree walk.
 - Themes become stylesheet files (convertible from today's JSON).
+
+### 4a. Style layer MVP as built (exp/style, slice A)
+- `src/style/style.{h,cpp}`: host-agnostic `style::Engine` (parser, rule buckets, matcher,
+  cascade, inheritance, diff-and-write). Writes through `dg::set_prop` / `set_shadow` /
+  `set_text` into the existing prop store; nothing about storage or layout changed.
+  Props a node wrote itself (`Window::set_prop`, `bind_token`) are marked **inline** and are
+  never touched again. A prop that stops matching is reset to a per-prop initial value.
+- Subset implemented: type, `.class`, `#name`, `:hover :active :focus :checked :selected
+  :disabled`, descendant/child, comma lists; specificity (id, class+pseudo, type) then order;
+  inherited: `color font-size font-weight font-family text-align`; `var(--color-primary)` =
+  token `color.primary` (first dash -> dot), re-resolved on theme switch; properties:
+  background(-color) color border(-color/-width) border-radius padding margin (+sides) gap
+  opacity box-shadow(literal or var colour) width/height/min/max flex-direction/grow/shrink/
+  basis justify-content align-items/self font-* text-align cursor display:none.
+- Incremental: nodes carry state bits + classes; `set_state/add_class/...` queue the node
+  (plus descendants only when the sheet has combinators); `flush()` once per pump before
+  layout. Candidates come from buckets by id / first class / type / universal.
+- API: `Window::set_class/add_class/remove_class/set_name/set_behaviors`,
+  `App::load_stylesheet`; C ABI `dg_node_{set,add,remove}_class`, `dg_app_load_stylesheet`.
+- Behaviour layer (`app/style_layer.*`): `kControl` widget = a plain node that is pointer-
+  interactive + focusable and paints nothing; bits pressable / toggle (draggable value =
+  the slider's existing value model + `:active`/`:hover` on the slider). Interaction /
+  Focus / toggle / disabled feed state bits; `WidgetSet::refresh` and the disabled dimming
+  skip `styled` widgets.
+- Button, Checkbox, Slider are now primitives (+ `.indicator` / `.track .fill .thumb` parts)
+  + behaviours + `default_stylesheet()` (Fluent look from tokens). Radio unchanged (old path).
+- **Measured** (`drawgui_style_bench`, 5102 nodes, 229 rules, Release, dummy driver):
+  hover restyle (state + flush) **0.86 us**/transition (1 node, 10 rules tested, 2 prop
+  writes); class add 0.66 us; **full restyle 3.4 ms** (0.67 us/node); whole theme switch
+  (bindings + widgets + restyle_all) 4.9 ms; hover + full frame pump 3.7 ms (dominated by
+  the frame, not the style).
+- Visual parity vs 5d8eedd: golden checkbox scenes pixel-identical; Adwaita Sans button/checkbox/slider shot differs in <0.3% of pixels (light) / 0.02% (dark).
+- Known gaps / risks: (1) inline props of text-inherited kind do not propagate to children
+  (the engine does not read inline values back); (2) a caller `background` on a Button is
+  now inline and also drops the derived hover/press shades; (3) toggle buttons now take a
+  layout border (old code painted it without layout); (4) Button focus ring is a 2px
+  box-shadow (spread), no Space/Enter key activation exists yet (unchanged); (5) transitions
+  are not applied to stylesheet writes; (6) disabled state is recomputed per restyled node
+  (walks ancestors) only when the sheet uses `:disabled`; (7) Radio, dropdown, tabs etc. are
+  still hardcoded visuals (slice C); (8) no ABI minor bump yet.
 
 ## 5. Paint cache (measured in P0)
 Prototype `tests/bench/cache_bench.cpp` (target `drawgui_cache_bench`; raw
