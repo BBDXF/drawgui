@@ -346,6 +346,10 @@ jobs:
           cat > notes.md <<'EOF'
           ## drawgui ${{ github.ref_name }}（预览版 / Preview）
 
+          ### preview.12 (ABI 0.15)
+          - `dg_node_set_image_id`：IMAGE/BOX 节点可显示共享的已解码图片；`dg_lazy_scroll_to_row` / `dg_lazy_get_range` 在首次布局前也可安全调用（目标延迟到首次布局）
+          - *English:* `dg_node_set_image_id` shows shared decoded images on IMAGE/BOX nodes (ABI 0.15); `dg_lazy_scroll_to_row` / `dg_lazy_get_range` are safe before first layout (target deferred).
+
           ### preview.11 (ABI 0.14, 破坏性 / BREAKING: ABI 0.9→0.14, 模板克隆已移除 / template cloning removed)
           - CSS 样式层：状态槽（hover/pressed/focus/disabled…）+ 3 层 + 过渡动画；行为（behaviours）；Button / Checkbox / Slider 基于样式层重构
           - 惰性容器：可变行高、key、insert/remove/move、选择与范围 API、`ROW_RELEASED` 事件、句柄代数（generation）
