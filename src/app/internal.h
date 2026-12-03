@@ -149,6 +149,7 @@ void resync_list(WinState& window, const NodeRecord& record);
 bool ensure_list_pool(WinState& window, const NodeRecord& record, int viewport);
 // A pointer move: shows a hovered row action's tooltip (borrowed onto the
 // list record while hovered).
+void list_pointer_clear(WinState& window);
 void hover_list_actions(WinState& window, dg::PixelPoint at);
 
 // -- Row parts (list.cpp / tree.cpp / table.cpp) -----------------------------------

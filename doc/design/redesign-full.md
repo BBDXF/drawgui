@@ -186,3 +186,5 @@ Add 25% contingency for golden rebaselines/IME on real platforms → plan **~30 
 - Layout props that differ between slots need no special path: the pick writes through `dg::set_prop`, which dirties layout only when the value changed.
 - Priority caveat: hover beats checked, so default sheets must not put the *checked* look in a property that `:hover` also sets (Checkbox hover/active change only `border-color`, which equals the checked fill colour).
 - Cost (5k nodes, 229 rules): hover transition 0.7–0.9 µs (0 rules tested, was 1 restyle); full restyle/theme switch rises because every matched pseudo rule now becomes a slot entry (see redesign.md §4a).
+
+**A4 partial (slice-c):** done — Shift+wheel → horizontal (`PointerEvent::shift`), plain wheel drives horizontal-only scrollers, scroll-view offset re-clamped when content shrinks, lazy-row `:hover` cleared on window leave. Deferred — 2-axis overlay bars/sticky child (R13), stylable `.scrollbar/.thumb` parts, table auto-size (R1), image-by-id. No ABI change.

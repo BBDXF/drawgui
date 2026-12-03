@@ -393,6 +393,16 @@ void list_pointer_over(WinState& window, dg::PixelPoint at) {
   }
 }
 
+void list_pointer_clear(WinState& window) {
+  for (NodeRecord* record : records_in_order(window)) {
+    ListState* state = std::get_if<ListState>(&record->state);
+    if (state != nullptr && state->lazy && state->hover_row != -1) {
+      state->hover_row = -1;
+      lazy_apply_states(window, *record);
+    }
+  }
+}
+
 void hover_list_actions(WinState& window, dg::PixelPoint at) {
   list_pointer_over(window, at);
   const ListRowAt row = list_row_at(window, at);

@@ -237,6 +237,9 @@ struct PointerEvent {
   // against the manager's clock (set_clock()), and cycles 1, 2, 3, 1. Test
   // for a double click with `clicks == 2`, so both sources agree.
   int clicks = 0;
+
+  // kWheel only: Shift was held (vertical wheel then scrolls horizontally).
+  bool shift = false;
 };
 
 // Which key changed. Not a full keyboard map - only the editing intents

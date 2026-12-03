@@ -107,6 +107,14 @@ bool is_ancestor_or_self(const dg::RenderTree& tree, dg::NodeId ancestor, dg::No
 
 void scroll_container_by_impl(WinState& window, dg::NodeId id, int dx, int dy) {
   dg::RenderTree& tree = window.tree.render();
+  {  // A horizontal-only scroller takes the plain vertical wheel too.
+    const dg::Widget& w = window.widgets.at(id);
+    const dg::ScrollAxis axis = w.kind == dg::WidgetKind::kList ? w.list_axis : w.scroll_axis;
+    if (axis == dg::ScrollAxis::kHorizontal && dx == 0 && !is_text_area(window, id)) {
+      dx = dy;
+      dy = 0;
+    }
+  }
   if (window.widgets.at(id).kind == dg::WidgetKind::kList) {
     const std::vector<dg::ListSlot> rows =
         window.widgets.list_scroll_by(tree, id, viewport_extent(window, id), dx, dy);
@@ -138,8 +146,12 @@ void wheel_scroll(WinState& window, const dg::PointerEvent& event) {
   if (!hit.has_value()) {
     return;
   }
-  const int dx = static_cast<int>(-event.wheel_x * kWheelStepPx);
-  const int dy = static_cast<int>(-event.wheel_y * kWheelStepPx);
+  int dx = static_cast<int>(-event.wheel_x * kWheelStepPx);
+  int dy = static_cast<int>(-event.wheel_y * kWheelStepPx);
+  if (event.shift && dx == 0) {
+    dx = dy;  // Shift+wheel scrolls horizontally
+    dy = 0;
+  }
   // The innermost of the two climbs wins: a list inside a scroll view
   // scrolls itself.
   const std::optional<dg::NodeId> list = window.widgets.list_owner_of(tree, *hit);
@@ -329,6 +341,7 @@ void process_pointer_event(WinState& window, const dg::PointerEvent& event) {
       break;
     case dg::PointerAction::kLeave:
       change = window.interaction.left_window();
+      list_pointer_clear(window);
       break;
     case dg::PointerAction::kWheel:
       wheel_scroll(window, event);

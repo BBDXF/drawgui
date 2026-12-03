@@ -185,6 +185,8 @@ void resync_widgets(WinState& window) {
     if (record->kind == NodeKind::kTextArea && app.fonts.has_value()) {
       window.widgets.text_area_refresh(tree, *app.fonts, record->id);
     } else if (relaid && record->kind == NodeKind::kScrollView) {
+      // Content shrank: pull the offset back into the new range.
+      (void)window.widgets.scroll_by(tree, record->id, window.tree.content_bounds(record->id), 0, 0);
       window.widgets.sync_scrollbar(tree, record->id, viewport_extent(window, record->id));
     } else if (relaid && record->kind == NodeKind::kList) {
       resync_list(window, *record);

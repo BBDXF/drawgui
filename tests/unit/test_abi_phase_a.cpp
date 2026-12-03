@@ -324,9 +324,11 @@ TEST_SUITE("abi phase a") {
     App a;
     dg_node_t* view = a.add(a.root, DG_NODE_TYPE_SCROLL_VIEW);
     App::set(view, DG_PROP_GAP, number(4));
+    std::vector<dg_node_t*> kids;
     for (int i = 0; i < 10; ++i) {
       dg_node_t* item = a.add(view, DG_NODE_TYPE_BOX);
       App::set(item, DG_PROP_HEIGHT, length(40));
+      kids.push_back(item);
     }
     (void)a.pump(1);
     std::int32_t x = -1;
@@ -338,6 +340,22 @@ TEST_SUITE("abi phase a") {
     (void)a.pump();
     REQUIRE(dg_node_get_scroll_offset(view, &x, &y) == DG_ERR_OK);
     CHECK(x == 0);
+    CHECK(y == 40);
+
+    // Content shrinking below the viewport pulls the offset back (re-clamp).
+    for (dg_node_t* k : kids) {
+      App::set(k, DG_PROP_HEIGHT, length(2));
+    }
+    (void)a.pump(2);
+    REQUIRE(dg_node_get_scroll_offset(view, &x, &y) == DG_ERR_OK);
+    CHECK(y == 0);
+    for (dg_node_t* k : kids) {
+      App::set(k, DG_PROP_HEIGHT, length(40));
+    }
+    (void)a.pump(2);
+    REQUIRE(dg_debug_post_wheel(a.window, 0.0F, -1.0F) == DG_ERR_OK);
+    (void)a.pump();
+    REQUIRE(dg_node_get_scroll_offset(view, &x, &y) == DG_ERR_OK);
     CHECK(y == 40);
 
     // PageDown with a focused node inside scrolls by a page.
