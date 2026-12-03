@@ -6,6 +6,7 @@
 #include "app/components/components.h"
 #include "app/components/editors.h"
 #include "app/internal.h"
+#include "app/style_layer.h"
 
 namespace dg::app_detail {
 
@@ -57,6 +58,7 @@ void follow_caret(WinState& window, dg::NodeId area) {
 // Every focus change ends here: the editors' focus/blur side effects, then
 // one FocusChangedEvent naming the newly focused node (none = blurred).
 void apply_focus_change(WinState& window, const dg::FocusChange& change) {
+  style_focus_change(window, change);
   if (change.blurred.has_value()) {
     set_editor_focus(window, *change.blurred, false);
     if (window.tree.render().is_valid(*change.blurred) &&
@@ -94,6 +96,7 @@ void sync_disabled(WinState& window, dg::NodeId node) {
     }
   }
   window.widgets.refresh_subtree(tree, node, window.interaction);
+  style_disabled_changed(window, node);
 }
 
 void report_focus_drift(WinState& window) {

@@ -203,6 +203,7 @@ TEST_SUITE("runtime form controls") {
     t.key(dg::Key::kEnd);
     CHECK(of<ev::SliderEvent>(t.pump()).empty());
 
+    t.wm().warp_pointer(t.win->id(), 5, 350);  // off the slider: no :hover left
     REQUIRE(t.win->set_disabled(node, false) == dg::Status::kOk);
     (void)t.pump(1);
     CHECK(thumb_fill(t, node) == dark);

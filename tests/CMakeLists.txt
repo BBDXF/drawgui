@@ -161,6 +161,7 @@ if(DRAWGUI_HAVE_SDL3)
     unit/test_runtime_polish.cpp
     unit/test_runtime_form_controls.cpp
     unit/test_runtime_loop.cpp
+    unit/test_style.cpp
     unit/test_runtime_rows.cpp
     unit/test_abi_rows.cpp
     unit/test_abi_list_scale.cpp
@@ -515,3 +516,16 @@ endif()
 # (`ninja drawgui_cache_bench`).
 add_executable(drawgui_cache_bench EXCLUDE_FROM_ALL bench/cache_bench.cpp)
 target_link_libraries(drawgui_cache_bench PRIVATE skia2::skia2 drawgui_sanitizers)
+
+# Style layer measurement (doc/design/redesign.md sec 4 findings): restyle cost
+# of a hover in a ~5k node tree with ~200 rules, and a full restyle / theme
+# switch. Built on demand (`ninja drawgui_style_bench`), run with
+# SDL_VIDEODRIVER=dummy.
+add_executable(drawgui_style_bench EXCLUDE_FROM_ALL bench/style_bench.cpp)
+target_include_directories(drawgui_style_bench PRIVATE ${CMAKE_CURRENT_LIST_DIR}/../src)
+target_compile_definitions(drawgui_style_bench PRIVATE DG_TEST_FONT_DIR="${DRAWGUI_TEST_FONT_DIR}")
+target_link_libraries(drawgui_style_bench PRIVATE drawgui::drawgui skia2::skia2 drawgui_sanitizers)
+if(DRAWGUI_HAVE_SDL3)
+  target_link_libraries(drawgui_style_bench PRIVATE ${DRAWGUI_SDL3_LINK_TARGET})
+endif()
+add_dependencies(drawgui_style_bench drawgui_test_fonts)

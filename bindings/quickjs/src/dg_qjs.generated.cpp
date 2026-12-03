@@ -1000,6 +1000,46 @@ JSValue js_dg_node_set_tooltip(JSContext* ctx, JSValueConst, int argc, JSValueCo
   return JS_NewInt32(ctx, r_);
 }
 
+JSValue js_dg_node_set_class(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_node_set_class");
+  dg_node_t* node = nullptr;
+  if (!c.handle(0, "node", dgq::kNode, reinterpret_cast<void**>(&node))) return JS_EXCEPTION;
+  const char* classes = nullptr;
+  if (!c.str(1, "classes", &classes, nullptr)) return JS_EXCEPTION;
+  const auto r_ = dg_node_set_class(node, classes);
+  return JS_NewInt32(ctx, r_);
+}
+
+JSValue js_dg_node_add_class(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_node_add_class");
+  dg_node_t* node = nullptr;
+  if (!c.handle(0, "node", dgq::kNode, reinterpret_cast<void**>(&node))) return JS_EXCEPTION;
+  const char* cls = nullptr;
+  if (!c.str(1, "cls", &cls, nullptr)) return JS_EXCEPTION;
+  const auto r_ = dg_node_add_class(node, cls);
+  return JS_NewInt32(ctx, r_);
+}
+
+JSValue js_dg_node_remove_class(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_node_remove_class");
+  dg_node_t* node = nullptr;
+  if (!c.handle(0, "node", dgq::kNode, reinterpret_cast<void**>(&node))) return JS_EXCEPTION;
+  const char* cls = nullptr;
+  if (!c.str(1, "cls", &cls, nullptr)) return JS_EXCEPTION;
+  const auto r_ = dg_node_remove_class(node, cls);
+  return JS_NewInt32(ctx, r_);
+}
+
+JSValue js_dg_app_load_stylesheet(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_app_load_stylesheet");
+  dg_app_t* app = nullptr;
+  if (!c.handle(0, "app", dgq::kApp, reinterpret_cast<void**>(&app))) return JS_EXCEPTION;
+  const char* css = nullptr;
+  if (!c.str(1, "css", &css, nullptr)) return JS_EXCEPTION;
+  const auto r_ = dg_app_load_stylesheet(app, css);
+  return JS_NewInt32(ctx, r_);
+}
+
 JSValue js_dg_node_set_icon(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   dgq::Call c(ctx, argc, argv, "dg_node_set_icon");
   dg_node_t* node = nullptr;
@@ -2124,6 +2164,10 @@ const FunctionEntry kFunctions[] = {
     {"dg_dropdown_get_selected", js_dg_dropdown_get_selected, 1},
     {"dg_dropdown_set_selected", js_dg_dropdown_set_selected, 2},
     {"dg_node_set_tooltip", js_dg_node_set_tooltip, 2},
+    {"dg_node_set_class", js_dg_node_set_class, 2},
+    {"dg_node_add_class", js_dg_node_add_class, 2},
+    {"dg_node_remove_class", js_dg_node_remove_class, 2},
+    {"dg_app_load_stylesheet", js_dg_app_load_stylesheet, 2},
     {"dg_node_set_icon", js_dg_node_set_icon, 2},
     {"dg_titlebar_create", js_dg_titlebar_create, 5},
     {"dg_titlebar_slot", js_dg_titlebar_slot, 1},

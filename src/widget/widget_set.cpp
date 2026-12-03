@@ -32,6 +32,7 @@ bool interactive(WidgetKind kind) {
   switch (kind) {
     case WidgetKind::kButton:
     case WidgetKind::kCheckbox:
+    case WidgetKind::kControl:
     // kTextField accepts pointer input directly, unlike kSlider/kScrollView:
     // a click has to resolve TO the field (to focus it and place the
     // cursor), not merely to a plain child of it.
@@ -246,6 +247,13 @@ bool WidgetSet::is_checked(NodeId id) const {
 
 bool WidgetSet::toggle(NodeId id) {
   Widget* widget = find(id);
+  if (widget != nullptr && widget->kind == WidgetKind::kControl) {
+    if (!widget->toggles) {
+      return false;
+    }
+    widget->checked = !widget->checked;
+    return widget->checked;
+  }
   if (widget == nullptr || widget->kind != WidgetKind::kCheckbox) {
     return false;
   }
@@ -894,6 +902,10 @@ void WidgetSet::refresh(RenderTree& tree, NodeId id, PointerState state) const {
   }
   const Widget& widget = *found;
 
+  if (widget.kind == WidgetKind::kControl || widget.styled) {
+    return;  // the style engine paints these (src/style, app/style_layer.cpp)
+  }
+
   if (widget.kind == WidgetKind::kScrollbar) {
     const bool is_thumb = widget.scrollbar_thumb == RenderTree::root();
     Color track_fill = scrollbar_style_.track.value_or(Color{});
@@ -1010,7 +1022,9 @@ void WidgetSet::refresh_subtree(RenderTree& tree, NodeId root,
       }
     }
   }
-  apply_disabled_look(tree, root, is_disabled(tree, root), fill_target);
+  if (widget == nullptr || !widget->styled) {
+    apply_disabled_look(tree, root, is_disabled(tree, root), fill_target);
+  }
 
   for (const NodeId child : tree.children(root)) {
     refresh_subtree(tree, child, interaction);

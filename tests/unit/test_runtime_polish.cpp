@@ -94,17 +94,12 @@ TEST_SUITE("runtime polish") {
     (void)t.pump(1);
     const dg::RenderTree& tree = t.win->layout().render();
     const auto light = dg::ThemeVariant::kLight;
-    CHECK(t.win->widgets().at(button).fill_normal ==
-          token(*theme, DG_TOKEN_COLOR_PRIMARY, light));
-    CHECK(t.win->widgets().at(button).fill_hover ==
-          token(*theme, DG_TOKEN_COLOR_PRIMARY_HOVER, light));
+    CHECK(tree.style(button).fill == token(*theme, DG_TOKEN_COLOR_PRIMARY, light));
     CHECK(tree.style(button).text.color == token(*theme, DG_TOKEN_COLOR_ON_PRIMARY, light));
     CHECK(tree.style(check).fill == token(*theme, DG_TOKEN_COLOR_CONTROL, light));
     CHECK(tree.style(check).border_color == token(*theme, DG_TOKEN_COLOR_BORDER_STRONG, light));
-    const dg::NodeId indicator = t.win->widgets().at(check).indicator;
+    const dg::NodeId indicator = tree.children(check).at(0);
     CHECK(tree.style(indicator).radii.top_left > 0.0F);
-    CHECK(t.win->widgets().at(check).fill_checked ==
-          token(*theme, DG_TOKEN_COLOR_PRIMARY, light));
 
     // A caller's own background colour wins and survives a switch; the
     // themed ones follow it.
@@ -113,8 +108,7 @@ TEST_SUITE("runtime polish") {
     REQUIRE(t.app.set_theme_variant(dg::ThemeVariant::kDark) == dg::Status::kOk);
     (void)t.pump(1);
     const auto dark = dg::ThemeVariant::kDark;
-    CHECK(t.win->widgets().at(button).fill_normal ==
-          token(*theme, DG_TOKEN_COLOR_PRIMARY, dark));
+    CHECK(tree.style(button).fill == token(*theme, DG_TOKEN_COLOR_PRIMARY, dark));
     CHECK(tree.style(check).fill == token(*theme, DG_TOKEN_COLOR_CONTROL, dark));
     CHECK(t.win->widgets().at(radio).fill_normal == mine);
     CHECK(t.win->widgets().at(radio).fill_hover != mine);
@@ -122,10 +116,9 @@ TEST_SUITE("runtime polish") {
     // A token-bound background follows the switch through the widget fills.
     REQUIRE(t.win->bind_token(button, DG_PROP_BACKGROUND_COLOR, DG_TOKEN_COLOR_BORDER) ==
             dg::Status::kOk);
-    CHECK(t.win->widgets().at(button).fill_normal == token(*theme, DG_TOKEN_COLOR_BORDER, dark));
+    CHECK(tree.style(button).fill == token(*theme, DG_TOKEN_COLOR_BORDER, dark));
     REQUIRE(t.app.set_theme_variant(dg::ThemeVariant::kLight) == dg::Status::kOk);
-    CHECK(t.win->widgets().at(button).fill_normal ==
-          token(*theme, DG_TOKEN_COLOR_BORDER, light));
+    CHECK(tree.style(button).fill == token(*theme, DG_TOKEN_COLOR_BORDER, light));
   }
 
   TEST_CASE("placeholder: shown muted while the editor is empty, hidden once it has text") {

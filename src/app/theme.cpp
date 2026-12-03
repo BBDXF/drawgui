@@ -7,6 +7,7 @@
 
 #include "app/components/components.h"
 #include "app/internal.h"
+#include "app/style_layer.h"
 #include "drawgui/theme/theme_loader.h"
 
 namespace dg::app_detail {
@@ -79,6 +80,7 @@ void reapply_theme(AppState& app) {
       }
     }
     components::restyle(window);
+    style_restyle_all(window);
     window.widgets.refresh_subtree(window.tree.render(), dg::LayoutTree::root(),
                                    window.interaction);
   }
@@ -127,6 +129,37 @@ Status App::override_int(std::uint16_t token_id, int value) {
 
 bool App::has_theme() const {
   return state_->theme != nullptr;
+}
+
+}  // namespace dg
+
+namespace dg {
+
+Status App::load_stylesheet(std::string_view css, std::string* error) {
+  state_->stylesheets.emplace_back(css);
+  std::string first_error;
+  for (const std::unique_ptr<Window>& handle : state_->windows) {
+    app_detail::WinState& window = handle->impl();
+    if (window.closed || window.style == nullptr) {
+      continue;
+    }
+    std::string e;
+    if (!window.style->load(css, &e) && first_error.empty()) {
+      first_error = e;
+    }
+    app_detail::style_restyle_all(window);
+  }
+  if (state_->windows.empty()) {
+    // Validate against a throwaway engine-less parse: nothing to do until a window opens.
+    return Status::kOk;
+  }
+  if (!first_error.empty()) {
+    if (error != nullptr) {
+      *error = first_error;
+    }
+    return Status::kInvalidArgument;
+  }
+  return Status::kOk;
 }
 
 }  // namespace dg

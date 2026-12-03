@@ -176,6 +176,10 @@ std::int32_t dropdown_set_selected(dg_node_t* node, std::int32_t index);
 std::int32_t slider_get_value(dg_node_t* node, float* out_value);
 std::int32_t radio_select(dg_node_t* node);
 std::int32_t node_set_tooltip(dg_node_t* node, const char* utf8);
+std::int32_t node_set_class(dg_node_t* node, const char* classes);
+std::int32_t node_add_class(dg_node_t* node, const char* cls);
+std::int32_t node_remove_class(dg_node_t* node, const char* cls);
+std::int32_t app_load_stylesheet(dg_app_t* app, const char* css);
 std::int32_t node_set_icon(dg_node_t* node, std::int32_t image_id);
 dg_node_t* titlebar_create(dg_window_t* window, dg_node_t* parent, const char* title,
                            std::int32_t icon_image, std::uint32_t flags);

@@ -196,6 +196,58 @@ std::int32_t node_set_tooltip(dg_node_t* node_h, const char* utf8) {
       slot->node_id, text_or_empty(utf8)));
 }
 
+std::int32_t node_set_class(dg_node_t* node_h, const char* classes) {
+  NodeSlot* slot = slot_of(node_h);
+  if (slot == nullptr) {
+    return DG_ERR_INVALID_HANDLE;
+  }
+  if (slot->state != NodeSlot::State::kLive) {
+    return DG_ERR_NO_WINDOW;
+  }
+  AppImpl& impl = *app_of(node_h->app);
+  return to_error_code(impl.windows[slot->window_index]->window->set_class(
+      slot->node_id, text_or_empty(classes)));
+}
+
+std::int32_t node_add_class(dg_node_t* node_h, const char* cls) {
+  NodeSlot* slot = slot_of(node_h);
+  if (slot == nullptr) {
+    return DG_ERR_INVALID_HANDLE;
+  }
+  if (slot->state != NodeSlot::State::kLive) {
+    return DG_ERR_NO_WINDOW;
+  }
+  AppImpl& impl = *app_of(node_h->app);
+  return to_error_code(
+      impl.windows[slot->window_index]->window->add_class(slot->node_id, text_or_empty(cls)));
+}
+
+std::int32_t node_remove_class(dg_node_t* node_h, const char* cls) {
+  NodeSlot* slot = slot_of(node_h);
+  if (slot == nullptr) {
+    return DG_ERR_INVALID_HANDLE;
+  }
+  if (slot->state != NodeSlot::State::kLive) {
+    return DG_ERR_NO_WINDOW;
+  }
+  AppImpl& impl = *app_of(node_h->app);
+  return to_error_code(
+      impl.windows[slot->window_index]->window->remove_class(slot->node_id, text_or_empty(cls)));
+}
+
+std::int32_t app_load_stylesheet(dg_app_t* app, const char* css) {
+  AppImpl* impl = app_of(app);
+  if (impl == nullptr) {
+    return DG_ERR_INVALID_HANDLE;
+  }
+  std::string error;
+  const dg::Status status = impl->app.load_stylesheet(text_or_empty(css), &error);
+  if (status != dg::Status::kOk) {
+    set_last_error(error);
+  }
+  return to_error_code(status);
+}
+
 std::int32_t node_set_user_data(dg_node_t* node_h, std::uint64_t value) {
   NodeSlot* slot = slot_of(node_h);
   if (slot == nullptr || slot->state == NodeSlot::State::kRemoved) {

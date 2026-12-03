@@ -116,6 +116,16 @@ class Window {
   // key input (a press in progress produces no ClickEvent) and lose focus.
   Status set_disabled(NodeId node, bool disabled);
   Status set_tooltip(NodeId node, std::string text);
+  // Style layer (doc/design/redesign.md sec 4): the node's CSS classes and
+  // #name for the stylesheet's selectors. Props written with set_prop() are
+  // inline style and beat the sheet.
+  Status set_class(NodeId node, std::string_view classes);
+  Status add_class(NodeId node, std::string_view cls);
+  Status remove_class(NodeId node, std::string_view cls);
+  Status set_name(NodeId node, std::string_view name);
+  // Behaviour layer: attaches pressable (1) / toggle (2) to a plain node, so a
+  // Box becomes interactive (:hover :active :focus :checked state bits).
+  Status set_behaviors(NodeId node, std::uint32_t mask);
   // An opaque per-node value for the caller (an index, a pointer cast to an
   // integer): the runtime stores it and never reads or dereferences it.
   // 0 until set; gone with the node. Events do not carry it.

@@ -1286,6 +1286,66 @@ extern "C" DG_EXPORT int32_t dg_node_set_tooltip(dg_node_t* node, const char* ut
   }
 }
 
+extern "C" DG_EXPORT int32_t dg_node_set_class(dg_node_t* node, const char* classes) {
+  try {
+    return dg::abi::node_set_class(node, classes);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_node_set_class: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_node_set_class: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_node_set_class: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_node_add_class(dg_node_t* node, const char* cls) {
+  try {
+    return dg::abi::node_add_class(node, cls);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_node_add_class: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_node_add_class: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_node_add_class: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_node_remove_class(dg_node_t* node, const char* cls) {
+  try {
+    return dg::abi::node_remove_class(node, cls);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_node_remove_class: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_node_remove_class: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_node_remove_class: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_app_load_stylesheet(dg_app_t* app, const char* css) {
+  try {
+    return dg::abi::app_load_stylesheet(app, css);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_app_load_stylesheet: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_app_load_stylesheet: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_app_load_stylesheet: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
 extern "C" DG_EXPORT int32_t dg_node_set_icon(dg_node_t* node, int32_t image_id) {
   try {
     return dg::abi::node_set_icon(node, image_id);

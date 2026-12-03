@@ -8,6 +8,7 @@
 
 #include "app/components/components.h"
 #include "app/internal.h"
+#include "app/style_layer.h"
 #include "drawgui/widget/cursor.h"
 
 namespace dg::app_detail {
@@ -21,6 +22,7 @@ constexpr float kWheelStepPx = 40.0F;
 // 05_widgets/widget_scene.cpp) - asking dg::Interaction::state_of() for each
 // touched widget rather than deriving an appearance from the event kind.
 void refresh_touched(WinState& window, const dg::InteractionChange& change) {
+  style_pointer_change(window, change);
   const std::optional<dg::NodeId> touched[] = {change.left, change.entered, change.pressed,
                                                change.released, change.clicked};
   for (const std::optional<dg::NodeId>& id : touched) {
@@ -184,15 +186,6 @@ void context_click(WinState& window, const dg::PointerEvent& event) {
                                                  event.clicks, row.item, row.column, row.key});
 }
 
-// A completed click on a toggle button (DG_PROP_CHECKED written on a
-// kButton) flips it before its ClickEvent, like a checkbox.
-void flip_toggle(WinState& window, std::optional<dg::NodeId> clicked) {
-  NodeRecord* record = clicked.has_value() ? record_of(window, *clicked) : nullptr;
-  if (record != nullptr && components::is_toggle_button(*record)) {
-    components::flip_toggle_button(window, *record);
-  }
-}
-
 // PointerEvent::clicks (WindowManager's count), restarted at 1 when a key
 // was pressed since the previous press.
 int effective_clicks(WinState& window, int clicks) {
@@ -342,7 +335,9 @@ void process_pointer_event(WinState& window, const dg::PointerEvent& event) {
       window.widgets.refresh(window.tree.render(), other, window.interaction.state_of(other));
     }
   }
-  flip_toggle(window, change.clicked);
+  if (change.clicked.has_value()) {
+    (void)behaviour_click(window, *change.clicked);
+  }
   if (change.clicked.has_value() && chrome_caption_click(window, *change.clicked)) {
     return;  // minimize / maximize / close: the runtime's own buttons, no ClickEvent
   }

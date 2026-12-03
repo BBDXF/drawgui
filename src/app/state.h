@@ -49,6 +49,7 @@
 #include "drawgui/widget/widget_set.h"
 #include "drawgui/window/popup_host.h"
 #include "drawgui/window/window_manager.h"
+#include "style/style.h"
 
 namespace dg::app_detail {
 
@@ -360,6 +361,8 @@ struct NodeRecord {
   std::string placeholder_text;
   // Window::set_user_data(): opaque to the runtime, never dereferenced.
   std::uint64_t user_data = 0;
+  // Behaviour bits attached to this node (app/style_layer.h).
+  std::uint8_t behaviours = 0;
   // Window chrome: DG_PROP_WINDOW_DRAG, and which caption button this is
   // (0 none, 1 minimize, 2 maximize / restore, 3 close).
   bool drag = false;
@@ -389,6 +392,9 @@ struct WinState {
   dg::LayoutTree tree;
   dg::WidgetSet widgets;
   dg::Interaction interaction;
+  // The CSS-like style layer (src/style); host = this window.
+  std::unique_ptr<dg::style::Host> style_host;
+  std::unique_ptr<dg::style::Engine> style;
   std::optional<dg::RasterSurface> surface;
   bool closed = false;
 
@@ -521,6 +527,8 @@ struct AppState {
   std::shared_ptr<const dg::Theme> theme;
   dg::ThemeVariant variant = dg::ThemeVariant::kLight;
 
+  // App::load_stylesheet() texts, replayed into every new window.
+  std::vector<std::string> stylesheets;
   std::vector<dg::Event> pending_events;
   // App::quit() during App::run().
   bool quit_requested = false;

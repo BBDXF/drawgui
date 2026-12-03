@@ -1914,6 +1914,32 @@ DG_EXPORT int32_t dg_dropdown_set_selected(dg_node_t* node, int32_t index);
 /* Null or empty removes the tooltip. Removing the node removes its tooltip. */
 DG_EXPORT int32_t dg_node_set_tooltip(dg_node_t* node, const char* utf8);
 
+/* ABI 0.9 (style layer): replaces the node's CSS classes with the */
+/* space-separated list `classes` (copied; null/empty = none) and restyles it - */
+/* and, when the stylesheet has combinator rules, its descendants. Selectors */
+/* match classes with `.name`; the node's type (Button, Checkbox, Slider, Box, */
+/* ...) matches a type selector. Props written with dg_node_set_prop() are */
+/* inline style and always beat the stylesheet. */
+DG_EXPORT int32_t dg_node_set_class(dg_node_t* node, const char* classes);
+
+/* ABI 0.9 (style layer): adds one CSS class (no-op when present) and restyles */
+/* incrementally. */
+DG_EXPORT int32_t dg_node_add_class(dg_node_t* node, const char* cls);
+
+/* ABI 0.9 (style layer): removes one CSS class (no-op when absent) and restyles */
+/* incrementally. */
+DG_EXPORT int32_t dg_node_remove_class(dg_node_t* node, const char* cls);
+
+/* ABI 0.9 (style layer): appends the rules of `css` after the built-in default */
+/* stylesheet and restyles every window (and every window opened later). Subset: */
+/* type / .class / #name selectors, :hover :active :focus :checked :selected */
+/* :disabled, descendant and child combinators, comma lists; specificity then */
+/* source order; text properties inherit; var(--color-primary) etc. bind live to */
+/* the theme tokens (first dash after `--` stands for the token's dot). A rule */
+/* with an unknown property or selector is skipped and DG_ERR_INVALID_ARGUMENT */
+/* is returned (dg_last_error() names the first); the valid rules still apply. */
+DG_EXPORT int32_t dg_app_load_stylesheet(dg_app_t* app, const char* css);
+
 /* ABI 0.5: gives a LIVE DG_NODE_TYPE_BUTTON a leading icon: `image_id` comes */
 /* from dg_app_load_image()/dg_app_load_image_file() (PNG, JPEG, WebP or SVG; */
 /* the button keeps its own reference, so the caller may release its handle at */

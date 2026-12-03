@@ -157,7 +157,7 @@ void sync(WinState& window) {
 
 void restyle(WinState& window) {
   for (NodeRecord* record : records_in_order(window)) {
-    if (record->kind == NodeKind::kButton || record->kind == NodeKind::kCheckbox) {
+    if (record->kind == NodeKind::kRadio) {
       style_control(window, *record);
     }
     restyle_plain(window, *record);

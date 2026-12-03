@@ -14,6 +14,7 @@
 
 #include "app/components/components.h"
 #include "app/internal.h"
+#include "app/style_layer.h"
 #include "drawgui/render/node_lifecycle.h"
 #include "drawgui/theme/theme_bindings.h"
 
@@ -93,6 +94,29 @@ bool is_text_area(const WinState& window, dg::NodeId id) {
 // a property write needs a real LayoutTree&/NodeId - so a node needs a sane
 // box the instant it is added, not an invisible 0x0 one waiting for a
 // property write.
+const char* kind_name(NodeKind kind) {
+  switch (kind) {
+    case NodeKind::kBox: return "Box";
+    case NodeKind::kButton: return "Button";
+    case NodeKind::kLabel: return "Label";
+    case NodeKind::kCheckbox: return "Checkbox";
+    case NodeKind::kTextField: return "TextField";
+    case NodeKind::kTextArea: return "TextArea";
+    case NodeKind::kScrollView: return "ScrollView";
+    case NodeKind::kList: return "List";
+    case NodeKind::kImage: return "Image";
+    case NodeKind::kDropdown: return "Dropdown";
+    case NodeKind::kProgress: return "Progress";
+    case NodeKind::kTabs: return "Tabs";
+    case NodeKind::kTree: return "Tree";
+    case NodeKind::kTable: return "Table";
+    case NodeKind::kSlider: return "Slider";
+    case NodeKind::kRadio: return "Radio";
+    case NodeKind::kMenuBar: return "MenuBar";
+  }
+  return "Box";
+}
+
 dg::NodeId attach_new(WinState& window, NodeKind kind, dg::NodeId parent_id) {
   dg::BoxStyle box;
   dg::NodeStyle style;
@@ -103,6 +127,7 @@ dg::NodeId attach_new(WinState& window, NodeKind kind, dg::NodeId parent_id) {
   record.id = new_id;
   window.order.push_back(new_id);
   components::compose(window, record);
+  style_register(window, new_id, kind_name(kind));
   return new_id;
 }
 
@@ -201,6 +226,10 @@ dg::PropWrite write_prop(WinState& window, const NodeRecord& record, dg::NodeId 
 // The widget-layer follow-ups of a successful write.
 void after_prop_write(WinState& window, const NodeRecord& record, dg::NodeId target,
                       std::uint16_t prop_id) {
+  // Node props are the INLINE style: the stylesheet never overwrites them.
+  if (window.style != nullptr) {
+    window.style->mark_inline(target, prop_id);
+  }
   if (prop_id == DG_PROP_DISABLED || prop_id == DG_PROP_VISIBLE) {
     sync_disabled(window, record.id);
   } else if (prop_id == DG_PROP_SCROLL_AXIS && record.kind == NodeKind::kScrollView) {
@@ -228,9 +257,7 @@ bool is_user_colour_prop(std::uint16_t prop_id) {
 // colour becomes the widget's fill (its hover/press shades derived).
 void note_user_colour(WinState& window, NodeRecord& record, std::uint16_t prop_id,
                       std::optional<dg::Color> colour, std::optional<std::uint16_t> token) {
-  if (!is_user_colour_prop(prop_id) ||
-      (record.kind != NodeKind::kButton && record.kind != NodeKind::kCheckbox &&
-       record.kind != NodeKind::kRadio)) {
+  if (!is_user_colour_prop(prop_id) || record.kind != NodeKind::kRadio) {
     return;
   }
   if (std::find(record.user_props.begin(), record.user_props.end(), prop_id) ==
@@ -621,6 +648,9 @@ Status Window::bind_token(NodeId node, std::uint16_t prop_id, std::uint16_t toke
   const PropWrite result =
       dg::bind_token(window.tree, window.theme_bindings, target, prop_id, *window.app.theme,
                      window.app.variant, static_cast<dg_token_id>(token_id));
+  if (result.ok() && window.style != nullptr) {
+    window.style->mark_inline(target, prop_id);
+  }
   if (result.ok() && target == record->id) {
     NodeRecord& self = *app_detail::record_of(window, node);
     app_detail::note_user_colour(window, self, prop_id,
@@ -708,6 +738,50 @@ Expected<bool, Status> Window::checked(NodeId node) const {
   return state_->widgets.is_checked(record->id);
 }
 
+Status Window::set_class(NodeId node, std::string_view classes) {
+  if (app_detail::record_of(*state_, node) == nullptr) {
+    return Status::kInvalidNode;
+  }
+  state_->style->set_classes(node, classes);
+  return Status::kOk;
+}
+
+Status Window::add_class(NodeId node, std::string_view cls) {
+  if (app_detail::record_of(*state_, node) == nullptr) {
+    return Status::kInvalidNode;
+  }
+  state_->style->add_class(node, cls);
+  return Status::kOk;
+}
+
+Status Window::remove_class(NodeId node, std::string_view cls) {
+  if (app_detail::record_of(*state_, node) == nullptr) {
+    return Status::kInvalidNode;
+  }
+  state_->style->remove_class(node, cls);
+  return Status::kOk;
+}
+
+Status Window::set_name(NodeId node, std::string_view name) {
+  if (app_detail::record_of(*state_, node) == nullptr) {
+    return Status::kInvalidNode;
+  }
+  state_->style->set_name(node, name);
+  return Status::kOk;
+}
+
+Status Window::set_behaviors(NodeId node, std::uint32_t mask) {
+  NodeRecord* record = app_detail::record_of(*state_, node);
+  if (record == nullptr) {
+    return Status::kInvalidNode;
+  }
+  if (mask > 3U || state_->widgets.has(node)) {
+    return mask > 3U ? Status::kInvalidArgument : Status::kUnsupported;
+  }
+  app_detail::behaviours_attach(*state_, *record, static_cast<std::uint8_t>(mask));
+  return Status::kOk;
+}
+
 Status Window::set_disabled(NodeId node, bool disabled) {
   return set_prop(node, DG_PROP_DISABLED, PropValue::boolean(disabled));
 }
@@ -736,7 +810,7 @@ Status Window::set_icon(NodeId node, ImageId image) {
     return Status::kUnsupported;
   }
   record->icon = image;
-  app_detail::components::style_control(*state_, *record);
+  app_detail::components::apply_button_icon(*state_, *record);
   return Status::kOk;
 }
 

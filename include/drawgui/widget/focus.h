@@ -118,6 +118,7 @@ struct FocusChange {
     case WidgetKind::kTextField:
     case WidgetKind::kTextArea:
     case WidgetKind::kDropdown:
+    case WidgetKind::kControl:
       return true;
     case WidgetKind::kPanel:
     case WidgetKind::kLabel:

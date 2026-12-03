@@ -18,6 +18,7 @@
 
 #include "app/components/components.h"
 #include "app/internal.h"
+#include "app/style_layer.h"
 
 namespace dg::app_detail {
 namespace {
@@ -45,6 +46,7 @@ void repaint_and_present(WinState& window) {
   if (!window.surface.has_value()) {
     return;
   }
+  style_flush(window);
   relayout(window);
   const bool damaged = !window.tree.render().damage().is_empty();
   if (!damaged && !chrome_ring_stale(window)) {
@@ -378,6 +380,7 @@ void process_pump(AppState& app, int timeout_ms) {
     if (!window.closed) {
       report_focus_drift(window);
       tick_animations(window);
+      style_flush(window);
       components::tick(window);
       chrome_tick(window);
       // A relayout re-places a text area's composed children at its content

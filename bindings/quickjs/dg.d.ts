@@ -139,6 +139,10 @@ export function dg_dropdown_set_items(node: dg_node_t | null, items: string[] | 
 export function dg_dropdown_get_selected(node: dg_node_t | null): number;
 export function dg_dropdown_set_selected(node: dg_node_t | null, index: number): number;
 export function dg_node_set_tooltip(node: dg_node_t | null, utf8: string | null): number;
+export function dg_node_set_class(node: dg_node_t | null, classes: string | null): number;
+export function dg_node_add_class(node: dg_node_t | null, cls: string | null): number;
+export function dg_node_remove_class(node: dg_node_t | null, cls: string | null): number;
+export function dg_app_load_stylesheet(app: dg_app_t | null, css: string | null): number;
 export function dg_node_set_icon(node: dg_node_t | null, image_id: number): number;
 export function dg_titlebar_create(window: dg_window_t | null, parent: dg_node_t | null, title: string | null, icon_image: number, flags: number): dg_node_t | null;
 export function dg_titlebar_slot(titlebar: dg_node_t | null): dg_node_t | null;

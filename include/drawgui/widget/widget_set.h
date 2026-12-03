@@ -152,6 +152,11 @@ enum class WidgetKind : std::uint8_t {
   // optional scrollbar from attach_scrollbar(). Enter inserts '\n'; Tab
   // stays focus traversal.
   kTextArea,
+
+  // A behaviour carrier (redesign.md sec 1/4): a plain node that is pointer-
+  // interactive and focusable but paints nothing of its own - hover/press/
+  // checked reach it as style state bits (src/style). Pressable / toggle.
+  kControl,
 };
 
 // Whether `kind` is one of the two text editors (kTextField, kTextArea) -
@@ -218,6 +223,10 @@ struct Widget {
   TextStyle check_text;
 
   bool checked = false;
+  // kControl: a click flips `checked` (toggle behaviour).
+  bool toggles = false;
+  // Appearance is the style engine's: refresh()/the disabled dimming leave it alone.
+  bool styled = false;
 
   // kCheckbox only. Unset: an ordinary checkbox, and `toggle()` flips
   // `checked` exactly as it always has. Set: a RADIO BUTTON - clicking it

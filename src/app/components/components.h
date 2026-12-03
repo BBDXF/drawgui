@@ -173,7 +173,7 @@ void restyle_plain(WinState& window, NodeRecord& record);
 dg::Status set_checked_prop(WinState& window, NodeRecord& record, const dg::PropValue& value);
 [[nodiscard]] bool is_toggle_button(const NodeRecord& record);
 // A completed click on a toggle button: flips and restyles it.
-void flip_toggle_button(WinState& window, NodeRecord& record);
+void apply_button_icon(WinState& window, NodeRecord& record);
 // editors.cpp: text field, text area.
 void editor_defaults(const AppState& app, NodeKind kind, dg::BoxStyle& box,
                      dg::NodeStyle& style);

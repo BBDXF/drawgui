@@ -1283,6 +1283,34 @@ params = [{ name = "node", type = "dg_node_t*" }, { name = "utf8", type = "const
 summary = "ABI 0.2 phase B: gives a LIVE node a tooltip (dg::Tooltip; copied). Hovering the node - or any descendant without a tooltip of its own - for the tooltip delay shows a small popup below it; moving off, pressing, scrolling or leaving the window hides it. dg_wait_events() wakes for the delay by itself. Null or empty removes the tooltip. Removing the node removes its tooltip."
 
 [[function]]
+name = "dg_node_set_class"
+ret = "int32_t"
+impl = "node_set_class"
+params = [{ name = "node", type = "dg_node_t*" }, { name = "classes", type = "const char*" }]
+summary = "ABI 0.9 (style layer): replaces the node's CSS classes with the space-separated list `classes` (copied; null/empty = none) and restyles it - and, when the stylesheet has combinator rules, its descendants. Selectors match classes with `.name`; the node's type (Button, Checkbox, Slider, Box, ...) matches a type selector. Props written with dg_node_set_prop() are inline style and always beat the stylesheet."
+
+[[function]]
+name = "dg_node_add_class"
+ret = "int32_t"
+impl = "node_add_class"
+params = [{ name = "node", type = "dg_node_t*" }, { name = "cls", type = "const char*" }]
+summary = "ABI 0.9 (style layer): adds one CSS class (no-op when present) and restyles incrementally."
+
+[[function]]
+name = "dg_node_remove_class"
+ret = "int32_t"
+impl = "node_remove_class"
+params = [{ name = "node", type = "dg_node_t*" }, { name = "cls", type = "const char*" }]
+summary = "ABI 0.9 (style layer): removes one CSS class (no-op when absent) and restyles incrementally."
+
+[[function]]
+name = "dg_app_load_stylesheet"
+ret = "int32_t"
+impl = "app_load_stylesheet"
+params = [{ name = "app", type = "dg_app_t*" }, { name = "css", type = "const char*" }]
+summary = "ABI 0.9 (style layer): appends the rules of `css` after the built-in default stylesheet and restyles every window (and every window opened later). Subset: type / .class / #name selectors, :hover :active :focus :checked :selected :disabled, descendant and child combinators, comma lists; specificity then source order; text properties inherit; var(--color-primary) etc. bind live to the theme tokens (first dash after `--` stands for the token's dot). A rule with an unknown property or selector is skipped and DG_ERR_INVALID_ARGUMENT is returned (dg_last_error() names the first); the valid rules still apply."
+
+[[function]]
 name = "dg_node_set_icon"
 ret = "int32_t"
 impl = "node_set_icon"

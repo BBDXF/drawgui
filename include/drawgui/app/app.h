@@ -139,6 +139,12 @@ class App {
   // 0..60000 ms; kValueOutOfRange otherwise.
   Status set_tooltip_delay(int delay_ms);
 
+  // Appends the rules of a stylesheet (CSS subset, doc/design/redesign.md sec 4)
+  // after the built-in one and restyles every window. Rules with an unknown
+  // property or selector are skipped; kInvalidArgument (and `error`) then
+  // describe the first one, the valid rules still apply.
+  Status load_stylesheet(std::string_view css, std::string* error = nullptr);
+
   // -- Animation ---------------------------------------------------------
   // Reduced motion (the user's accessibility preference, read by the host):
   // every animation and transition of every window, current and future,
