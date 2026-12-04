@@ -191,6 +191,7 @@ export const event_kind = {
   DRAG: 44,
   ROW_RELEASED: 45,
   RESIZED: 46,
+  KEY: 47,
   SCROLL: 42,
 } as const;
 
@@ -278,6 +279,25 @@ export const curve = {
 export const row_part = {
   CHECK: 1,
   ACTION: 2,
+} as const;
+
+// ABI 0.17: DG_EVENT_KEY's `x`.
+export const key = {
+  OTHER: 0,
+  LEFT: 1,
+  RIGHT: 2,
+  HOME: 3,
+  END: 4,
+  BACKSPACE: 5,
+  DELETE: 6,
+  ESCAPE: 7,
+  TAB: 8,
+  UP: 9,
+  DOWN: 10,
+  ENTER: 11,
+  PAGE_UP: 12,
+  PAGE_DOWN: 13,
+  SPACE: 14,
 } as const;
 
 // ABI 0.16: bits of dg_node_set_behaviors()' `mask`.
@@ -1257,6 +1277,11 @@ export declare namespace DrawguiAbi {
   // unknown bits, DG_ERR_UNSUPPORTED for a node that is not a plain BOX,
   // DG_ERR_NO_WINDOW for a pending node.
   function dg_node_set_behaviors(node: dg_node_t | null, mask: number): number;
+  // ABI 0.17: makes a LIVE node report DG_EVENT_KEY (down and up) while it has
+  // keyboard focus. 0 turns it off. Purely additive: Tab, Space/Enter, text
+  // editing and shortcuts behave as before. DG_ERR_NO_WINDOW for a pending node,
+  // DG_ERR_INVALID_HANDLE for a bad one.
+  function dg_node_set_key_events(node: dg_node_t | null, enabled: number): number;
   // ABI 0.14: makes a LIVE node report its laid-out size as DG_EVENT_RESIZED
   // (once for the first size, then once per change; x/y = width/height in logical
   // pixels). 0 turns it off. DG_ERR_NO_WINDOW for a pending node,

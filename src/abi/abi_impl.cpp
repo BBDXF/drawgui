@@ -550,6 +550,13 @@ dg_event to_dg_event(AppImpl& impl, const dg::Event& event) {
             out.x = e.width;
             out.y = e.height;
           },
+          [&](const dg::events::KeyNodeEvent& e) {
+            on_window(e.window);
+            out.node = node(e.node);
+            out.x = e.key;
+            out.y = e.mods;
+            out.clicks = e.down ? 1 : 0;
+          },
           [&](const dg::events::DragEvent& e) {
             on_window(e.window);
             out.node = node(e.node);
@@ -872,6 +879,7 @@ std::uint32_t dg_event_kind(const dg::Event& event) {
                                                                     : DG_EVENT_BLUR;
           },
           [](const dg::events::RowBindEvent&) -> std::uint32_t { return DG_EVENT_ROW_BIND; },
+          [](const dg::events::KeyNodeEvent&) -> std::uint32_t { return DG_EVENT_KEY; },
           [](const dg::events::DragEvent&) -> std::uint32_t { return DG_EVENT_DRAG; },
           [](const dg::events::ResizedEvent&) -> std::uint32_t { return DG_EVENT_RESIZED; },
           [](const dg::events::RowReleasedEvent&) -> std::uint32_t { return DG_EVENT_ROW_RELEASED; },

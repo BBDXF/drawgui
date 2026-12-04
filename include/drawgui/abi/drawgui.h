@@ -37,13 +37,13 @@
 extern "C" {
 #endif
 
-/* MAJOR<<16 | MINOR. Current build: 0.16
+/* MAJOR<<16 | MINOR. Current build: 0.17
  * (design.md section 5.8 decision 4). Compare dg_abi_version() against
  * this at link time if the two might disagree (a plugin scenario);
  * this project's own examples do not, because they always link the
  * library they were built against. */
 #define DG_ABI_VERSION_MAJOR 0u
-#define DG_ABI_VERSION_MINOR 16u
+#define DG_ABI_VERSION_MINOR 17u
 
 /* -- Opaque handle types --------------------------------------------------- */
 
@@ -643,6 +643,12 @@ typedef int32_t (*dg_lazy_provider_fn)(dg_node_t* list, int32_t row, dg_node_t* 
 /* size (also once with its first size after enabling). `node` is it, `x`/`y` */
 /* its width/height in logical pixels. Queued after layout, once per change. */
 #define DG_EVENT_RESIZED 46u
+/* ABI 0.17: a key went down/up while the node marked with */
+/* dg_node_set_key_events() had keyboard focus. `node` is it, `x` a DG_KEY_*, */
+/* `y` the modifier bits (1 Mod, 2 Shift, 4 Alt), `clicks` 1 = down (incl. */
+/* auto-repeat), 0 = up. Observation only: the key is still handled (Tab, */
+/* Space/Enter, text input, shortcuts) as before. */
+#define DG_EVENT_KEY 47u
 /* ABI 0.7: the user's mouse wheel was applied to a scroll view, list or text */
 /* area (also when it was already at its end): `node` is that container, `x`/`y` */
 /* its scroll offset afterwards (device pixels). Lets an app pause */
@@ -767,6 +773,38 @@ typedef int32_t (*dg_lazy_provider_fn)(dg_node_t* list, int32_t row, dg_node_t* 
 #define DG_ROW_PART_CHECK 1
 /* A trailing action button; `y` is its index into dg_list_set_row_actions(). */
 #define DG_ROW_PART_ACTION 2
+
+/* ABI 0.17: DG_EVENT_KEY's `x`. */
+/* Any key without its own value. */
+#define DG_KEY_OTHER 0
+/* Left arrow. */
+#define DG_KEY_LEFT 1
+/* Right arrow. */
+#define DG_KEY_RIGHT 2
+/* Home. */
+#define DG_KEY_HOME 3
+/* End. */
+#define DG_KEY_END 4
+/* Backspace. */
+#define DG_KEY_BACKSPACE 5
+/* Delete. */
+#define DG_KEY_DELETE 6
+/* Escape. */
+#define DG_KEY_ESCAPE 7
+/* Tab. */
+#define DG_KEY_TAB 8
+/* Up arrow. */
+#define DG_KEY_UP 9
+/* Down arrow. */
+#define DG_KEY_DOWN 10
+/* Enter. */
+#define DG_KEY_ENTER 11
+/* Page Up. */
+#define DG_KEY_PAGE_UP 12
+/* Page Down. */
+#define DG_KEY_PAGE_DOWN 13
+/* Space bar. */
+#define DG_KEY_SPACE 14
 
 /* ABI 0.16: bits of dg_node_set_behaviors()' `mask`. */
 /* Hover/:active/click (DG_EVENT_CLICK); focusable; Space/Enter on the focused */
@@ -2146,6 +2184,12 @@ DG_EXPORT int32_t dg_node_set_drag_events(dg_node_t* node, int32_t enabled);
 /* unknown bits, DG_ERR_UNSUPPORTED for a node that is not a plain BOX, */
 /* DG_ERR_NO_WINDOW for a pending node. */
 DG_EXPORT int32_t dg_node_set_behaviors(dg_node_t* node, uint32_t mask);
+
+/* ABI 0.17: makes a LIVE node report DG_EVENT_KEY (down and up) while it has */
+/* keyboard focus. 0 turns it off. Purely additive: Tab, Space/Enter, text */
+/* editing and shortcuts behave as before. DG_ERR_NO_WINDOW for a pending node, */
+/* DG_ERR_INVALID_HANDLE for a bad one. */
+DG_EXPORT int32_t dg_node_set_key_events(dg_node_t* node, int32_t enabled);
 
 /* ABI 0.14: makes a LIVE node report its laid-out size as DG_EVENT_RESIZED */
 /* (once for the first size, then once per change; x/y = width/height in logical */

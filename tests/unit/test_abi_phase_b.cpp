@@ -748,6 +748,25 @@ TEST_SUITE("abi phase b") {
     CHECK(dg_node_set_behaviors(label, DG_BEHAVIOR_PRESSABLE) == DG_ERR_UNSUPPORTED);
   }
 
+  TEST_CASE("dg_node_set_key_events: DG_EVENT_KEY for the focused opted-in node only") {
+    App a;
+    dg_node_t* box = a.add(DG_NODE_TYPE_BOX);
+    REQUIRE(dg_node_set_behaviors(box, DG_BEHAVIOR_TOGGLE | DG_BEHAVIOR_FOCUSABLE) == DG_ERR_OK);
+    (void)a.pump(2);
+    REQUIRE(dg_node_focus(box) == DG_ERR_OK);
+    REQUIRE(dg_debug_post_key(a.window, 1, "Space") == DG_ERR_OK);
+    CHECK(of_kind(a.pump(), DG_EVENT_KEY).empty());  // not opted in
+    REQUIRE(dg_node_set_key_events(box, 1) == DG_ERR_OK);
+    REQUIRE(dg_debug_post_key(a.window, 1, "Space") == DG_ERR_OK);
+    const std::vector<dg_event> evs = a.pump();
+    const std::vector<dg_event> keys = of_kind(evs, DG_EVENT_KEY);
+    REQUIRE(keys.size() == 1);
+    CHECK(keys[0].node == box);
+    CHECK(keys[0].x == DG_KEY_SPACE);
+    CHECK(keys[0].clicks == 1);
+    CHECK(of_kind(evs, DG_EVENT_CLICK).size() == 1);  // Space still activates
+  }
+
   TEST_CASE("DG_BEHAVIOR_DRAGGABLE on a plain box reports press-drag phases") {
     App a;
     dg_node_t* box = a.add(DG_NODE_TYPE_BOX);

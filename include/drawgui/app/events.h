@@ -112,6 +112,15 @@ struct ResizedEvent {
   int height = 0;
 };
 
+// ABI 0.17: a key changed state while the key-events node had focus.
+struct KeyNodeEvent {
+  WindowId window;
+  NodeId node;
+  int key = 0;  // DG_KEY_*
+  int mods = 0;
+  bool down = true;
+};
+
 // Keyboard focus moved; `node` = the newly focused node (none = blurred).
 struct FocusChangedEvent {
   WindowId window;
@@ -306,7 +315,7 @@ using Event = std::variant<events::ClickEvent, events::ContextClickEvent, events
                            events::CloseRequestedEvent, events::AnimationFinishedEvent,
                            events::DropEvent, events::FileDialogEvent, events::EditorEvent, events::ScrollEvent,
                            events::RowBindEvent, events::DragEvent,
-                           events::RowReleasedEvent, events::ResizedEvent>;
+                           events::RowReleasedEvent, events::ResizedEvent, events::KeyNodeEvent>;
 
 // std::visit(Overloaded{[](const events::ClickEvent& e) {...}, [](const auto&) {}}, event)
 template <class... F>

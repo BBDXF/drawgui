@@ -752,6 +752,15 @@ Status Window::set_drag_events(NodeId node, bool enabled) {
   return Status::kOk;
 }
 
+Status Window::set_key_events(NodeId node, bool enabled) {
+  NodeRecord* record = app_detail::record_of(*state_, node);
+  if (record == nullptr) {
+    return Status::kInvalidNode;
+  }
+  record->key_events = enabled;
+  return Status::kOk;
+}
+
 Status Window::set_resize_events(NodeId node, bool enabled) {
   NodeRecord* record = app_detail::record_of(*state_, node);
   if (record == nullptr) {

@@ -291,6 +291,19 @@ std::int32_t node_set_drag_events(dg_node_t* node_h, std::int32_t enabled) {
       impl.windows[slot->window_index]->window->set_drag_events(slot->node_id, enabled != 0));
 }
 
+std::int32_t node_set_key_events(dg_node_t* node_h, std::int32_t enabled) {
+  NodeSlot* slot = slot_of(node_h);
+  if (slot == nullptr || slot->state == NodeSlot::State::kRemoved) {
+    return DG_ERR_INVALID_HANDLE;
+  }
+  if (slot->state != NodeSlot::State::kLive) {
+    return DG_ERR_NO_WINDOW;
+  }
+  AppImpl& impl = *app_of(node_h->app);
+  return to_error_code(
+      impl.windows[slot->window_index]->window->set_key_events(slot->node_id, enabled != 0));
+}
+
 std::int32_t node_set_resize_events(dg_node_t* node_h, std::int32_t enabled) {
   NodeSlot* slot = slot_of(node_h);
   if (slot == nullptr || slot->state == NodeSlot::State::kRemoved) {

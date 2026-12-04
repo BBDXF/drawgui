@@ -34,6 +34,9 @@ export const STYLE_LAYER = group("DG_STYLE_LAYER_");
 /** Behaviour bits for dg.dg_node_set_behaviors(): BEHAVIOR.pressable/toggle/selectable/focusable. */
 export const BEHAVIOR = group("DG_BEHAVIOR_");
 
+/** Key codes of the "key" event's `x`: KEY.left/right/up/down/tab/enter/escape/space/... */
+export const KEY = group("DG_KEY_");
+
 const eventNameToKind = EVENT;
 
 function kindOf(kind) {
@@ -314,11 +317,30 @@ export function radio(parent, opts = {}) {
   list.push(box);
   radioMeta.set(box, { group, list });
   on(box, "click", () => radioSelect(box));
+  keyNav(box, { prev: [KEY.left, KEY.up], next: [KEY.right, KEY.down] }, (delta) => {
+    const to = radioMove(box, delta);
+    dg.dg_node_focus(to);
+  });
   if (opts.checked) radioSelect(box);
   return box;
 }
 
 const radioMeta = new Map();
+
+/**
+ * keyNav(node, {prev: [KEY...], next: [KEY...]}, fn) - the shared keyboard navigation of
+ * behaviour controls: while `node` has focus, an unmodified press (or auto-repeat) of a `next`
+ * key calls fn(+1), of a `prev` key fn(-1). Tab order (FOCUSABLE boxes) and the `:focus` ring
+ * are the runtime's. Returns an unsubscribe function.
+ */
+export function keyNav(node, keys, fn) {
+  check(dg.dg_node_set_key_events(node, 1), "dg_node_set_key_events");
+  return on(node, "key", (e) => {
+    if (e.clicks !== 1 || e.y !== 0) return;
+    if (keys.next?.includes(e.x)) fn(1);
+    else if (keys.prev?.includes(e.x)) fn(-1);
+  });
+}
 
 /** Checks `node` and unchecks the others of its group. */
 export function radioSelect(node) {

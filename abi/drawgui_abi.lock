@@ -94,6 +94,7 @@ event_kind.ROW_BIND=43
 event_kind.DRAG=44
 event_kind.ROW_RELEASED=45
 event_kind.RESIZED=46
+event_kind.KEY=47
 event_kind.SCROLL=42
 file_dialog_status.OK=0
 file_dialog_status.CANCELED=1
@@ -131,6 +132,21 @@ curve.EASE_OUT=3
 curve.EASE_IN_OUT=4
 row_part.CHECK=1
 row_part.ACTION=2
+key.OTHER=0
+key.LEFT=1
+key.RIGHT=2
+key.HOME=3
+key.END=4
+key.BACKSPACE=5
+key.DELETE=6
+key.ESCAPE=7
+key.TAB=8
+key.UP=9
+key.DOWN=10
+key.ENTER=11
+key.PAGE_UP=12
+key.PAGE_DOWN=13
+key.SPACE=14
 behavior.PRESSABLE=1
 behavior.TOGGLE=2
 behavior.DRAGGABLE=4
@@ -273,6 +289,7 @@ dg_app_set_command_icon: int32_t(dg_app_t*,int32_t,int32_t)
 dg_node_set_user_data: int32_t(dg_node_t*,uint64_t)
 dg_node_set_drag_events: int32_t(dg_node_t*,int32_t)
 dg_node_set_behaviors: int32_t(dg_node_t*,uint32_t)
+dg_node_set_key_events: int32_t(dg_node_t*,int32_t)
 dg_node_set_resize_events: int32_t(dg_node_t*,int32_t)
 dg_node_get_user_data: int32_t(dg_node_t*,uint64_t*)
 dg_app_set_tooltip_delay: int32_t(dg_app_t*,int32_t)

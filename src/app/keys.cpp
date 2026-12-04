@@ -218,6 +218,25 @@ bool handle_activation_key(WinState& window, dg::NodeId focused, const dg::KeyEv
   return true;
 }
 
+// ABI 0.17: DG_EVENT_KEY for a focused node that opted in (observation only).
+void emit_node_key(WinState& window, const dg::KeyEvent& event) {
+  const std::optional<dg::NodeId> focused = window.focus.current();
+  if (!focused.has_value()) {
+    return;
+  }
+  const NodeRecord* record = record_of(window, *focused);
+  if (record == nullptr || !record->key_events) {
+    return;
+  }
+  int key = static_cast<int>(event.key);  // DG_KEY_* mirrors dg::Key's order
+  if (event.logical_key == dg::LogicalKey::kSpace) {
+    key = 14;
+  }
+  emit(window.app, dg::events::KeyNodeEvent{window.sdl_window, *focused, key,
+                                            static_cast<int>(event.mods),
+                                            event.action == dg::KeyAction::kDown});
+}
+
 // Menu, or Shift+F10: the keyboard's context click.
 bool is_context_menu_key(const dg::KeyEvent& event) {
   return (event.logical_key == dg::LogicalKey::kMenu && event.mods == dg::Modifier::kNone) ||
@@ -343,6 +362,7 @@ std::optional<dg::ResolvedAction> route_shortcut(WinState& window, const dg::Key
 // its resolved action twice - on press AND on release.
 void process_key_event(WinState& window, const dg::KeyEvent& event) {
   AppState& app = window.app;
+  emit_node_key(window, event);
   if (components::route_key(window, event)) {
     return;
   }

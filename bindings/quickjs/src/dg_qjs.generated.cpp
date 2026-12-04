@@ -1179,6 +1179,16 @@ JSValue js_dg_node_set_behaviors(JSContext* ctx, JSValueConst, int argc, JSValue
   return JS_NewInt32(ctx, r_);
 }
 
+JSValue js_dg_node_set_key_events(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_node_set_key_events");
+  dg_node_t* node = nullptr;
+  if (!c.handle(0, "node", dgq::kNode, reinterpret_cast<void**>(&node))) return JS_EXCEPTION;
+  int32_t enabled = 0;
+  if (!c.i32(1, "enabled", &enabled)) return JS_EXCEPTION;
+  const auto r_ = dg_node_set_key_events(node, enabled);
+  return JS_NewInt32(ctx, r_);
+}
+
 JSValue js_dg_node_set_resize_events(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   dgq::Call c(ctx, argc, argv, "dg_node_set_resize_events");
   dg_node_t* node = nullptr;
@@ -2267,6 +2277,7 @@ const FunctionEntry kFunctions[] = {
     {"dg_node_set_user_data", js_dg_node_set_user_data, 2},
     {"dg_node_set_drag_events", js_dg_node_set_drag_events, 2},
     {"dg_node_set_behaviors", js_dg_node_set_behaviors, 2},
+    {"dg_node_set_key_events", js_dg_node_set_key_events, 2},
     {"dg_node_set_resize_events", js_dg_node_set_resize_events, 2},
     {"dg_node_get_user_data", js_dg_node_get_user_data, 1},
     {"dg_app_set_tooltip_delay", js_dg_app_set_tooltip_delay, 2},
@@ -2341,7 +2352,7 @@ const size_t kFunctionCount = sizeof(kFunctions) / sizeof(kFunctions[0]);
 
 const ConstEntry kConstants[] = {
     {"DG_ABI_VERSION_MAJOR", 0.0},
-    {"DG_ABI_VERSION_MINOR", 16.0},
+    {"DG_ABI_VERSION_MINOR", 17.0},
     {"DG_NODE_TYPE_BOX", 1.0},
     {"DG_NODE_TYPE_BUTTON", 2.0},
     {"DG_NODE_TYPE_LABEL", 3.0},
@@ -2410,6 +2421,7 @@ const ConstEntry kConstants[] = {
     {"DG_EVENT_DRAG", 44.0},
     {"DG_EVENT_ROW_RELEASED", 45.0},
     {"DG_EVENT_RESIZED", 46.0},
+    {"DG_EVENT_KEY", 47.0},
     {"DG_EVENT_SCROLL", 42.0},
     {"DG_FILE_DIALOG_OK", 0.0},
     {"DG_FILE_DIALOG_CANCELED", 1.0},
@@ -2447,6 +2459,21 @@ const ConstEntry kConstants[] = {
     {"DG_CURVE_EASE_IN_OUT", 4.0},
     {"DG_ROW_PART_CHECK", 1.0},
     {"DG_ROW_PART_ACTION", 2.0},
+    {"DG_KEY_OTHER", 0.0},
+    {"DG_KEY_LEFT", 1.0},
+    {"DG_KEY_RIGHT", 2.0},
+    {"DG_KEY_HOME", 3.0},
+    {"DG_KEY_END", 4.0},
+    {"DG_KEY_BACKSPACE", 5.0},
+    {"DG_KEY_DELETE", 6.0},
+    {"DG_KEY_ESCAPE", 7.0},
+    {"DG_KEY_TAB", 8.0},
+    {"DG_KEY_UP", 9.0},
+    {"DG_KEY_DOWN", 10.0},
+    {"DG_KEY_ENTER", 11.0},
+    {"DG_KEY_PAGE_UP", 12.0},
+    {"DG_KEY_PAGE_DOWN", 13.0},
+    {"DG_KEY_SPACE", 14.0},
     {"DG_BEHAVIOR_PRESSABLE", 1.0},
     {"DG_BEHAVIOR_TOGGLE", 2.0},
     {"DG_BEHAVIOR_DRAGGABLE", 4.0},

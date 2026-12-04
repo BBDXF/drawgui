@@ -1532,6 +1532,21 @@ extern "C" DG_EXPORT int32_t dg_node_set_behaviors(dg_node_t* node, uint32_t mas
   }
 }
 
+extern "C" DG_EXPORT int32_t dg_node_set_key_events(dg_node_t* node, int32_t enabled) {
+  try {
+    return dg::abi::node_set_key_events(node, enabled);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_node_set_key_events: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_node_set_key_events: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_node_set_key_events: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
 extern "C" DG_EXPORT int32_t dg_node_set_resize_events(dg_node_t* node, int32_t enabled) {
   try {
     return dg::abi::node_set_resize_events(node, enabled);

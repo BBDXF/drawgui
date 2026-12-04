@@ -65,11 +65,11 @@ TEST_CASE("app events: every alternative maps to a distinct DG_EVENT_* kind") {
   for (const dg::Event& event : events) {
     const std::uint32_t kind = dg::abi::dg_event_kind(event);
     CHECK(kind >= DG_EVENT_WINDOW_CLOSED);
-    CHECK(kind <= DG_EVENT_RESIZED);
+    CHECK(kind <= DG_EVENT_KEY);
     kinds.insert(kind);
   }
   CHECK(kinds.size() == events.size());
   // ...and together they cover every variant-made DG_EVENT_* kind
   // (IMAGE_LOADED, 33, is queued by the ABI itself).
-  CHECK(kinds.size() == DG_EVENT_RESIZED - DG_EVENT_WINDOW_CLOSED + 1 - 1);
+  CHECK(kinds.size() == DG_EVENT_KEY - DG_EVENT_WINDOW_CLOSED + 1 - 1);
 }

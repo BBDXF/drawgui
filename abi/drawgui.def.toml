@@ -304,6 +304,7 @@ schema_version = 1
 #        Space/Enter activate a focused pressable/toggle node (DG_EVENT_CLICK, clicks = 0).
 #        DG_NODE_TYPE_BUTTON/CHECKBOX/SLIDER are helper constructors (BOX + class + behaviours);
 #        their removal as separate ids lands with the breaking release.
+#   0.17 dg_node_set_key_events() + DG_EVENT_KEY (key down/up on the focused opted-in node) + DG_KEY_*.
 #   0.12 DG_EVENT_ROW_RELEASED, dg_lazy_get_range(), dg_lazy_scroll_to_row(); lazy row roots
 #        and descendants carry :hover/:selected/:focus; recycled node slots get a
 #        fresh handle (generation bump: stale handles -> DG_ERR_INVALID_HANDLE).
@@ -315,7 +316,7 @@ schema_version = 1
 #        hand-written dg_exp_* experimental header (no compatibility kept).
 [meta]
 abi_major = 0
-abi_minor = 16
+abi_minor = 17
 
 # --- Opaque handle types -----------------------------------------------------
 #
@@ -513,6 +514,7 @@ values = [
   { name = "DRAG", id = 44, summary = "ABI 0.10: a press-drag on a node marked with dg_node_set_drag_events() (a table's column divider, a splitter). `node` is that node, `x`/`y` the pointer in device pixels, `clicks` the PHASE: 0 = press, 1 = move while the button is held (the pointer stays captured by the node even outside it), 2 = release. A press on it queues no CLICK-less side effects beyond the usual press/click." },
   { name = "ROW_RELEASED", id = 45, summary = "ABI 0.12: a lazy container trimmed a row root (and its subtree) - its node handles are dead now. `node` = the list, `item`/`x` = the row the root last showed (-1 none), `y` = the root's dg_node_set_user_data() value (low 32 bits) so per-row app state can be freed. Only queued when rows are trimmed or the container is reset." },
   { name = "RESIZED", id = 46, summary = "ABI 0.14: a node marked with dg_node_set_resize_events() got a new laid-out size (also once with its first size after enabling). `node` is it, `x`/`y` its width/height in logical pixels. Queued after layout, once per change." },
+  { name = "KEY", id = 47, summary = "ABI 0.17: a key went down/up while the node marked with dg_node_set_key_events() had keyboard focus. `node` is it, `x` a DG_KEY_*, `y` the modifier bits (1 Mod, 2 Shift, 4 Alt), `clicks` 1 = down (incl. auto-repeat), 0 = up. Observation only: the key is still handled (Tab, Space/Enter, text input, shortcuts) as before." },
   { name = "SCROLL", id = 42, summary = "ABI 0.7: the user's mouse wheel was applied to a scroll view, list or text area (also when it was already at its end): `node` is that container, `x`/`y` its scroll offset afterwards (device pixels). Lets an app pause auto-scrolling while the user scrolls. Scrollbar drags, keyboard scrolling and dg_node_scroll_to() queue nothing. The wheel also cancels a running dg_node_scroll_to() animation of that node." },
 ]
 
@@ -646,6 +648,29 @@ summary = "ABI 0.2: DG_EVENT_ROW_PART's `x`."
 values = [
   { name = "CHECK", id = 1, summary = "The row's (or cell's) check box." },
   { name = "ACTION", id = 2, summary = "A trailing action button; `y` is its index into dg_list_set_row_actions()." },
+]
+
+[[constant_group]]
+name = "key"
+prefix = "DG_KEY_"
+c_type = "int32_t"
+summary = "ABI 0.17: DG_EVENT_KEY's `x`."
+values = [
+  { name = "OTHER", id = 0, summary = "Any key without its own value." },
+  { name = "LEFT", id = 1, summary = "Left arrow." },
+  { name = "RIGHT", id = 2, summary = "Right arrow." },
+  { name = "HOME", id = 3, summary = "Home." },
+  { name = "END", id = 4, summary = "End." },
+  { name = "BACKSPACE", id = 5, summary = "Backspace." },
+  { name = "DELETE", id = 6, summary = "Delete." },
+  { name = "ESCAPE", id = 7, summary = "Escape." },
+  { name = "TAB", id = 8, summary = "Tab." },
+  { name = "UP", id = 9, summary = "Up arrow." },
+  { name = "DOWN", id = 10, summary = "Down arrow." },
+  { name = "ENTER", id = 11, summary = "Enter." },
+  { name = "PAGE_UP", id = 12, summary = "Page Up." },
+  { name = "PAGE_DOWN", id = 13, summary = "Page Down." },
+  { name = "SPACE", id = 14, summary = "Space bar." },
 ]
 
 [[constant_group]]
@@ -1451,6 +1476,13 @@ ret = "int32_t"
 impl = "node_set_behaviors"
 params = [{ name = "node", type = "dg_node_t*" }, { name = "mask", type = "uint32_t" }]
 summary = "ABI 0.16: adds DG_BEHAVIOR_* bits to a LIVE plain DG_NODE_TYPE_BOX (bits accumulate; none are removed). The look is the stylesheet's (:hover/:active/:focus/:checked/:selected). DG_ERR_INVALID_ARGUMENT for unknown bits, DG_ERR_UNSUPPORTED for a node that is not a plain BOX, DG_ERR_NO_WINDOW for a pending node."
+
+[[function]]
+name = "dg_node_set_key_events"
+ret = "int32_t"
+impl = "node_set_key_events"
+params = [{ name = "node", type = "dg_node_t*" }, { name = "enabled", type = "int32_t" }]
+summary = "ABI 0.17: makes a LIVE node report DG_EVENT_KEY (down and up) while it has keyboard focus. 0 turns it off. Purely additive: Tab, Space/Enter, text editing and shortcuts behave as before. DG_ERR_NO_WINDOW for a pending node, DG_ERR_INVALID_HANDLE for a bad one."
 
 [[function]]
 name = "dg_node_set_resize_events"
