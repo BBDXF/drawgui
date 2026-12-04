@@ -256,7 +256,9 @@ dg::Status set_checked_prop(WinState& window, NodeRecord& record, const dg::Prop
   if (value.type() != dg::PropType::k_bool) {
     return dg::Status::kTypeMismatch;
   }
-  if ((record.kind != NodeKind::kButton && record.kind != NodeKind::kCheckbox) ||
+  const bool toggle_box = record.kind == NodeKind::kBox &&
+                          (record.behaviours & kBehaviourToggle) != 0;  // set_behaviors(TOGGLE)
+  if ((record.kind != NodeKind::kButton && record.kind != NodeKind::kCheckbox && !toggle_box) ||
       !window.widgets.has(record.id)) {
     return dg::Status::kUnsupported;
   }

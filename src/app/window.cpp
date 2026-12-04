@@ -835,11 +835,15 @@ Status Window::set_behaviors(NodeId node, std::uint32_t mask) {
   if (record == nullptr) {
     return Status::kInvalidNode;
   }
-  if ((mask & ~0x1BU) != 0U) {
+  if ((mask & ~0x1FU) != 0U) {
     return Status::kInvalidArgument;
   }
   if (record->kind != NodeKind::kBox) {
     return Status::kUnsupported;
+  }
+  if ((mask & 4U) != 0U) {  // DRAGGABLE: DragEvent phases + :active (implies PRESSABLE)
+    record->drag_events = true;
+    mask |= 1U;
   }
   app_detail::behaviours_attach(*state_, *record, static_cast<std::uint8_t>(mask));
   return Status::kOk;

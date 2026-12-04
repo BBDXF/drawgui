@@ -133,6 +133,7 @@ row_part.CHECK=1
 row_part.ACTION=2
 behavior.PRESSABLE=1
 behavior.TOGGLE=2
+behavior.DRAGGABLE=4
 behavior.SELECTABLE=8
 behavior.FOCUSABLE=16
 row_flag.CHECKABLE=1

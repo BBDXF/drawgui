@@ -747,4 +747,18 @@ TEST_SUITE("abi phase b") {
     dg_node_t* label = a.add(DG_NODE_TYPE_LABEL);
     CHECK(dg_node_set_behaviors(label, DG_BEHAVIOR_PRESSABLE) == DG_ERR_UNSUPPORTED);
   }
+
+  TEST_CASE("DG_BEHAVIOR_DRAGGABLE on a plain box reports press-drag phases") {
+    App a;
+    dg_node_t* box = a.add(DG_NODE_TYPE_BOX);
+    (void)a.pump(2);
+    a.press(10, 10);
+    CHECK(of_kind(a.pump(), DG_EVENT_DRAG).empty());  // not draggable yet
+    CHECK(dg_node_set_behaviors(box, DG_BEHAVIOR_DRAGGABLE) == DG_ERR_OK);
+    (void)a.pump(2);
+    a.press(10, 10);
+    const std::vector<dg_event> drags = of_kind(a.pump(), DG_EVENT_DRAG);
+    REQUIRE(!drags.empty());
+    CHECK(drags[0].node == box);
+  }
 }

@@ -2449,6 +2449,7 @@ const ConstEntry kConstants[] = {
     {"DG_ROW_PART_ACTION", 2.0},
     {"DG_BEHAVIOR_PRESSABLE", 1.0},
     {"DG_BEHAVIOR_TOGGLE", 2.0},
+    {"DG_BEHAVIOR_DRAGGABLE", 4.0},
     {"DG_BEHAVIOR_SELECTABLE", 8.0},
     {"DG_BEHAVIOR_FOCUSABLE", 16.0},
     {"DG_ROW_CHECKABLE", 1.0},

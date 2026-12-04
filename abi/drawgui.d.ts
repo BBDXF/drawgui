@@ -284,6 +284,7 @@ export const row_part = {
 export const behavior = {
   PRESSABLE: 1,
   TOGGLE: 2,
+  DRAGGABLE: 4,
   SELECTABLE: 8,
   FOCUSABLE: 16,
 } as const;

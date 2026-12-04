@@ -775,6 +775,9 @@ typedef int32_t (*dg_lazy_provider_fn)(dg_node_t* list, int32_t row, dg_node_t* 
 /* A click (or Space/Enter) flips :checked; read it with dg_node_get_checked(). */
 /* Implies PRESSABLE. */
 #define DG_BEHAVIOR_TOGGLE 2u
+/* A press-drag reports DG_EVENT_DRAG phases (as dg_node_set_drag_events(node, */
+/* 1)) and sets :active. Implies PRESSABLE. */
+#define DG_BEHAVIOR_DRAGGABLE 4u
 /* A click sets :selected on the node and clears it on its siblings. */
 #define DG_BEHAVIOR_SELECTABLE 8u
 /* Joins Tab order and takes focus on click without being pressable. */

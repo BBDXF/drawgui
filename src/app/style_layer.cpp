@@ -14,31 +14,31 @@ namespace {
 // the components' defaults; this is only the visuals.
 constexpr std::string_view kDefaultSheet = R"CSS(
 /* ---- Button ---- */
-Button { background: var(--color-primary); color: var(--color-on-primary);
+Button, .dg-button { background: var(--color-primary); color: var(--color-on-primary);
          font-size: var(--size-font);
          border-radius: var(--radius-control); }
-Button:hover  { background: var(--color-primary-hover); }
-Button:active { background: var(--color-primary-pressed); }
-Button.toggle { background: var(--color-control); color: var(--color-on-surface);
+Button:hover, .dg-button:hover { background: var(--color-primary-hover); }
+Button:active, .dg-button:active { background: var(--color-primary-pressed); }
+Button.toggle, .dg-button.toggle { background: var(--color-control); color: var(--color-on-surface);
                 border: var(--size-border-width) solid var(--color-border-strong); }
-Button.toggle:hover   { background: var(--color-hover); }
-Button.toggle:active  { background: var(--color-pressed); }
-Button.toggle:checked { background: var(--color-selected); border-color: var(--color-primary); }
-Button:focus, Button.toggle:focus { box-shadow: 0 0 0 2px var(--color-focus-ring); }
-Button:disabled, Button.toggle:disabled { background: var(--color-disabled);
+Button.toggle:hover, .dg-button.toggle:hover { background: var(--color-hover); }
+Button.toggle:active, .dg-button.toggle:active { background: var(--color-pressed); }
+Button.toggle:checked, .dg-button.toggle:checked { background: var(--color-selected); border-color: var(--color-primary); }
+Button:focus, .dg-button:focus, Button.toggle:focus, .dg-button.toggle:focus { box-shadow: 0 0 0 2px var(--color-focus-ring); }
+Button:disabled, .dg-button:disabled, Button.toggle:disabled, .dg-button.toggle:disabled { background: var(--color-disabled);
          color: var(--color-on-disabled); }
 
 /* ---- Checkbox ---- */
-Checkbox { background: var(--color-control); border: var(--size-border-width) solid var(--color-border-strong);
+Checkbox, .dg-checkbox { background: var(--color-control); border: var(--size-border-width) solid var(--color-border-strong);
            border-radius: var(--radius-sm); }
-Checkbox:hover   { border-color: var(--color-primary); }
-Checkbox:active  { border-color: var(--color-primary-pressed); }
-Checkbox:checked { background: var(--color-primary); border-color: var(--color-primary); }
-Checkbox:focus   { border-color: var(--color-focus-ring); }
-Checkbox:disabled { background: var(--color-disabled); border-color: var(--color-disabled); }
-Checkbox .indicator { color: transparent; font-size: 12px; border-radius: 3px; }
-Checkbox .indicator:checked  { color: var(--color-on-primary); }
-Checkbox .indicator:disabled { color: var(--color-on-disabled); }
+Checkbox:hover, .dg-checkbox:hover { border-color: var(--color-primary); }
+Checkbox:active, .dg-checkbox:active { border-color: var(--color-primary-pressed); }
+Checkbox:checked, .dg-checkbox:checked { background: var(--color-primary); border-color: var(--color-primary); }
+Checkbox:focus, .dg-checkbox:focus { border-color: var(--color-focus-ring); }
+Checkbox:disabled, .dg-checkbox:disabled { background: var(--color-disabled); border-color: var(--color-disabled); }
+Checkbox .indicator, .dg-checkbox .indicator { color: transparent; font-size: 12px; border-radius: 3px; }
+Checkbox .indicator:checked, .dg-checkbox .indicator:checked { color: var(--color-on-primary); }
+Checkbox .indicator:disabled, .dg-checkbox .indicator:disabled { color: var(--color-on-disabled); }
 
 /* ---- Slider ---- */
 Slider .track { background: var(--color-border-strong); border-radius: 100px; }

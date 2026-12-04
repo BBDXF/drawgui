@@ -348,6 +348,19 @@ test("capture: PNG bytes arrive as an ArrayBuffer", async () => {
   ok(range, "poll_events max out of range -> RangeError");
 });
 
+test("helpers: ui.button / ui.checkbox are BOX + behaviours", () => {
+  const t0 = () => ui.button(root, { text: "OK", class: "extra" });
+  const b = t0();
+  eq(typeof b, typeof t0(), "button returns a node");
+  const t = ui.button(root, { text: "T", checked: true });
+  eq(ui.getChecked(t), true, "toggle button starts checked");
+  const c = ui.checkbox(root, { text: "Opt", checked: true });
+  eq(ui.getChecked(c), true, "checkbox starts checked");
+  eq(dg.dg_node_set_behaviors(c, K.DG_BEHAVIOR_DRAGGABLE), 0, "DRAGGABLE accepted");
+  ui.setChecked(c, false);
+  eq(ui.getChecked(c), false, "setChecked(false)");
+});
+
 // --- runner -----------------------------------------------------------------------------------------------------------
 (async () => {
   for (const [name, fn] of tests) {

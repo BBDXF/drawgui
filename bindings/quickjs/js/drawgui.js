@@ -73,9 +73,12 @@ export function check(status, what = "drawgui call") {
  * createApp({fontDir, fontFamily}) - dg_app_create + (optionally) the one font
  * family the app draws text with.
  */
+let lastApp = null;
+
 export function createApp(opts = {}) {
   const app = dg.dg_app_create(null);
   if (app === null) throw new Error(`dg_app_create failed: ${dg.dg_last_error()}`);
+  lastApp = app;
   if (opts.fontFamily) {
     check(dg.dg_app_add_font(app, opts.fontDir ?? "", opts.fontFamily), "dg_app_add_font");
   }
@@ -178,6 +181,92 @@ export function setProp(node, name, v, state) {
       throw new Error(`property '${name}' (${info.type}) is not settable through setProp`);
   }
   return check(r, `set ${name}`);
+}
+
+// --- behaviour-built controls (BOX + class + dg_node_set_behaviors) -------------------------
+// These use the default stylesheet's `.dg-button` / `.dg-checkbox` classes; the native
+// NODE.button / NODE.checkbox types are untouched. `opts.app` overrides the app of the
+// most recent createApp(); `opts.class` adds extra classes.
+
+function behaviourBox(parent, opts, cls, mask) {
+  const app = opts.app ?? lastApp;
+  if (!app) throw new Error("no app: call createApp() first or pass opts.app");
+  const node = dg.dg_node_create(app, K.DG_NODE_TYPE_BOX);
+  if (node === null) throw new Error(`dg_node_create(box) failed: ${dg.dg_last_error()}`);
+  check(dg.dg_node_insert_before(parent, node, null), "dg_node_insert_before"); // class/behaviours need a live node
+  check(dg.dg_node_set_class(node, opts.class ? `${cls} ${opts.class}` : cls), "dg_node_set_class");
+  if (mask) check(dg.dg_node_set_behaviors(node, mask), "dg_node_set_behaviors");
+  return node;
+}
+
+/**
+ * button(parent, {text, icon, class, toggle, checked, app}) - a pressable BOX styled as a
+ * button; listen with on(node, "click"). `icon` is an image id (dg_image_load...). With
+ * `toggle: true` (or `checked` given) it is a toggle button (.toggle) keeping :checked.
+ */
+export function button(parent, opts = {}) {
+  const toggle = !!opts.toggle || opts.checked !== undefined;
+  const cls = toggle ? "dg-button toggle" : "dg-button";
+  const node = behaviourBox(parent, opts, cls, toggle ? BEHAVIOR.toggle : BEHAVIOR.pressable);
+  const app = opts.app ?? lastApp;
+  setProp(node, "direction", "row");
+  setProp(node, "align", "center");
+  setProp(node, "justify", "center");
+  setProp(node, "gap", 6);
+  setProp(node, "padding_l", 14);
+  setProp(node, "padding_r", 14);
+  setProp(node, "padding_t", 6);
+  setProp(node, "padding_b", 6);
+  setProp(node, "width", "auto");
+  setProp(node, "height", "auto");
+  if (opts.icon !== undefined) {
+    const img = dg.dg_node_create(app, K.DG_NODE_TYPE_IMAGE);
+    check(dg.dg_node_set_image_id(img, opts.icon), "dg_node_set_image_id");
+    check(dg.dg_node_insert_before(node, img, null), "dg_node_insert_before");
+  }
+  if (opts.text !== undefined) {
+    const label = dg.dg_node_create(app, K.DG_NODE_TYPE_LABEL);
+    check(dg.dg_node_insert_before(node, label, null), "dg_node_insert_before");
+    setText(label, opts.text);
+  }
+  if (toggle && opts.checked) setChecked(node, true);
+  return node;
+}
+
+/**
+ * checkbox(parent, {text, checked, class, app}) - a row with a toggle BOX (`.dg-checkbox`, the
+ * returned node: listen with on(node, "click"), read getChecked(node)) and a label.
+ */
+export function checkbox(parent, opts = {}) {
+  const app = opts.app ?? lastApp;
+  const row = behaviourBox(parent, { app }, "dg-checkbox-row", 0);
+  setProp(row, "direction", "row");
+  setProp(row, "align", "center");
+  setProp(row, "gap", 8);
+  setProp(row, "width", "auto");
+  setProp(row, "height", "auto");
+  const box = behaviourBox(row, opts, "dg-checkbox", BEHAVIOR.toggle | BEHAVIOR.focusable);
+  setProp(box, "width", 18);
+  setProp(box, "height", 18);
+  if (opts.checked) setChecked(box, true);
+  if (opts.text !== undefined) {
+    const label = dg.dg_node_create(app, K.DG_NODE_TYPE_LABEL);
+    check(dg.dg_node_insert_before(row, label, null), "dg_node_insert_before");
+    setText(label, opts.text);
+  }
+  return box;
+}
+
+/** :checked of a behaviour-built toggle (button({toggle}) / checkbox()). */
+export function getChecked(node) {
+  const r = dg.dg_node_get_checked(node);
+  check(r, "dg_node_get_checked");
+  return r === 1;
+}
+
+/** Sets :checked of a toggle node (DG_PROP_CHECKED). */
+export function setChecked(node, on) {
+  setProp(node, "checked", !!on);
 }
 
 /** Text of a TEXT_FIELD / TEXT_AREA. */

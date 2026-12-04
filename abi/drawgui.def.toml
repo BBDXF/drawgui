@@ -300,7 +300,7 @@ schema_version = 1
 #        dg_node_set_resize_events(); a percent width/height under an unbounded scrolled axis now
 #        resolves against the viewport.
 #   0.15 dg_node_set_image_id() (show a shared, already-decoded image id on an IMAGE/BOX node).
-#   0.16 dg_node_set_behaviors() + DG_BEHAVIOR_* (pressable/toggle/selectable/focusable on a plain BOX);
+#   0.16 dg_node_set_behaviors() + DG_BEHAVIOR_* (pressable/toggle/draggable/selectable/focusable on a plain BOX);
 #        Space/Enter activate a focused pressable/toggle node (DG_EVENT_CLICK, clicks = 0).
 #        DG_NODE_TYPE_BUTTON/CHECKBOX/SLIDER are helper constructors (BOX + class + behaviours);
 #        their removal as separate ids lands with the breaking release.
@@ -656,6 +656,7 @@ summary = "ABI 0.16: bits of dg_node_set_behaviors()' `mask`."
 values = [
   { name = "PRESSABLE", id = 1, summary = "Hover/:active/click (DG_EVENT_CLICK); focusable; Space/Enter on the focused node click it (clicks = 0)." },
   { name = "TOGGLE", id = 2, summary = "A click (or Space/Enter) flips :checked; read it with dg_node_get_checked(). Implies PRESSABLE." },
+  { name = "DRAGGABLE", id = 4, summary = "A press-drag reports DG_EVENT_DRAG phases (as dg_node_set_drag_events(node, 1)) and sets :active. Implies PRESSABLE." },
   { name = "SELECTABLE", id = 8, summary = "A click sets :selected on the node and clears it on its siblings." },
   { name = "FOCUSABLE", id = 16, summary = "Joins Tab order and takes focus on click without being pressable." },
 ]
