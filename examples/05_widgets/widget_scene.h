@@ -58,9 +58,9 @@ struct Options {
   // agree on this, so it lives here as the shared default. It is the system
   // font directory per platform: POSIX /usr/share/fonts, Windows %WINDIR%\Fonts.
 #ifdef _WIN32
-  std::string font_dir = "C:/Windows/Fonts";
+  std::string font_dir;  // empty = the OS font manager
 #else
-  std::string font_dir = "/usr/share/fonts";
+  std::string font_dir;  // empty = the OS font manager
 #endif
 };
 

@@ -318,15 +318,39 @@ dg::Expected<Scene, dg::FontError> build(const Options& options) {
   }
   dg::FontCatalog catalog = std::move(scanned).value();
 
-  const dg::Expected<FontId, dg::FontError> primary =
-      catalog.add(options.primary_family, false);
+  // The demo is about FALLBACK, so its one named family must not cover Han
+  // itself. With no family named, the OS default UI font is used - unless that
+  // one carries CJK (a CJK-locale default does), in which case the routing
+  // below would never run: then the first installed family that has Latin but
+  // no Han is named instead.
+  std::string family = options.primary_family;
+  if (family.empty()) {
+    const auto covers = [&](const std::string& name, const std::string& text) {
+      const dg::Expected<FontId, dg::FontError> id = catalog.add(name, false);
+      if (!id) {
+        return false;
+      }
+      const std::vector<dg::FontResolution> r = catalog.resolve_text(id.value(), "", text);
+      return !r.empty() && r.front().from_primary;
+    };
+    if (covers("", han_sample())) {
+      for (const std::string& candidate : catalog.fallback_families()) {
+        if (covers(candidate, "A") && !covers(candidate, han_sample())) {
+          family = candidate;
+          break;
+        }
+      }
+    }
+  }
+  const dg::Expected<FontId, dg::FontError> primary = catalog.add(family, false);
   if (!primary) {
     return dg::Unexpected{primary.error()};
   }
-  const dg::Expected<FontId, dg::FontError> label = catalog.add(options.primary_family, true);
+  const dg::Expected<FontId, dg::FontError> label = catalog.add(family, true);
   if (!label) {
     return dg::Unexpected{label.error()};
   }
+  const std::string family_name = catalog.family_name(primary.value());
 
   dg::TreeSpec spec;
   spec.viewport = options.viewport;
@@ -342,7 +366,7 @@ dg::Expected<Scene, dg::FontError> build(const Options& options) {
 
   scene.tree.add_child(RenderTree::root(),
                        PixelRect{kMargin, kMargin, options.viewport.width - (2 * kMargin), 28},
-                       label_node(text_of("One named family - " + options.primary_family +
+                       label_node(text_of("One named family - " + family_name +
                                               " - drawing every script below",
                                           label.value(), 18, kHeading)));
 

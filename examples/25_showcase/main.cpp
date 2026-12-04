@@ -27,19 +27,15 @@ namespace {
 
 enum class Mode : std::uint8_t { kWindow, kVerify, kDumpPng };
 
-// The showcase's UI family. Windows ships Arial, not DejaVu Sans.
-#ifdef _WIN32
-constexpr const char* kUiFamily = "Arial";
-#else
-constexpr const char* kUiFamily = "DejaVu Sans";
-#endif
+// Empty = the OS default UI font (see dg::App::add_font()).
+constexpr const char* kUiFamily = "";
 
 struct Options {
   Mode mode = Mode::kWindow;
 #ifdef _WIN32
-  std::string font_dir = "C:/Windows/Fonts";
+  std::string font_dir;  // empty = the OS font manager
 #else
-  std::string font_dir = "/usr/share/fonts";
+  std::string font_dir;  // empty = the OS font manager
 #endif
   std::string png_path;
   int tab = 0;

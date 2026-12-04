@@ -1,3 +1,4 @@
+#include "example_skia_fonts.h"
 #include "gallery.h"
 
 #include <cstddef>
@@ -145,7 +146,7 @@ Resources load_resources(const std::string& font_dir) {
   // directory scanner found every family this gallery needs. The cost is
   // real and recorded: it has no fallback chain, so CJK has to be selected by
   // name below rather than discovered from the character.
-  sk_sp<SkFontMgr> manager = SkFontMgr_New_Custom_Directory(font_dir.c_str());
+  sk_sp<SkFontMgr> manager = example::skia_font_manager(font_dir);
   if (!manager) {
     resources.notes.emplace_back("font manager: could not scan " + font_dir);
     return resources;
@@ -153,14 +154,14 @@ Resources load_resources(const std::string& font_dir) {
   resources.notes.emplace_back("font manager: scanned " + font_dir + ", " +
                                std::to_string(manager->countFamilies()) + " families");
 
-  resources.sans = match(manager, "DejaVu Sans", SkFontStyle::Normal());
-  resources.sans_bold = match(manager, "DejaVu Sans", SkFontStyle::Bold());
-  resources.serif = match(manager, "DejaVu Serif", SkFontStyle::Normal());
-  resources.mono = match(manager, "DejaVu Sans Mono", SkFontStyle::Normal());
+  resources.sans = example::skia_sans(*manager, SkFontStyle::Normal());
+  resources.sans_bold = example::skia_sans(*manager, SkFontStyle::Bold());
+  resources.serif = example::skia_serif(*manager, SkFontStyle::Normal());
+  resources.mono = example::skia_mono(*manager, SkFontStyle::Normal());
   resources.cjk = match_cjk(manager, resources.notes);
 
   if (!resources.sans) {
-    resources.notes.emplace_back("font: 'DejaVu Sans' not found - text panels will be empty");
+    resources.notes.emplace_back("font: no sans family found - text panels will be empty");
   }
   if (manager->matchFamilyStyleCharacter(nullptr, SkFontStyle::Normal(), nullptr, 0, 0x4F60) ==
       nullptr) {

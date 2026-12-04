@@ -82,8 +82,12 @@ export function createApp(opts = {}) {
   const app = dg.dg_app_create(null);
   if (app === null) throw new Error(`dg_app_create failed: ${dg.dg_last_error()}`);
   lastApp = app;
-  if (opts.fontFamily) {
-    check(dg.dg_app_add_font(app, opts.fontDir ?? "", opts.fontFamily), "dg_app_add_font");
+  // No fontDir/fontFamily = the OS default UI font (fontconfig "sans-serif" / Segoe UI / system font);
+  // fontDir = deterministic mode (a fixed directory); DG_FONT_DIR / DG_FONT_FAMILY override either.
+  const dir = opts.fontDir ?? host.env("DG_FONT_DIR") ?? "";
+  const family = opts.fontFamily ?? host.env("DG_FONT_FAMILY") ?? "";
+  if (opts.fontFamily || opts.fontDir || opts.systemFont !== false) {
+    check(dg.dg_app_add_font(app, dir, family), "dg_app_add_font");
   }
   return app;
 }

@@ -97,8 +97,8 @@ dg_node_t* add(const Demo& demo, dg_node_t* parent, std::uint16_t type) {
 // Every system family tried in order, then the deterministic test font.
 bool add_font(dg_app_t* app, bool deterministic) {
   if (!deterministic) {
-    for (const char* family : {"Noto Sans", "DejaVu Sans", "Ubuntu Sans", "Liberation Sans"}) {
-      if (dg_app_add_font(app, "/usr/share/fonts", family) == DG_ERR_OK) {
+    for (const char* family : {""}) {
+      if (dg_app_add_font(app, "", family) == DG_ERR_OK) {
         return true;
       }
     }

@@ -1,3 +1,4 @@
+#include "example_skia_fonts.h"
 #include "hud.h"
 
 #include <algorithm>
@@ -135,12 +136,12 @@ std::string caveat_line(const Readout& readout) {
 
 Hud Hud::load(const std::string& font_dir) {
   Hud hud;
-  sk_sp<SkFontMgr> manager = SkFontMgr_New_Custom_Directory(font_dir.c_str());
+  sk_sp<SkFontMgr> manager = example::skia_font_manager(font_dir);
   if (!manager) {
     return hud;
   }
-  hud.mono_ = manager->matchFamilyStyle("DejaVu Sans Mono", SkFontStyle::Normal());
-  hud.sans_ = manager->matchFamilyStyle("DejaVu Sans", SkFontStyle::Bold());
+  hud.mono_ = example::skia_mono(*manager, SkFontStyle::Normal());
+  hud.sans_ = example::skia_sans(*manager, SkFontStyle::Bold());
   return hud;
 }
 

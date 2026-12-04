@@ -16,7 +16,7 @@ namespace focus_window {
 struct Settings {
   dg::PixelSize size{620, 260};
   int run_ms = 0;
-  std::string font_dir = "/usr/share/fonts";
+  std::string font_dir;  // empty = the OS font manager
 };
 
 int run(const Settings& settings, std::ostream& out);

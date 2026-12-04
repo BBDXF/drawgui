@@ -285,6 +285,22 @@ std::uint64_t model_provider(dg_node_t* list, std::int32_t op, std::int32_t inde
     d.type = DG_VALUE_ENUM;
     d.bits = DG_DIRECTION_ROW;
     node_set_prop(cell, DG_PROP_DIRECTION, &d);
+    if (m->tree && coll_is_tree(list)) {
+      // Compact tree rows: the row box is exactly one row high and centres its
+      // parts vertically (the text is left-aligned below).
+      NodeSlot* lslot = slot_of_unrestricted(list);
+      const std::int32_t rh = lslot != nullptr && lslot->row_height > 0 ? lslot->row_height : 24;
+      dg_value h{};
+      h.size = sizeof(dg_value);
+      h.type = DG_VALUE_LENGTH;
+      h.number = static_cast<float>(rh);
+      node_set_prop(cell, DG_PROP_HEIGHT, &h);
+      dg_value al{};
+      al.size = sizeof(dg_value);
+      al.type = DG_VALUE_ENUM;
+      al.bits = DG_ALIGN_CENTER;
+      node_set_prop(cell, DG_PROP_ALIGN, &al);
+    }
     std::vector<dg_node_t*> boxes;  // TABLE body: one box per column, cells go inside
     const bool in_table = table_row_build(list, cell, boxes);
     m->cell_sets.emplace_back(ncol, nullptr);
@@ -318,6 +334,18 @@ std::uint64_t model_provider(dg_node_t* list, std::int32_t op, std::int32_t inde
           m->tree_parts.back() = {ind, chev};
         }
         n = make_child(host, DG_NODE_TYPE_LABEL);
+        if (!in_table && tree_kind && n != nullptr) {  // tree label: fill the row, text on the left
+          dg_value g{};
+          g.size = sizeof(dg_value);
+          g.type = DG_VALUE_FLOAT;
+          g.number = 1;
+          node_set_prop(n, DG_PROP_GROW, &g);
+          dg_value a{};
+          a.size = sizeof(dg_value);
+          a.type = DG_VALUE_ENUM;
+          a.bits = DG_TEXT_ALIGN_LEFT;
+          node_set_prop(n, DG_PROP_TEXT_ALIGN, &a);
+        }
         if (in_table && n != nullptr) {
           dg_value g{};
           g.size = sizeof(dg_value);

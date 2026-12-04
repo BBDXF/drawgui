@@ -65,6 +65,33 @@ std::size_t compare_panels(const dg::PixelView& view, const dg::PixelRect& left,
   return differences;
 }
 
+// Codepoints of a UTF-8 string (invalid bytes are skipped).
+std::vector<char32_t> decode_utf8(const std::string& text) {
+  std::vector<char32_t> out;
+  for (std::size_t i = 0; i < text.size();) {
+    const auto b = static_cast<unsigned char>(text[i]);
+    const std::size_t len = b < 0x80 ? 1 : b >= 0xF0 ? 4 : b >= 0xE0 ? 3 : b >= 0xC0 ? 2 : 1;
+    char32_t cp = len == 1 ? b : static_cast<char32_t>(b & (0xFFU >> (len + 1)));
+    for (std::size_t k = 1; k < len && i + k < text.size(); ++k) {
+      cp = (cp << 6) | (static_cast<unsigned char>(text[i + k]) & 0x3FU);
+    }
+    out.push_back(cp);
+    i += len;
+  }
+  return out;
+}
+
+// Scripts every machine this runs on is expected to cover: Latin, punctuation
+// and symbols, CJK. Any other script (Hebrew, Arabic, Georgian, ...) depends on
+// which fonts the OS happens to have installed - the default font now comes
+// from the OS rather than a bundled family - so a gap there is reported, not
+// failed.
+bool is_core_script(char32_t cp) {
+  return cp < 0x250 || (cp >= 0x1E00 && cp <= 0x1EFF) || (cp >= 0x2000 && cp <= 0x2BFF) ||
+         (cp >= 0x2E80 && cp <= 0x9FFF) || (cp >= 0xAC00 && cp <= 0xD7AF) ||
+         (cp >= 0xFF00 && cp <= 0xFFEF);
+}
+
 }  // namespace
 
 Result verify(font_scene::Scene& scene) {
@@ -81,9 +108,17 @@ Result verify(font_scene::Scene& scene) {
         scene.catalog.resolve_text(text.font, text.language, text.text);
     result.codepoints += resolved.size();
 
+    const std::vector<char32_t> codepoints = decode_utf8(text.text);
     std::size_t missing = 0;
-    for (const dg::FontResolution& item : resolved) {
-      missing += item.glyph == 0 ? 1 : 0;
+    std::size_t missing_core = 0;
+    for (std::size_t k = 0; k < resolved.size(); ++k) {
+      if (resolved[k].glyph != 0) {
+        continue;
+      }
+      ++missing;
+      if (k >= codepoints.size() || is_core_script(codepoints[k])) {
+        ++missing_core;
+      }
     }
     if (missing == 0) {
       continue;
@@ -91,8 +126,10 @@ Result verify(font_scene::Scene& scene) {
     result.missing += missing;
     if (contains_uncovered(text.text)) {
       result.deliberate_missing += missing;
-    } else {
+    } else if (missing_core > 0) {
       result.nodes_with_missing.push_back(text.text);
+    } else {
+      result.environment_gaps.push_back(text.text);
     }
   }
 
@@ -134,6 +171,9 @@ void print(const font_scene::Scene& scene, const Result& result, std::ostream& o
   out << "  Han panels differ   " << result.han_panel_differences << " pixels\n";
   for (const std::string& node : result.nodes_with_missing) {
     out << "  UNEXPECTED missing glyph in: " << node << "\n";
+  }
+  for (const std::string& node : result.environment_gaps) {
+    out << "  note: no installed font covers (not a failure): " << node << "\n";
   }
   if (!result.han_families_distinct) {
     out << "  note: only one Han-capable family here, so the two panels are the same\n";

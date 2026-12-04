@@ -48,7 +48,7 @@ struct Options {
   int run_ms = 0;
   int tooltip_delay_ms = 400;
   int idle_probe_ms = 0;
-  std::string font_dir = "/usr/share/fonts";
+  std::string font_dir;  // empty = the OS font manager
   std::string png_path;
 };
 
@@ -395,7 +395,7 @@ int main(int argc, char** argv) {
     example::use_headless_driver();
   }
   dg::Expected<dg::App, dg::AppError> app =
-      example::make_app(options->font_dir, "DejaVu Sans", std::cout);
+      example::make_app(options->font_dir, "", std::cout);
   if (!app) {
     return 1;
   }

@@ -152,12 +152,7 @@ int main(int argc, char** argv) {
     std::fprintf(stderr, "dg_app_create failed\n");
     return 1;
   }
-  for (const char* dir : {"C:/Windows/Fonts", "/usr/share/fonts"}) {
-    for (const char* family : {"Segoe UI", "Noto Sans", "DejaVu Sans", "Liberation Sans"}) {
-      if (dg_app_add_font(app, dir, family) == DG_ERR_OK) goto fonts_done;
-    }
-  }
-fonts_done:
+  (void)dg_app_add_font(app, "", "");  // the OS default UI font
   dg_window_opts opts{};
   opts.size = sizeof(opts);
   opts.title = "drawgui win_check";

@@ -23,6 +23,7 @@
 // must not be compiled into the headless test binaries, which do not link
 // Skia.
 
+#include "example_skia_fonts.h"
 #include "clip_probe.h"
 
 #include <algorithm>
@@ -210,11 +211,11 @@ void report(std::ostream& out, const std::string& font_dir) {
       << "  The square row is the CONTROL: sub-step 1 measured it at zero, so a non-zero\n"
       << "  square row would mean this probe is broken rather than that Skia changed.\n\n";
 
-  sk_sp<SkFontMgr> manager = SkFontMgr_New_Custom_Directory(font_dir.c_str());
+  sk_sp<SkFontMgr> manager = example::skia_font_manager(font_dir);
   sk_sp<SkTypeface> typeface =
-      manager ? manager->matchFamilyStyle("DejaVu Sans", SkFontStyle::Normal()) : nullptr;
+      manager ? example::skia_sans(*manager, SkFontStyle::Normal()) : nullptr;
   if (!typeface) {
-    out << "  no 'DejaVu Sans' under " << font_dir << ", so text cannot be measured\n";
+    out << "  no sans family (font dir '" << font_dir << "'), so text cannot be measured\n";
     return;
   }
   SkFont font{std::move(typeface), 17.0F};

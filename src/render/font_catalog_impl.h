@@ -74,6 +74,8 @@ struct FontChain {
 
 struct FontCatalog::Impl {
   sk_sp<SkFontMgr> manager;
+  // manager is the OS font manager (FontCatalog::system()), not a scanned directory.
+  bool system_backed = false;
 
   // The families the caller named, one-based ids into this vector.
   std::vector<sk_sp<SkTypeface>> typefaces;

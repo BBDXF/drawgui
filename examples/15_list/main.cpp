@@ -51,7 +51,7 @@ struct Options {
   int run_ms = 0;
   int jump_items = 0;
   std::string png_path;
-  std::string font_dir = "/usr/share/fonts";
+  std::string font_dir;  // empty = the OS font manager
 };
 
 std::string item_text(int index) {
@@ -301,7 +301,7 @@ int main(int argc, char** argv) {
     example::use_headless_driver();
   }
   dg::Expected<dg::App, dg::AppError> app =
-      example::make_app(options->font_dir, "DejaVu Sans", std::cout);
+      example::make_app(options->font_dir, "", std::cout);
   if (!app) {
     return 1;
   }

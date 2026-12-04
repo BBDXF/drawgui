@@ -121,7 +121,17 @@ class FontCatalog {
   // readdir order, which is a property of the filesystem rather than of the
   // fonts, so an unsorted last-resort chain would answer differently on two
   // machines carrying identical font packages.
+  //
+  // An EMPTY `directory` is not a scan: it returns system(). Passing a
+  // directory is the deterministic mode (tests, goldens): the answer then
+  // depends on that directory alone.
   [[nodiscard]] static Expected<FontCatalog, FontError> scan(const std::string& directory);
+
+  // A catalog over the OS font manager (fontconfig on Linux, DirectWrite on
+  // Windows, CoreText on macOS) - the default source when an app names no
+  // font directory. The CJK/emoji fallback table still supplements it. Costs
+  // one font-manager initialisation (tens of milliseconds, once).
+  [[nodiscard]] static Expected<FontCatalog, FontError> system();
 
   // Resolves one family and returns the id that names it from now on.
   //
@@ -129,6 +139,11 @@ class FontCatalog {
   // whatever was nearest looks fine on the developer's machine and wrong
   // everywhere else. This is unchanged by fallback: the chain answers for
   // codepoints, never for a family the caller asked for by name.
+  //
+  // An empty `family`, "system-ui" or "sans-serif" names the OS default UI
+  // font in a system() catalog (fontconfig "sans-serif" / Segoe UI, Microsoft
+  // YaHei for zh / the macOS system font), and the first family by name in a
+  // scanned directory.
   [[nodiscard]] Expected<FontId, FontError> add(const std::string& family, bool bold);
 
   // Finds a family by name for TextStyle::family: `families` is one name or a

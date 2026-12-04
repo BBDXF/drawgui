@@ -51,13 +51,8 @@
 // The system font directory and a Latin-primary family per platform. Windows
 // ships Arial (not DejaVu Sans) in %WINDIR%\Fonts (not /usr/share/fonts), so
 // the scene's default resolves to a real face on both.
-#ifdef _WIN32
-#  define MULTILINE_FONT_DIR "C:/Windows/Fonts"
-#  define MULTILINE_PRIMARY_FAMILY "Arial"
-#else
-#  define MULTILINE_FONT_DIR "/usr/share/fonts"
-#  define MULTILINE_PRIMARY_FAMILY "DejaVu Sans"
-#endif
+#define MULTILINE_FONT_DIR ""  // empty = the OS font manager
+#define MULTILINE_PRIMARY_FAMILY ""  // empty = the OS default UI font
 
 namespace multiline_scene {
 

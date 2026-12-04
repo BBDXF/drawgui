@@ -122,6 +122,11 @@ class App {
   // -- Shared resources --------------------------------------------------
   // The first call scans `directory`; every call adds `family`. The first
   // family added is the default font of every label/editor/list.
+  // An empty `directory` uses the OS font manager instead of a scan, and an
+  // empty `family` (or "system-ui") the OS default UI font - so
+  // add_font("", "") is "use the system font". A non-empty directory is the
+  // deterministic mode (tests, goldens). No ABI change: dg_app_add_font takes
+  // the same arguments with the same empty-string meaning.
   [[nodiscard]] Expected<void, AppError> add_font(const std::string& directory,
                                                   const std::string& family);
 

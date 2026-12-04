@@ -33,21 +33,8 @@ const state = {
 
 // --- app ----------------------------------------------------------------------------
 function makeApp() {
-  const dir = ui.env("DG_FONT_DIR");
-  const forced = ui.env("DG_FONT_FAMILY");
-  const win = ui.env("OS") === "Windows_NT";
-  const fontDir = dir ?? (win ? "C:\\Windows\\Fonts" : "/usr/share/fonts");
-  const families = forced ? [forced] : ["Noto Sans CJK SC", "Noto Sans", "DejaVu Sans", "Segoe UI", "Arial"];
-  const app = ui.createApp();
-  let ok = false;
-  for (const f of families) {
-    if (dg.dg_app_add_font(app, fontDir, f) === 0) {
-      ok = true;
-      break;
-    }
-  }
-  if (!ok) console.log("warning: no font family found; text will not render");
-  return app;
+  // The OS default UI font; DG_FONT_DIR / DG_FONT_FAMILY pick a fixed one (deterministic mode).
+  return ui.createApp();
 }
 
 const app = makeApp();

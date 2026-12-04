@@ -52,7 +52,7 @@ using dg::NodeKind;
 struct Options {
   std::string theme_file;
   std::string png;
-  std::string font_dir = "/usr/share/fonts";
+  std::string font_dir;  // empty = the OS font manager
   std::string family = "Adwaita Sans";
   std::string show;
   std::string icon_dir = DG_ICON_DIR;

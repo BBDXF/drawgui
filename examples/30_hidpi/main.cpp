@@ -65,8 +65,8 @@ int main(int argc, char** argv) {
     std::fprintf(stderr, "dg_app_create failed\n");
     return 1;
   }
-  for (const char* family : {"Noto Sans", "DejaVu Sans", "Ubuntu Sans", "Liberation Sans"}) {
-    if (dg_app_add_font(app, "/usr/share/fonts", family) == DG_ERR_OK) {
+  for (const char* family : {""}) {
+    if (dg_app_add_font(app, "", family) == DG_ERR_OK) {
       break;
     }
   }

@@ -230,7 +230,7 @@ Scene build(const Options& options) {
       dg::FontCatalog::scan(options.font_dir);
   if (scanned) {
     dg::FontCatalog catalog = scanned.value();
-    if (const auto id = catalog.add("DejaVu Sans", false)) {
+    if (const auto id = catalog.add("", false)) {
       ui = id.value();
     }
     fonts = catalog;

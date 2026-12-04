@@ -1,6 +1,9 @@
 #include "drawgui/render/font_catalog.h"
 
 #include <algorithm>
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
 #include <cstddef>
 #include <memory>
 #include <string>
@@ -14,7 +17,11 @@
 #include "include/core/SkTypeface.h"
 #include "include/ports/SkFontMgr_directory.h"
 #if defined(_WIN32)
+#include <windows.h>
+
 #include "include/ports/SkTypeface_win.h"
+#elif defined(__APPLE__)
+#include "include/ports/SkFontMgr_mac_ct.h"
 #elif defined(__linux__)
 #include "include/ports/SkFontMgr_fontconfig.h"
 #include "include/ports/SkFontScanner_FreeType.h"
@@ -99,9 +106,60 @@ sk_sp<SkFontMgr> make_system_manager() {
   return SkFontMgr_New_DirectWrite();
 #elif defined(__linux__)
   return SkFontMgr_New_FontConfig(nullptr, SkFontScanner_Make_FreeType());
+#elif defined(__APPLE__)
+  return SkFontMgr_New_CoreText(nullptr);
 #else
   return nullptr;
 #endif
+}
+
+bool is_system_default_name(std::string_view family) {
+  return family.empty() || iequals(family, "system-ui") || iequals(family, "sans-serif");
+}
+
+// True when the user's UI language is Chinese (Windows: the user locale;
+// elsewhere the usual locale variables).
+bool locale_is_chinese() {
+#if defined(_WIN32)
+  wchar_t name[LOCALE_NAME_MAX_LENGTH] = {};
+  if (GetUserDefaultLocaleName(name, LOCALE_NAME_MAX_LENGTH) > 0) {
+    return name[0] == L'z' && name[1] == L'h';
+  }
+  return false;
+#else
+  for (const char* var : {"LC_ALL", "LC_MESSAGES", "LANG"}) {
+    const char* value = std::getenv(var);
+    if (value != nullptr && *value != '\0') {
+      return value[0] == 'z' && value[1] == 'h';
+    }
+  }
+  return false;
+#endif
+}
+
+// The OS's default UI face: fontconfig's "sans-serif" on Linux (it honours the
+// locale, so CJK users get a CJK-capable match), Segoe UI / Microsoft YaHei on
+// Windows, the system UI font on macOS.
+sk_sp<SkTypeface> match_system_default(const SkFontMgr& manager, SkFontStyle style) {
+  sk_sp<SkTypeface> face;
+#if defined(_WIN32)
+  face = manager.matchFamilyStyle(locale_is_chinese() ? "Microsoft YaHei" : "Segoe UI", style);
+  if (!face) {
+    face = manager.matchFamilyStyle("Segoe UI", style);
+  }
+#elif defined(__APPLE__)
+  face = manager.matchFamilyStyle(".AppleSystemUIFont", style);
+  if (!face) {
+    face = manager.matchFamilyStyle("Helvetica Neue", style);
+  }
+#else
+  (void)locale_is_chinese;
+  face = manager.matchFamilyStyle("sans-serif", style);
+#endif
+  if (!face) {
+    face = manager.matchFamilyStyle(nullptr, style);
+  }
+  return face;
 }
 
 }  // namespace
@@ -143,7 +201,39 @@ bool prefers_colour_font(char32_t codepoint) {
 
 FontCatalog::FontCatalog(std::shared_ptr<Impl> impl) : impl_(std::move(impl)) {}
 
+Expected<FontCatalog, FontError> FontCatalog::system() {
+  auto impl = std::make_shared<Impl>();
+  impl->manager = make_system_manager();
+  if (!impl->manager) {
+    return Unexpected{FontError{"this platform has no system font manager"}};
+  }
+  impl->system_backed = true;
+  impl->chain.system_tried = true;
+  impl->chain.system = impl->manager;
+  impl->chain.rules = default_fallback_rules();
+  order_by_specificity(impl->chain.rules);
+  // Every installed family, like a directory scan: fontconfig enumerates
+  // them in one query. One representative face each, sorted by name.
+  const auto t0 = std::chrono::steady_clock::now();
+  impl->chain.pool = build_pool(*impl->manager);
+  if (std::getenv("DG_FONT_TIMING") != nullptr) {
+    const auto ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0);
+    std::fprintf(stderr, "dg: system font pool: %zu families, %.1f ms\n", impl->chain.pool.size(),
+                 ms.count());
+  }
+  Impl* raw = impl.get();
+  impl->chain.on_system_created = [raw](const sk_sp<SkFontMgr>& system) {
+    if (raw->paragraph_collection) {
+      raw->paragraph_collection->setAssetFontManager(system);
+    }
+  };
+  return FontCatalog{std::move(impl)};
+}
+
 Expected<FontCatalog, FontError> FontCatalog::scan(const std::string& directory) {
+  if (directory.empty()) {
+    return system();
+  }
   auto impl = std::make_shared<Impl>();
   impl->manager = SkFontMgr_New_Custom_Directory(directory.c_str());
   if (!impl->manager) {
@@ -168,7 +258,29 @@ Expected<FontCatalog, FontError> FontCatalog::scan(const std::string& directory)
 
 Expected<FontId, FontError> FontCatalog::add(const std::string& family, bool bold) {
   const SkFontStyle style = bold ? SkFontStyle::Bold() : SkFontStyle::Normal();
-  sk_sp<SkTypeface> typeface = impl_->manager->matchFamilyStyle(family.c_str(), style);
+  sk_sp<SkTypeface> typeface;
+  if (is_system_default_name(family)) {
+    if (impl_->system_backed) {
+      typeface = match_system_default(*impl_->manager, style);
+    } else if (!impl_->chain.pool.empty()) {
+      typeface = impl_->manager->matchFamilyStyle(impl_->chain.pool.front().family.c_str(), style);
+    }
+    if (!typeface && impl_->chain.system_enabled) {
+      if (const sk_sp<SkFontMgr>& system = impl_->chain.system_manager()) {
+        typeface = match_system_default(*system, style);
+      }
+    }
+  } else {
+    typeface = impl_->manager->matchFamilyStyle(family.c_str(), style);
+    if (typeface && impl_->system_backed) {
+      // fontconfig/DirectWrite answer an unknown name with a substitute.
+      SkString got;
+      typeface->getFamilyName(&got);
+      if (!iequals(got.c_str(), family)) {
+        typeface = nullptr;
+      }
+    }
+  }
   if (!typeface) {
     return Unexpected{FontError{"no font family named '" + family + "'; this machine offers " +
                                 available_families()}};

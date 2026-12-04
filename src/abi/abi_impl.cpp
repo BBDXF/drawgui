@@ -1371,8 +1371,14 @@ std::int32_t node_set_prop(dg_node_t* node_h, std::uint16_t prop_id, const dg_va
     }
     return DG_ERR_INVALID_ARGUMENT;
   }
-  const std::int32_t rc =
+  std::int32_t rc =
       to_error_code(live.window->set_prop(live.slot->node_id, prop_id, *prop_value));
+  // List/tree/grid row height is ABI slot state (read by coll_row_height); the
+  // render layer reports it unsupported, which is not an error for them.
+  if (rc == DG_ERR_UNSUPPORTED && prop_id == DG_PROP_ROW_HEIGHT && value->type == DG_VALUE_FLOAT &&
+      (live.slot->type_id == DG_NODE_TYPE_LIST || live.slot->type_id == DG_NODE_TYPE_TREE)) {
+    rc = DG_ERR_OK;
+  }
   if (rc == DG_ERR_OK && prop_id == DG_PROP_ROW_HEIGHT && value->type == DG_VALUE_FLOAT) {
     live.slot->row_height = value->number >= 1.0F ? static_cast<std::int32_t>(value->number) : 0;
     coll_row_height_changed(node_h, live.slot->row_height);

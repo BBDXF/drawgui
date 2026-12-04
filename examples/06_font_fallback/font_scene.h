@@ -38,19 +38,11 @@ struct Options {
   // The system font directory per platform: POSIX /usr/share/fonts, Windows
   // %WINDIR%\Fonts. Windows does not ship the POSIX faces below, so the
   // preferred family is Arial there and DejaVu Sans on POSIX.
-#ifdef _WIN32
-  std::string font_dir = "C:/Windows/Fonts";
-#else
-  std::string font_dir = "/usr/share/fonts";
-#endif
+  std::string font_dir;  // empty = the OS font manager
 
   // One Latin family, named once, for every row. The point of the scene is
   // that nothing else is ever named.
-#ifdef _WIN32
-  std::string primary_family = "Arial";
-#else
-  std::string primary_family = "DejaVu Sans";
-#endif
+  std::string primary_family;  // empty = the OS default UI font
 };
 
 // One row: the script's name, and a string in it.

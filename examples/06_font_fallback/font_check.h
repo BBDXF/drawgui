@@ -36,6 +36,8 @@ struct Result {
   // Nodes whose text contains a codepoint nothing on this machine covers,
   // described so a failure names the string rather than a node index.
   std::vector<std::string> nodes_with_missing;
+  // Text whose only gaps are scripts this machine has no font for.
+  std::vector<std::string> environment_gaps;
 
   // Non-background pixels that differ between the two Han panels. Zero when
   // the two language tags selected the same face, which is a legitimate

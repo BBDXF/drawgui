@@ -3,22 +3,12 @@
 //   drawgui_qjs examples/43_js_popup/main.js
 //   DG_SHOT=/tmp/dir drawgui_qjs examples/43_js_popup/main.js   -> writes popup.png and exits
 //
-// DG_FONT_DIR / DG_FONT_FAMILY pick the font (default: the system fonts, a few common families).
+// Default font: the OS UI font. DG_FONT_DIR / DG_FONT_FAMILY pick a fixed one (deterministic mode).
 import * as ui from "drawgui";
 import { dg, host } from "drawgui";
 
 const SHOT = ui.env("DG_SHOT");
-const dir = ui.env("DG_FONT_DIR");
-const forced = ui.env("DG_FONT_FAMILY");
-const app = ui.createApp();
-if (dir || forced) {
-  const families = forced ? [forced] : ["Adwaita Sans", "Noto Sans", "DejaVu Sans"];
-  let found = false;
-  for (const f of families) if (dg.dg_app_add_font(app, dir ?? "/usr/share/fonts", f) === 0) { found = true; break; }
-  if (!found) console.log("warning: no font family found");
-} else {
-  for (const f of ["Noto Sans", "DejaVu Sans", "Segoe UI", "Arial"]) if (dg.dg_app_add_font(app, "/usr/share/fonts", f) === 0) break;
-}
+const app = ui.createApp(); // the OS default UI font (DG_FONT_DIR / DG_FONT_FAMILY override)
 const window = ui.createWindow(app, { title: "drawgui popup layer", width: 720, height: 520, background: 0xff1e1e1e });
 const root = dg.dg_node_create(app, dg.constants.DG_NODE_TYPE_BOX);
 dg.dg_window_set_root(window, root);

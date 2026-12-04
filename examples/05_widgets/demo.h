@@ -42,7 +42,7 @@ struct Settings {
   int script_step_ms = 90;
 
   int run_ms = 0;
-  std::string font_dir = "/usr/share/fonts";
+  std::string font_dir;  // empty = the OS font manager
 };
 
 int run(const Settings& settings, std::ostream& out);

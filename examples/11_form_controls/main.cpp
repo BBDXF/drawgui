@@ -67,7 +67,7 @@ struct Options {
   int width = kDefaultWidth;
   int height = kDefaultHeight;
   int run_ms = 0;
-  std::string font_dir = "/usr/share/fonts";
+  std::string font_dir;  // empty = the OS font manager
   std::string png_path;
   dg::PixelPoint probe;
   int preset_radio_a = -1;

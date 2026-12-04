@@ -369,11 +369,7 @@ Scene build(const Options& options) {
     // stands in. If even that is absent (a stripped runner), fall back to the
     // first family the catalog actually holds, so the scene's text is never
     // silently blank.
-#ifdef _WIN32
-    const char* kUiFamily = "Arial";
-#else
-    const char* kUiFamily = "DejaVu Sans";
-#endif
+    const char* kUiFamily = "";  // the OS default UI font
     const auto add_or_first = [&catalog](const char* family, bool want_bold) -> dg::FontId {
       if (const auto id = catalog.add(family, want_bold)) {
         return id.value();

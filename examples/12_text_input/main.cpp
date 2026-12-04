@@ -44,12 +44,8 @@ constexpr int kFieldWidth = 260;
 constexpr int kFieldHeight = 36;
 constexpr const char* kFieldAInitial = "The quick brown fox jumps over the lazy dog";
 
-// The demo scene's UI family. Windows ships Arial, not DejaVu Sans.
-#ifdef _WIN32
-constexpr const char* kUiFamily = "Arial";
-#else
-constexpr const char* kUiFamily = "DejaVu Sans";
-#endif
+// Empty = the OS default UI font (see dg::App::add_font()).
+constexpr const char* kUiFamily = "";
 
 enum class Mode : std::uint8_t { kWindow, kVerify, kDumpPng };
 
@@ -62,9 +58,9 @@ struct Options {
   bool preset_select_a = false;
   bool preset_compose_b = false;
 #ifdef _WIN32
-  std::string font_dir = "C:/Windows/Fonts";
+  std::string font_dir;  // empty = the OS font manager
 #else
-  std::string font_dir = "/usr/share/fonts";
+  std::string font_dir;  // empty = the OS font manager
 #endif
   std::string png_path;
 };

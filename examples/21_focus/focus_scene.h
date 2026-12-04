@@ -46,7 +46,7 @@ struct Handles {
 
 struct Options {
   dg::TreeSpec spec;
-  std::string font_dir = "/usr/share/fonts";
+  std::string font_dir;  // empty = the OS font manager
 };
 
 struct Scene {

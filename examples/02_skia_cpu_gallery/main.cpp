@@ -57,7 +57,7 @@ struct Options {
   int frames = 200;
   int cycles = 20;
   int run_ms = 0;
-  std::string font_dir = "/usr/share/fonts";
+  std::string font_dir;  // empty = the OS font manager
   std::string png_path;
 };
 

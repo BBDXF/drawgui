@@ -42,7 +42,7 @@ struct Settings {
   int rounded_ms = 5000;
   int frame_budget_ms = 16;
   int run_ms = 0;
-  std::string font_dir = "/usr/share/fonts";
+  std::string font_dir;  // empty = the OS font manager
 };
 
 int run(const Settings& settings, std::ostream& out);

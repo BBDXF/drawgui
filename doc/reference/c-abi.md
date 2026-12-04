@@ -142,7 +142,7 @@
 |---|---|
 | `dg_abi_version()` | 返回 `MAJOR<<16 \| MINOR` |
 | `dg_app_create(opts)` | 启动窗口管理器；`opts` 可为 NULL（取默认值） |
-| `dg_app_add_font(app, directory, family)` | 必须在这个 app 的第一次 `dg_window_create()` 之前调用；扫描一次 `directory`、注册 `family`（该机器没有这个字族则失败，从不静默替换）；第一次成功调用的字族成为 `DG_NODE_TYPE_LABEL` 的默认字体 |
+| `dg_app_add_font(app, directory, family)` | 必须在这个 app 的第一次 `dg_window_create()` 之前调用；扫描一次 `directory`、注册 `family`（该机器没有这个字族则失败，从不静默替换）；第一次成功调用的字族成为 `DG_NODE_TYPE_LABEL` 的默认字体。`directory` 为空串 = 用操作系统的字体管理器（fontconfig / DirectWrite / CoreText），`family` 为空串或 `"system-ui"` = 系统默认 UI 字体（Linux fontconfig `sans-serif`，Windows Segoe UI / 中文 Microsoft YaHei）；非空 `directory` 是确定性模式（测试/golden），语法与签名不变，无需 ABI 升版 |
 | `dg_app_destroy(app)` | 关闭全部窗口并关掉平台层；之后 `app` 失效 |
 
 ### 窗口
