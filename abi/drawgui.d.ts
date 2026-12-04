@@ -46,6 +46,41 @@ export interface dg_prop_kv {
   bits: number;
 }
 
+// ABI 0.31: one prop of a dg_component_def: snake_case `name` and
+// DG_VALUE_FLOAT / DG_VALUE_BOOL / DG_VALUE_TEXT.
+export interface dg_prop_decl {
+  size: number;
+  name: string | null;
+  type: number;
+}
+
+// ABI 0.31: one method of a dg_component_def: snake_case name, argument count
+// range (args are numbers/bools), return type.
+export interface dg_method_decl {
+  size: number;
+  name: string | null;
+  min_args: number;
+  max_args: number;
+  ret_type: number;
+}
+
+// ABI 0.31: an app-defined component kind (dg_register_component). The node is
+// a BOX with class `dg-<name>`; the callbacks build and drive its content.
+export interface dg_component_def {
+  size: number;
+  name: string | null;
+  props: dg_prop_decl;
+  n_props: number;
+  events: BigUint64Array | null;
+  n_events: number;
+  methods: dg_method_decl;
+  n_methods: number;
+  create: dg_component_create_fn;
+  set_prop: dg_component_set_prop_fn;
+  call: dg_component_call_fn;
+  user: unknown;
+}
+
 // ABI 0.19: what dg_component_info() reports about a registered component kind.
 // Walk the declared lists with dg_component_decl().
 export interface dg_component_desc {
@@ -166,6 +201,19 @@ export type dg_lazy_provider_fn = unknown;
 // outlive the provider.
 export type dg_provider_fn = unknown;
 
+// ABI 0.31: dg_component_def::create. Build the node's content here (dg_create
+// children of `node`). A non-zero result fails dg_create (the node is removed).
+export type dg_component_create_fn = unknown;
+
+// ABI 0.31: dg_component_def::set_prop. `value` is set for float/bool props
+// (type checked), `text`/`len` for text props. Return DG_ERR_OK to accept, any
+// other status to reject (returned by dg_node_set_prop).
+export type dg_component_set_prop_fn = unknown;
+
+// ABI 0.31: dg_component_def::call. `ret` is zeroed (size set) and may be
+// written for methods that declare a ret_type.
+export type dg_component_call_fn = unknown;
+
 // ABI 0.24: frees a provider's `user` once the provider is replaced, cleared or
 // its node is destroyed (dg_set_provider_ex()).
 export type dg_release_fn = unknown;
@@ -264,6 +312,7 @@ export const event_kind = {
   CLOSE: 54,
   SORT: 55,
   RESIZE: 56,
+  USER_BASE: 4096,
   FOCUS: 57,
 } as const;
 
@@ -424,6 +473,7 @@ export const method = {
   ADD_ITEM: 12,
   REMOVE_ITEM: 13,
   GET_VALUE: 15,
+  USER_BASE: 4096,
   SET_COLUMN_WIDTH: 14,
 } as const;
 
@@ -436,6 +486,7 @@ export const method = {
 // dg_prop_by_name()/dg_prop_name()/dg_prop_type(). Replace the removed
 // dg_set_options/dg_get_options string bag.
 export const component_prop = {
+  CUSTOM_BASE: 2048,
   COMPONENT_BASE: 1024,
   EXPANDED_KEYS: 1025,
   LAZY: 1026,
@@ -1624,6 +1675,24 @@ export declare namespace DrawguiAbi {
   function dg_kind_by_name(name: string | null): number;
   // ABI 0.19: the registered name of `kind` (static string), NULL when unknown.
   function dg_kind_name(kind: number): string | null;
+  // ABI 0.31: registers an app-defined component kind and writes its kind id (>=
+  // DG_COMPONENT_USER_BASE, in registration order) to *out_kind (may be NULL;
+  // dg_kind_by_name finds it too). Names are snake_case ([a-z][a-z0-9_]*), unique
+  // (a bad or duplicate name is DG_ERR_INVALID_ARGUMENT) and must not clash with
+  // a built-in. Declared prop/event/method names that already exist as built-ins
+  // keep their built-in ids (a `value` prop is DG_PROP_VALUE), the others get ids
+  // >= DG_PROP_CUSTOM_BASE / DG_EVENT_USER_BASE / DG_METHOD_USER_BASE (interned
+  // by name, so two kinds declaring `rate` share the id); they resolve through
+  // dg_prop_by_name/dg_event_by_name/dg_method_by_name. After registration
+  // dg_create/dg_node_set_prop/dg_node_get_prop/dg_call/dg_on/dg_component_info/dg_component_supports
+  // treat the kind like a built-in: undeclared props, methods and events answer
+  // DG_ERR_UNSUPPORTED. The node is a BOX with class `dg-<name>`. Not
+  // thread-safe; call from the UI thread.
+  function dg_register_component(def: dg_component_def, out_kind: Int32Array | null): number;
+  // ABI 0.31: queues `event` (a DG_EVENT_* id the node's component declares) for
+  // `node` with dg_event index/key/value; DG_ERR_UNSUPPORTED when it does not
+  // declare it. Intended for registered components' own callbacks.
+  function dg_component_emit(node: dg_node_t | null, event: number, index: number, key: bigint, value: number): number;
   // ABI 0.19: invokes DG_METHOD_* `method` on a live node made by dg_create() (or
   // a node whose type matches a component). DG_ERR_UNSUPPORTED when the node's
   // component does not declare the method. `args` (n values, may be NULL when n

@@ -88,6 +88,11 @@ std::int32_t component_info(std::int32_t kind, dg_component_desc* out);
 std::int32_t component_decl(std::int32_t kind, std::int32_t category, std::uint32_t index,
                             std::int32_t* out_id, char* buf, std::uint32_t cap,
                             std::uint32_t* out_len);
+std::int32_t register_component(const dg_component_def* def, std::int32_t* out_kind);
+std::int32_t component_emit(dg_node_t* node, std::int32_t event, std::int32_t index, std::uint64_t key, float value);
+// ABI 0.31: a registered kind's declared prop on `node`; false = not one of its declared props (rc untouched).
+bool custom_prop_set(dg_node_t* node, std::int32_t id, const dg_value* v, const char* text, std::uint32_t len,
+                     std::int32_t* rc);
 std::int32_t component_supports(std::int32_t kind, std::int32_t category, std::int32_t id);
 std::int32_t method_by_name(const char* name);
 const char* method_name(std::int32_t method);

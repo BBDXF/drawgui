@@ -37,13 +37,13 @@
 extern "C" {
 #endif
 
-/* MAJOR<<16 | MINOR. Current build: 0.30
+/* MAJOR<<16 | MINOR. Current build: 0.31
  * (design.md section 5.8 decision 4). Compare dg_abi_version() against
  * this at link time if the two might disagree (a plugin scenario);
  * this project's own examples do not, because they always link the
  * library they were built against. */
 #define DG_ABI_VERSION_MAJOR 0u
-#define DG_ABI_VERSION_MINOR 30u
+#define DG_ABI_VERSION_MINOR 31u
 
 /* -- Opaque handle types --------------------------------------------------- */
 
@@ -98,6 +98,65 @@ typedef struct dg_prop_kv {
   /* as dg_value::bits. */
   uint32_t bits;
 } dg_prop_kv;
+
+/* ABI 0.31: one prop of a dg_component_def: snake_case `name` and */
+/* DG_VALUE_FLOAT / DG_VALUE_BOOL / DG_VALUE_TEXT. */
+typedef struct dg_prop_decl {
+  /* sizeof(dg_prop_decl). */
+  uint32_t size;
+  /* snake_case prop name (copied). */
+  const char* name;
+  /* DG_VALUE_FLOAT, DG_VALUE_BOOL or DG_VALUE_TEXT. */
+  int32_t type;
+} dg_prop_decl;
+
+/* ABI 0.31: one method of a dg_component_def: snake_case name, argument count */
+/* range (args are numbers/bools), return type. */
+typedef struct dg_method_decl {
+  /* sizeof(dg_method_decl). */
+  uint32_t size;
+  /* snake_case method name (copied). */
+  const char* name;
+  /* fewest accepted args. */
+  uint32_t min_args;
+  /* most accepted args (<= 8); dg_call checks the range before the callback runs. */
+  uint32_t max_args;
+  /* DG_VALUE_* of `ret`, 0 = nothing. */
+  uint32_t ret_type;
+} dg_method_decl;
+
+/* ABI 0.31: an app-defined component kind (dg_register_component). The node is */
+/* a BOX with class `dg-<name>`; the callbacks build and drive its content. */
+typedef struct dg_component_def {
+  /* sizeof(dg_component_def). */
+  uint32_t size;
+  /* unique snake_case kind name (copied). */
+  const char* name;
+  /* declared props (n_props entries) or NULL. */
+  const dg_prop_decl* props;
+  /* entries in props. */
+  uint32_t n_props;
+  /* declared event names (n_events entries) or NULL. */
+  const char* const* events;
+  /* entries in events. */
+  uint32_t n_events;
+  /* declared methods (n_methods entries) or NULL. */
+  const dg_method_decl* methods;
+  /* entries in methods. */
+  uint32_t n_methods;
+  /* called by dg_create() on the new node before initial props; may be NULL. */
+  dg_component_create_fn create;
+  /* called by dg_node_set_prop/dg_node_set_text for a declared prop; DG_ERR_OK */
+  /* stores the value (dg_node_get_prop then returns it); may be NULL (value only */
+  /* stored). */
+  dg_component_set_prop_fn set_prop;
+  /* called by dg_call for a declared method (argument count already checked); may */
+  /* be NULL. */
+  dg_component_call_fn call;
+  /* passed to every callback; must outlive the process (kinds are never */
+  /* unregistered). */
+  void* user;
+} dg_component_def;
 
 /* ABI 0.19: what dg_component_info() reports about a registered component kind. */
 /* Walk the declared lists with dg_component_decl(). */
@@ -321,6 +380,19 @@ typedef int32_t (*dg_lazy_provider_fn)(dg_node_t* list, int32_t row, dg_node_t* 
 /* it); COUNT/KEY run from dg_set_provider()/dg_call(REFRESH). `user` must */
 /* outlive the provider. */
 typedef uint64_t (*dg_provider_fn)(dg_node_t* node, int32_t op, int32_t index, dg_node_t* cell, int32_t built, void* user);
+
+/* ABI 0.31: dg_component_def::create. Build the node's content here (dg_create */
+/* children of `node`). A non-zero result fails dg_create (the node is removed). */
+typedef int32_t (*dg_component_create_fn)(dg_node_t* node, void* user);
+
+/* ABI 0.31: dg_component_def::set_prop. `value` is set for float/bool props */
+/* (type checked), `text`/`len` for text props. Return DG_ERR_OK to accept, any */
+/* other status to reject (returned by dg_node_set_prop). */
+typedef int32_t (*dg_component_set_prop_fn)(dg_node_t* node, int32_t prop, const dg_value* value, const char* text, uint32_t len, void* user);
+
+/* ABI 0.31: dg_component_def::call. `ret` is zeroed (size set) and may be */
+/* written for methods that declare a ret_type. */
+typedef int32_t (*dg_component_call_fn)(dg_node_t* node, int32_t method, const dg_value* args, int32_t n, dg_value* ret, void* user);
 
 /* ABI 0.24: frees a provider's `user` once the provider is replaced, cleared or */
 /* its node is destroyed (dg_set_provider_ex()). */
@@ -729,6 +801,10 @@ typedef int32_t (*dg_model_bind_fn)(dg_model_t* model, uint64_t key, int32_t ind
 /* ABI 0.20 shared component event (components.md section 4): a component was */
 /* resized (shared kind; see also RESIZED). */
 #define DG_EVENT_RESIZE 56u
+/* ABI 0.31: first id given to an event that dg_register_component() declares */
+/* under a name that is not already a built-in event; raised with */
+/* dg_component_emit(). */
+#define DG_EVENT_USER_BASE 4096u
 /* ABI 0.20 shared component event (components.md section 4): a component gained */
 /* focus (shared kind; see also FOCUS_CHANGED). */
 #define DG_EVENT_FOCUS 57u
@@ -1047,7 +1123,8 @@ typedef int32_t (*dg_model_bind_fn)(dg_model_t* model, uint64_t key, int32_t ind
 /* Events SELECT (index, key) and CHANGE; method SELECT(key); the first tab is */
 /* selected automatically. */
 #define DG_COMPONENT_TABS 28
-/* First kind reserved for dg_register_component() (not implemented yet). */
+/* ABI 0.31: first kind id assigned by dg_register_component() (dynamic kinds, */
+/* in registration order). */
 #define DG_COMPONENT_USER_BASE 1024
 
 /* ABI 0.19: global dg_call() method ids; each component declares the subset it */
@@ -1086,6 +1163,9 @@ typedef int32_t (*dg_model_bind_fn)(dg_model_t* model, uint64_t key, int32_t ind
 /* ABI 0.23: CHECKBOX/SWITCH 0/1, RADIO its key, RADIO_GROUP the selected key */
 /* (-1 none); returned in `ret` (DG_VALUE_FLOAT). */
 #define DG_METHOD_GET_VALUE 15
+/* ABI 0.31: first id given to a method that dg_register_component() declares */
+/* under a name that is not already a built-in method. */
+#define DG_METHOD_USER_BASE 4096
 /* TABLE: args (column, width px); Clamps to the column's min/max, queues */
 /* RESIZE. */
 #define DG_METHOD_SET_COLUMN_WIDTH 14
@@ -1098,6 +1178,10 @@ typedef int32_t (*dg_model_bind_fn)(dg_model_t* model, uint64_t key, int32_t ind
 /* dg_node_get_prop()/dg_node_get_prop_text(), and resolve through */
 /* dg_prop_by_name()/dg_prop_name()/dg_prop_type(). Replace the removed */
 /* dg_set_options/dg_get_options string bag. */
+/* ABI 0.31: first id given to a prop that dg_register_component() declares */
+/* under a name that is not already a built-in prop (a name that is keeps its */
+/* built-in id). */
+#define DG_PROP_CUSTOM_BASE 2048
 /* First component-level prop id; ids below it are render props */
 /* (props/drawgui.props.toml). */
 #define DG_PROP_COMPONENT_BASE 1024
@@ -2793,6 +2877,27 @@ DG_EXPORT int32_t dg_kind_by_name(const char* name);
 
 /* ABI 0.19: the registered name of `kind` (static string), NULL when unknown. */
 DG_EXPORT const char* dg_kind_name(int32_t kind);
+
+/* ABI 0.31: registers an app-defined component kind and writes its kind id (>= */
+/* DG_COMPONENT_USER_BASE, in registration order) to *out_kind (may be NULL; */
+/* dg_kind_by_name finds it too). Names are snake_case ([a-z][a-z0-9_]*), unique */
+/* (a bad or duplicate name is DG_ERR_INVALID_ARGUMENT) and must not clash with */
+/* a built-in. Declared prop/event/method names that already exist as built-ins */
+/* keep their built-in ids (a `value` prop is DG_PROP_VALUE), the others get ids */
+/* >= DG_PROP_CUSTOM_BASE / DG_EVENT_USER_BASE / DG_METHOD_USER_BASE (interned */
+/* by name, so two kinds declaring `rate` share the id); they resolve through */
+/* dg_prop_by_name/dg_event_by_name/dg_method_by_name. After registration */
+/* dg_create/dg_node_set_prop/dg_node_get_prop/dg_call/dg_on/dg_component_info/dg_component_supports */
+/* treat the kind like a built-in: undeclared props, methods and events answer */
+/* DG_ERR_UNSUPPORTED. The node is a BOX with class `dg-<name>`. Not */
+/* thread-safe; call from the UI thread. */
+DG_EXPORT int32_t dg_register_component(const dg_component_def* def, int32_t* out_kind);
+
+/* ABI 0.31: queues `event` (a DG_EVENT_* id the node's component declares) for */
+/* `node` with dg_event index/key/value; DG_ERR_UNSUPPORTED when it does not */
+/* declare it. Intended for registered components' own callbacks. */
+DG_EXPORT int32_t dg_component_emit(dg_node_t* node, int32_t event, int32_t index, uint64_t key,
+                                    float value);
 
 /* ABI 0.19: invokes DG_METHOD_* `method` on a live node made by dg_create() (or */
 /* a node whose type matches a component). DG_ERR_UNSUPPORTED when the node's */

@@ -24,6 +24,32 @@ export interface dg_prop_kv {
   bits?: number;
 }
 
+export interface dg_prop_decl {
+  name?: string;
+  type?: number;
+}
+
+export interface dg_method_decl {
+  name?: string;
+  min_args?: number;
+  max_args?: number;
+  ret_type?: number;
+}
+
+export interface dg_component_def {
+  name?: string;
+  props?: number;
+  n_props?: number;
+  events?: number;
+  n_events?: number;
+  methods?: number;
+  n_methods?: number;
+  create?: number;
+  set_prop?: number;
+  call?: number;
+  user?: number;
+}
+
 export interface dg_component_desc {
   kind?: number;
   node_type?: number;
@@ -209,6 +235,8 @@ export function dg_debug_post_file_dialog_result(app: dg_app_t | null, window: d
 export function dg_create(parent: dg_node_t | null, kind: number, name: string | null, init: Partial<dg_prop_kv> | null, n: number): dg_node_t | null;
 export function dg_kind_by_name(name: string | null): number;
 export function dg_kind_name(kind: number): string | null;
+export function dg_register_component(name: string, spec: { props?: { name: string; type: number }[]; events?: string[]; methods?: { name: string; min?: number; max?: number; ret?: number }[]; create?: (node: dg_node_t) => number | void; set_prop?: (node: dg_node_t, prop: number, value: number | boolean | string) => number | void; call?: (node: dg_node_t, method: number, args: (number | boolean)[]) => number | boolean | void }): number;
+export function dg_component_emit(node: dg_node_t | null, event: number, index: number, key: number | bigint, value: number): number;
 export function dg_call(node: dg_node_t | null, method: number, args?: (number | boolean)[] | null): { status: number; ret: number | boolean | null };
 export function dg_component_info(kind: number): { status: number; out: { kind: number; node_type: number; n_props: number; n_events: number; n_methods: number; n_parts: number } };
 export function dg_component_decl(kind: number, category: number, index: number): { status: number; out_id: number; text: string };

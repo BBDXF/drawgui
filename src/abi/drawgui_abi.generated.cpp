@@ -1920,6 +1920,38 @@ extern "C" DG_EXPORT const char* dg_kind_name(int32_t kind) {
   }
 }
 
+extern "C" DG_EXPORT int32_t dg_register_component(const dg_component_def* def,
+                                                   int32_t* out_kind) {
+  try {
+    return dg::abi::register_component(def, out_kind);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_register_component: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_register_component: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_register_component: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_component_emit(dg_node_t* node, int32_t event, int32_t index,
+                                               uint64_t key, float value) {
+  try {
+    return dg::abi::component_emit(node, event, index, key, value);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_component_emit: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_component_emit: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_component_emit: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
 extern "C" DG_EXPORT int32_t dg_call(dg_node_t* node, int32_t method, const dg_value* args,
                                      int32_t n, dg_value* ret) {
   try {

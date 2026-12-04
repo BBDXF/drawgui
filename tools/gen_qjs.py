@@ -87,6 +87,17 @@ MANUAL["dg_set_provider_ex"] = (
     2,
 )
 
+MANUAL["dg_register_component"] = (
+    "(name: string, spec: { props?: { name: string; type: number }[]; events?: string[]; "
+    "methods?: { name: string; min?: number; max?: number; ret?: number }[]; "
+    "create?: (node: dg_node_t) => number | void; "
+    "set_prop?: (node: dg_node_t, prop: number, value: number | boolean | string) => number | void; "
+    "call?: (node: dg_node_t, method: number, args: (number | boolean)[]) => number | boolean | void }): number",
+    "takes a spec object with JS callbacks (trampolines keep the functions for the life of the process); "
+    "returns the new kind id or a negative DG_ERR_*",
+    2,
+)
+
 COUNT_NAMES = {"count", "filter_count", "menu_count", "entry_total"}
 SCALARS = {
     "int32_t": "i32",

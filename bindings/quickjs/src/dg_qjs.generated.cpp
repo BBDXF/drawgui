@@ -1555,6 +1555,24 @@ JSValue js_dg_kind_name(JSContext* ctx, JSValueConst, int argc, JSValueConst* ar
   return dgq::str_or_null(ctx, r_);
 }
 
+// dg_register_component: hand-written (takes a spec object with JS callbacks (trampolines keep the functions for the life of the process); returns the new kind id or a negative DG_ERR_*), see dgq_manual.cpp
+
+JSValue js_dg_component_emit(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_component_emit");
+  dg_node_t* node = nullptr;
+  if (!c.handle(0, "node", dgq::kNode, reinterpret_cast<void**>(&node))) return JS_EXCEPTION;
+  int32_t event = 0;
+  if (!c.i32(1, "event", &event)) return JS_EXCEPTION;
+  int32_t index = 0;
+  if (!c.i32(2, "index", &index)) return JS_EXCEPTION;
+  uint64_t key = 0;
+  if (!c.u64(3, "key", &key)) return JS_EXCEPTION;
+  float value = 0;
+  if (!c.f32(4, "value", &value)) return JS_EXCEPTION;
+  const auto r_ = dg_component_emit(node, event, index, key, value);
+  return JS_NewInt32(ctx, r_);
+}
+
 // dg_call: hand-written (takes a JS array of values converted by the method's dg_method_info() signature; ret is a plain number/boolean (null when the method returns nothing)), see dgq_manual.cpp
 
 JSValue js_dg_component_info(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
@@ -2246,6 +2264,8 @@ const FunctionEntry kFunctions[] = {
     {"dg_create", js_dg_create, 5},
     {"dg_kind_by_name", js_dg_kind_by_name, 1},
     {"dg_kind_name", js_dg_kind_name, 1},
+    {"dg_register_component", dgq::manual_dg_register_component, 2},
+    {"dg_component_emit", js_dg_component_emit, 5},
     {"dg_call", dgq::manual_dg_call, 3},
     {"dg_component_info", js_dg_component_info, 1},
     {"dg_component_decl", js_dg_component_decl, 3},
@@ -2297,7 +2317,7 @@ const size_t kFunctionCount = sizeof(kFunctions) / sizeof(kFunctions[0]);
 
 const ConstEntry kConstants[] = {
     {"DG_ABI_VERSION_MAJOR", 0.0},
-    {"DG_ABI_VERSION_MINOR", 30.0},
+    {"DG_ABI_VERSION_MINOR", 31.0},
     {"DG_NODE_TYPE_BOX", 1.0},
     {"DG_NODE_TYPE_BUTTON", 2.0},
     {"DG_NODE_TYPE_LABEL", 3.0},
@@ -2372,6 +2392,7 @@ const ConstEntry kConstants[] = {
     {"DG_EVENT_CLOSE", 54.0},
     {"DG_EVENT_SORT", 55.0},
     {"DG_EVENT_RESIZE", 56.0},
+    {"DG_EVENT_USER_BASE", 4096.0},
     {"DG_EVENT_FOCUS", 57.0},
     {"DG_FILE_DIALOG_OK", 0.0},
     {"DG_FILE_DIALOG_CANCELED", 1.0},
@@ -2468,7 +2489,9 @@ const ConstEntry kConstants[] = {
     {"DG_METHOD_ADD_ITEM", 12.0},
     {"DG_METHOD_REMOVE_ITEM", 13.0},
     {"DG_METHOD_GET_VALUE", 15.0},
+    {"DG_METHOD_USER_BASE", 4096.0},
     {"DG_METHOD_SET_COLUMN_WIDTH", 14.0},
+    {"DG_PROP_CUSTOM_BASE", 2048.0},
     {"DG_PROP_COMPONENT_BASE", 1024.0},
     {"DG_PROP_EXPANDED_KEYS", 1025.0},
     {"DG_PROP_LAZY", 1026.0},

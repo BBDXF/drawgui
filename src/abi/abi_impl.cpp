@@ -1338,6 +1338,10 @@ std::int32_t node_set_prop(dg_node_t* node_h, std::uint16_t prop_id, const dg_va
   if (live.status != DG_ERR_OK) {
     return live.status;
   }
+  {  // ABI 0.31: props declared by a dg_register_component() kind
+    std::int32_t crc = DG_ERR_OK;
+    if (live.slot->custom && custom_prop_set(node_h, prop_id, value, nullptr, 0, &crc)) return crc;
+  }
   if (prop_id >= DG_PROP_COMPONENT_BASE) {  // ABI 0.26: component-level props (not render props)
     return comp_prop_set(node_h, prop_id, value, nullptr, 0);
   }
@@ -1428,6 +1432,10 @@ std::int32_t node_set_text(dg_node_t* node_h, std::uint16_t prop_id, const char*
   const LiveNode live = resolve_live(node_h);
   if (live.status != DG_ERR_OK) {
     return live.status;
+  }
+  {
+    std::int32_t crc = DG_ERR_OK;
+    if (live.slot->custom && custom_prop_set(node_h, prop_id, nullptr, utf8, len, &crc)) return crc;
   }
   if (prop_id >= DG_PROP_COMPONENT_BASE) return comp_prop_set(node_h, prop_id, nullptr, utf8, len);
   if (live.slot->toggle && prop_id == DG_PROP_TEXT) {

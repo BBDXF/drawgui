@@ -323,6 +323,9 @@ schema_version = 1
 #        CLOSE reason, focus trap + restore, nested stack), dg_popup_set_anchor, DG_PROP_PLACEMENT/MODAL/OFFSET/DISMISS/OPEN/CLOSE_REASON.
 #   0.28 Components M9: DG_COMPONENT_DROPDOWN/MENU/MENUBAR/TOOLTIP/DIALOG/TABS on the popup layer and dg_model/ITEMS (dg_set_items, dg_model_attach, dg_popup_set_anchor,
 #        dg_component_part, ADD_ITEM/REMOVE_ITEM/SELECT/GET_VALUE), DG_PROP_TOOLTIP on every node, typed codepoint in DG_EVENT_KEY.key.
+#   0.31 M12: dg_register_component() (app-defined kinds >= DG_COMPONENT_USER_BASE with declared props/events/methods and create/set_prop/call callbacks;
+#        dynamic prop/event/method ids >= DG_PROP_CUSTOM_BASE / DG_EVENT_USER_BASE / DG_METHOD_USER_BASE), dg_component_emit(), class `dg-<name>`;
+#        QuickJS dg_register_component + ui.register.
 #   0.30 M11b: dg_slider_get_value()/dg_radio_select() removed (DG_METHOD_GET_VALUE / DG_METHOD_SELECT); DG_NODE_TYPE_LIST/DROPDOWN/TABS/TREE/TABLE/MENUBAR
 #        are internal (dg_node_create rejects them; use dg_create); dg_component_part "row:N" = a lazy collection's materialised row root.
 #   0.29 M11a (D-phase removal): the per-type functions dg_table_*/tree_*/list_*/dropdown_*/tabs_*/menu*/menubar_*/dialog_*/lazy_* (49) are gone;
@@ -342,7 +345,7 @@ schema_version = 1
 #        hand-written dg_exp_* experimental header (no compatibility kept).
 [meta]
 abi_major = 0
-abi_minor = 30
+abi_minor = 31
 
 # --- Opaque handle types -----------------------------------------------------
 #
@@ -402,6 +405,44 @@ fields = [
   { name = "type", type = "uint32_t", summary = "DG_VALUE_* of the value." },
   { name = "number", type = "float", summary = "as dg_value::number." },
   { name = "bits", type = "uint32_t", summary = "as dg_value::bits." },
+]
+
+[[struct]]
+name = "dg_prop_decl"
+summary = "ABI 0.31: one prop of a dg_component_def: snake_case `name` and DG_VALUE_FLOAT / DG_VALUE_BOOL / DG_VALUE_TEXT."
+fields = [
+  { name = "size", type = "uint32_t", summary = "sizeof(dg_prop_decl)." },
+  { name = "name", type = "const char*", summary = "snake_case prop name (copied)." },
+  { name = "type", type = "int32_t", summary = "DG_VALUE_FLOAT, DG_VALUE_BOOL or DG_VALUE_TEXT." },
+]
+
+[[struct]]
+name = "dg_method_decl"
+summary = "ABI 0.31: one method of a dg_component_def: snake_case name, argument count range (args are numbers/bools), return type."
+fields = [
+  { name = "size", type = "uint32_t", summary = "sizeof(dg_method_decl)." },
+  { name = "name", type = "const char*", summary = "snake_case method name (copied)." },
+  { name = "min_args", type = "uint32_t", summary = "fewest accepted args." },
+  { name = "max_args", type = "uint32_t", summary = "most accepted args (<= 8); dg_call checks the range before the callback runs." },
+  { name = "ret_type", type = "uint32_t", summary = "DG_VALUE_* of `ret`, 0 = nothing." },
+]
+
+[[struct]]
+name = "dg_component_def"
+summary = "ABI 0.31: an app-defined component kind (dg_register_component). The node is a BOX with class `dg-<name>`; the callbacks build and drive its content."
+fields = [
+  { name = "size", type = "uint32_t", summary = "sizeof(dg_component_def)." },
+  { name = "name", type = "const char*", summary = "unique snake_case kind name (copied)." },
+  { name = "props", type = "const dg_prop_decl*", summary = "declared props (n_props entries) or NULL." },
+  { name = "n_props", type = "uint32_t", summary = "entries in props." },
+  { name = "events", type = "const char* const*", summary = "declared event names (n_events entries) or NULL." },
+  { name = "n_events", type = "uint32_t", summary = "entries in events." },
+  { name = "methods", type = "const dg_method_decl*", summary = "declared methods (n_methods entries) or NULL." },
+  { name = "n_methods", type = "uint32_t", summary = "entries in methods." },
+  { name = "create", type = "dg_component_create_fn", summary = "called by dg_create() on the new node before initial props; may be NULL." },
+  { name = "set_prop", type = "dg_component_set_prop_fn", summary = "called by dg_node_set_prop/dg_node_set_text for a declared prop; DG_ERR_OK stores the value (dg_node_get_prop then returns it); may be NULL (value only stored)." },
+  { name = "call", type = "dg_component_call_fn", summary = "called by dg_call for a declared method (argument count already checked); may be NULL." },
+  { name = "user", type = "void*", summary = "passed to every callback; must outlive the process (kinds are never unregistered)." },
 ]
 
 [[struct]]
@@ -592,6 +633,7 @@ values = [
   { name = "CLOSE", id = 54, summary = "ABI 0.20 shared component event (components.md section 4): a popup/overlay component closed." },
   { name = "SORT", id = 55, summary = "ABI 0.20 shared component event (components.md section 4): the sort changed: `index` = column, `value` 1 = ascending." },
   { name = "RESIZE", id = 56, summary = "ABI 0.20 shared component event (components.md section 4): a component was resized (shared kind; see also RESIZED)." },
+  { name = "USER_BASE", id = 4096, summary = "ABI 0.31: first id given to an event that dg_register_component() declares under a name that is not already a built-in event; raised with dg_component_emit()." },
   { name = "FOCUS", id = 57, summary = "ABI 0.20 shared component event (components.md section 4): a component gained focus (shared kind; see also FOCUS_CHANGED)." },
 ]
 
@@ -785,7 +827,7 @@ values = [
   { name = "TOOLTIP", id = 26, summary = "ABI 0.28: a non-modal popup (class dg-tooltip; DG_PROP_TEXT, DG_PROP_PLACEMENT default BOTTOM, DG_PROP_DELAY ms default 500) shown after the pointer rests over its PARENT node for the delay and hidden when it leaves; a press never dismisses it. OPEN/CLOSE show/hide it by hand. Events OPEN, CLOSE. Created implicitly by DG_PROP_TOOLTIP on any node." },
   { name = "DIALOG", id = 27, summary = "ABI 0.28: a modal popup centred in the window with parts `title` (DG_PROP_TEXT), `body` (a column: put content in it, or DG_PROP_BODY text), `buttons` (dg_set_items: `key<TAB>label` lines make buttons `button:N`) and `backdrop`. A button queues ACTIVATE (index, key, value = key) then closes; Escape / a press on the backdrop closes with CLOSE (index = DG_CLOSE_ESCAPE / OUTSIDE). OPEN/CLOSE methods, DG_PROP_OPEN." },
   { name = "TABS", id = 28, summary = "ABI 0.28: `.tab-bar` of `.tab` boxes (with an `.indicator` part under the selected one, class `selected`) + one `.panel` box per tab (part `panel:KEY` / `panel` = the selected one; only the selected panel is visible). Items: dg_set_items, dg_model_attach (first text column) or ADD_ITEM(key)/REMOVE_ITEM(key) (the label of an added tab is DG_PROP_ITEM_TEXT set just before, else `Item KEY`). A click selects; Left/Right/Up/Down/Home/End on a focused tab select + focus the neighbour. Events SELECT (index, key) and CHANGE; method SELECT(key); the first tab is selected automatically." },
-  { name = "USER_BASE", id = 1024, summary = "First kind reserved for dg_register_component() (not implemented yet)." },
+  { name = "USER_BASE", id = 1024, summary = "ABI 0.31: first kind id assigned by dg_register_component() (dynamic kinds, in registration order)." },
 ]
 
 [[constant_group]]
@@ -808,6 +850,7 @@ values = [
   { name = "ADD_ITEM", id = 12, summary = "ABI 0.28: DROPDOWN/TABS: args ([key]) appends an item to the component's own items (label = DG_PROP_ITEM_TEXT); DG_ERR_NOT_APPLICABLE when the items come from an attached model." },
   { name = "REMOVE_ITEM", id = 13, summary = "ABI 0.28: DROPDOWN/TABS: args (key) removes that item." },
   { name = "GET_VALUE", id = 15, summary = "ABI 0.23: CHECKBOX/SWITCH 0/1, RADIO its key, RADIO_GROUP the selected key (-1 none); returned in `ret` (DG_VALUE_FLOAT)." },
+  { name = "USER_BASE", id = 4096, summary = "ABI 0.31: first id given to a method that dg_register_component() declares under a name that is not already a built-in method." },
   { name = "SET_COLUMN_WIDTH", id = 14, summary = "TABLE: args (column, width px); Clamps to the column's min/max, queues RESIZE." },
 ]
 
@@ -817,6 +860,7 @@ prefix = "DG_PROP_"
 c_type = "int32_t"
 summary = "ABI 0.26: component-level props - a separate id range (>= 1024) from the render props of the property table. They live on the component (no render field), are declared per kind (dg_component_decl DG_MEMBER_PROP; a kind that does not declare one answers DG_ERR_UNSUPPORTED), are written with dg_node_set_prop()/dg_node_set_text(), read with dg_node_get_prop()/dg_node_get_prop_text(), and resolve through dg_prop_by_name()/dg_prop_name()/dg_prop_type(). Replace the removed dg_set_options/dg_get_options string bag."
 values = [
+  { name = "CUSTOM_BASE", id = 2048, summary = "ABI 0.31: first id given to a prop that dg_register_component() declares under a name that is not already a built-in prop (a name that is keeps its built-in id)." },
   { name = "COMPONENT_BASE", id = 1024, summary = "First component-level prop id; ids below it are render props (props/drawgui.props.toml)." },
   { name = "EXPANDED_KEYS", id = 1025, summary = "TREE, text: comma separated expanded row keys (set expands exactly those that have children and collapses the rest; get returns the live set)." },
   { name = "LAZY", id = 1026, summary = "TREE, DG_VALUE_BOOL: rows without children show a chevron until first expanded (the host then adds children on TOGGLE)." },
@@ -1897,6 +1941,20 @@ params = [{ name = "kind", type = "int32_t" }]
 summary = "ABI 0.19: the registered name of `kind` (static string), NULL when unknown."
 
 [[function]]
+name = "dg_register_component"
+ret = "int32_t"
+impl = "register_component"
+params = [{ name = "def", type = "const dg_component_def*" }, { name = "out_kind", type = "int32_t*" }]
+summary = "ABI 0.31: registers an app-defined component kind and writes its kind id (>= DG_COMPONENT_USER_BASE, in registration order) to *out_kind (may be NULL; dg_kind_by_name finds it too). Names are snake_case ([a-z][a-z0-9_]*), unique (a bad or duplicate name is DG_ERR_INVALID_ARGUMENT) and must not clash with a built-in. Declared prop/event/method names that already exist as built-ins keep their built-in ids (a `value` prop is DG_PROP_VALUE), the others get ids >= DG_PROP_CUSTOM_BASE / DG_EVENT_USER_BASE / DG_METHOD_USER_BASE (interned by name, so two kinds declaring `rate` share the id); they resolve through dg_prop_by_name/dg_event_by_name/dg_method_by_name. After registration dg_create/dg_node_set_prop/dg_node_get_prop/dg_call/dg_on/dg_component_info/dg_component_supports treat the kind like a built-in: undeclared props, methods and events answer DG_ERR_UNSUPPORTED. The node is a BOX with class `dg-<name>`. Not thread-safe; call from the UI thread."
+
+[[function]]
+name = "dg_component_emit"
+ret = "int32_t"
+params = [{ name = "node", type = "dg_node_t*" }, { name = "event", type = "int32_t" }, { name = "index", type = "int32_t" }, { name = "key", type = "uint64_t" }, { name = "value", type = "float" }]
+impl = "component_emit"
+summary = "ABI 0.31: queues `event` (a DG_EVENT_* id the node's component declares) for `node` with dg_event index/key/value; DG_ERR_UNSUPPORTED when it does not declare it. Intended for registered components' own callbacks."
+
+[[function]]
 name = "dg_call"
 ret = "int32_t"
 impl = "call"
@@ -1978,6 +2036,24 @@ ret = "int32_t"
 impl = "set_provider"
 params = [{ name = "node", type = "dg_node_t*" }, { name = "fn", type = "dg_provider_fn" }, { name = "user", type = "void*" }]
 summary = "ABI 0.20: installs the unified pull provider on a collection component (today DG_COMPONENT_LAZY; table/tree later): queries COUNT and KEY, arms the lazy pool (row estimate 24 px). fn NULL clears. DG_ERR_UNSUPPORTED for a kind without collection support. dg_call(DG_METHOD_REFRESH) re-queries count/keys and rebinds."
+
+[[callback]]
+name = "dg_component_create_fn"
+ret = "int32_t"
+params = [{ name = "node", type = "dg_node_t*" }, { name = "user", type = "void*" }]
+summary = "ABI 0.31: dg_component_def::create. Build the node's content here (dg_create children of `node`). A non-zero result fails dg_create (the node is removed)."
+
+[[callback]]
+name = "dg_component_set_prop_fn"
+ret = "int32_t"
+params = [{ name = "node", type = "dg_node_t*" }, { name = "prop", type = "int32_t" }, { name = "value", type = "const dg_value*" }, { name = "text", type = "const char*" }, { name = "len", type = "uint32_t" }, { name = "user", type = "void*" }]
+summary = "ABI 0.31: dg_component_def::set_prop. `value` is set for float/bool props (type checked), `text`/`len` for text props. Return DG_ERR_OK to accept, any other status to reject (returned by dg_node_set_prop)."
+
+[[callback]]
+name = "dg_component_call_fn"
+ret = "int32_t"
+params = [{ name = "node", type = "dg_node_t*" }, { name = "method", type = "int32_t" }, { name = "args", type = "const dg_value*" }, { name = "n", type = "int32_t" }, { name = "ret", type = "dg_value*" }, { name = "user", type = "void*" }]
+summary = "ABI 0.31: dg_component_def::call. `ret` is zeroed (size set) and may be written for methods that declare a ret_type."
 
 [[callback]]
 name = "dg_release_fn"

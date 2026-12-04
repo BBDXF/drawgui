@@ -109,6 +109,8 @@ struct NodeSlot {
   // ABI 0.28: DROPDOWN/MENU/MENUBAR/TOOLTIP/DIALOG/TABS state (abi_overlay.cpp); on their parts the owner.
   std::shared_ptr<void> ovl;
   dg_node_t* ovl_owner = nullptr;
+  // ABI 0.31: state of a dg_register_component() node (abi_registry.cpp).
+  std::shared_ptr<void> custom;
   std::uint32_t gen = 0;  // see dg_node_s::gen
 
   // Meaningful only when state == kLive.

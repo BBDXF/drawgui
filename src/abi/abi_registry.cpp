@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
+#include <deque>
 #include <map>
 #include <memory>
 #include <string>
@@ -128,8 +129,49 @@ const std::vector<Component>& registry() {
   return r;
 }
 
+// ABI 0.31: app-registered kinds (dg_register_component). Deques: element addresses stay valid.
+struct CustomProp {
+  std::int32_t id;
+  std::int32_t type;  // DG_VALUE_FLOAT / BOOL / TEXT
+};
+struct CustomMethod {
+  std::int32_t id;
+  std::uint32_t min_args, max_args, ret;
+};
+struct Custom {
+  std::string name;
+  Component comp;
+  std::vector<CustomProp> props;
+  std::vector<CustomMethod> methods;
+  dg_component_create_fn create = nullptr;
+  dg_component_set_prop_fn set_prop = nullptr;
+  dg_component_call_fn call = nullptr;
+  void* user = nullptr;
+};
+std::deque<Custom>& customs() {
+  static std::deque<Custom> d;
+  return d;
+}
+const Custom* custom_of(const Component* c) {
+  if (c == nullptr || c->kind < DG_COMPONENT_USER_BASE) return nullptr;
+  const std::size_t i = static_cast<std::size_t>(c->kind - DG_COMPONENT_USER_BASE);
+  return i < customs().size() ? &customs()[i] : nullptr;
+}
+
+constexpr std::int32_t kEventUserBase = 4096, kMethodUserBase = 4096, kPropCustomBase = 2048;
+struct DynProp { std::string name; std::int32_t type; };
+struct DynEvent { std::string name; };
+struct DynMethod { std::string name; std::uint32_t min_args, max_args, ret; };
+std::deque<DynProp>& dyn_props() { static std::deque<DynProp> d; return d; }
+std::deque<DynEvent>& dyn_events() { static std::deque<DynEvent> d; return d; }
+std::deque<DynMethod>& dyn_methods() { static std::deque<DynMethod> d; return d; }
+
 const Component* find_kind(std::int32_t kind) {
   if (kind <= 0) return nullptr;
+  if (kind >= DG_COMPONENT_USER_BASE) {
+    const std::size_t i = static_cast<std::size_t>(kind - DG_COMPONENT_USER_BASE);
+    return i < customs().size() ? &customs()[i].comp : nullptr;
+  }
   for (const Component& c : registry()) {
     if (c.kind == kind) return &c;
   }
@@ -140,6 +182,9 @@ const Component* find_name(const char* name) {
   if (name == nullptr) return nullptr;
   for (const Component& c : registry()) {
     if (std::strcmp(c.name, name) == 0) return &c;
+  }
+  for (const Custom& c : customs()) {
+    if (c.name == name) return &c.comp;
   }
   return nullptr;
 }
@@ -202,6 +247,15 @@ const MethodSig kMethods[] = {
 const MethodSig* find_method(std::int32_t id) {
   for (const MethodSig& m : kMethods) {
     if (m.id == id) return &m;
+  }
+  if (id >= kMethodUserBase) {
+    static MethodSig tmp;  // describes a dynamic method for the caller (UI thread only)
+    const std::size_t i = static_cast<std::size_t>(id - kMethodUserBase);
+    if (i < dyn_methods().size()) {
+      const DynMethod& d = dyn_methods()[i];
+      tmp = {id, d.name.c_str(), d.min_args, d.max_args, {DG_VALUE_FLOAT, DG_VALUE_FLOAT, DG_VALUE_FLOAT, DG_VALUE_FLOAT}, d.ret};
+      return &tmp;
+    }
   }
   return nullptr;
 }
@@ -491,6 +545,17 @@ dg_node_t* create(dg_node_t* parent, std::int32_t kind, const char* name, const 
     set_last_error("dg_create: parent is not a live node");
     return nullptr;
   }
+  if (const Custom* cu = custom_of(c)) {
+    auto st = std::make_shared<CustomState>();
+    st->def = cu;
+    if (NodeSlot* slot = slot_of(node)) slot->custom = st;
+    node_set_class(node, ("dg-" + cu->name).c_str());
+    if (cu->create != nullptr && cu->create(node, cu->user) != DG_ERR_OK) {
+      set_last_error("dg_create: the component's create callback failed");
+      node_remove(node);
+      return nullptr;
+    }
+  }
   if (c->kind == DG_COMPONENT_TABLE) table_build(node);
   if (c->kind == DG_COMPONENT_LIST || c->kind == DG_COMPONENT_TREE || c->kind == DG_COMPONENT_GRID) coll_build(node, c->kind);
   if (c->kind == DG_COMPONENT_CHECKBOX || c->kind == DG_COMPONENT_RADIO ||
@@ -532,6 +597,20 @@ std::int32_t call(dg_node_t* node, std::int32_t method, const dg_value* args, st
   if (slot == nullptr) return DG_ERR_INVALID_HANDLE;
   const Component* c = component_of(*slot);
   if (c == nullptr || !declares(*c, DG_MEMBER_METHOD, method)) return DG_ERR_UNSUPPORTED;
+  if (const Custom* cu = custom_of(c)) {
+    for (const CustomMethod& m : cu->methods) {
+      if (m.id != method) continue;
+      if (static_cast<std::uint32_t>(n) < m.min_args || static_cast<std::uint32_t>(n) > m.max_args) {
+        return DG_ERR_INVALID_ARGUMENT;
+      }
+      if (ret != nullptr) {
+        *ret = dg_value{};
+        ret->size = sizeof(dg_value);
+      }
+      return cu->call != nullptr ? cu->call(node, method, args, n, ret, cu->user) : DG_ERR_UNSUPPORTED;
+    }
+    return method == DG_METHOD_FOCUS ? node_focus(node) : DG_ERR_UNSUPPORTED;
+  }
   const MethodSig* sig = find_method(method);
   if (sig == nullptr) return DG_ERR_UNSUPPORTED;
   if (static_cast<std::uint32_t>(n) < sig->min_args || static_cast<std::uint32_t>(n) > sig->max_args) {
@@ -643,6 +722,9 @@ std::int32_t method_by_name(const char* name) {
     for (const MethodSig& m : kMethods) {
       if (std::strcmp(m.name, name) == 0) return m.id;
     }
+    for (std::size_t i = 0; i < dyn_methods().size(); ++i) {
+      if (dyn_methods()[i].name == name) return kMethodUserBase + static_cast<std::int32_t>(i);
+    }
   }
   return DG_ERR_NOT_FOUND;
 }
@@ -673,6 +755,9 @@ std::int32_t event_by_name(const char* name) {
     for (const EventName& e : kEvents) {
       if (std::strcmp(e.name, name) == 0) return e.id;
     }
+    for (std::size_t i = 0; i < dyn_events().size(); ++i) {
+      if (dyn_events()[i].name == name) return kEventUserBase + static_cast<std::int32_t>(i);
+    }
   }
   return DG_ERR_NOT_FOUND;
 }
@@ -680,6 +765,10 @@ std::int32_t event_by_name(const char* name) {
 const char* event_name(std::int32_t event) {
   for (const EventName& e : kEvents) {
     if (e.id == event) return e.name;
+  }
+  if (event >= kEventUserBase) {
+    const std::size_t i = static_cast<std::size_t>(event - kEventUserBase);
+    if (i < dyn_events().size()) return dyn_events()[i].name.c_str();
   }
   return nullptr;
 }
@@ -782,8 +871,182 @@ static std::int32_t dispatch_set(const Component& c, dg_node_t* node, std::int32
   return ctl_prop_set(node, id, num);
 }
 
+// ---- ABI 0.31: registered kinds ------------------------------------------------------------
+namespace {
+struct Stored {
+  float number = 0;
+  std::uint32_t bits = 0;
+  std::string text;
+};
+struct CustomState {
+  const Custom* def = nullptr;
+  std::map<std::int32_t, Stored> vals;
+};
+CustomState* custom_state(dg_node_t* node) {
+  NodeSlot* slot = node != nullptr ? slot_of(node) : nullptr;
+  return slot != nullptr ? static_cast<CustomState*>(slot->custom.get()) : nullptr;
+}
+const CustomProp* custom_decl(const CustomState* st, std::int32_t id) {
+  if (st == nullptr || st->def == nullptr) return nullptr;
+  for (const CustomProp& p : st->def->props) {
+    if (p.id == id) return &p;
+  }
+  return nullptr;
+}
+}  // namespace
+
+bool custom_prop_set(dg_node_t* node, std::int32_t id, const dg_value* v, const char* text, std::uint32_t len,
+                     std::int32_t* rc) {
+  CustomState* st = custom_state(node);
+  const CustomProp* d = custom_decl(st, id);
+  if (d == nullptr) return false;
+  const Custom* def = st->def;
+  if (d->type == DG_VALUE_TEXT) {
+    if (v != nullptr) { *rc = DG_ERR_TYPE_MISMATCH; return true; }
+  } else {
+    if (v == nullptr || v->type != static_cast<std::uint32_t>(d->type)) { *rc = DG_ERR_TYPE_MISMATCH; return true; }
+    if (d->type == DG_VALUE_FLOAT && !(v->number == v->number)) { *rc = DG_ERR_VALUE_OUT_OF_RANGE; return true; }
+  }
+  const std::string str(d->type == DG_VALUE_TEXT && text != nullptr ? text : "", d->type == DG_VALUE_TEXT ? len : 0);
+  if (def->set_prop != nullptr) {
+    const std::int32_t r = def->set_prop(node, id, v, d->type == DG_VALUE_TEXT ? str.c_str() : nullptr,
+                                         static_cast<std::uint32_t>(str.size()), def->user);
+    if (r != DG_ERR_OK) { *rc = r; return true; }
+  }
+  st = custom_state(node);  // the callback may have touched the node table
+  if (st != nullptr) {
+    Stored& s = st->vals[id];
+    if (d->type == DG_VALUE_TEXT) s.text = str;
+    else if (d->type == DG_VALUE_BOOL) s.bits = v->bits != 0 ? 1 : 0;
+    else s.number = v->number;
+  }
+  *rc = DG_ERR_OK;
+  return true;
+}
+
+std::int32_t component_emit(dg_node_t* node, std::int32_t event, std::int32_t index, std::uint64_t key, float value) {
+  if (node == nullptr) return DG_ERR_INVALID_ARGUMENT;
+  NodeSlot* slot = slot_of(node);
+  if (slot == nullptr) return DG_ERR_INVALID_HANDLE;
+  const Component* c = component_of(*slot);
+  if (c == nullptr || !declares(*c, DG_MEMBER_EVENT, event)) return DG_ERR_UNSUPPORTED;
+  if (slot->state != NodeSlot::State::kLive) return DG_ERR_NO_WINDOW;
+  AppImpl* impl = app_of(node->app);
+  if (impl == nullptr) return DG_ERR_INVALID_HANDLE;
+  dg_event e{};
+  e.size = sizeof(dg_event);
+  e.kind = static_cast<std::uint32_t>(event);
+  e.node = node;
+  e.x = index;
+  e.index = index;
+  e.key = key;
+  e.value = value;
+  e.window = impl->windows[slot->window_index]->self_handle;
+  impl->pending_events.push_back(e);
+  return DG_ERR_OK;
+}
+
+namespace {
+bool snake_name(const char* n) {
+  if (n == nullptr || n[0] < 'a' || n[0] > 'z') return false;
+  for (const char* p = n; *p != 0; ++p) {
+    if (!((*p >= 'a' && *p <= 'z') || (*p >= '0' && *p <= '9') || *p == '_')) return false;
+  }
+  return std::strlen(n) <= 48;
+}
+}  // namespace
+
+std::int32_t register_component(const dg_component_def* def, std::int32_t* out_kind) {
+  const auto bad = [](const char* why) {
+    set_last_error(std::string("dg_register_component: ") + why);
+    return static_cast<std::int32_t>(DG_ERR_INVALID_ARGUMENT);
+  };
+  if (def == nullptr || def->size < sizeof(dg_component_def)) return bad("def is null or its size is too small");
+  if (!snake_name(def->name)) return bad("name must be snake_case ([a-z][a-z0-9_]*)");
+  if (find_name(def->name) != nullptr) return bad("name already registered");
+  if ((def->n_props > 0 && def->props == nullptr) || (def->n_events > 0 && def->events == nullptr) ||
+      (def->n_methods > 0 && def->methods == nullptr)) {
+    return bad("declaration array is null");
+  }
+  Custom cu;
+  cu.name = def->name;
+  cu.create = def->create;
+  cu.set_prop = def->set_prop;
+  cu.call = def->call;
+  cu.user = def->user;
+  std::vector<std::int32_t> props, events, methods;
+  const auto dup = [](const std::vector<std::int32_t>& v, std::int32_t id) {
+    return std::find(v.begin(), v.end(), id) != v.end();
+  };
+  // validate everything first, then intern (a rejected def leaves no ids behind)
+  for (std::uint32_t i = 0; i < def->n_props; ++i) {
+    const dg_prop_decl& p = def->props[i];
+    if (p.size < sizeof(dg_prop_decl) || !snake_name(p.name)) return bad("bad prop declaration");
+    if (p.type != DG_VALUE_FLOAT && p.type != DG_VALUE_BOOL && p.type != DG_VALUE_TEXT) return bad("prop type must be float/bool/text");
+    for (std::uint32_t j = 0; j < i; ++j) {
+      if (std::strcmp(def->props[j].name, p.name) == 0) return bad("duplicate prop");
+    }
+    const std::int32_t have = prop_by_name(p.name);
+    if (have >= kPropCustomBase && dyn_props()[static_cast<std::size_t>(have - kPropCustomBase)].type != p.type) {
+      return bad("prop already declared with another type");
+    }
+  }
+  for (std::uint32_t i = 0; i < def->n_events; ++i) {
+    if (!snake_name(def->events[i])) return bad("bad event name");
+    for (std::uint32_t j = 0; j < i; ++j) {
+      if (std::strcmp(def->events[j], def->events[i]) == 0) return bad("duplicate event");
+    }
+  }
+  for (std::uint32_t i = 0; i < def->n_methods; ++i) {
+    const dg_method_decl& m = def->methods[i];
+    if (m.size < sizeof(dg_method_decl) || !snake_name(m.name)) return bad("bad method declaration");
+    if (m.min_args > m.max_args || m.max_args > 4) return bad("method args: min <= max <= 4");
+    for (std::uint32_t j = 0; j < i; ++j) {
+      if (std::strcmp(def->methods[j].name, m.name) == 0) return bad("duplicate method");
+    }
+  }
+  for (std::uint32_t i = 0; i < def->n_props; ++i) {
+    const dg_prop_decl& p = def->props[i];
+    std::int32_t id = prop_by_name(p.name);
+    if (id < 0) {
+      dyn_props().push_back({p.name, p.type});
+      id = kPropCustomBase + static_cast<std::int32_t>(dyn_props().size()) - 1;
+    }
+    cu.props.push_back({id, p.type});
+    if (!dup(props, id)) props.push_back(id);
+  }
+  for (std::uint32_t i = 0; i < def->n_events; ++i) {
+    std::int32_t id = event_by_name(def->events[i]);
+    if (id < 0) {
+      dyn_events().push_back({def->events[i]});
+      id = kEventUserBase + static_cast<std::int32_t>(dyn_events().size()) - 1;
+    }
+    if (!dup(events, id)) events.push_back(id);
+  }
+  for (std::uint32_t i = 0; i < def->n_methods; ++i) {
+    const dg_method_decl& m = def->methods[i];
+    std::int32_t id = method_by_name(m.name);
+    if (id < 0) {
+      dyn_methods().push_back({m.name, m.min_args, m.max_args, m.ret_type});
+      id = kMethodUserBase + static_cast<std::int32_t>(dyn_methods().size()) - 1;
+    }
+    cu.methods.push_back({id, m.min_args, m.max_args, m.ret_type});
+    if (!dup(methods, id)) methods.push_back(id);
+  }
+  const std::int32_t kind = DG_COMPONENT_USER_BASE + static_cast<std::int32_t>(customs().size());
+  customs().push_back(std::move(cu));
+  Custom& stored = customs().back();
+  stored.comp = Component{kind, stored.name.c_str(), DG_NODE_TYPE_BOX, &node_base(), props, events, methods, {}};
+  if (out_kind != nullptr) *out_kind = kind;
+  return DG_ERR_OK;
+}
+
 std::int32_t comp_prop_set(dg_node_t* node, std::int32_t id, const dg_value* v, const char* text,
                            std::uint32_t len) {
+  {
+    std::int32_t crc = DG_ERR_OK;
+    if (custom_prop_set(node, id, v, text, len, &crc)) return crc;
+  }
   std::int32_t rc = DG_ERR_OK;
   const Component* c = declared_comp(node, id, &rc);
   if (c == nullptr) return rc;
@@ -801,6 +1064,17 @@ std::int32_t comp_prop_set(dg_node_t* node, std::int32_t id, const dg_value* v, 
 }
 
 std::int32_t node_get_prop(dg_node_t* node, std::int32_t id, dg_value* out) {
+  if (const CustomProp* d = custom_decl(custom_state(node), id)) {
+    if (out == nullptr) return DG_ERR_INVALID_ARGUMENT;
+    if (d->type == DG_VALUE_TEXT) return DG_ERR_TYPE_MISMATCH;
+    const Stored& s = custom_state(node)->vals[id];
+    *out = dg_value{};
+    out->size = sizeof(dg_value);
+    out->type = static_cast<std::uint32_t>(d->type);
+    if (d->type == DG_VALUE_BOOL) out->bits = s.bits;
+    else out->number = s.number;
+    return DG_ERR_OK;
+  }
   std::int32_t rc = DG_ERR_OK;
   const Component* c = declared_comp(node, id, &rc);
   if (c == nullptr) return rc;
@@ -823,6 +1097,14 @@ std::int32_t node_get_prop(dg_node_t* node, std::int32_t id, dg_value* out) {
 
 std::int32_t node_get_prop_text(dg_node_t* node, std::int32_t id, char* buf, std::uint32_t cap,
                                 std::uint32_t* out_len) {
+  if (const CustomProp* d = custom_decl(custom_state(node), id)) {
+    if (cap > 0 && buf == nullptr) return DG_ERR_INVALID_ARGUMENT;
+    if (d->type != DG_VALUE_TEXT) return DG_ERR_TYPE_MISMATCH;
+    const std::string& t = custom_state(node)->vals[id].text;
+    if (out_len != nullptr) *out_len = static_cast<std::uint32_t>(t.size());
+    if (cap > 0) std::memcpy(buf, t.data(), std::min<std::size_t>(cap, t.size()));
+    return DG_ERR_OK;
+  }
   std::int32_t rc = DG_ERR_OK;
   const Component* c = declared_comp(node, id, &rc);
   if (c == nullptr) return rc;
@@ -839,6 +1121,10 @@ std::int32_t node_get_prop_text(dg_node_t* node, std::int32_t id, char* buf, std
 
 const char* prop_name(std::int32_t id) {
   if (const CompProp* p = comp_prop(id)) return p->name;
+  if (id >= kPropCustomBase) {
+    const std::size_t i = static_cast<std::size_t>(id - kPropCustomBase);
+    return i < dyn_props().size() ? dyn_props()[i].name.c_str() : nullptr;
+  }
   for (const PropName& e : kPropNames) {
     if (e.id == id) return e.name;
   }
@@ -847,6 +1133,10 @@ const char* prop_name(std::int32_t id) {
 
 std::int32_t prop_type(std::int32_t id) {
   if (const CompProp* p = comp_prop(id)) return p->vtype;
+  if (id >= kPropCustomBase) {
+    const std::size_t i = static_cast<std::size_t>(id - kPropCustomBase);
+    return i < dyn_props().size() ? dyn_props()[i].type : DG_ERR_NOT_FOUND;
+  }
   return prop_name(id) != nullptr ? DG_ERR_UNSUPPORTED : DG_ERR_NOT_FOUND;
 }
 
@@ -857,6 +1147,9 @@ std::int32_t prop_by_name(const char* name) {
     }
     for (const PropName& e : kPropNames) {
       if (std::strcmp(e.name, name) == 0) return e.id;
+    }
+    for (std::size_t i = 0; i < dyn_props().size(); ++i) {
+      if (dyn_props()[i].name == name) return kPropCustomBase + static_cast<std::int32_t>(i);
     }
   }
   return DG_ERR_NOT_FOUND;
