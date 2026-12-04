@@ -199,3 +199,13 @@ Add 25% contingency for golden rebaselines/IME on real platforms → plan **~30 
 11. JS becomes a thin generated wrapper; ui.table/lazyList/button/checkbox/radio/switch/progress/keyNav move to C++.
 12. App-defined composites via `dg_register_component` are supported but scheduled LAST.
 See doc/design/components.md.
+
+## Decision (2026-12-04) — theme-driven visuals
+
+Component colours and visuals follow the theme. Visual problems are fixed through theme tokens or
+the shared default stylesheet, consistently across all themes — never by special-casing one
+component or hardcoding colours in components or examples. Stylesheet subset: type/.class/#name/*,
+descendant and `>`, one trailing pseudo (`:hover :active :focus :checked :selected :disabled`) on
+the last compound; parts mirror ancestor state as a class (`.checked`). The loader warns
+(`sheet:line: reason`) for every dropped declaration/selector and keeps the rule's valid
+declarations; see components.md §23.

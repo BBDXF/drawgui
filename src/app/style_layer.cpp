@@ -58,7 +58,7 @@ Button, .dg-button { background: var(--color-primary); color: var(--color-on-pri
          border-radius: var(--radius-control); }
 .dg-button .icon { image-tint: var(--color-on-primary); }
 .dg-button.toggle .icon { image-tint: var(--color-on-surface); }
-.dg-button:disabled .icon { image-tint: var(--color-on-disabled); }
+.dg-button .icon:disabled { image-tint: var(--color-on-disabled); }
 Button:hover, .dg-button:hover { background: var(--color-primary-hover); }
 Button:active, .dg-button:active { background: var(--color-primary-pressed); }
 Button.toggle, .dg-button.toggle { background: var(--color-control); color: var(--color-on-surface);
@@ -270,7 +270,7 @@ void style_init(WinState& window) {
   window.style_host = std::make_unique<WindowStyleHost>(window);
   window.style = std::make_unique<dg::style::Engine>(window.style_host.get());
   std::string error;
-  (void)window.style->load(kDefaultSheet, &error, dg::style::kLayerDefault);
+  (void)window.style->load(kDefaultSheet, &error, dg::style::kLayerDefault, "default-stylesheet");
   // Layers make the result independent of load order.
   for (const auto& [layer, sheet] : window.app.stylesheets) {
     (void)window.style->load(sheet, nullptr, layer);

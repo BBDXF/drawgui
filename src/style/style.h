@@ -20,6 +20,7 @@
 
 #pragma once
 
+#include <functional>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -116,7 +117,12 @@ class Engine {
 
   // Appends the rules of `css` (source order continues across calls). Returns
   // false and fills `error` on a syntax error; rules parsed before it stay.
-  bool load(std::string_view css, std::string* error = nullptr, Layer layer = kLayerApp);
+  bool load(std::string_view css, std::string* error = nullptr, Layer layer = kLayerApp,
+            std::string_view sheet_name = {});
+  // Receives one message per dropped declaration/selector ("sheet:line: reason").
+  // Default handler writes to stderr.
+  using WarnFn = std::function<void(const std::string&)>;
+  void set_warning_handler(WarnFn fn) { warn_ = std::move(fn); has_warn_ = true; }
   void clear_rules();
   [[nodiscard]] std::size_t rule_count() const { return rules_.size(); }
 
@@ -209,7 +215,11 @@ class Engine {
   void apply(NodeId id, const Resolved* already = nullptr);  // pick slots, write changes
   void restyle_tree(NodeId id);
   bool parse_rule_block(std::string_view selectors, std::string_view body, std::string* error,
-                        Layer layer);
+                        Layer layer, int line);
+  void warn(int line, const std::string& msg);
+  std::string sheet_name_;
+  WarnFn warn_;
+  bool has_warn_ = false;
   bool parse_selector(std::string_view text, Rule& rule);
   void add_rule(Rule&& rule);
   [[nodiscard]] bool match_compound(const Compound& c, NodeId id) const;

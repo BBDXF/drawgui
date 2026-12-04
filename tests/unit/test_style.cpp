@@ -11,6 +11,7 @@
 #include "drawgui/theme/theme_loader.h"
 #include "runtime_fixture.h"
 #include "style/style.h"
+#include "app/style_layer.h"
 
 using namespace dg;
 using namespace dg::style;
@@ -457,5 +458,36 @@ TEST_SUITE("style controls") {
     now_ms += 200;
     (void)t.pump(3);
     CHECK(tree.style(fade).fill == Color::rgba(255, 255, 255));
+  }
+
+  TEST_CASE("loader warns (sheet:line + reason) for dropped parts and keeps valid declarations") {
+    FakeHost h;
+    Engine e(&h);
+    std::vector<std::string> warns;
+    e.set_warning_handler([&](const std::string& m) { warns.push_back(m); });
+    const bool ok = e.load("/* c */\nBox { background:#111; frobnicate:1; color:#222 }\n"
+                           ".a .b:checked .c { color:#333 }\nBox:hover:active { color:#444 }\n",
+                           nullptr, kLayerApp, "t.css");
+    CHECK_FALSE(ok);
+    REQUIRE(warns.size() == 3);
+    CHECK(warns[0].rfind("t.css:2:", 0) == 0);
+    CHECK(warns[0].find("frobnicate") != std::string::npos);
+    CHECK(warns[1].rfind("t.css:3:", 0) == 0);
+    CHECK(warns[2].rfind("t.css:4:", 0) == 0);
+    const NodeId root = h.add(0);
+    e.register_node(root, "Box");
+    e.flush();
+    CHECK(h.values.count({root.index, static_cast<std::uint16_t>(DG_PROP_BACKGROUND_COLOR)}) == 1);
+    CHECK(h.values.count({root.index, static_cast<std::uint16_t>(DG_PROP_TEXT_COLOR)}) == 1);
+  }
+
+  TEST_CASE("the default stylesheet loads with zero warnings") {
+    FakeHost h;
+    Engine e(&h);
+    std::vector<std::string> warns;
+    e.set_warning_handler([&](const std::string& m) { warns.push_back(m); });
+    CHECK(e.load(dg::app_detail::default_stylesheet(), nullptr, kLayerDefault, "default"));
+    for (const auto& w : warns) MESSAGE(w);
+    CHECK(warns.empty());
   }
 }

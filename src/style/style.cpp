@@ -1,5 +1,6 @@
 #include "style/style.h"
 
+#include <cstdio>
 #include <algorithm>
 #include <array>
 #include <cctype>
@@ -1046,48 +1047,84 @@ void Engine::add_rule(Rule&& rule) {
   rules_.push_back(std::move(rule));
 }
 
+void Engine::warn(int line, const std::string& msg) {
+  std::string m = (sheet_name_.empty() ? std::string("<stylesheet>") : sheet_name_) + ":" +
+                  std::to_string(line) + ": " + msg;
+  if (has_warn_) {
+    if (warn_) {
+      warn_(m);
+    }
+  } else {
+    std::fprintf(stderr, "[dg style] warning: %s\n", m.c_str());
+  }
+}
+
 bool Engine::parse_rule_block(std::string_view selectors, std::string_view body,
-                              std::string* error, Layer layer) {
+                              std::string* error, Layer layer, int line) {
   std::vector<Decl> decls;
+  bool ok = true;
+  const auto fail = [&](int ln, const std::string& msg) {
+    warn(ln, msg);
+    if (error != nullptr && error->empty()) {
+      *error = msg;
+    }
+    ok = false;
+  };
+  const auto nl = [](std::string_view v) {
+    return static_cast<int>(std::count(v.begin(), v.end(), '\n'));
+  };
+  const char* base = body.data();
   for (const std::string_view decl : split_top(body, ';')) {
+    const std::string_view td = trim(decl);
+    if (td.empty()) {
+      continue;
+    }
+    const int ln = line + nl(std::string_view(base, static_cast<std::size_t>(td.data() - base)));
     const std::size_t colon = decl.find(':');
     if (colon == std::string_view::npos) {
-      if (error != nullptr) {
-        *error = "bad declaration: " + std::string(decl);
-      }
-      return false;
+      fail(ln, "malformed declaration (no ':'), dropped: " + std::string(td));
+      continue;
     }
     const std::string_view name = trim(decl.substr(0, colon));
     if (!parse_declaration(name, decl.substr(colon + 1), decls)) {
-      if (error != nullptr) {
-        *error = "unsupported or malformed declaration: " + std::string(decl);
-      }
-      return false;
+      fail(ln, "unsupported or malformed declaration '" + std::string(name) +
+                   "' dropped: " + std::string(td));
     }
   }
   for (const std::string_view sel : split_top(selectors, ',')) {
     Rule rule;
     if (!parse_selector(sel, rule)) {
-      if (error != nullptr) {
-        *error = "bad selector: " + std::string(sel);
-      }
-      return false;
+      fail(line, "unsupported selector dropped (only type/.class/#name/*, descendant and '>' "
+                 "combinators, and one trailing :hover/:active/:focus/:checked/:selected/"
+                 ":disabled on the last compound): " + std::string(trim(sel)));
+      continue;
+    }
+    if (decls.empty()) {
+      continue;  // every declaration was dropped (already warned)
     }
     rule.order = static_cast<std::uint32_t>(rules_.size());
     rule.layer = layer;
     rule.decls = decls;
     add_rule(std::move(rule));
   }
-  return true;
+  return ok;
 }
 
-bool Engine::load(std::string_view css, std::string* error, Layer layer) {
+bool Engine::load(std::string_view css, std::string* error, Layer layer,
+                  std::string_view sheet_name) {
+  sheet_name_ = std::string(sheet_name);
   std::string clean;
   clean.reserve(css.size());
   for (std::size_t i = 0; i < css.size(); ++i) {
     if (css[i] == '/' && i + 1 < css.size() && css[i + 1] == '*') {
       const std::size_t end = css.find("*/", i + 2);
-      i = end == std::string_view::npos ? css.size() : end + 1;
+      const std::size_t stop = end == std::string_view::npos ? css.size() : end + 2;
+      for (std::size_t k = i; k < stop; ++k) {
+        if (css[k] == '\n') {
+          clean += '\n';
+        }
+      }
+      i = stop - 1;
     } else {
       clean += css[i];
     }
@@ -1101,18 +1138,27 @@ bool Engine::load(std::string_view css, std::string* error, Layer layer) {
     }
     const std::size_t close = clean.find('}', open);
     if (close == std::string::npos) {
+      warn(1 + static_cast<int>(std::count(clean.begin(), clean.begin() + static_cast<std::ptrdiff_t>(open), '\n')),
+           "unterminated rule block");
       if (error != nullptr) {
         *error = "unterminated rule block";
       }
       return false;
     }
+    std::size_t first = pos;
+    while (first < open && std::isspace(static_cast<unsigned char>(clean[first])) != 0) {
+      ++first;
+    }
+    const int line = 1 + static_cast<int>(std::count(
+                             clean.begin(), clean.begin() + static_cast<std::ptrdiff_t>(first), '\n'));
     std::string err;
     if (!parse_rule_block(trim(std::string_view(clean).substr(pos, open - pos)),
-                          std::string_view(clean).substr(open + 1, close - open - 1), &err, layer)) {
+                          std::string_view(clean).substr(open + 1, close - open - 1), &err, layer,
+                          line)) {
       if (error != nullptr && ok) {
         *error = err;
       }
-      ok = false;  // skip this rule, keep going (like CSS)
+      ok = false;
     }
     pos = close + 1;
   }

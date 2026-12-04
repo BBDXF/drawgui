@@ -219,3 +219,27 @@ Kinds without collection support (`box`, `text_field`, ...) return `DG_ERR_UNSUP
 - **Broken examples (part b rewrites):** `examples/41, 42, 43` JS mains that use the removed helpers (41 `lazyList`, 42 `ui.table(app, ...)`, 43 `popupOpen/tabsAdd/...`); mmplayer likewise.
 - **Tooltip while a popup is open (checked, not a bug):** a tooltip shows on hover over any node the pointer reaches, with a dropdown/popup open; it does not show over nodes *covered* by an open popup (hover goes to the popup) or a modal backdrop - intended. Locked by `test_abi_overlays` ("tooltip shows on hover while a dropdown is open").
 - **Tests:** `bindings/quickjs/tests/unit.js` has one case per kind (create, set/get, call, event received through injected pointer/key/text) in a second window; C++ tooltip case above.
+
+## 23. Style: theme-driven visuals (binding rule) and the selector subset
+
+**Binding rule.** Component colours and visuals follow the theme. Fix any visual problem through
+theme tokens or the shared default stylesheet (`src/app/style_layer.cpp`), consistently across
+all themes. Never special-case one component, and never hardcode colours in components or
+examples.
+
+**Supported selector subset** (anything else is dropped with a warning, see below):
+type, `.class`, `#name`, `*`; compound selectors (`Box.a.b`); descendant (space) and child (`>`)
+combinators; comma lists; **at most one pseudo-class, on the last compound only**:
+`:hover :active :focus :checked :selected :disabled`. Not supported: two pseudos on one
+compound (`:checked:hover`), a pseudo on an ancestor (`.box:checked .mark`), attribute selectors,
+sibling combinators, pseudo-elements.
+
+**`.checked` class approach.** Because a part cannot key off its ancestor's `:checked`, the
+component mirrors the state as a class on the part (e.g. `.dg-checkbox .indicator.checked`,
+`:disabled` then stacks as the one trailing pseudo, inherited from the box). Likewise write
+`.dg-button .icon:disabled`, never `.dg-button:disabled .icon`.
+
+**Loader diagnostics.** A dropped selector or declaration logs
+`[dg style] warning: <sheet>:<line>: <reason>` to stderr (`Engine::set_warning_handler` captures
+it). Only the bad declaration/selector is dropped; the rule's valid declarations still apply.
+The default stylesheet must load with zero warnings (unit-tested).

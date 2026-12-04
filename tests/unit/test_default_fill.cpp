@@ -2,6 +2,8 @@
 // switch track, thumb) - including after the active theme is re-applied, which used to
 // repaint every ABI box (button, track, thumb) with the plain-box surface colour.
 #include <cstddef>
+#include <string>
+#include <cstdio>
 #include <cstdint>
 #include <vector>
 
@@ -123,9 +125,70 @@ void run(int reapply, bool before = false) {
   dg_app_destroy(app);
 }
 
+// The indicator's own rect, sampled at its centre-left (the stylesheet below paints its
+// background so the selector's match is observable without depending on glyph rasterising).
+Px indicator_px(dg_app_t* app, dg_window_t* w, dg_node_t* ind) {
+  const char* png = nullptr;
+  for (int i = 0; i < 3; ++i) {
+    dg_wait_events(app, 5);
+    dg_event ev[8];
+    for (auto& e : ev) e.size = sizeof e;
+    dg_poll_events(app, ev, 8);
+    png = dg_debug_capture_png(w);
+  }
+  REQUIRE(png != nullptr);
+  const auto* bytes = reinterpret_cast<const std::uint8_t*>(png);
+  const auto img = dg::testing::decode_png(
+      std::vector<std::uint8_t>(bytes, bytes + dg_debug_capture_png_len()));
+  REQUIRE(img.has_value());
+  int x = 0, y = 0, rw = 0, rh = 0;
+  REQUIRE(dg_node_get_rect(ind, &x, &y, &rw, &rh) == DG_ERR_OK);
+  return at(*img, x + rw / 2, y + rh / 2);
+}
+
+// `.dg-checkbox .indicator.checked:disabled` (class on the mark + :disabled inherited from the
+// box) must match on the real host. A probe sheet reuses the exact selector with a background.
+void checked_disabled_indicator() {
+  dg::set_dummy_driver();
+  dg_app_t* app = dg_app_create(nullptr);
+  dg_theme_err err{};
+  dg_theme_t* t = dg_theme_load_pack(app, "fluent2", &err);
+  REQUIRE(t != nullptr);
+  REQUIRE(dg_theme_set_variant(t, "light") == DG_ERR_OK);
+  REQUIRE(dg_app_set_theme(app, t) == DG_ERR_OK);
+  REQUIRE(dg_app_load_stylesheet(app,
+      ".dg-checkbox .indicator.checked { background: #00ff00; }"
+      ".dg-checkbox .indicator.checked:disabled { background: #ff00ff; }", 2) == DG_ERR_OK);
+  dg_window_opts o{};
+  o.size = sizeof(o);
+  o.title = "t";
+  o.width = 200;
+  o.height = 100;
+  dg_window_t* w = dg_window_create(app, &o);
+  dg_node_t* root = dg_node_create(app, DG_NODE_TYPE_BOX);
+  dg_window_set_root(w, root);
+  dg_node_t* c = dg_create(root, DG_COMPONENT_CHECKBOX, nullptr, nullptr, 0);
+  REQUIRE(c != nullptr);
+  dg_value on{};
+  on.size = sizeof on;
+  on.type = DG_VALUE_BOOL;
+  on.bits = 1;
+  REQUIRE(dg_node_set_prop(c, DG_PROP_CHECKED, &on) == DG_ERR_OK);
+  dg_node_t* ind = dg_component_part(c, "indicator");
+  REQUIRE(ind != nullptr);
+  CHECK(indicator_px(app, w, ind) == 0x00FF00U);  // checked class applies
+  REQUIRE(dg_node_set_prop(c, DG_PROP_DISABLED, &on) == DG_ERR_OK);
+  CHECK(indicator_px(app, w, ind) == 0xFF00FFU);  // + disabled (inherited) applies
+  on.bits = 0;
+  REQUIRE(dg_node_set_prop(c, DG_PROP_DISABLED, &on) == DG_ERR_OK);
+  CHECK(indicator_px(app, w, ind) == 0x00FF00U);
+  dg_app_destroy(app);
+}
+
 }  // namespace
 
 TEST_SUITE("default fill") {
+  TEST_CASE("checked + disabled checkbox indicator takes the disabled colour") { checked_disabled_indicator(); }
   TEST_CASE("button and switch fills after creation") { run(0); }
   TEST_CASE("button and switch fills survive a theme re-apply") { run(2); }
   TEST_CASE("button label stays on-primary when the theme was switched before creation") { run(1, true); }
