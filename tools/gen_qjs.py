@@ -71,6 +71,14 @@ MANUAL = {
     ),
 }
 
+MANUAL["dg_call"] = (
+    "(node: dg_node_t | null, method: number, args?: (number | boolean)[] | null): "
+    "{ status: number; ret: number | boolean | null }",
+    "takes a JS array of values converted by the method's dg_method_info() signature; ret is a "
+    "plain number/boolean (null when the method returns nothing)",
+    3,
+)
+
 MANUAL["dg_lazy_set"] = (
     "(list: dg_node_t, row_height: number, count: number, provider: "
     "((row: number, root: dg_node_t | null, built_type: number, list: dg_node_t) => number) | null): number",

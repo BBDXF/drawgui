@@ -719,7 +719,7 @@ void append_events(AppImpl& impl, const std::vector<dg::Event>& events) {
     }
     // ABI 0.22: TABLE parts (header drag/click, viewport resize, body selection) are handled here.
     for (std::size_t i = first; i < impl.pending_events.size();) {
-      if (table_filter_event(impl, i)) {
+      if (table_filter_event(impl, i) || toggle_filter_event(impl, i)) {
         impl.pending_events.erase(impl.pending_events.begin() + static_cast<std::ptrdiff_t>(i));
       } else {
         ++i;
@@ -1321,6 +1321,10 @@ std::int32_t node_set_prop(dg_node_t* node_h, std::uint16_t prop_id, const dg_va
   if (live.status != DG_ERR_OK) {
     return live.status;
   }
+  if (live.slot->toggle) {  // ABI 0.23: checkbox/switch/radio kinds own checked/value/group
+    std::int32_t trc = DG_ERR_OK;
+    if (toggle_set_prop(node_h, prop_id, value, &trc)) return trc;
+  }
 
   // 7-6: DG_VALUE_TOKEN is not a literal - it names a $token live reference
   // (design.md section 5.7.2) by token_id (carried in `bits`, the same
@@ -1389,6 +1393,10 @@ std::int32_t node_set_text(dg_node_t* node_h, std::uint16_t prop_id, const char*
   const LiveNode live = resolve_live(node_h);
   if (live.status != DG_ERR_OK) {
     return live.status;
+  }
+  if (live.slot->toggle && prop_id == DG_PROP_TEXT) {
+    std::int32_t trc = DG_ERR_OK;
+    if (toggle_set_text(node_h, utf8, len, &trc)) return trc;
   }
   const std::string_view text(utf8 == nullptr ? "" : utf8, len);
   return to_error_code(live.window->set_text(live.slot->node_id, prop_id, text));
@@ -1494,6 +1502,10 @@ std::int32_t node_get_checked(dg_node_t* node_h) {
   const LiveNode live = resolve_live(node_h);
   if (live.status != DG_ERR_OK) {
     return live.status;
+  }
+  if (live.slot->toggle) {
+    std::int32_t tout = 0;
+    if (toggle_get_checked(node_h, &tout)) return tout;
   }
   if (live.slot->type_id != DG_NODE_TYPE_CHECKBOX && live.slot->type_id != DG_NODE_TYPE_RADIO &&
       live.slot->type_id != DG_NODE_TYPE_BOX) {

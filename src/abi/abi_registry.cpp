@@ -54,6 +54,15 @@ const std::vector<Component>& registry() {
        {DG_EVENT_SELECT, DG_EVENT_ACTIVATE, DG_EVENT_SORT, DG_EVENT_RESIZE, DG_EVENT_SCROLL},
        {DG_METHOD_SORT_BY, DG_METHOD_SCROLL_TO, DG_METHOD_REFRESH, DG_METHOD_SET_COLUMN_WIDTH},
        {"header", "cell", "row", "resizer"}},
+      {DG_COMPONENT_CHECKBOX, "checkbox", DG_NODE_TYPE_BOX, &node_base(), {DG_PROP_CHECKED, DG_PROP_TEXT},
+       {DG_EVENT_TOGGLE, DG_EVENT_CHANGE}, {DG_METHOD_TOGGLE, DG_METHOD_GET_VALUE}, {"box", "mark", "label"}},
+      {DG_COMPONENT_RADIO, "radio", DG_NODE_TYPE_BOX, &node_base(),
+       {DG_PROP_CHECKED, DG_PROP_TEXT, DG_PROP_VALUE, DG_PROP_RADIO_GROUP},
+       {DG_EVENT_CHANGE, DG_EVENT_SELECT}, {DG_METHOD_SELECT, DG_METHOD_GET_VALUE}, {"box", "dot", "label"}},
+      {DG_COMPONENT_RADIO_GROUP, "radio_group", DG_NODE_TYPE_BOX, &node_base(), {DG_PROP_VALUE},
+       {DG_EVENT_CHANGE, DG_EVENT_SELECT}, {DG_METHOD_SELECT, DG_METHOD_GET_VALUE}, {"radio"}},
+      {DG_COMPONENT_SWITCH, "switch", DG_NODE_TYPE_BOX, &node_base(), {DG_PROP_CHECKED, DG_PROP_TEXT},
+       {DG_EVENT_TOGGLE, DG_EVENT_CHANGE}, {DG_METHOD_TOGGLE, DG_METHOD_GET_VALUE}, {"track", "thumb", "label"}},
       {DG_COMPONENT_TEXT_FIELD, "text_field", DG_NODE_TYPE_TEXT_FIELD, &node_base(),
        {DG_PROP_TEXT, DG_PROP_PLACEHOLDER, DG_PROP_MAX_LENGTH},
        {DG_EVENT_TEXT_CHANGED, DG_EVENT_SUBMIT, DG_EVENT_COMPOSITION}, {},
@@ -128,6 +137,7 @@ const MethodSig kMethods[] = {
     {DG_METHOD_SELECT, "select", 0, 1, {DG_VALUE_FLOAT, 0, 0, 0}, 0},
     {DG_METHOD_CLEAR, "clear", 0, 0, {0, 0, 0, 0}, 0},
     {DG_METHOD_REFRESH, "refresh", 0, 0, {0, 0, 0, 0}, 0},
+    {DG_METHOD_GET_VALUE, "get_value", 0, 0, {0, 0, 0, 0}, DG_VALUE_FLOAT},
     {DG_METHOD_SORT_BY, "sort_by", 1, 2, {DG_VALUE_FLOAT, DG_VALUE_BOOL, 0, 0}, 0},
     {DG_METHOD_EXPAND, "expand", 0, 1, {DG_VALUE_FLOAT, 0, 0, 0}, 0},
     {DG_METHOD_COLLAPSE, "collapse", 0, 1, {DG_VALUE_FLOAT, 0, 0, 0}, 0},
@@ -348,6 +358,10 @@ dg_node_t* create(dg_node_t* parent, std::int32_t kind, const char* name, const 
     return nullptr;
   }
   if (c->kind == DG_COMPONENT_TABLE) table_build(node);
+  if (c->kind == DG_COMPONENT_CHECKBOX || c->kind == DG_COMPONENT_RADIO ||
+      c->kind == DG_COMPONENT_RADIO_GROUP || c->kind == DG_COMPONENT_SWITCH) {
+    toggle_build(node, parent, c->kind);
+  }
   for (std::int32_t i = 0; i < n; ++i) {
     dg_value v{};
     v.size = sizeof(dg_value);
@@ -389,6 +403,7 @@ std::int32_t call(dg_node_t* node, std::int32_t method, const dg_value* args, st
     *ret = dg_value{};
     ret->size = sizeof(dg_value);
   }
+  if (slot->toggle) return toggle_call(node, method, args, n, ret);
   if (c->kind == DG_COMPONENT_TABLE) {
     if (method == DG_METHOD_FOCUS) return node_focus(table_body_of(node));
     return table_call(node, method, args, n);
@@ -544,6 +559,7 @@ std::int32_t set_items(dg_node_t* node, const char* items) {
   if (node == nullptr) return DG_ERR_INVALID_ARGUMENT;
   if (slot == nullptr) return DG_ERR_INVALID_HANDLE;
   const Component* c = component_of(*slot);
+  if (slot->toggle) return toggle_set_items(node, items);
   if (c != nullptr && c->kind == DG_COMPONENT_TABLE) return DG_ERR_UNSUPPORTED;  // columns come from a model
   if (c == nullptr || c->kind != DG_COMPONENT_LAZY) return DG_ERR_UNSUPPORTED;
   const std::int32_t col = DG_MODEL_COL_TEXT;

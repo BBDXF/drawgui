@@ -47,6 +47,56 @@ JSValue manual_dg_poll_events(JSContext* ctx, JSValueConst, int argc, JSValueCon
   return poll_events_to_array(ctx, static_cast<dg_app_t*>(app_p), max);
 }
 
+JSValue manual_dg_call(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  Call c(ctx, argc, argv, "dg_call");
+  void* node_p = nullptr;
+  if (!c.handle(0, "node", kNode, &node_p)) return JS_EXCEPTION;
+  int32_t method = 0;
+  if (!c.i32(1, "method", &method)) return JS_EXCEPTION;
+  dg_method_desc desc{};
+  desc.size = static_cast<uint32_t>(sizeof(dg_method_desc));
+  const bool known = dg_method_info(method, &desc) == DG_ERR_OK;
+  dg_value vals[4] = {};
+  int32_t n = 0;
+  if (argc > 2 && !JS_IsNull(argv[2]) && !JS_IsUndefined(argv[2])) {
+    JSValue lenv = JS_GetPropertyStr(ctx, argv[2], "length");
+    uint32_t len = 0;
+    JS_ToUint32(ctx, &len, lenv);
+    JS_FreeValue(ctx, lenv);
+    if (len > 4) return JS_ThrowRangeError(ctx, "dg_call: at most 4 args");
+    const uint32_t types[4] = {desc.arg0_type, desc.arg1_type, desc.arg2_type, desc.arg3_type};
+    for (uint32_t i = 0; i < len; ++i) {
+      JSValue v = JS_GetPropertyUint32(ctx, argv[2], i);
+      dg_value& d = vals[i];
+      d.size = static_cast<uint32_t>(sizeof(dg_value));
+      const uint32_t t = known ? types[i] : DG_VALUE_FLOAT;
+      if (t == DG_VALUE_BOOL || JS_IsBool(v)) {
+        d.type = DG_VALUE_BOOL;
+        d.bits = JS_ToBool(ctx, v) ? 1u : 0u;
+      } else {
+        double x = 0;
+        JS_ToFloat64(ctx, &x, v);
+        d.type = DG_VALUE_FLOAT;
+        d.number = static_cast<float>(x);
+      }
+      JS_FreeValue(ctx, v);
+    }
+    n = static_cast<int32_t>(len);
+  }
+  dg_value ret{};
+  ret.size = static_cast<uint32_t>(sizeof(dg_value));
+  const int32_t st = dg_call(static_cast<dg_node_t*>(node_p), method, n > 0 ? vals : nullptr, n, &ret);
+  JSValue o = JS_NewObject(ctx);
+  JS_SetPropertyStr(ctx, o, "status", JS_NewInt32(ctx, st));
+  JSValue rv = JS_NULL;
+  if (st == DG_ERR_OK && known) {
+    if (desc.ret_type == DG_VALUE_BOOL) rv = JS_NewBool(ctx, ret.bits != 0);
+    else if (desc.ret_type != 0) rv = JS_NewFloat64(ctx, static_cast<double>(ret.number));
+  }
+  JS_SetPropertyStr(ctx, o, "ret", rv);
+  return o;
+}
+
 JSValue manual_dg_debug_capture_png(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   Call c(ctx, argc, argv, "dg_debug_capture_png");
   void* w = nullptr;

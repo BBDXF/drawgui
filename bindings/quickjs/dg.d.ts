@@ -260,7 +260,7 @@ export function dg_lazy_scroll_to_row(list: dg_node_t | null, row: number, align
 export function dg_create(parent: dg_node_t | null, kind: number, name: string | null, init: Partial<dg_prop_kv> | null, n: number): dg_node_t | null;
 export function dg_kind_by_name(name: string | null): number;
 export function dg_kind_name(kind: number): string | null;
-export function dg_call(node: dg_node_t | null, method: number, args: Partial<dg_value> | null, n: number): { status: number; ret: { type: number; number: number; bits: number } };
+export function dg_call(node: dg_node_t | null, method: number, args?: (number | boolean)[] | null): { status: number; ret: number | boolean | null };
 export function dg_component_info(kind: number): { status: number; out: { kind: number; node_type: number; n_props: number; n_events: number; n_methods: number; n_parts: number } };
 export function dg_component_decl(kind: number, category: number, index: number): { status: number; out_id: number; text: string };
 export function dg_on(node: dg_node_t | null, event: number): number;

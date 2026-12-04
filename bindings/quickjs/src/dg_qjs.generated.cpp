@@ -79,14 +79,6 @@ JSValue write_dg_theme_err(JSContext* ctx, const dg_theme_err& v) {
   return o;
 }
 
-JSValue write_dg_value(JSContext* ctx, const dg_value& v) {
-  JSValue o = JS_NewObject(ctx);
-  JS_SetPropertyStr(ctx, o, "type", dgq::num_u32(ctx, v.type));
-  JS_SetPropertyStr(ctx, o, "number", dgq::num_f32(ctx, v.number));
-  JS_SetPropertyStr(ctx, o, "bits", dgq::num_u32(ctx, v.bits));
-  return o;
-}
-
 JSValue js_dg_abi_version(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   dgq::Call c(ctx, argc, argv, "dg_abi_version");
   const auto r_ = dg_abi_version();
@@ -2274,29 +2266,7 @@ JSValue js_dg_kind_name(JSContext* ctx, JSValueConst, int argc, JSValueConst* ar
   return dgq::str_or_null(ctx, r_);
 }
 
-JSValue js_dg_call(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
-  dgq::Call c(ctx, argc, argv, "dg_call");
-  dg_node_t* node = nullptr;
-  if (!c.handle(0, "node", dgq::kNode, reinterpret_cast<void**>(&node))) return JS_EXCEPTION;
-  int32_t method = 0;
-  if (!c.i32(1, "method", &method)) return JS_EXCEPTION;
-  dg_value args__v;
-  const dg_value* args = nullptr;
-  if (!JS_IsNull(argv[2]) && !JS_IsUndefined(argv[2])) {
-    if (!JS_IsObject(argv[2])) { c.fail("'args' must be an object"); return JS_EXCEPTION; }
-    if (!read_dg_value(c, argv[2], "args", &args__v)) return JS_EXCEPTION;
-    args = &args__v;
-  }
-  int32_t n = 0;
-  if (!c.i32(3, "n", &n)) return JS_EXCEPTION;
-  dg_value ret = {};
-  ret.size = static_cast<uint32_t>(sizeof(dg_value));
-  const auto r_ = dg_call(node, method, args, n, &ret);
-  JSValue o_ = JS_NewObject(ctx);
-  JS_SetPropertyStr(ctx, o_, "status", JS_NewInt32(ctx, r_));
-  JS_SetPropertyStr(ctx, o_, "ret", write_dg_value(ctx, ret));
-  return o_;
-}
+// dg_call: hand-written (takes a JS array of values converted by the method's dg_method_info() signature; ret is a plain number/boolean (null when the method returns nothing)), see dgq_manual.cpp
 
 JSValue js_dg_component_info(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   dgq::Call c(ctx, argc, argv, "dg_component_info");
@@ -2972,7 +2942,7 @@ const FunctionEntry kFunctions[] = {
     {"dg_create", js_dg_create, 5},
     {"dg_kind_by_name", js_dg_kind_by_name, 1},
     {"dg_kind_name", js_dg_kind_name, 1},
-    {"dg_call", js_dg_call, 4},
+    {"dg_call", dgq::manual_dg_call, 3},
     {"dg_component_info", js_dg_component_info, 1},
     {"dg_component_decl", js_dg_component_decl, 3},
     {"dg_on", js_dg_on, 2},
@@ -3017,7 +2987,7 @@ const size_t kFunctionCount = sizeof(kFunctions) / sizeof(kFunctions[0]);
 
 const ConstEntry kConstants[] = {
     {"DG_ABI_VERSION_MAJOR", 0.0},
-    {"DG_ABI_VERSION_MINOR", 22.0},
+    {"DG_ABI_VERSION_MINOR", 23.0},
     {"DG_NODE_TYPE_BOX", 1.0},
     {"DG_NODE_TYPE_BUTTON", 2.0},
     {"DG_NODE_TYPE_LABEL", 3.0},
@@ -3159,6 +3129,10 @@ const ConstEntry kConstants[] = {
     {"DG_COMPONENT_TEXT_FIELD", 7.0},
     {"DG_COMPONENT_TEXT_AREA", 8.0},
     {"DG_COMPONENT_TABLE", 9.0},
+    {"DG_COMPONENT_CHECKBOX", 10.0},
+    {"DG_COMPONENT_RADIO", 11.0},
+    {"DG_COMPONENT_RADIO_GROUP", 12.0},
+    {"DG_COMPONENT_SWITCH", 13.0},
     {"DG_COMPONENT_USER_BASE", 1024.0},
     {"DG_METHOD_FOCUS", 1.0},
     {"DG_METHOD_SCROLL_TO", 2.0},
@@ -3173,6 +3147,7 @@ const ConstEntry kConstants[] = {
     {"DG_METHOD_COLLAPSE", 11.0},
     {"DG_METHOD_ADD_ITEM", 12.0},
     {"DG_METHOD_REMOVE_ITEM", 13.0},
+    {"DG_METHOD_GET_VALUE", 15.0},
     {"DG_METHOD_SET_COLUMN_WIDTH", 14.0},
     {"DG_MEMBER_PROP", 1.0},
     {"DG_MEMBER_EVENT", 2.0},

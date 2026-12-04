@@ -322,6 +322,10 @@ std::int32_t get_columns(dg_node_t* node, char* buf, std::uint32_t cap, std::uin
 }
 
 dg_node_t* component_part(dg_node_t* node, const char* name) {
+  if (node != nullptr && name != nullptr) {
+    NodeSlot* s = slot_of_unrestricted(node);
+    if (s != nullptr && s->toggle) return toggle_part(node, name);
+  }
   TableState* t = node != nullptr ? state_of(node) : nullptr;
   if (t == nullptr || name == nullptr) return nullptr;
   const std::string n = name;
@@ -412,7 +416,7 @@ std::int32_t table_call(dg_node_t* node, std::int32_t method, const dg_value* ar
   AppImpl& impl = *app_of(node->app);
   if (method == DG_METHOD_SORT_BY) {
     const int col = static_cast<int>(args[0].number);
-    const bool asc = n < 2 ? args[0].bits == 0 : args[1].bits != 0;
+    const bool asc = n < 2 || args[1].bits != 0;
     if (col < 0 || static_cast<std::size_t>(col) >= t->cols.size()) return DG_ERR_VALUE_OUT_OF_RANGE;
     if (!t->cols[static_cast<std::size_t>(col)].sortable) return DG_ERR_NOT_APPLICABLE;
     t->sort_col = col;
@@ -433,7 +437,7 @@ std::int32_t table_call(dg_node_t* node, std::int32_t method, const dg_value* ar
   }
   if (method == DG_METHOD_SET_COLUMN_WIDTH) {
     const int col = static_cast<int>(args[0].number);
-    const double w = n > 1 ? static_cast<double>(args[1].number) : static_cast<double>(args[0].bits);
+    const double w = n > 1 ? static_cast<double>(args[1].number) : 0.0;
     if (col < 0 || static_cast<std::size_t>(col) >= t->cols.size()) return DG_ERR_VALUE_OUT_OF_RANGE;
     set_width(impl, *t, col, static_cast<int>(w));
     return DG_ERR_OK;

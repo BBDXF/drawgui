@@ -237,42 +237,20 @@ export function button(parent, opts = {}) {
 }
 
 /**
- * checkbox(parent, {text, checked, class, app}) - a row with a toggle BOX (`.dg-checkbox`, the
- * returned node: listen with on(node, "click"), read getChecked(node)) and a label.
+ * checkbox(parent, {text, checked, class, app}) - thin wrapper over the CHECKBOX kind (C++: toggle
+ * behaviour, parts .box .mark .label). Returns the component node: on(node, "click" | "toggle" |
+ * "change"), getChecked(node).
  */
 export function checkbox(parent, opts = {}) {
-  const app = opts.app ?? lastApp;
-  const row = behaviourBox(parent, { app }, "dg-checkbox-row", 0);
-  setProp(row, "direction", "row");
-  setProp(row, "align", "center");
-  setProp(row, "gap", 8);
-  setProp(row, "width", "auto");
-  setProp(row, "height", "auto");
-  const box = behaviourBox(row, opts, "dg-checkbox", BEHAVIOR.toggle | BEHAVIOR.focusable);
-  setProp(box, "width", 18);
-  setProp(box, "height", 18);
-  // Tick glyph: shown by `.dg-checkbox:checked .indicator` (transparent otherwise).
-  const tick = dg.dg_node_create(app, K.DG_NODE_TYPE_LABEL);
-  check(dg.dg_node_insert_before(box, tick, null), "dg_node_insert_before");
-  check(dg.dg_node_set_class(tick, "indicator"), "dg_node_set_class");
-  setText(tick, "\u2713");
-  setProp(box, "direction", "row");
-  setProp(box, "align", "center");
-  setProp(box, "justify", "center");
-  if (opts.checked) setChecked(box, true);
-  if (opts.text !== undefined) {
-    const label = dg.dg_node_create(app, K.DG_NODE_TYPE_LABEL);
-    check(dg.dg_node_insert_before(row, label, null), "dg_node_insert_before");
-    setText(label, opts.text);
-  }
-  return box;
+  return toggleKind(parent, "checkbox", "dg-checkbox box", opts);
 }
 
-function labelled(row, app, text) {
-  if (text === undefined) return;
-  const label = dg.dg_node_create(app, K.DG_NODE_TYPE_LABEL);
-  check(dg.dg_node_insert_before(row, label, null), "dg_node_insert_before");
-  setText(label, text);
+function toggleKind(parent, kind, boxClass, opts) {
+  const node = create(parent, kind, {});
+  if (opts.class) check(dg.dg_node_set_class(dg.dg_component_part(node, "box"), `${boxClass} ${opts.class}`), "dg_node_set_class");
+  if (opts.text !== undefined) setText(node, opts.text);
+  if (opts.checked) setChecked(node, true);
+  return node;
 }
 
 function partBox(parent, app, cls) {
@@ -282,57 +260,43 @@ function partBox(parent, app, cls) {
   return part;
 }
 
-function rowBox(parent, app) {
-  const row = behaviourBox(parent, { app }, "dg-control-row", 0);
-  setProp(row, "direction", "row");
-  setProp(row, "align", "center");
-  setProp(row, "gap", 8);
-  setProp(row, "width", "auto");
-  setProp(row, "height", "auto");
-  return row;
-}
-
-const radioGroups = new Map(); // group name -> [node]
+const groupIds = new Map(); // group name -> integer id (DG_PROP_RADIO_GROUP)
 
 /**
- * radio(parent, {text, checked, group, class, app}) - a row with a circular toggle BOX
- * (`.dg-radio`, returned; listen with on(node, "click")). Radios sharing `group` are exclusive:
- * selecting one unchecks the others (a click on the selected one keeps it selected).
- * Use radioSelect(node) / radioMove(node, +1|-1) for programmatic / keyboard-style moves.
+ * radio(parent, {text, checked, group, value, class, app}) - thin wrapper over the RADIO kind.
+ * Radios sharing `group` (a name) - or created inside a radioGroup() - are exclusive; arrow keys move
+ * the selection (all in C++). Returns the component node (on "click" | "select" | "change").
  */
 export function radio(parent, opts = {}) {
-  const app = opts.app ?? lastApp;
-  const row = rowBox(parent, app);
-  const box = behaviourBox(row, opts, "dg-radio", BEHAVIOR.toggle | BEHAVIOR.focusable);
-  setProp(box, "width", 18);
-  setProp(box, "height", 18);
-  setProp(box, "direction", "row");
-  setProp(box, "align", "center");
-  setProp(box, "justify", "center");
-  partBox(box, app, "dot");
-  labelled(row, app, opts.text);
-  const group = opts.group ?? "";
-  let list = radioGroups.get(group);
-  if (!list) radioGroups.set(group, (list = []));
-  list.push(box);
-  radioMeta.set(box, { group, list });
-  on(box, "click", () => radioSelect(box));
-  keyNav(box, { prev: [KEY.left, KEY.up], next: [KEY.right, KEY.down] }, (delta) => {
-    const to = radioMove(box, delta);
-    dg.dg_node_focus(to);
-  });
-  if (opts.checked) radioSelect(box);
-  return box;
+  const node = create(parent, "radio", {});
+  if (opts.group !== undefined && opts.group !== "") {
+    if (!groupIds.has(opts.group)) groupIds.set(opts.group, groupIds.size + 1);
+    setProp(node, "radio_group", groupIds.get(opts.group));
+  }
+  if (opts.value !== undefined) setProp(node, "value", opts.value);
+  if (opts.class) check(dg.dg_node_set_class(dg.dg_component_part(node, "box"), `dg-radio box ${opts.class}`), "dg_node_set_class");
+  if (opts.text !== undefined) setText(node, opts.text);
+  if (opts.checked) setChecked(node, true);
+  return node;
 }
 
-const radioMeta = new Map();
+/** radioGroup(parent, {items: ["a", [key, "b"]...], value}) - RADIO_GROUP kind; read with radioValue(). */
+export function radioGroup(parent, opts = {}) {
+  const node = create(parent, "radio_group", {});
+  if (opts.items) {
+    const lines = opts.items.map((it, i) => (Array.isArray(it) ? `${it[0]}\t${it[1]}` : String(it)));
+    check(dg.dg_set_items(node, lines.join("\n")), "dg_set_items");
+  }
+  if (opts.value !== undefined) setProp(node, "value", opts.value);
+  return node;
+}
 
-/**
- * keyNav(node, {prev: [KEY...], next: [KEY...]}, fn) - the shared keyboard navigation of
- * behaviour controls: while `node` has focus, an unmodified press (or auto-repeat) of a `next`
- * key calls fn(+1), of a `prev` key fn(-1). Tab order (FOCUSABLE boxes) and the `:focus` ring
- * are the runtime's. Returns an unsubscribe function.
- */
+/** The selected key of a radioGroup() (-1 none), the key of a radio, 0/1 of a checkbox/switch. */
+export function radioValue(node) {
+  return call(node, "get_value");
+}
+
+/** keyNav(node, {prev, next}, fn) - generic key-driven navigation for JS-built controls (see KEY). */
 export function keyNav(node, keys, fn) {
   check(dg.dg_node_set_key_events(node, 1), "dg_node_set_key_events");
   return on(node, "key", (e) => {
@@ -342,36 +306,21 @@ export function keyNav(node, keys, fn) {
   });
 }
 
-/** Checks `node` and unchecks the others of its group. */
+/** Selects a radio (clears the others of its set). */
 export function radioSelect(node) {
-  const m = radioMeta.get(node);
-  if (!m) throw new Error("not a radio");
-  for (const n of m.list) setChecked(n, n === node);
+  call(node, "select");
 }
 
-/** Selects the next (+1) / previous (-1) radio of the group, wrapping; returns it. */
+/** Selects the next (+1) / previous (-1) radio of the set, wrapping; returns it. */
 export function radioMove(node, delta) {
-  const m = radioMeta.get(node);
-  if (!m) throw new Error("not a radio");
-  const i = m.list.indexOf(node);
-  const next = m.list[(i + delta + m.list.length) % m.list.length];
-  radioSelect(next);
-  return next;
+  const to = dg.dg_component_part(node, delta > 0 ? "next" : "prev");
+  call(to, "select");
+  return to;
 }
 
-/** switch_(parent, {text, checked, class, app}) - `.dg-switch` toggle track + `.thumb` part. Exported as `switch`. */
+/** switch_(parent, {text, checked, class}) - thin wrapper over the SWITCH kind (.track .thumb). Exported as `switch`. */
 export function switch_(parent, opts = {}) {
-  const app = opts.app ?? lastApp;
-  const row = rowBox(parent, app);
-  const track = behaviourBox(row, opts, "dg-switch", BEHAVIOR.toggle | BEHAVIOR.focusable);
-  setProp(track, "direction", "row");
-  setProp(track, "align", "center");
-  setProp(track, "width", 40);
-  setProp(track, "height", 20);
-  partBox(track, app, "thumb");
-  if (opts.checked) setChecked(track, true);
-  labelled(row, app, opts.text);
-  return track;
+  return toggleKind(parent, "switch", "dg-switch track", opts);
 }
 export { switch_ as switch };
 
@@ -706,10 +655,7 @@ export function table(app, parent, opts) {
     if (opts.onSort) opts.onSort(e.index, asc);
   });
   if (opts.onSelect) on(list, "list_select", (e) => opts.onSelect(e.x, e.clicks === 2));
-  const callOn = (method, number, bits) => {
-    const r = dg.dg_call(sv, dg.dg_method_by_name(method), { type: K.DG_VALUE_FLOAT, number, bits }, 1, null);
-    return check(typeof r === "object" && r !== null ? r.status : r, `call ${method}`);
-  };
+  const callOn = (method, ...args) => call(sv, method, ...args);
 
   return {
     root: sv,
@@ -721,17 +667,17 @@ export function table(app, parent, opts) {
       select: (row) => check(dg.dg_list_set_selected(list, row), "dg_list_set_selected"),
       scrollOffset: () => dg.dg_node_get_scroll_offset(list).y,
       setScrollOffset: (y) => check(dg.dg_node_scroll_to(list, 0, y, 0), "dg_node_scroll_to"),
-      rebind: () => check(dg.dg_call(sv, K.DG_METHOD_REFRESH, null, 0, null).status, "refresh"),
+      rebind: () => check(dg.dg_call(sv, K.DG_METHOD_REFRESH, null).status, "refresh"),
       stats: () => dg.dg_lazy_get_stats(list),
     }),
     viewportWidth: () => W,
     widths: () => [...eff],
     setColumnWidth: (i, w) => callOn("set_column_width", i, Math.round(w)),
-    sortBy: (col, asc = true) => callOn("sort_by", col, asc ? 0 : 1),
+    sortBy: (col, asc = true) => callOn("sort_by", col, !!asc),
     setSort(col, asc = true) {
       // indicator only: no onSort callback
       silent = { col, asc };
-      callOn("sort_by", col, asc ? 0 : 1);
+      callOn("sort_by", col, !!asc);
       sortCol = col;
       sortAsc = asc;
     },
@@ -915,10 +861,9 @@ export function create(parent, nameOrKind, props = {}) {
 export function call(node, method, ...args) {
   const id = typeof method === "number" ? method : dg.dg_method_by_name(method);
   if (id < 0) throw new DrawguiError(`unknown method '${method}'`, K.DG_ERR_UNSUPPORTED);
-  const vals = args.map((a) =>
-    typeof a === "boolean" ? { type: K.DG_VALUE_BOOL, bits: a ? 1 : 0 } : { type: K.DG_VALUE_FLOAT, number: a });
-  const r = dg.dg_call(node, id, vals[0] ?? null, vals.length, null);
-  return check(typeof r === "object" && r !== null ? r.status : r, `call ${method}`);
+  const r = dg.dg_call(node, id, args);
+  check(r.status, `call ${method}`);
+  return r.ret;
 }
 
 /** listen(node, "select", fn) - like on() but validated against the node's component (dg_on()). */

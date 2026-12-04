@@ -412,6 +412,11 @@ test("helpers: ui.radio / ui.switch / ui.progress", () => {
   eq([ui.getChecked(a), ui.getChecked(b)].join(), "false,true", "selecting b unchecks a");
   eq(ui.radioMove(b, 1), a, "radioMove wraps");
   eq(ui.getChecked(a), true, "moved to a");
+  const g = ui.radioGroup(root, { items: ["x", [7, "y"]] });
+  eq(ui.radioValue(g), -1, "group starts unselected");
+  ui.call(g, "select", 7);
+  eq(ui.radioValue(g), 7, "group select by key (array args)");
+  eq(dg.dg_call(g, K.DG_METHOD_GET_VALUE, null).ret, 7, "dg_call returns ret");
   const sw = ui.switch(root, { text: "S", checked: true });
   eq(ui.getChecked(sw), true, "switch checked");
   const p = ui.progress(root, { value: 0.4 });

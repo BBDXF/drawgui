@@ -313,6 +313,8 @@ schema_version = 1
 #        dg_prop_by_name, dg_set_provider (dg_provider_fn + DG_PROVIDER_*), dg_set_items. Lists queue SELECT/ACTIVATE next to LIST_SELECT.
 #   0.22 Components M3: DG_COMPONENT_TABLE (header, columns, divider resize, header sort, selection; fed by a model or a provider),
 #        dg_set_columns/dg_get_columns/dg_component_part, DG_PROVIDER_CELL, DG_METHOD_SORT_BY/SCROLL_TO on a table, RESIZE/SORT events.
+#   0.23 Components M4: DG_COMPONENT_CHECKBOX/SWITCH/RADIO/RADIO_GROUP (toggle behaviour: exclusivity, arrow keys, TOGGLE/CHANGE/SELECT events,
+#        parts), DG_METHOD_GET_VALUE; the QuickJS dg_call takes a JS array of values (SORT_BY/SET_COLUMN_WIDTH lose the `bits` form).
 #   0.21 Components M2b: dg_model_t data model (typed columns text/number/image/check/user, uint64 keys, tree mode,
 #        batch, in-component sort/filter, attach to a LAZY list, per-column custom bind dg_model_bind_fn);
 #        a provider now lives on its node slot and DG_PROP_ROW_HEIGHT on a lazy list is the row estimate.
@@ -328,7 +330,7 @@ schema_version = 1
 #        hand-written dg_exp_* experimental header (no compatibility kept).
 [meta]
 abi_major = 0
-abi_minor = 22
+abi_minor = 23
 
 # --- Opaque handle types -----------------------------------------------------
 #
@@ -757,6 +759,10 @@ values = [
   { name = "TEXT_FIELD", id = 7, summary = "Primitive: single-line editor." },
   { name = "TEXT_AREA", id = 8, summary = "Primitive: multi-line editor." },
   { name = "TABLE", id = 9, summary = "ABI 0.22: scroll(h) + sticky header row + lazy body (a DG_NODE_TYPE_SCROLL_VIEW node composed by dg_create). Parts `.header .cell .row .resizer`. Columns: dg_set_columns(); rows: dg_model_attach() (default cells from the column types, header click sorts the model view), dg_set_provider() (DG_PROVIDER_CELL per cell), or the host drives the `body` part with dg_lazy_set(). Events (node = the table): SELECT/ACTIVATE (index, key), SORT (index = column, value = 1 ascending), RESIZE (index = column or -1 for the viewport refill, value = width). Methods SORT_BY(col [, ascending]), SCROLL_TO(key [, align]) (row index without a model), REFRESH." },
+  { name = "CHECKBOX", id = 10, summary = "ABI 0.23: row = toggle box (`.box`, class dg-checkbox, :checked) + `.mark` + `.label` (DG_PROP_TEXT). Props CHECKED, TEXT. Pointer/Space/Enter toggle it and queue CLICK, TOGGLE and CHANGE (value 0/1) on this node. Methods TOGGLE, GET_VALUE (0/1)." },
+  { name = "RADIO", id = 11, summary = "ABI 0.23: like CHECKBOX with `.dot`; radios of one set are exclusive (the parent RADIO_GROUP, else DG_PROP_RADIO_GROUP id, default 0 per app). VALUE = its key (default index in the set). Arrow keys Left/Up/Right/Down move focus and selection with wrap. Selecting queues SELECT + CHANGE (index, key) on the radio and its group. Methods SELECT, GET_VALUE (key)." },
+  { name = "RADIO_GROUP", id = 12, summary = "ABI 0.23: column container owning a radio set; child radios created with this parent join it, dg_set_items() (`text` or `key<TAB>text` lines) builds them. DG_PROP_VALUE selects by key; SELECT(key) selects and queues events; GET_VALUE = selected key (-1 none). Events SELECT/CHANGE (index, key, value = key). Part `radio:N`." },
+  { name = "SWITCH", id = 13, summary = "ABI 0.23: CHECKBOX behaviour with `.track` (class dg-switch) and `.thumb` parts." },
   { name = "USER_BASE", id = 1024, summary = "First kind reserved for dg_register_component() (not implemented yet)." },
 ]
 
@@ -774,12 +780,13 @@ values = [
   { name = "SELECT", id = 6, summary = "Reserved." },
   { name = "CLEAR", id = 7, summary = "Reserved." },
   { name = "REFRESH", id = 8, summary = "LAZY: rebind the visible rows (dg_lazy_rebind)." },
-  { name = "SORT_BY", id = 9, summary = "TABLE: args (column [, ascending = true]); with ONE arg `bits` != 0 means descending; a model view sorts itself, a SORT event is queued." },
+  { name = "SORT_BY", id = 9, summary = "TABLE: args (column [, ascending = true]); a model view sorts itself, a SORT event is queued." },
   { name = "EXPAND", id = 10, summary = "Reserved." },
   { name = "COLLAPSE", id = 11, summary = "Reserved." },
   { name = "ADD_ITEM", id = 12, summary = "Reserved." },
   { name = "REMOVE_ITEM", id = 13, summary = "Reserved." },
-  { name = "SET_COLUMN_WIDTH", id = 14, summary = "TABLE: args (column, width px); with ONE arg (the QuickJS dg_call passes one value) number = column and `bits` = width. Clamps to the column's min/max, queues RESIZE." },
+  { name = "GET_VALUE", id = 15, summary = "ABI 0.23: CHECKBOX/SWITCH 0/1, RADIO its key, RADIO_GROUP the selected key (-1 none); returned in `ret` (DG_VALUE_FLOAT)." },
+  { name = "SET_COLUMN_WIDTH", id = 14, summary = "TABLE: args (column, width px); Clamps to the column's min/max, queues RESIZE." },
 ]
 
 [[constant_group]]

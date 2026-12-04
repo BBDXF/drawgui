@@ -117,6 +117,19 @@ std::int32_t model_select_key(dg_model_t* m, dg_node_t* list, std::uint64_t key)
 std::int32_t model_selected_key(dg_model_t* m, dg_node_t* list, std::uint64_t* out_key);
 std::int32_t model_scroll_to_key(dg_model_t* m, dg_node_t* list, std::uint64_t key, std::int32_t align);
 
+// ABI 0.23 toggles: CHECKBOX/SWITCH/RADIO/RADIO_GROUP (abi_toggle.cpp).
+void toggle_build(dg_node_t* node, dg_node_t* parent, std::int32_t kind);
+bool toggle_set_prop(dg_node_t* node, std::uint16_t prop, const dg_value* v, std::int32_t* rc);
+bool toggle_set_text(dg_node_t* node, const char* utf8, std::uint32_t len, std::int32_t* rc);
+bool toggle_get_checked(dg_node_t* node, std::int32_t* out);
+std::int32_t toggle_call(dg_node_t* node, std::int32_t method, const dg_value* args, std::int32_t n,
+                         dg_value* ret);
+std::int32_t toggle_set_items(dg_node_t* node, const char* items);
+dg_node_t* toggle_part(dg_node_t* node, const char* name);
+bool toggle_filter_event(AppImpl& impl, std::size_t index);
+dg_node_t* create(dg_node_t* parent, std::int32_t kind, const char* name, const dg_prop_kv* init,
+                  std::int32_t n);
+
 // ABI 0.22 TABLE (abi_table.cpp).
 std::int32_t set_columns(dg_node_t* node, const char* spec);
 std::int32_t get_columns(dg_node_t* node, char* buf, std::uint32_t cap, std::uint32_t* out_len);

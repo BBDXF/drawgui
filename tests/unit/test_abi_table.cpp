@@ -71,9 +71,12 @@ TEST_SUITE("abi table") {
     CHECK(dg_call(t, DG_METHOD_SORT_BY, &v, 1, nullptr) == DG_ERR_OK);  // sortable col 0
     v.number = 1;
     CHECK(dg_call(t, DG_METHOD_SORT_BY, &v, 1, nullptr) == DG_ERR_NOT_APPLICABLE);  // col 1 not sortable
-    v.number = 0;
-    v.bits = 150;  // one-arg form: bits = width
-    CHECK(dg_call(t, DG_METHOD_SET_COLUMN_WIDTH, &v, 1, nullptr) == DG_ERR_OK);
+    dg_value two[2] = {};
+    two[0].size = two[1].size = sizeof(dg_value);
+    two[0].type = two[1].type = DG_VALUE_FLOAT;
+    two[0].number = 0;
+    two[1].number = 150;
+    CHECK(dg_call(t, DG_METHOD_SET_COLUMN_WIDTH, two, 2, nullptr) == DG_ERR_OK);
     REQUIRE(dg_get_columns(t, buf, sizeof buf, &len) == DG_ERR_OK);
     CHECK(std::string(buf, len) == "0\t0\t1\t150\t80");  // clamped to max 200? 150 <= 200
   }
@@ -101,8 +104,11 @@ TEST_SUITE("abi table") {
     std::uint64_t k = 0;
     dg_model_key_at(m, t, 0, &k);
     CHECK(k == 3);  // "a" first
-    v.bits = 1;     // descending
-    REQUIRE(dg_call(t, DG_METHOD_SORT_BY, &v, 1, nullptr) == DG_ERR_OK);
+    dg_value dsc[2] = {};
+    dsc[0].size = dsc[1].size = sizeof(dg_value);
+    dsc[0].type = DG_VALUE_FLOAT;
+    dsc[1].type = DG_VALUE_BOOL;  // ascending = false
+    REQUIRE(dg_call(t, DG_METHOD_SORT_BY, dsc, 2, nullptr) == DG_ERR_OK);
     dg_model_key_at(m, t, 0, &k);
     CHECK(k == 2);  // "c"
     v.number = 2;   // key 2 by SCROLL_TO

@@ -386,6 +386,10 @@ export const component = {
   TEXT_FIELD: 7,
   TEXT_AREA: 8,
   TABLE: 9,
+  CHECKBOX: 10,
+  RADIO: 11,
+  RADIO_GROUP: 12,
+  SWITCH: 13,
   USER_BASE: 1024,
 } as const;
 
@@ -405,6 +409,7 @@ export const method = {
   COLLAPSE: 11,
   ADD_ITEM: 12,
   REMOVE_ITEM: 13,
+  GET_VALUE: 15,
   SET_COLUMN_WIDTH: 14,
 } as const;
 

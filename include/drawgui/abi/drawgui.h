@@ -37,13 +37,13 @@
 extern "C" {
 #endif
 
-/* MAJOR<<16 | MINOR. Current build: 0.22
+/* MAJOR<<16 | MINOR. Current build: 0.23
  * (design.md section 5.8 decision 4). Compare dg_abi_version() against
  * this at link time if the two might disagree (a plugin scenario);
  * this project's own examples do not, because they always link the
  * library they were built against. */
 #define DG_ABI_VERSION_MAJOR 0u
-#define DG_ABI_VERSION_MINOR 22u
+#define DG_ABI_VERSION_MINOR 23u
 
 /* -- Opaque handle types --------------------------------------------------- */
 
@@ -962,6 +962,26 @@ typedef int32_t (*dg_model_bind_fn)(dg_model_t* model, uint64_t key, int32_t ind
 /* -1 for the viewport refill, value = width). Methods SORT_BY(col [, */
 /* ascending]), SCROLL_TO(key [, align]) (row index without a model), REFRESH. */
 #define DG_COMPONENT_TABLE 9
+/* ABI 0.23: row = toggle box (`.box`, class dg-checkbox, :checked) + `.mark` + */
+/* `.label` (DG_PROP_TEXT). Props CHECKED, TEXT. Pointer/Space/Enter toggle it */
+/* and queue CLICK, TOGGLE and CHANGE (value 0/1) on this node. Methods TOGGLE, */
+/* GET_VALUE (0/1). */
+#define DG_COMPONENT_CHECKBOX 10
+/* ABI 0.23: like CHECKBOX with `.dot`; radios of one set are exclusive (the */
+/* parent RADIO_GROUP, else DG_PROP_RADIO_GROUP id, default 0 per app). VALUE = */
+/* its key (default index in the set). Arrow keys Left/Up/Right/Down move focus */
+/* and selection with wrap. Selecting queues SELECT + CHANGE (index, key) on the */
+/* radio and its group. Methods SELECT, GET_VALUE (key). */
+#define DG_COMPONENT_RADIO 11
+/* ABI 0.23: column container owning a radio set; child radios created with this */
+/* parent join it, dg_set_items() (`text` or `key<TAB>text` lines) builds them. */
+/* DG_PROP_VALUE selects by key; SELECT(key) selects and queues events; */
+/* GET_VALUE = selected key (-1 none). Events SELECT/CHANGE (index, key, value = */
+/* key). Part `radio:N`. */
+#define DG_COMPONENT_RADIO_GROUP 12
+/* ABI 0.23: CHECKBOX behaviour with `.track` (class dg-switch) and `.thumb` */
+/* parts. */
+#define DG_COMPONENT_SWITCH 13
 /* First kind reserved for dg_register_component() (not implemented yet). */
 #define DG_COMPONENT_USER_BASE 1024
 
@@ -984,8 +1004,8 @@ typedef int32_t (*dg_model_bind_fn)(dg_model_t* model, uint64_t key, int32_t ind
 #define DG_METHOD_CLEAR 7
 /* LAZY: rebind the visible rows (dg_lazy_rebind). */
 #define DG_METHOD_REFRESH 8
-/* TABLE: args (column [, ascending = true]); with ONE arg `bits` != 0 means */
-/* descending; a model view sorts itself, a SORT event is queued. */
+/* TABLE: args (column [, ascending = true]); a model view sorts itself, a SORT */
+/* event is queued. */
 #define DG_METHOD_SORT_BY 9
 /* Reserved. */
 #define DG_METHOD_EXPAND 10
@@ -995,9 +1015,11 @@ typedef int32_t (*dg_model_bind_fn)(dg_model_t* model, uint64_t key, int32_t ind
 #define DG_METHOD_ADD_ITEM 12
 /* Reserved. */
 #define DG_METHOD_REMOVE_ITEM 13
-/* TABLE: args (column, width px); with ONE arg (the QuickJS dg_call passes one */
-/* value) number = column and `bits` = width. Clamps to the column's min/max, */
-/* queues RESIZE. */
+/* ABI 0.23: CHECKBOX/SWITCH 0/1, RADIO its key, RADIO_GROUP the selected key */
+/* (-1 none); returned in `ret` (DG_VALUE_FLOAT). */
+#define DG_METHOD_GET_VALUE 15
+/* TABLE: args (column, width px); Clamps to the column's min/max, queues */
+/* RESIZE. */
 #define DG_METHOD_SET_COLUMN_WIDTH 14
 
 /* ABI 0.19: `category` of dg_component_decl()/dg_component_supports(). */
