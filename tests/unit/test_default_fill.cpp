@@ -69,11 +69,41 @@ void run(int reapply) {
   int x = 0, y = 0, rw = 0, rh = 0;
   REQUIRE(dg_node_get_rect(b, &x, &y, &rw, &rh) == DG_ERR_OK);
   CHECK(at(*img, x + 6, y + rh / 2) == 0x0F6CBDU);  // fluent2 color.primary
-  // Switch track: unchecked light track is color.control (white) with a visible border; the
-  // checked track is color.primary. TODO(thumb): `.dg-switch .thumb` is not applied to the
-  // ABI switch's mark (still 32x18, unfilled) - tracked separately.
   REQUIRE(dg_node_get_rect(s, &x, &y, &rw, &rh) == DG_ERR_OK);
   CHECK(rw > 0);
+  dg_node_t* th = dg_component_part(s, "thumb");
+  dg_node_t* tr = dg_component_part(s, "track");
+  REQUIRE(th != nullptr);
+  REQUIRE(tr != nullptr);
+  int tx = 0, ty = 0, tw = 0, thh = 0, rx = 0, ry = 0, rrw = 0, rrh = 0;
+  REQUIRE(dg_node_get_rect(th, &tx, &ty, &tw, &thh) == DG_ERR_OK);
+  REQUIRE(dg_node_get_rect(tr, &rx, &ry, &rrw, &rrh) == DG_ERR_OK);
+  CHECK(tw == 12);
+  CHECK(thh == 12);
+  CHECK(at(*img, tx + tw / 2, ty + thh / 2) == 0x242424U);  // unchecked: color.on-surface
+  CHECK(tx - rx < 10);  // unchecked: thumb at the left end
+  dg_value on{};
+  on.size = sizeof on;
+  on.type = DG_VALUE_BOOL;
+  on.bits = 1;
+  REQUIRE(dg_node_set_prop(s, DG_PROP_CHECKED, &on) == DG_ERR_OK);
+  const char* png2 = nullptr;
+  for (int i = 0; i < 20; ++i) {
+    dg_wait_events(app, 20);
+    dg_event ev[8];
+    for (auto& e : ev) e.size = sizeof e;
+    dg_poll_events(app, ev, 8);
+    png2 = dg_debug_capture_png(w);
+  }
+  REQUIRE(png2 != nullptr);
+  const auto* b2 = reinterpret_cast<const std::uint8_t*>(png2);
+  const auto img2 = dg::testing::decode_png(
+      std::vector<std::uint8_t>(b2, b2 + dg_debug_capture_png_len()));
+  REQUIRE(img2.has_value());
+  REQUIRE(dg_node_get_rect(th, &tx, &ty, &tw, &thh) == DG_ERR_OK);
+  CHECK(tw == 12);
+  CHECK(tx - rx > 15);  // checked: thumb moved right
+  CHECK(at(*img2, tx + tw / 2, ty + thh / 2) == 0xFFFFFFU);  // color.on-primary
   dg_app_destroy(app);
 }
 

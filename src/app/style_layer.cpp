@@ -80,7 +80,7 @@ Checkbox .indicator:checked, .dg-checkbox .indicator:checked { color: var(--colo
 Checkbox .indicator:disabled, .dg-checkbox .indicator:disabled { color: var(--color-on-disabled); }
 
 .dg-checkbox .indicator { color: transparent; font-size: 12px; }
-.dg-checkbox:checked .indicator { color: var(--color-on-primary); }
+.dg-checkbox .indicator.checked { color: var(--color-on-primary); }
 .dg-checkbox:disabled:checked .indicator { color: var(--color-on-disabled); }
 
 /* ---- JS helpers: radio / switch / progress ---- */
@@ -91,7 +91,7 @@ Checkbox .indicator:disabled, .dg-checkbox .indicator:disabled { color: var(--co
 .dg-radio:focus { border-color: var(--color-focus-ring); }
 .dg-radio:disabled { background: var(--color-disabled); border-color: var(--color-disabled); }
 .dg-radio .dot { width: 8px; height: 8px; border-radius: 100px; background: transparent; }
-.dg-radio:checked .dot { background: var(--color-primary); }
+.dg-radio .dot.checked { background: var(--color-primary); }
 
 .dg-switch { background: var(--color-control); border: var(--size-border-width) solid var(--color-border-strong);
              border-radius: 100px; padding: 0 3px; }
@@ -100,8 +100,8 @@ Checkbox .indicator:disabled, .dg-checkbox .indicator:disabled { color: var(--co
 .dg-switch:focus { box-shadow: 0 0 0 2px var(--color-focus-ring); }
 .dg-switch:disabled { background: var(--color-disabled); border-color: var(--color-disabled); }
 .dg-switch .thumb { width: 12px; height: 12px; border-radius: 100px; background: var(--color-on-surface);
-                    margin-left: 0; transition: margin-left 120ms ease; }
-.dg-switch:checked .thumb { background: var(--color-on-primary); margin-left: 20px; }
+                    margin-left: 0; }
+.dg-switch .thumb.checked { background: var(--color-on-primary); margin-left: 20px; }
 
 .dg-progress { background: var(--color-border-strong); border-radius: 100px; }
 .dg-progress .fill { background: var(--color-primary); border-radius: 100px; }

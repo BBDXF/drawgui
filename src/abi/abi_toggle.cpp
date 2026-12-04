@@ -77,6 +77,11 @@ void set_box(TS& t, bool on) {
   v.type = DG_VALUE_BOOL;
   v.bits = on ? 1u : 0u;
   node_set_prop(t.box, DG_PROP_CHECKED, &v);
+  // The stylesheet cannot key a part on its ancestor's :checked, so the mark mirrors it as a class.
+  if (t.mark != nullptr) {
+    const char* base = t.kind == DG_COMPONENT_CHECKBOX ? "indicator mark" : t.kind == DG_COMPONENT_RADIO ? "dot mark" : "thumb mark";
+    node_set_class(t.mark, (std::string(base) + (on ? " checked" : "")).c_str());
+  }
 }
 
 void push_event(dg_node_t* node, std::uint32_t kind, int index, double key, double value) {
