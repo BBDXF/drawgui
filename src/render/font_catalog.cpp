@@ -164,6 +164,22 @@ sk_sp<SkTypeface> match_system_default(const SkFontMgr& manager, SkFontStyle sty
 
 }  // namespace
 
+const std::vector<FaceEntry>& FontChain::pool_list() const {
+  if (pool_pending) {
+    pool_pending = false;
+    const auto t0 = std::chrono::steady_clock::now();
+    pool = build_pool(*pool_manager);
+    pool_manager = nullptr;
+    if (std::getenv("DG_FONT_TIMING") != nullptr) {
+      const auto ms =
+          std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0);
+      std::fprintf(stderr, "dg: system font pool (lazy): %zu families, %.1f ms\n", pool.size(),
+                   ms.count());
+    }
+  }
+  return pool;
+}
+
 const sk_sp<SkFontMgr>& FontChain::system_manager() const {
   if (!system_tried) {
     system_tried = true;
@@ -212,15 +228,9 @@ Expected<FontCatalog, FontError> FontCatalog::system() {
   impl->chain.system = impl->manager;
   impl->chain.rules = default_fallback_rules();
   order_by_specificity(impl->chain.rules);
-  // Every installed family, like a directory scan: fontconfig enumerates
-  // them in one query. One representative face each, sorted by name.
-  const auto t0 = std::chrono::steady_clock::now();
-  impl->chain.pool = build_pool(*impl->manager);
-  if (std::getenv("DG_FONT_TIMING") != nullptr) {
-    const auto ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0);
-    std::fprintf(stderr, "dg: system font pool: %zu families, %.1f ms\n", impl->chain.pool.size(),
-                 ms.count());
-  }
+  // Enumerating every family costs ~180 ms: deferred to the first miss.
+  impl->chain.pool_manager = impl->manager;
+  impl->chain.pool_pending = true;
   Impl* raw = impl.get();
   impl->chain.on_system_created = [raw](const sk_sp<SkFontMgr>& system) {
     if (raw->paragraph_collection) {
@@ -262,8 +272,8 @@ Expected<FontId, FontError> FontCatalog::add(const std::string& family, bool bol
   if (is_system_default_name(family)) {
     if (impl_->system_backed) {
       typeface = match_system_default(*impl_->manager, style);
-    } else if (!impl_->chain.pool.empty()) {
-      typeface = impl_->manager->matchFamilyStyle(impl_->chain.pool.front().family.c_str(), style);
+    } else if (!impl_->chain.pool_list().empty()) {
+      typeface = impl_->manager->matchFamilyStyle(impl_->chain.pool_list().front().family.c_str(), style);
     }
     if (!typeface && impl_->chain.system_enabled) {
       if (const sk_sp<SkFontMgr>& system = impl_->chain.system_manager()) {
@@ -324,10 +334,13 @@ FontId FontCatalog::lookup_family(std::string_view families) const {
     }
 
     sk_sp<SkTypeface> found;
-    for (const FaceEntry& entry : impl.chain.pool) {
-      if (iequals(entry.family, name)) {
-        found = entry.face;
-        break;
+    // Pending (lazy) system pool: answer through the manager below instead.
+    if (!impl.chain.pool_pending) {
+      for (const FaceEntry& entry : impl.chain.pool) {
+        if (iequals(entry.family, name)) {
+          found = entry.face;
+          break;
+        }
       }
     }
     if (!found && impl.chain.system_enabled) {
@@ -374,7 +387,7 @@ std::string FontCatalog::family_name(FontId id) const {
 
 std::string FontCatalog::available_families() const {
   std::string names;
-  for (const FaceEntry& entry : impl_->chain.pool) {
+  for (const FaceEntry& entry : impl_->chain.pool_list()) {
     if (!names.empty()) {
       names += ", ";
     }
@@ -390,8 +403,8 @@ void FontCatalog::set_fallback_rules(std::vector<FontFallbackRule> rules) {
 
 std::vector<std::string> FontCatalog::fallback_families() const {
   std::vector<std::string> names;
-  names.reserve(impl_->chain.pool.size());
-  for (const FaceEntry& entry : impl_->chain.pool) {
+  names.reserve(impl_->chain.pool_list().size());
+  for (const FaceEntry& entry : impl_->chain.pool_list()) {
     names.push_back(entry.family);
   }
   return names;

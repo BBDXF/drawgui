@@ -51,7 +51,27 @@ struct Hit {
   bool colour_glyphs = false;
 };
 
+const std::vector<FaceEntry> kNoFaces;
+
 const FaceEntry* find_family(const FontChain& chain, std::string_view family) {
+  if (chain.pool_pending) {
+    // Lazy system pool: resolve just this name through the OS manager.
+    const std::string key{family};
+    auto it = chain.named.find(key);
+    if (it == chain.named.end()) {
+      FaceEntry entry;
+      sk_sp<SkTypeface> face = chain.pool_manager->matchFamilyStyle(key.c_str(), SkFontStyle::Normal());
+      if (face) {
+        SkString got;
+        face->getFamilyName(&got);
+        if (got.c_str() == family) {
+          entry = FaceEntry{key, face, has_colour_glyphs(*face)};
+        }
+      }
+      it = chain.named.emplace(key, std::move(entry)).first;
+    }
+    return it->second.face ? &it->second : nullptr;
+  }
   for (const FaceEntry& entry : chain.pool) {
     if (entry.family == family) {
       return &entry;
@@ -84,7 +104,7 @@ Hit colour_first(const FontChain& chain, char32_t codepoint) {
       }
     }
   }
-  for (const FaceEntry& entry : chain.pool) {
+  for (const FaceEntry& entry : chain.pool_pending ? kNoFaces : chain.pool) {
     if (!entry.colour_glyphs) {
       continue;
     }
@@ -148,12 +168,22 @@ Hit resolve_hit(const FontChain& chain, const sk_sp<SkTypeface>& primary,
     }
   }
 
+  // Control characters (newline, tab, ...) draw no glyph: the primary face
+  // stands for them, so they never trigger the (lazy, expensive) fallback walk.
+  if (primary && (codepoint < 0x20 || (codepoint >= 0x7F && codepoint < 0xA0))) {
+    SkString name;
+    primary->getFamilyName(&name);
+    return Hit{primary, std::string{name.c_str()}, 0, true, false};
+  }
+
   const Hit chained = language_chain(chain, language, codepoint);
   if (chained.face != nullptr) {
     return with_primary_flag(chained, primary);
   }
 
-  for (const FaceEntry& entry : chain.pool) {
+  // A lazy (system) pool is not enumerated just for a miss: the OS manager's
+  // own per-character match below answers it.
+  for (const FaceEntry& entry : chain.pool_pending ? kNoFaces : chain.pool) {
     const Hit hit = hit_for(entry, codepoint);
     if (hit.face != nullptr) {
       return with_primary_flag(hit, primary);

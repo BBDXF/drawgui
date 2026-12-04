@@ -48,7 +48,14 @@ struct FaceEntry {
 // its own translation unit - and because "the chain" is a thing with its own
 // invariants: the pool is sorted by family name, the rules by specificity.
 struct FontChain {
-  std::vector<FaceEntry> pool;
+  // mutable + lazy: for the OS font manager the pool is only enumerated on
+  // the first miss (fallback walk, family listing); always go through
+  // pool_list().
+  mutable std::vector<FaceEntry> pool;
+  mutable bool pool_pending = false;
+  mutable sk_sp<SkFontMgr> pool_manager;
+  mutable std::map<std::string, FaceEntry> named;  // per-name lookups while the pool is pending
+  [[nodiscard]] const std::vector<FaceEntry>& pool_list() const;
   std::vector<FontFallbackRule> rules;
 
   // The system font manager (fontconfig / DirectWrite), the LAST resort for a
