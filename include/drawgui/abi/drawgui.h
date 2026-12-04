@@ -37,13 +37,13 @@
 extern "C" {
 #endif
 
-/* MAJOR<<16 | MINOR. Current build: 0.27
+/* MAJOR<<16 | MINOR. Current build: 0.28
  * (design.md section 5.8 decision 4). Compare dg_abi_version() against
  * this at link time if the two might disagree (a plugin scenario);
  * this project's own examples do not, because they always link the
  * library they were built against. */
 #define DG_ABI_VERSION_MAJOR 0u
-#define DG_ABI_VERSION_MINOR 27u
+#define DG_ABI_VERSION_MINOR 28u
 
 /* -- Opaque handle types --------------------------------------------------- */
 
@@ -1056,6 +1056,55 @@ typedef int32_t (*dg_model_bind_fn)(dg_model_t* model, uint64_t key, int32_t ind
 /* DG_CLOSE_PARENT); later popups are above earlier ones. Events OPEN and CLOSE */
 /* (index = value = DG_CLOSE_*). */
 #define DG_COMPONENT_POPUP 22
+/* ABI 0.28: field (`.field` label of the selected item, DG_PROP_TEXT = */
+/* placeholder) + `.arrow` + a popup list (parts `popup`, `item:N`). Items: */
+/* dg_set_items (`key<TAB>text` lines), dg_model_attach (first text column, flat */
+/* model) or ADD_ITEM/REMOVE_ITEM. Click, Enter/Space or Down opens, */
+/* Up/Down/Home/End move, Enter or a click chooses, Esc / outside press closes */
+/* (focus returns to the field); typing letters jumps to the next matching item */
+/* (a closed dropdown selects it). Events SELECT (index, key) and CHANGE (when */
+/* the selection changed), OPEN, CLOSE. Methods OPEN, CLOSE, SELECT(key), */
+/* GET_VALUE (key, -1 none). DG_PROP_SELECTED = key (0 none), DG_PROP_PLACEMENT. */
+#define DG_COMPONENT_DROPDOWN 23
+/* ABI 0.28: a hidden host owning a popup per level. Items: dg_set_items (lines */
+/* `[>...>][key<TAB>]label[<TAB>shortcut[<TAB>flags]]`; each leading `>` nests */
+/* one level, label `-` is a separator, flag `d` disables) or a tree-mode */
+/* dg_model (first text column = label, second = shortcut text, first number */
+/* column = flags 1 disabled / 2 separator). Opens with OPEN() at the anchor */
+/* (dg_popup_set_anchor) or OPEN(x, y); rows with children open a submenu popup */
+/* to the right (click or Right); Left closes a submenu; Up/Down/Home/End move; */
+/* Enter/click on a leaf queues ACTIVATE (index, key, value = key) and closes */
+/* the menu; Esc closes the topmost level. Events ACTIVATE, OPEN, CLOSE (of the */
+/* root level). */
+#define DG_COMPONENT_MENU 24
+/* ABI 0.28: a row of `.bar-item` titles (the root items of a MENU-style */
+/* model/ITEMS); a title opens its children as a menu popup under it (click, */
+/* Down or Enter), Left/Right switch between titles (also from inside an open */
+/* menu). ACTIVATE/OPEN/CLOSE as MENU; part `title:N`, `menu:KEY`. */
+#define DG_COMPONENT_MENUBAR 25
+/* ABI 0.28: a non-modal popup (class dg-tooltip; DG_PROP_TEXT, */
+/* DG_PROP_PLACEMENT default BOTTOM, DG_PROP_DELAY ms default 500) shown after */
+/* the pointer rests over its PARENT node for the delay and hidden when it */
+/* leaves; a press never dismisses it. OPEN/CLOSE show/hide it by hand. Events */
+/* OPEN, CLOSE. Created implicitly by DG_PROP_TOOLTIP on any node. */
+#define DG_COMPONENT_TOOLTIP 26
+/* ABI 0.28: a modal popup centred in the window with parts `title` */
+/* (DG_PROP_TEXT), `body` (a column: put content in it, or DG_PROP_BODY text), */
+/* `buttons` (dg_set_items: `key<TAB>label` lines make buttons `button:N`) and */
+/* `backdrop`. A button queues ACTIVATE (index, key, value = key) then closes; */
+/* Escape / a press on the backdrop closes with CLOSE (index = DG_CLOSE_ESCAPE / */
+/* OUTSIDE). OPEN/CLOSE methods, DG_PROP_OPEN. */
+#define DG_COMPONENT_DIALOG 27
+/* ABI 0.28: `.tab-bar` of `.tab` boxes (with an `.indicator` part under the */
+/* selected one, class `selected`) + one `.panel` box per tab (part `panel:KEY` */
+/* / `panel` = the selected one; only the selected panel is visible). Items: */
+/* dg_set_items, dg_model_attach (first text column) or */
+/* ADD_ITEM(key)/REMOVE_ITEM(key) (the label of an added tab is */
+/* DG_PROP_ITEM_TEXT set just before, else `Item KEY`). A click selects; */
+/* Left/Right/Up/Down/Home/End on a focused tab select + focus the neighbour. */
+/* Events SELECT (index, key) and CHANGE; method SELECT(key); the first tab is */
+/* selected automatically. */
+#define DG_COMPONENT_TABS 28
 /* First kind reserved for dg_register_component() (not implemented yet). */
 #define DG_COMPONENT_USER_BASE 1024
 
@@ -1066,13 +1115,14 @@ typedef int32_t (*dg_model_bind_fn)(dg_model_t* model, uint64_t key, int32_t ind
 /* SCROLL/TEXT_AREA: args (x, y) floats in device pixels. LAZY: args (row) [, */
 /* align]. */
 #define DG_METHOD_SCROLL_TO 2
-/* Reserved (popup components, later). */
+/* POPUP/DROPDOWN/MENU/MENUBAR/TOOLTIP/DIALOG: open (POPUP and MENU/TOOLTIP: */
+/* optional (x, y) window point). */
 #define DG_METHOD_OPEN 3
 /* Reserved. */
 #define DG_METHOD_CLOSE 4
 /* Reserved. */
 #define DG_METHOD_TOGGLE 5
-/* Reserved. */
+/* Select by key (list/radio/dropdown/tabs); queues SELECT (and CHANGE). */
 #define DG_METHOD_SELECT 6
 /* Reserved. */
 #define DG_METHOD_CLEAR 7
@@ -1085,9 +1135,11 @@ typedef int32_t (*dg_model_bind_fn)(dg_model_t* model, uint64_t key, int32_t ind
 #define DG_METHOD_EXPAND 10
 /* Reserved. */
 #define DG_METHOD_COLLAPSE 11
-/* Reserved. */
+/* ABI 0.28: DROPDOWN/TABS: args ([key]) appends an item to the component's own */
+/* items (label = DG_PROP_ITEM_TEXT); DG_ERR_NOT_APPLICABLE when the items come */
+/* from an attached model. */
 #define DG_METHOD_ADD_ITEM 12
-/* Reserved. */
+/* ABI 0.28: DROPDOWN/TABS: args (key) removes that item. */
 #define DG_METHOD_REMOVE_ITEM 13
 /* ABI 0.23: CHECKBOX/SWITCH 0/1, RADIO its key, RADIO_GROUP the selected key */
 /* (-1 none); returned in `ret` (DG_VALUE_FLOAT). */
@@ -1152,6 +1204,15 @@ typedef int32_t (*dg_model_bind_fn)(dg_model_t* model, uint64_t key, int32_t ind
 #define DG_PROP_OPEN 1041
 /* POPUP, DG_VALUE_FLOAT, read only: the DG_CLOSE_* of the last close. */
 #define DG_PROP_CLOSE_REASON 1042
+/* Every node, text (dg_node_set_text/dg_node_set_prop): hover tooltip (creates */
+/* a TOOLTIP kind child on first use; empty removes it). */
+#define DG_PROP_TOOLTIP 1043
+/* TOOLTIP, DG_VALUE_FLOAT ms: hover delay before it shows (default 500). */
+#define DG_PROP_DELAY 1044
+/* DIALOG, text: the message in the `body` part. */
+#define DG_PROP_BODY 1045
+/* DROPDOWN/TABS, text: the label ADD_ITEM gives the next added item. */
+#define DG_PROP_ITEM_TEXT 1046
 
 /* ABI 0.27: DG_PROP_PLACEMENT of a POPUP (where it sits relative to its anchor; */
 /* flipped / shifted to stay inside the window). */

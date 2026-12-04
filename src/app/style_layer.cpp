@@ -18,6 +18,38 @@ constexpr std::string_view kDefaultSheet = R"CSS(
             border: var(--size-border-width) solid var(--color-border-strong);
             border-radius: var(--radius-md); box-shadow: 0 4px 16px var(--color-scrim); }
 .dg-popup-backdrop { background: var(--color-scrim); }
+/* ---- Dropdown / Menu / Menubar / Tooltip / Dialog / Tabs (M9) ---- */
+.dg-dropdown { background: var(--color-control); color: var(--color-on-surface);
+               border: var(--size-border-width) solid var(--color-border-strong); border-radius: var(--radius-control); }
+.dg-dropdown:hover { background: var(--color-hover); }
+.dg-dropdown:focus { border-color: var(--color-primary); }
+.dg-dropdown:disabled { background: var(--color-disabled); color: var(--color-on-disabled); }
+.dg-dropdown .arrow { color: var(--color-on-surface-muted); font-size: 12px; }
+.dg-menu-popup .item { color: var(--color-on-surface); border-radius: var(--radius-sm); }
+.dg-menu-popup .item:hover, .dg-menu-popup .item:focus { background: var(--color-hover); }
+.dg-menu-popup .item:active { background: var(--color-pressed); }
+.dg-menu-popup .item.current { background: var(--color-selected); }
+.dg-menu-popup .item.disabled, .dg-menu-popup .item.disabled .label { color: var(--color-on-disabled); }
+.dg-menu-popup .item .label { text-align: left; }
+.dg-menu-popup .shortcut, .dg-menu-popup .chevron { color: var(--color-on-surface-muted); text-align: right; }
+.dg-menu-popup .sep { background: var(--color-border-strong); margin: 4px 0; }
+.dg-menubar { background: var(--color-surface-alt); color: var(--color-on-surface); }
+.dg-menubar .bar-item { border-radius: var(--radius-sm); }
+.dg-menubar .bar-item:hover, .dg-menubar .bar-item:focus { background: var(--color-hover); }
+.dg-menubar .bar-item:active { background: var(--color-pressed); }
+.dg-tooltip { background: var(--color-surface-alt); color: var(--color-on-surface); font-size: 12px; }
+.dg-dialog .title { font-size: 16px; font-weight: 600; color: var(--color-on-surface); }
+.dg-dialog .body { color: var(--color-on-surface); }
+.dg-dialog .title, .dg-dialog .body .text { text-align: left; }
+.dg-dropdown .field { text-align: left; }
+.dg-menubar .bar-item .label, .dg-tabs .tab .label { text-align: center; }
+.dg-tabs .tab-bar { background: var(--color-surface-alt); }
+.dg-tabs .tab { color: var(--color-on-surface-muted); }
+.dg-tabs .tab:hover, .dg-tabs .tab:focus { background: var(--color-hover); color: var(--color-on-surface); }
+.dg-tabs .tab.selected { color: var(--color-on-surface); }
+.dg-tabs .tab .indicator { background: transparent; }
+.dg-tabs .tab.selected .indicator { background: var(--color-primary); }
+.dg-tabs .panel { color: var(--color-on-surface); }
 /* ---- Button ---- */
 Button, .dg-button { background: var(--color-primary); color: var(--color-on-primary);
          font-size: var(--size-font);

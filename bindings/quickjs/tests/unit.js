@@ -495,6 +495,32 @@ test("M8: ui.popup wrapper opens, closes with a reason, placement enum", async (
   eq(closes[0], 0, "reason api");
   dg.dg_node_remove(p);
 });
+test("M9: dropdown/menu/dialog/tabs/tooltip wrappers", async () => {
+  const picks = [];
+  const dd = ui.dropdown(root, { items: [[10, "Apple"], [20, "Banana"]], placeholder: "Pick", onSelect: (e) => picks.push(e.key) });
+  eq(ui.get(dd, "selected"), 0, "dropdown starts empty");
+  ui.call(dd, "select", 20);
+  eq(ui.get(dd, "selected"), 20, "dropdown select by key");
+  await ui.sleep(40);
+  eq(picks[0], 20, "select event key");
+  const m = ui.menu(root, { items: [{ key: 1, text: "New", shortcut: "Ctrl+N" }, { separator: true }, { key: 4, text: "Recent", children: [{ key: 41, text: "a.txt" }] }] });
+  ui.popupOpen(m, 10, 10);
+  await ui.sleep(60);
+  eq(ui.get(m, "open"), true, "menu open");
+  ui.popupClose(m);
+  const tb = ui.tabs(root, { items: ["One", "Two"] });
+  eq(ui.get(tb, "selected"), 1, "first tab selected");
+  ui.tabsAdd(tb, "Three");
+  ok(ui.tabPanel(tb, 3) !== null, "added tab has a panel");
+  ui.tabsRemove(tb, 3);
+  const dl = ui.dialog(root, { title: "T", body: "B", buttons: [[1, "OK"], [2, "Cancel"]] });
+  ui.popupOpen(dl);
+  await ui.sleep(60);
+  eq(ui.get(dl, "open"), true, "dialog open");
+  ui.popupClose(dl);
+  ui.set(dd, "tooltip", "hello");
+  dg.dg_node_remove(dd); dg.dg_node_remove(m); dg.dg_node_remove(tb); dg.dg_node_remove(dl);
+});
 function check0(r) { ok(r === 0, `status ${r}`); }
 
 // --- runner -----------------------------------------------------------------------------------------------------------

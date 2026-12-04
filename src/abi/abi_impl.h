@@ -145,6 +145,33 @@ bool ctl_set_text(dg_node_t* node, const char* utf8, std::uint32_t len, std::int
 std::int32_t ctl_call(dg_node_t* node, std::int32_t kind, std::int32_t method, dg_value* ret);
 dg_node_t* ctl_part(dg_node_t* node, const char* name);
 bool ctl_filter_event(AppImpl& impl, std::size_t index);
+// ABI 0.28 overlay kinds (abi_overlay.cpp): DROPDOWN, MENU, MENUBAR, TOOLTIP, DIALOG, TABS.
+struct ModelItem {
+  std::uint64_t key = 0, parent = 0;
+  std::string text, text2;
+  double flags = 0;
+  bool has_children = false;
+};
+std::int32_t model_dump(dg_node_t* list, std::vector<ModelItem>& out);  // abi_model.cpp
+bool ovl_is_kind(std::int32_t kind);
+void ovl_build(dg_node_t* node, dg_node_t* parent, std::int32_t kind);
+void ovl_before_remove(dg_node_t* node);
+dg_node_t* ovl_data_of(dg_node_t* node);       // the hidden data list of a dropdown/menu/tabs (else nullptr)
+void ovl_data_changed(dg_node_t* data_list);   // a model attached to a data list changed
+std::int32_t ovl_set_items(dg_node_t* node, const char* items);  // DG_ERR_UNSUPPORTED when not an overlay kind
+std::int32_t ovl_prop_set(dg_node_t* node, std::int32_t id, double num, const std::string& text);
+std::int32_t ovl_prop_get(dg_node_t* node, std::int32_t id, double* num, std::string* text);
+std::int32_t ovl_call(dg_node_t* node, std::int32_t method, const dg_value* args, std::int32_t n, dg_value* ret);
+dg_node_t* ovl_part(dg_node_t* node, const char* name);
+bool ovl_set_text(dg_node_t* node, const char* utf8, std::uint32_t len);  // DG_PROP_TEXT of dialog/tooltip/dropdown
+dg_node_t* ovl_popup_event_target(dg_node_t* pop, bool* drop);  // OPEN/CLOSE of a component's own popup
+bool ovl_filter_event(AppImpl& impl, std::size_t index);
+bool ovl_tick(AppImpl& impl);        // true when it changed the tree
+int ovl_wake_ms(AppImpl& impl);      // ms until the next hover-tooltip is due (-1 none)
+std::int32_t ovl_set_anchor(dg_node_t* node, dg_node_t* anchor);  // menu/dropdown/dialog: DG_ERR_UNSUPPORTED otherwise
+// popup helpers used by the overlay kinds (abi_popup.cpp)
+bool popup_is_open(dg_node_t* node);
+bool popup_ready(dg_node_t* node);  // open, laid out and past its first focus move
 // ABI 0.27 popup layer (abi_popup.cpp).
 void popup_build(dg_node_t* node);
 void popup_before_remove(dg_node_t* node);

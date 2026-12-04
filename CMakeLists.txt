@@ -350,6 +350,7 @@ if(DRAWGUI_HAVE_SDL3)
     src/abi/abi_toggle.cpp
     src/abi/abi_controls.cpp
     src/abi/abi_popup.cpp
+    src/abi/abi_overlay.cpp
     src/abi/abi_collections.cpp
     src/abi/abi_enterprise.cpp
     src/abi/abi_lazy.cpp

@@ -557,6 +557,7 @@ dg_event to_dg_event(AppImpl& impl, const dg::Event& event) {
             out.x = e.key;
             out.y = e.mods;
             out.clicks = e.down ? 1 : 0;
+            out.key = e.ch;  // ABI 0.28: typed codepoint (typeahead)
           },
           [&](const dg::events::CompositionEvent& e) {
             on_window(e.window);
@@ -720,7 +721,7 @@ void append_events(AppImpl& impl, const std::vector<dg::Event>& events) {
     // ABI 0.22: TABLE parts (header drag/click, viewport resize, body selection) are handled here.
     for (std::size_t i = first; i < impl.pending_events.size();) {
       if (table_filter_event(impl, i) || toggle_filter_event(impl, i) || ctl_filter_event(impl, i) ||
-          coll_filter_event(impl, i)) {
+          coll_filter_event(impl, i) || ovl_filter_event(impl, i)) {
         impl.pending_events.erase(impl.pending_events.begin() + static_cast<std::ptrdiff_t>(i));
       } else {
         ++i;
@@ -1418,6 +1419,7 @@ std::int32_t node_set_text(dg_node_t* node_h, std::uint16_t prop_id, const char*
     std::int32_t trc = DG_ERR_OK;
     if (toggle_set_text(node_h, utf8, len, &trc)) return trc;
   }
+  if (live.slot->ovl && prop_id == DG_PROP_TEXT && ovl_set_text(node_h, utf8, len)) return DG_ERR_OK;
   if (live.slot->ctl && prop_id == DG_PROP_TEXT) {
     std::int32_t crc = DG_ERR_OK;
     if (ctl_set_text(node_h, utf8, len, &crc)) return crc;
@@ -1505,6 +1507,7 @@ std::int32_t node_remove(dg_node_t* node_h) {
   // tombstoning the ABI handle below is the whole of what removing one
   // requires.
   if (slot->popup) popup_before_remove(node_h);
+  ovl_before_remove(node_h);
   if (slot->state == NodeSlot::State::kLive) {
     AppImpl* impl = resolve_app(node_h->app);
     // Events already queued keep naming the handles they were queued for.
@@ -1614,13 +1617,17 @@ std::int32_t wait_events(dg_app_t* app, std::int32_t timeout_ms) {
     return -1;
   }
   poll_image_loads(*impl);
+  if (const int wake = ovl_wake_ms(*impl); wake >= 0) timeout_ms = timeout_ms < 0 ? wake : std::min(timeout_ms, wake);
   append_events(*impl, impl->app.pump(timeout_ms));
   if (poll_image_loads(*impl)) {
     // A completion arrived while blocked: paint it now rather than at the
     // host's next wait.
     append_events(*impl, impl->app.pump(0));
   }
-  for (int i = 0; i < 3 && popup_tick(*impl); ++i) {
+  for (int i = 0; i < 3; ++i) {
+    bool changed = popup_tick(*impl);
+    changed = ovl_tick(*impl) || changed;
+    if (!changed) break;
     append_events(*impl, impl->app.pump(0));  // repaint the placed / closed popup now
   }
   return static_cast<std::int32_t>(impl->pending_events.size());

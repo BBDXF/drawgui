@@ -219,6 +219,7 @@ void changed(dg_model_s& m, std::int32_t col, std::uint64_t row_key = 0) {
     if (col_affects(v, col)) {
       rebuild_view(v);
       sync_list(v);
+      ovl_data_changed(v.node);
       continue;
     }
     if (row_key == 0) continue;
@@ -687,8 +688,51 @@ std::int32_t model_set_bind(dg_model_t* m, std::int32_t col, dg_model_bind_fn fn
   return DG_ERR_OK;
 }
 
+// ABI 0.28: the rows of the model attached to `list` for the overlay kinds (dropdown/menu/tabs): a
+// flat model in view order, a tree model in natural DFS order (expansion/filter ignored).
+std::int32_t model_dump(dg_node_t* list, std::vector<ModelItem>& out) {
+  out.clear();
+  auto* v = static_cast<dg_view_s*>(provider_user_of(list));
+  if (v == nullptr || v->model == nullptr) return DG_ERR_NOT_APPLICABLE;
+  const dg_model_s& m = *v->model;
+  std::int32_t text_col = -1, text2_col = -1, num_col = -1;
+  for (std::size_t c = 0; c < m.cols.size(); ++c) {
+    if (m.cols[c] == DG_MODEL_COL_TEXT) {
+      if (text_col < 0) text_col = static_cast<std::int32_t>(c);
+      else if (text2_col < 0) text2_col = static_cast<std::int32_t>(c);
+    } else if (m.cols[c] == DG_MODEL_COL_NUMBER && num_col < 0) {
+      num_col = static_cast<std::int32_t>(c);
+    }
+  }
+  if (text_col < 0) return DG_ERR_INVALID_ARGUMENT;
+  const auto emit = [&](const Row& r) {
+    ModelItem it;
+    it.key = r.key;
+    it.parent = r.parent;
+    it.text = r.cells[static_cast<std::size_t>(text_col)].text;
+    if (text2_col >= 0) it.text2 = r.cells[static_cast<std::size_t>(text2_col)].text;
+    if (num_col >= 0) it.flags = r.cells[static_cast<std::size_t>(num_col)].num;
+    it.has_children = !r.children.empty();
+    out.push_back(std::move(it));
+  };
+  if (m.tree) {
+    std::vector<std::uint64_t> stack(m.roots.rbegin(), m.roots.rend());
+    while (!stack.empty()) {
+      const std::uint64_t k = stack.back();
+      stack.pop_back();
+      const Row& r = m.rows.at(k);
+      emit(r);
+      stack.insert(stack.end(), r.children.rbegin(), r.children.rend());
+    }
+  } else {
+    for (std::uint64_t k : v->view) emit(m.rows.at(k));
+  }
+  return DG_ERR_OK;
+}
+
 std::int32_t model_attach(dg_node_t* list, dg_model_t* m) {
   if (list == nullptr) return DG_ERR_INVALID_ARGUMENT;
+  if (dg_node_t* data = ovl_data_of(list)) list = data;
   list = table_body_of(list);
   if (m == nullptr) return set_provider(list, nullptr, nullptr);
   if (coll_is_tree(list) && !m->tree) {
@@ -712,6 +756,7 @@ std::int32_t model_attach(dg_node_t* list, dg_model_t* m) {
   const std::int32_t rc = set_provider(list, &model_provider, v.get());
   if (rc != DG_ERR_OK) return rc;
   m->views.push_back(std::move(v));
+  ovl_data_changed(list);
   return DG_ERR_OK;
 }
 

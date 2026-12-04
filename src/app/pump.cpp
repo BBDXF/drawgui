@@ -18,6 +18,7 @@
 
 #include "app/components/components.h"
 #include "app/internal.h"
+#include "drawgui/base/utf8.h"
 #include "app/style_layer.h"
 
 namespace dg::app_detail {
@@ -380,7 +381,22 @@ void process_pump(AppState& app, int timeout_ms) {
   // the same precondition Window::set_text() already has for labels).
   for (const dg::TextInputEvent& event : pumped.text_input) {
     WinState* window = find_window_by_sdl_id(app, event.window);
-    if (window == nullptr || components::route_text(*window, event) || !app.fonts.has_value()) {
+    if (window == nullptr || components::route_text(*window, event)) {
+      continue;
+    }
+    {
+      // ABI 0.28: typeahead - a key-events node that is no editor sees the typed codepoint.
+      const std::optional<dg::NodeId> f = window->focus.current();
+      const NodeRecord* rec = f.has_value() ? record_of(*window, *f) : nullptr;
+      if (rec != nullptr && rec->key_events && !is_text_editor(*window, *f) && !event.text.empty()) {
+        const dg::Utf8Step step = dg::utf8_decode(event.text, 0);
+        if (step.valid) {
+          emit(app, dg::events::KeyNodeEvent{window->sdl_window, *f, 0, 0, true,
+                                             static_cast<int>(step.codepoint)});
+        }
+      }
+    }
+    if (!app.fonts.has_value()) {
       continue;
     }
     const std::optional<dg::NodeId> focused = window->focus.current();

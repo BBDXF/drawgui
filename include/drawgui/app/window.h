@@ -213,6 +213,8 @@ class Window {
   // frame, a tab) reports the component, matching FocusChangedEvent::node.
   // nullopt when nothing, or only popup-internal UI (a menu row), is focused.
   [[nodiscard]] std::optional<NodeId> focused() const;
+  // The raw node under the pointer (nullopt when none): hover-driven components (tooltips).
+  [[nodiscard]] std::optional<NodeId> hovered_node() const;
   // The raw focused render node, composed parts and popup rows included
   // (an open menu's highlighted row) - for diagnostics and examples.
   [[nodiscard]] std::optional<NodeId> focused_node() const;

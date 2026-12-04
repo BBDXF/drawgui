@@ -181,6 +181,10 @@ std::optional<NodeId> Window::focused() const {
   return current.has_value() ? app_detail::nearest_node(*state_, *current) : std::nullopt;
 }
 
+std::optional<NodeId> Window::hovered_node() const {
+  return state_->interaction.hovered();
+}
+
 std::optional<NodeId> Window::focused_node() const {
   return state_->focus.current();
 }

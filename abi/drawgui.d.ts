@@ -404,6 +404,12 @@ export const component = {
   TREE: 20,
   GRID: 21,
   POPUP: 22,
+  DROPDOWN: 23,
+  MENU: 24,
+  MENUBAR: 25,
+  TOOLTIP: 26,
+  DIALOG: 27,
+  TABS: 28,
   USER_BASE: 1024,
 } as const;
 
@@ -455,6 +461,10 @@ export const component_prop = {
   DISMISS: 1040,
   OPEN: 1041,
   CLOSE_REASON: 1042,
+  TOOLTIP: 1043,
+  DELAY: 1044,
+  BODY: 1045,
+  ITEM_TEXT: 1046,
 } as const;
 
 // ABI 0.27: DG_PROP_PLACEMENT of a POPUP (where it sits relative to its anchor;

@@ -321,6 +321,8 @@ schema_version = 1
 #        auto columns, 2D keys and SELECT/ACTIVATE), component-level props (DG_PROP_COMPONENT_BASE+n); ui.table cells go through ui.provider.
 #   0.27 Components M8: DG_COMPONENT_POPUP + the per-window popup layer (placement/flip/shift, modal backdrop, outside-click/Esc dismiss with
 #        CLOSE reason, focus trap + restore, nested stack), dg_popup_set_anchor, DG_PROP_PLACEMENT/MODAL/OFFSET/DISMISS/OPEN/CLOSE_REASON.
+#   0.28 Components M9: DG_COMPONENT_DROPDOWN/MENU/MENUBAR/TOOLTIP/DIALOG/TABS on the popup layer and dg_model/ITEMS (dg_set_items, dg_model_attach, dg_popup_set_anchor,
+#        dg_component_part, ADD_ITEM/REMOVE_ITEM/SELECT/GET_VALUE), DG_PROP_TOOLTIP on every node, typed codepoint in DG_EVENT_KEY.key.
 #   0.21 Components M2b: dg_model_t data model (typed columns text/number/image/check/user, uint64 keys, tree mode,
 #        batch, in-component sort/filter, attach to a LAZY list, per-column custom bind dg_model_bind_fn);
 #        a provider now lives on its node slot and DG_PROP_ROW_HEIGHT on a lazy list is the row estimate.
@@ -336,7 +338,7 @@ schema_version = 1
 #        hand-written dg_exp_* experimental header (no compatibility kept).
 [meta]
 abi_major = 0
-abi_minor = 27
+abi_minor = 28
 
 # --- Opaque handle types -----------------------------------------------------
 #
@@ -779,6 +781,12 @@ values = [
   { name = "TREE", id = 20, summary = "ABI 0.25: LIST over a DG_MODEL_TREE model (dg_model_attach rejects other models). Default rows get `.indent` (16 px per level) and `.chevron` parts before the label. Pressing a chevron or Left/Right on the focused tree expands/collapses the selected row (Left on a collapsed row selects its parent, Right on an expanded one its first child) and queues TOGGLE (index, key, value 1 = expanded); methods EXPAND/COLLAPSE([key], default the selection) queue it too. With DG_PROP_LAZY rows without children show a chevron until first expanded: the TOGGLE then tells the host to add children (dg_model_add with the row as parent). Selection survives expand/collapse (by key). DG_PROP_EXPANDED_KEYS (dg_node_set_text/get_text) sets / returns the expanded keys." },
   { name = "GRID", id = 21, summary = "ABI 0.25: virtual grid (a lazy list whose rows each hold N cells `.cell`, fixed size, the provider/model is indexed by cell). Props: CELL_WIDTH/CELL_HEIGHT (columns follow the viewport width), MIN_CELL_WIDTH (cells stretch to fill), COLUMNS (fixed), GAP_CELLS. Selection is by key (class `selected` on the cell, :hover works); Left/Right/Up/Down/Home/End/PageUp/PageDown move 2D, Enter queues ACTIVATE, pressing a cell selects it (a second press within 500 ms activates). Events SELECT/ACTIVATE (index = cell index, key). Methods SCROLL_TO(key [, align]), SELECT(key), REFRESH. dg_node_get_prop reports live COLUMNS, COUNT, SELECTED." },
   { name = "POPUP", id = 22, summary = "ABI 0.27: a popup on the window's overlay layer: a column BOX (class dg-popup) whose children are the content; it takes no space where it was created (it hangs on the window root, out of flow) and is shown only while open. DG_METHOD_OPEN() opens at the anchor (dg_popup_set_anchor) - centred in the window when there is none; OPEN(x, y) opens at a window point. DG_METHOD_CLOSE closes. DG_PROP_PLACEMENT/OFFSET place it (flip to the opposite side when it does not fit, then shift into the window; re-evaluated on every dg_wait_events, so a moved anchor or resized window repositions it), DG_PROP_MODAL adds a dimmed full-window backdrop (part `backdrop`, class dg-popup-backdrop) that blocks input below and traps Tab focus, DG_PROP_DISMISS (default 1) closes it on a press outside or Escape. A press outside a popup is consumed when it dismisses one. Focus moves to the first focusable inside and is restored on close. Popups opened from inside another popup (their anchor lies in it) are its children and close with it (reason DG_CLOSE_PARENT); later popups are above earlier ones. Events OPEN and CLOSE (index = value = DG_CLOSE_*)." },
+  { name = "DROPDOWN", id = 23, summary = "ABI 0.28: field (`.field` label of the selected item, DG_PROP_TEXT = placeholder) + `.arrow` + a popup list (parts `popup`, `item:N`). Items: dg_set_items (`key<TAB>text` lines), dg_model_attach (first text column, flat model) or ADD_ITEM/REMOVE_ITEM. Click, Enter/Space or Down opens, Up/Down/Home/End move, Enter or a click chooses, Esc / outside press closes (focus returns to the field); typing letters jumps to the next matching item (a closed dropdown selects it). Events SELECT (index, key) and CHANGE (when the selection changed), OPEN, CLOSE. Methods OPEN, CLOSE, SELECT(key), GET_VALUE (key, -1 none). DG_PROP_SELECTED = key (0 none), DG_PROP_PLACEMENT." },
+  { name = "MENU", id = 24, summary = "ABI 0.28: a hidden host owning a popup per level. Items: dg_set_items (lines `[>...>][key<TAB>]label[<TAB>shortcut[<TAB>flags]]`; each leading `>` nests one level, label `-` is a separator, flag `d` disables) or a tree-mode dg_model (first text column = label, second = shortcut text, first number column = flags 1 disabled / 2 separator). Opens with OPEN() at the anchor (dg_popup_set_anchor) or OPEN(x, y); rows with children open a submenu popup to the right (click or Right); Left closes a submenu; Up/Down/Home/End move; Enter/click on a leaf queues ACTIVATE (index, key, value = key) and closes the menu; Esc closes the topmost level. Events ACTIVATE, OPEN, CLOSE (of the root level)." },
+  { name = "MENUBAR", id = 25, summary = "ABI 0.28: a row of `.bar-item` titles (the root items of a MENU-style model/ITEMS); a title opens its children as a menu popup under it (click, Down or Enter), Left/Right switch between titles (also from inside an open menu). ACTIVATE/OPEN/CLOSE as MENU; part `title:N`, `menu:KEY`." },
+  { name = "TOOLTIP", id = 26, summary = "ABI 0.28: a non-modal popup (class dg-tooltip; DG_PROP_TEXT, DG_PROP_PLACEMENT default BOTTOM, DG_PROP_DELAY ms default 500) shown after the pointer rests over its PARENT node for the delay and hidden when it leaves; a press never dismisses it. OPEN/CLOSE show/hide it by hand. Events OPEN, CLOSE. Created implicitly by DG_PROP_TOOLTIP on any node." },
+  { name = "DIALOG", id = 27, summary = "ABI 0.28: a modal popup centred in the window with parts `title` (DG_PROP_TEXT), `body` (a column: put content in it, or DG_PROP_BODY text), `buttons` (dg_set_items: `key<TAB>label` lines make buttons `button:N`) and `backdrop`. A button queues ACTIVATE (index, key, value = key) then closes; Escape / a press on the backdrop closes with CLOSE (index = DG_CLOSE_ESCAPE / OUTSIDE). OPEN/CLOSE methods, DG_PROP_OPEN." },
+  { name = "TABS", id = 28, summary = "ABI 0.28: `.tab-bar` of `.tab` boxes (with an `.indicator` part under the selected one, class `selected`) + one `.panel` box per tab (part `panel:KEY` / `panel` = the selected one; only the selected panel is visible). Items: dg_set_items, dg_model_attach (first text column) or ADD_ITEM(key)/REMOVE_ITEM(key) (the label of an added tab is DG_PROP_ITEM_TEXT set just before, else `Item KEY`). A click selects; Left/Right/Up/Down/Home/End on a focused tab select + focus the neighbour. Events SELECT (index, key) and CHANGE; method SELECT(key); the first tab is selected automatically." },
   { name = "USER_BASE", id = 1024, summary = "First kind reserved for dg_register_component() (not implemented yet)." },
 ]
 
@@ -790,17 +798,17 @@ summary = "ABI 0.19: global dg_call() method ids; each component declares the su
 values = [
   { name = "FOCUS", id = 1, summary = "Focus the node. No args." },
   { name = "SCROLL_TO", id = 2, summary = "SCROLL/TEXT_AREA: args (x, y) floats in device pixels. LAZY: args (row) [, align]." },
-  { name = "OPEN", id = 3, summary = "Reserved (popup components, later)." },
+  { name = "OPEN", id = 3, summary = "POPUP/DROPDOWN/MENU/MENUBAR/TOOLTIP/DIALOG: open (POPUP and MENU/TOOLTIP: optional (x, y) window point)." },
   { name = "CLOSE", id = 4, summary = "Reserved." },
   { name = "TOGGLE", id = 5, summary = "Reserved." },
-  { name = "SELECT", id = 6, summary = "Reserved." },
+  { name = "SELECT", id = 6, summary = "Select by key (list/radio/dropdown/tabs); queues SELECT (and CHANGE)." },
   { name = "CLEAR", id = 7, summary = "Reserved." },
   { name = "REFRESH", id = 8, summary = "LAZY: rebind the visible rows (dg_lazy_rebind)." },
   { name = "SORT_BY", id = 9, summary = "TABLE: args (column [, ascending = true]); a model view sorts itself, a SORT event is queued." },
   { name = "EXPAND", id = 10, summary = "Reserved." },
   { name = "COLLAPSE", id = 11, summary = "Reserved." },
-  { name = "ADD_ITEM", id = 12, summary = "Reserved." },
-  { name = "REMOVE_ITEM", id = 13, summary = "Reserved." },
+  { name = "ADD_ITEM", id = 12, summary = "ABI 0.28: DROPDOWN/TABS: args ([key]) appends an item to the component's own items (label = DG_PROP_ITEM_TEXT); DG_ERR_NOT_APPLICABLE when the items come from an attached model." },
+  { name = "REMOVE_ITEM", id = 13, summary = "ABI 0.28: DROPDOWN/TABS: args (key) removes that item." },
   { name = "GET_VALUE", id = 15, summary = "ABI 0.23: CHECKBOX/SWITCH 0/1, RADIO its key, RADIO_GROUP the selected key (-1 none); returned in `ret` (DG_VALUE_FLOAT)." },
   { name = "SET_COLUMN_WIDTH", id = 14, summary = "TABLE: args (column, width px); Clamps to the column's min/max, queues RESIZE." },
 ]
@@ -830,6 +838,10 @@ values = [
   { name = "DISMISS", id = 1040, summary = "POPUP, DG_VALUE_BOOL: close on a press outside / Escape (default 1)." },
   { name = "OPEN", id = 1041, summary = "POPUP, DG_VALUE_BOOL: whether it is open; writing 1/0 opens (at the anchor)/closes." },
   { name = "CLOSE_REASON", id = 1042, summary = "POPUP, DG_VALUE_FLOAT, read only: the DG_CLOSE_* of the last close." },
+  { name = "TOOLTIP", id = 1043, summary = "Every node, text (dg_node_set_text/dg_node_set_prop): hover tooltip (creates a TOOLTIP kind child on first use; empty removes it)." },
+  { name = "DELAY", id = 1044, summary = "TOOLTIP, DG_VALUE_FLOAT ms: hover delay before it shows (default 500)." },
+  { name = "BODY", id = 1045, summary = "DIALOG, text: the message in the `body` part." },
+  { name = "ITEM_TEXT", id = 1046, summary = "DROPDOWN/TABS, text: the label ADD_ITEM gives the next added item." },
 ]
 
 [[constant_group]]

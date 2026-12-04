@@ -75,6 +75,10 @@ void put(dg_node_t* n, int prop, std::uint32_t type, double number, std::uint32_
 void show(dg_node_t* n, bool on) { put(n, DG_PROP_VISIBLE, DG_VALUE_BOOL, 0, on ? 1 : 0); }
 
 void push_event(AppImpl& impl, dg_node_t* node, std::uint32_t kind, int index, double value) {
+  bool drop = false;
+  dg_node_t* target = ovl_popup_event_target(node, &drop);  // popups owned by a dropdown/menu/dialog/tooltip
+  if (drop) return;
+  if (target != nullptr) node = target;
   dg_event e{};
   e.size = sizeof(dg_event);
   e.kind = kind;
@@ -482,11 +486,20 @@ std::int32_t popup_call(dg_node_t* node, std::int32_t method, const dg_value* ar
 
 std::int32_t popup_set_anchor(dg_node_t* popup, dg_node_t* anchor) {
   Pop* p = pop_of(popup);
-  if (p == nullptr) return DG_ERR_UNSUPPORTED;
+  if (p == nullptr) return ovl_set_anchor(popup, anchor);  // menu / dialog / tooltip components
   if (anchor != nullptr && slot_of_unrestricted(anchor) == nullptr) return DG_ERR_INVALID_HANDLE;
   p->anchor = anchor;
   if (anchor != nullptr) p->has_point = false;
   return DG_ERR_OK;
+}
+
+bool popup_is_open(dg_node_t* node) {
+  const Pop* p = pop_of(node);
+  return p != nullptr && p->open;
+}
+bool popup_ready(dg_node_t* node) {
+  const Pop* p = pop_of(node);
+  return p != nullptr && p->open && p->placed && !p->focus_pending;
 }
 
 dg_node_t* popup_part(dg_node_t* node, const char* name) {

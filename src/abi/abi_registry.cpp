@@ -30,7 +30,7 @@ struct Component {
 };
 
 const Base& node_base() {
-  static const Base b{{DG_PROP_WIDTH, DG_PROP_HEIGHT, DG_PROP_BACKGROUND_COLOR, DG_PROP_DISABLED},
+  static const Base b{{DG_PROP_WIDTH, DG_PROP_HEIGHT, DG_PROP_BACKGROUND_COLOR, DG_PROP_DISABLED, DG_PROP_TOOLTIP},
                       {DG_EVENT_CLICK, DG_EVENT_FOCUS_CHANGED, DG_EVENT_BLUR, DG_EVENT_RESIZED,
                        DG_EVENT_KEY},
                       {DG_METHOD_FOCUS}};
@@ -91,6 +91,31 @@ const std::vector<Component>& registry() {
       {DG_COMPONENT_POPUP, "popup", DG_NODE_TYPE_BOX, &node_base(),
        {DG_PROP_PLACEMENT, DG_PROP_MODAL, DG_PROP_OFFSET, DG_PROP_DISMISS, DG_PROP_OPEN, DG_PROP_CLOSE_REASON},
        {DG_EVENT_OPEN, DG_EVENT_CLOSE}, {DG_METHOD_OPEN, DG_METHOD_CLOSE}, {"backdrop"}},
+      {DG_COMPONENT_DROPDOWN, "dropdown", DG_NODE_TYPE_BOX, &node_base(),
+       {DG_PROP_TEXT, DG_PROP_PLACEMENT, DG_PROP_OPEN, DG_PROP_SELECTED, DG_PROP_COUNT, DG_PROP_ITEM_TEXT},
+       {DG_EVENT_SELECT, DG_EVENT_CHANGE, DG_EVENT_OPEN, DG_EVENT_CLOSE},
+       {DG_METHOD_OPEN, DG_METHOD_CLOSE, DG_METHOD_SELECT, DG_METHOD_GET_VALUE, DG_METHOD_ADD_ITEM, DG_METHOD_REMOVE_ITEM},
+       {"field", "arrow", "popup", "item"}},
+      {DG_COMPONENT_MENU, "menu", DG_NODE_TYPE_BOX, &node_base(),
+       {DG_PROP_PLACEMENT, DG_PROP_OPEN, DG_PROP_COUNT},
+       {DG_EVENT_ACTIVATE, DG_EVENT_OPEN, DG_EVENT_CLOSE}, {DG_METHOD_OPEN, DG_METHOD_CLOSE},
+       {"menu", "popup", "item"}},
+      {DG_COMPONENT_MENUBAR, "menubar", DG_NODE_TYPE_BOX, &node_base(),
+       {DG_PROP_OPEN, DG_PROP_COUNT},
+       {DG_EVENT_ACTIVATE, DG_EVENT_OPEN, DG_EVENT_CLOSE}, {DG_METHOD_OPEN, DG_METHOD_CLOSE},
+       {"title", "menu", "item"}},
+      {DG_COMPONENT_TOOLTIP, "tooltip", DG_NODE_TYPE_BOX, &node_base(),
+       {DG_PROP_TEXT, DG_PROP_PLACEMENT, DG_PROP_OPEN, DG_PROP_DELAY},
+       {DG_EVENT_OPEN, DG_EVENT_CLOSE}, {DG_METHOD_OPEN, DG_METHOD_CLOSE}, {"tooltip", "text"}},
+      {DG_COMPONENT_DIALOG, "dialog", DG_NODE_TYPE_BOX, &node_base(),
+       {DG_PROP_TEXT, DG_PROP_BODY, DG_PROP_OPEN},
+       {DG_EVENT_ACTIVATE, DG_EVENT_OPEN, DG_EVENT_CLOSE}, {DG_METHOD_OPEN, DG_METHOD_CLOSE},
+       {"backdrop", "title", "body", "buttons", "button"}},
+      {DG_COMPONENT_TABS, "tabs", DG_NODE_TYPE_BOX, &node_base(),
+       {DG_PROP_SELECTED, DG_PROP_COUNT, DG_PROP_ITEM_TEXT},
+       {DG_EVENT_SELECT, DG_EVENT_CHANGE},
+       {DG_METHOD_SELECT, DG_METHOD_GET_VALUE, DG_METHOD_ADD_ITEM, DG_METHOD_REMOVE_ITEM},
+       {"bar", "tab", "indicator", "panel"}},
       {DG_COMPONENT_TEXT_FIELD, "text_field", DG_NODE_TYPE_TEXT_FIELD, &node_base(),
        {DG_PROP_TEXT, DG_PROP_PLACEHOLDER, DG_PROP_MAX_LENGTH},
        {DG_EVENT_TEXT_CHANGED, DG_EVENT_SUBMIT, DG_EVENT_COMPOSITION}, {},
@@ -279,6 +304,10 @@ const CompProp kCompProps[] = {
     {"dismiss", DG_PROP_DISMISS, DG_VALUE_BOOL, false},
     {"open", DG_PROP_OPEN, DG_VALUE_BOOL, false},
     {"close_reason", DG_PROP_CLOSE_REASON, DG_VALUE_FLOAT, true},
+    {"tooltip", DG_PROP_TOOLTIP, DG_VALUE_TEXT, false},
+    {"delay", DG_PROP_DELAY, DG_VALUE_FLOAT, false},
+    {"body", DG_PROP_BODY, DG_VALUE_TEXT, false},
+    {"item_text", DG_PROP_ITEM_TEXT, DG_VALUE_TEXT, false},
 };
 const CompProp* comp_prop(std::int32_t id) {
   for (const CompProp& p : kCompProps) {
@@ -470,6 +499,7 @@ dg_node_t* create(dg_node_t* parent, std::int32_t kind, const char* name, const 
   }
   if (ctl_is_kind(c->kind)) ctl_build(node, c->kind);
   if (c->kind == DG_COMPONENT_POPUP) popup_build(node);
+  if (ovl_is_kind(c->kind)) ovl_build(node, parent, c->kind);
   for (std::int32_t i = 0; i < n; ++i) {
     dg_value v{};
     v.size = sizeof(dg_value);
@@ -513,6 +543,10 @@ std::int32_t call(dg_node_t* node, std::int32_t method, const dg_value* args, st
   }
   if (c->kind == DG_COMPONENT_POPUP && (method == DG_METHOD_OPEN || method == DG_METHOD_CLOSE)) {
     return popup_call(node, method, args, n);
+  }
+  if (ovl_is_kind(c->kind)) {
+    if (method == DG_METHOD_FOCUS) return node_focus(node);
+    return ovl_call(node, method, args, n, ret);
   }
   if (slot->toggle) return toggle_call(node, method, args, n, ret);
   if (ctl_is_kind(c->kind) && method == DG_METHOD_GET_VALUE) return ctl_call(node, c->kind, method, ret);
@@ -689,6 +723,7 @@ std::int32_t set_items(dg_node_t* node, const char* items) {
   if (slot == nullptr) return DG_ERR_INVALID_HANDLE;
   const Component* c = component_of(*slot);
   if (slot->toggle) return toggle_set_items(node, items);
+  if (slot->ovl) return ovl_set_items(node, items);
   if (c != nullptr && c->kind == DG_COMPONENT_TABLE) return DG_ERR_UNSUPPORTED;  // columns come from a model
   if (!collection_kind(c) || c->kind == DG_COMPONENT_TREE) return DG_ERR_UNSUPPORTED;
   const std::int32_t col = DG_MODEL_COL_TEXT;
@@ -740,6 +775,8 @@ static const Component* declared_comp(dg_node_t* node, std::int32_t id, std::int
 
 static std::int32_t dispatch_set(const Component& c, dg_node_t* node, std::int32_t id, double num,
                                  const std::string& text) {
+  if (id == DG_PROP_TOOLTIP) return ovl_prop_set(node, id, num, text);
+  if (ovl_is_kind(c.kind)) return ovl_prop_set(node, id, num, text);
   if (collection_kind(&c)) return coll_prop_set(node, id, num, text);
   if (c.kind == DG_COMPONENT_POPUP) return popup_prop_set(node, id, num) ? DG_ERR_OK : DG_ERR_UNSUPPORTED;
   return ctl_prop_set(node, id, num);
@@ -772,7 +809,8 @@ std::int32_t node_get_prop(dg_node_t* node, std::int32_t id, dg_value* out) {
   if (p->vtype == DG_VALUE_TEXT) return DG_ERR_TYPE_MISMATCH;
   double num = 0;
   std::string unused;
-  if (c->kind == DG_COMPONENT_POPUP) rc = popup_prop_get(node, id, &num) ? DG_ERR_OK : DG_ERR_UNSUPPORTED;
+  if (ovl_is_kind(c->kind)) rc = ovl_prop_get(node, id, &num, &unused);
+  else if (c->kind == DG_COMPONENT_POPUP) rc = popup_prop_get(node, id, &num) ? DG_ERR_OK : DG_ERR_UNSUPPORTED;
   else rc = collection_kind(c) ? coll_prop_get(node, id, &num, &unused) : ctl_prop_get(node, id, &num);
   if (rc != DG_ERR_OK) return rc;
   *out = dg_value{};

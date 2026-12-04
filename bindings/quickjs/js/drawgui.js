@@ -351,6 +351,68 @@ export function popupAnchor(node, anchor) { check(dg.dg_popup_set_anchor(node, a
 export function popupOpen(node, x, y) { return x === undefined ? call(node, "open") : call(node, "open", x, y); }
 export function popupClose(node) { return call(node, "close"); }
 
+// --- M9: overlay components (C++: DROPDOWN, MENU, MENUBAR, TOOLTIP, DIALOG, TABS) --------------------------------------
+// items: ["text", ...] | [[key, "text"], ...] | [{key, text, shortcut, disabled, separator, children: [...]}] (menus nest);
+// numeric keys (default index + 1). Or {model: ui.model(...)} (first text column = label; menus: tree-mode model).
+function itemLines(items, depth = 0, out = []) {
+  items.forEach((it, i) => {
+    const o = Array.isArray(it) ? { key: it[0], text: it[1] } : typeof it === "string" ? { text: it } : it;
+    const text = o.separator ? "-" : o.text;
+    const fields = [o.key !== undefined ? String(o.key) : "", text];
+    if (o.shortcut || o.disabled) fields.push(o.shortcut ?? "", o.disabled ? "d" : "");
+    // a leading key only when given (the C++ parser reads `digits<TAB>label`)
+    const line = o.key !== undefined ? fields.join("\t") : fields.slice(1).join("\t");
+    out.push(">".repeat(depth) + line);
+    if (o.children) itemLines(o.children, depth + 1, out);
+  });
+  return out;
+}
+function overlay(parent, kind, opts, props = {}) {
+  const node = create(parent, kind, {});
+  for (const k of ["width", "height", "grow"]) if (opts[k] !== undefined) setProp(node, k, opts[k]);
+  for (const [k, v] of Object.entries(props)) if (v !== undefined) set(node, k, v);
+  if (opts.model) opts.model.attach(node);
+  else if (opts.items) check(dg.dg_set_items(node, itemLines(opts.items).join("\n")), "dg_set_items");
+  if (opts.anchor) popupAnchor(node, opts.anchor);
+  for (const [ev, k] of [["select", "onSelect"], ["change", "onChange"], ["activate", "onActivate"], ["open", "onOpen"], ["close", "onClose"]]) {
+    if (opts[k]) on(node, ev, opts[k]);
+  }
+  if (opts.selected !== undefined) call(node, "select", opts.selected);
+  return node;
+}
+/** dropdown(parent, {items | model, selected (key), placeholder, placement, width, onSelect(e), onChange(e), onOpen, onClose}); e.key = the item key. */
+export function dropdown(parent, opts = {}) {
+  return overlay(parent, "dropdown", opts, { placement: opts.placement, text: opts.placeholder });
+}
+/** menu(parent, {items | model, anchor, onActivate(e): e.key}) - popupOpen(menu [, x, y]) / popupClose(menu). */
+export function menu(parent, opts = {}) {
+  return overlay(parent, "menu", opts, { placement: opts.placement });
+}
+/** menubar(parent, {items (top level = titles, children = menus) | model, onActivate(e): e.key}). */
+export function menubar(parent, opts = {}) {
+  return overlay(parent, "menubar", opts);
+}
+/** tooltip(parent, {text, delay (ms), placement}) - shows over its parent after the delay. (setProp(node, "tooltip", text) does it for any node: ui.set(node, "tooltip", "text").) */
+export function tooltip(parent, opts = {}) {
+  return overlay(parent, "tooltip", opts, { text: opts.text, delay: opts.delay, placement: opts.placement });
+}
+/** dialog(parent, {title, body (text), buttons: ["OK", [key, "Cancel"]], onActivate(e): e.key, onClose(e)}) - body part: dialogBody(node); popupOpen/popupClose. */
+export function dialog(parent, opts = {}) {
+  const node = overlay(parent, "dialog", { ...opts, items: opts.buttons }, { text: opts.title, body: opts.body });
+  return node;
+}
+export function dialogBody(node) { return dg.dg_component_part(node, "body"); }
+/** tabs(parent, {items | model, selected, onSelect(e), onChange}); tabPanel(tabs, key) = the content box of a tab; tabs.add/remove via call(node, "add_item", key) / "remove_item". */
+export function tabs(parent, opts = {}) {
+  return overlay(parent, "tabs", opts);
+}
+export function tabPanel(node, key) { return dg.dg_component_part(node, key === undefined ? "panel" : `panel:${key}`); }
+export function tabsAdd(node, text, key) {
+  set(node, "item_text", text);
+  return key === undefined ? call(node, "add_item") : call(node, "add_item", key);
+}
+export function tabsRemove(node, key) { return call(node, "remove_item", key); }
+
 /** titlebar(parent, {title}) - TITLEBAR kind (the window's built-in title bar); titlebarSlot(node) is its free slot. */
 export function titlebar(parent, opts = {}) {
   const node = create(parent, "titlebar", {});

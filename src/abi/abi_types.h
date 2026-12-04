@@ -106,6 +106,9 @@ struct NodeSlot {
   dg_node_t* coll_owner = nullptr;
   // ABI 0.27: a POPUP node's state (abi_popup.cpp).
   std::shared_ptr<void> popup;
+  // ABI 0.28: DROPDOWN/MENU/MENUBAR/TOOLTIP/DIALOG/TABS state (abi_overlay.cpp); on their parts the owner.
+  std::shared_ptr<void> ovl;
+  dg_node_t* ovl_owner = nullptr;
   std::uint32_t gen = 0;  // see dg_node_s::gen
 
   // Meaningful only when state == kLive.
@@ -170,6 +173,7 @@ class AppImpl {
   std::vector<std::unique_ptr<WindowImpl>> windows;
   // ABI 0.27: the popup layer state of every window (abi_popup.cpp).
   std::shared_ptr<void> popup;
+  std::shared_ptr<void> ovl;  // ABI 0.28 overlay kinds (abi_overlay.cpp)
   std::vector<NodeSlot> nodes;
   // Indices of `nodes` freed by trimming lazy rows (reused by node creation).
   std::vector<std::uint32_t> free_slots;

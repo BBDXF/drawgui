@@ -119,6 +119,7 @@ struct KeyNodeEvent {
   int key = 0;  // DG_KEY_*
   int mods = 0;
   bool down = true;
+  int ch = 0;  // ABI 0.28: a typed codepoint (key = DG_KEY_OTHER) for a key-events node that is no editor
 };
 
 // ABI 0.18: an IME preedit changed on the focused editor (clicks: 0 = ended).
