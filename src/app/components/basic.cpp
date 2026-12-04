@@ -240,8 +240,12 @@ void restyle_plain(WinState& window, NodeRecord& record) {
     }
     style.text.color = cs.on_surface;
   } else {
+    // A box whose fill the stylesheet provides (ABI button / switch track /
+    // thumb carry .dg-* classes) keeps it: the engine only rewrites on change.
     if (user_set(record, DG_PROP_BACKGROUND_COLOR) || record.user_fill.has_value() ||
-        style.fill == cs.surface) {
+        style.fill == cs.surface ||
+        (window.style != nullptr &&
+         window.style->computed(record.id, DG_PROP_BACKGROUND_COLOR).has_value())) {
       return;
     }
     style.fill = cs.surface;

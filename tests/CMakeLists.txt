@@ -154,6 +154,7 @@ if(DRAWGUI_HAVE_SDL3)
     unit/test_abi_model.cpp
     unit/test_abi_table.cpp
     unit/test_abi_toggle.cpp
+    unit/test_default_fill.cpp
     unit/test_abi_controls.cpp
     unit/test_abi_popup.cpp
     unit/test_abi_overlays.cpp
