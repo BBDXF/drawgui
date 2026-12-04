@@ -401,8 +401,13 @@ void RenderTree::set_style(NodeId id, const NodeStyle& style) {
     impl_->damage_subtree(id.index);
   }
 
-  if (node.style.text != style.text) {
+  const bool text_changed = node.style.text != style.text;
+  TextStyle previous_text;
+  if (text_changed) {
     node.paragraph_cache.reset();
+    if (impl_->text_changed) {
+      previous_text = node.style.text;
+    }
   }
   node.style = style;
   node.clip_atomic = clips_atomically(style);
@@ -410,6 +415,9 @@ void RenderTree::set_style(NodeId id, const NodeStyle& style) {
     impl_->reposition(id.index);
   }
   impl_->invalidate(id.index);
+  if (text_changed && impl_->text_changed) {
+    impl_->text_changed(id, previous_text);
+  }
 }
 
 void RenderTree::set_fill(NodeId id, Color fill) {
@@ -422,10 +430,17 @@ void RenderTree::set_text(NodeId id, const TextStyle& text) {
   if (style.text == text) {
     return;
   }
+  TextStyle previous_text;
+  if (impl_->text_changed) {
+    previous_text = style.text;
+  }
   style.text = text;
   impl_->nodes[id.index].paragraph_cache.reset();
   impl_->nodes[id.index].clip_atomic = clips_atomically(style);
   impl_->invalidate(id.index);
+  if (impl_->text_changed) {
+    impl_->text_changed(id, previous_text);
+  }
 }
 
 void RenderTree::set_image(NodeId id, const ImageStyle& image) {
@@ -498,6 +513,14 @@ const DamageRegion& RenderTree::painted() const {
 
 void RenderTree::damage_rect(const PixelRect& rect) {
   impl_->damage.add(rect);
+}
+
+const FontCatalog* RenderTree::fonts() const {
+  return impl_->fonts.has_value() ? &*impl_->fonts : nullptr;
+}
+
+void RenderTree::set_text_changed_hook(std::function<void(NodeId, const TextStyle&)> hook) {
+  impl_->text_changed = std::move(hook);
 }
 
 std::size_t RenderTree::paragraph_cache_size() const {

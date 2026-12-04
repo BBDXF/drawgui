@@ -61,6 +61,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -115,8 +116,25 @@ struct LayoutStats {
   std::size_t damage_rects = 0;
 };
 
+// The intrinsic content size of a leaf, asked while it is being measured: the width and height it
+// needs inside its padding when it is offered `available_width` (kUnbounded = max-content).
+struct LeafSize {
+  int width = 0;
+  int height = 0;
+};
+
+// Returns nullopt for a leaf with no intrinsic content (the common case). The default, installed
+// by LayoutTree itself, measures text leaves with the shaped-text measurer (dg::measure_text),
+// cached by (text, style, width); set_leaf_measure() replaces it (nullptr turns measuring off).
+using LeafMeasureFn = std::function<std::optional<LeafSize>(const NodeStyle&, int available_width)>;
+
 class LayoutTree {
  public:
+  void set_leaf_measure(LeafMeasureFn fn);
+
+  // How many times the default text measurer actually shaped (cache misses), a test probe.
+  [[nodiscard]] std::size_t text_measure_misses() const;
+
   // Builds the render tree too. The root is laid out under constraints tight
   // to `spec.viewport`, which makes it a relayout boundary and gives the
   // dirty-list walk a guaranteed place to stop.

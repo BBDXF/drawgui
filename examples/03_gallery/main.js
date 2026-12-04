@@ -50,17 +50,10 @@ ui.check(dg.dg_node_set_prop(root, dg.prop.background_color, { type: dg.constant
 // --- menubar + toolbar -------------------------------------------------------------------------------------------------
 const kinds = new Set(); // every kind this page creates (the self-check compares it with the registry)
 // Nodes size themselves from their content unless a size is given (a box defaults to 240x120).
-const TEXT_H = 24, CHOICE_W = 130; // (labelled controls do not measure their label yet either)
 const make = (kind, parent, props = {}) => {
   kinds.add(kind);
-  const fit = ["box", "button", "icon", "dropdown"].includes(kind);
-  // NB: the engine has no text measurement yet (a "text" node with auto size collapses to 0x0), so labels get an
-  // explicit size from one place (TEXT_H, and a width per use).
-  if (["checkbox", "switch", "radio"].includes(kind)) props = { width: CHOICE_W, height: TEXT_H, ...props };
-  if (kind === "radio_group") props = { width: CHOICE_W, height: 3 * 34, ...props };
-  if (kind === "text") props = { width: 160, height: TEXT_H, ...props };
-  const n = ui.create(parent, kind, fit ? { width: "auto", height: "auto", ...props } : props);
-  return n;
+  const fit = ["box", "button", "icon", "dropdown", "text", "checkbox", "switch", "radio"].includes(kind);
+  return ui.create(parent, kind, fit ? { width: "auto", height: "auto", ...props } : props);
 };
 
 const status = { node: null, say(t) { this.node.set("text", t); } };

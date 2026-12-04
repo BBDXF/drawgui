@@ -12,12 +12,14 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 #include "drawgui/base/pixel_geometry.h"
 #include "drawgui/layout/box.h"
 #include "drawgui/layout/layout_tree.h"
 #include "drawgui/render/render_tree.h"
+#include "drawgui/render/text_measure.h"
 
 namespace dg {
 
@@ -230,6 +232,18 @@ struct LayoutTree::Impl {
   explicit Impl(const TreeSpec& spec);
 
   RenderTree render;
+  LeafMeasureFn leaf_measure;
+  bool default_measure = true;
+
+  struct MeasureEntry {
+    TextStyle text;  // key: the style, colour and padding mirror cleared
+    int available = 0;
+    TextExtent extent;
+  };
+  std::unordered_map<std::uint64_t, MeasureEntry> measure_cache;
+  std::size_t measure_cache_fonts = 0;
+  std::size_t measure_misses = 0;
+  [[nodiscard]] std::optional<LeafSize> measure_content(std::uint32_t index, int available);
   std::vector<LayoutNode> nodes;
   std::vector<std::uint32_t> dirty;
   std::vector<std::string> diagnostics;

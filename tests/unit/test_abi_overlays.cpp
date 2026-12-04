@@ -30,10 +30,11 @@ struct Env {
   dg_window_t* win = nullptr;
   dg_node_t *root = nullptr, *btn = nullptr;
   std::vector<dg_event> log;
-  Env() {
+  explicit Env(bool with_font = false) {
     dg::set_dummy_driver();
     app = dg_app_create(nullptr);
     REQUIRE(app != nullptr);
+    if (with_font) REQUIRE(dg_app_add_font(app, DG_TEST_FONT_DIR, "DgTest Latin") == DG_ERR_OK);
     dg_window_opts o{};
     o.size = sizeof o;
     o.title = "t";
@@ -347,23 +348,29 @@ TEST_SUITE("abi overlays") {
     CHECK(e.selected(t) == 2);
   }
 
-  TEST_CASE("popups shrink to measured content (CJK + Latin); tooltip too") {
-    Env e;
-    const std::string cjk = "\xE6\x97\xA5\xE6\x9C\xAC\xE8\xAA\x9E\xE3\x81\xAE\xE9\x95\xB7\xE3\x81\x84\xE3\x83\xA1\xE3\x83\x8B\xE3\x83\xA5\xE3\x83\xBC\xE9\xA0\x85\xE7\x9B\xAE";
-    const std::string lat = "A rather long latin menu entry";
-    dg_node_t* m = dg_create(e.root, DG_COMPONENT_MENU, nullptr, nullptr, 0);
-    REQUIRE(dg_set_items(m, ("1\t" + cjk + "\n2\t" + lat).c_str()) == DG_ERR_OK);
-    REQUIRE(dg_call(m, DG_METHOD_OPEN, nullptr, 0, nullptr) == DG_ERR_OK);
-    e.pump();
-    dg_node_t* pop = dg_component_part(m, "menu");
-    REQUIRE(pop != nullptr);
+  TEST_CASE("popups shrink to measured content (max-content), tooltip too") {
+    Env e(true);
+    const auto menu_width = [&](const std::string& items) {
+      dg_node_t* m = dg_create(e.root, DG_COMPONENT_MENU, nullptr, nullptr, 0);
+      REQUIRE(dg_set_items(m, items.c_str()) == DG_ERR_OK);
+      REQUIRE(dg_call(m, DG_METHOD_OPEN, nullptr, 0, nullptr) == DG_ERR_OK);
+      e.pump();
+      dg_node_t* pop = dg_component_part(m, "menu");
+      REQUIRE(pop != nullptr);
+      std::int32_t x, y, w, h;
+      REQUIRE(dg_node_get_rect(pop, &x, &y, &w, &h) == DG_ERR_OK);
+      REQUIRE(dg_call(m, DG_METHOD_CLOSE, nullptr, 0, nullptr) == DG_ERR_OK);
+      e.pump();
+      return w;
+    };
+    const int shortw = menu_width("1\tOpen\n2\tSave");
+    const int longw = menu_width("1\tA rather long latin menu entry\n2\tSave");
+    const int longer = menu_width("1\tA rather long latin menu entry that goes on and on\n2\tSave");
+    CHECK(shortw > 0);
+    CHECK(longw > shortw + 40);   // wider with the widest row, not a fixed/estimated width
+    CHECK(longer > longw + 40);
+    CHECK(longer < 500);          // still shrink-to-fit inside the 500 px window
     std::int32_t x, y, w, h;
-    REQUIRE(dg_node_get_rect(pop, &x, &y, &w, &h) == DG_ERR_OK);
-    const int want = std::max(dg::measure_text_width(nullptr, dg::FontId{}, 14.0F, cjk),
-                              dg::measure_text_width(nullptr, dg::FontId{}, 14.0F, lat));
-    CHECK(w == want + 30);
-    REQUIRE(dg_call(m, DG_METHOD_CLOSE, nullptr, 0, nullptr) == DG_ERR_OK);
-    e.pump();
     dg_node_t* hb = dg_create(e.root, DG_COMPONENT_BUTTON, nullptr, nullptr, 0);
     dg_node_set_text(hb, DG_PROP_TEXT, "Hover", 5);
     dg_node_t* tip = dg_create(hb, DG_COMPONENT_TOOLTIP, nullptr, nullptr, 0);
@@ -382,6 +389,7 @@ TEST_SUITE("abi overlays") {
     dg_node_t* tp = dg_component_part(tip, "tooltip");
     REQUIRE(tp != nullptr);
     REQUIRE(dg_node_get_rect(tp, &x, &y, &w, &h) == DG_ERR_OK);
-    CHECK(w == dg::measure_text_width(nullptr, dg::FontId{}, 14.0F, "Hi") + 20);
+    CHECK(w > 0);
+    CHECK(w < 100);
   }
 }

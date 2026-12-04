@@ -76,8 +76,100 @@ const char* kind_name(LayoutKind kind) {
 
 }  // namespace
 
+namespace {
+
+// Only what a text leaf's intrinsic size depends on. Colour and alignment are not part of it.
+TextStyle measure_key(const TextStyle& t) {
+  TextStyle k;
+  k.text = t.text;
+  k.font = t.font;
+  k.language = t.language;
+  k.weight = t.weight;
+  k.family = t.family;
+  k.size = t.size;
+  k.inset = t.inset;
+  k.wrap = t.wrap;
+  k.max_lines = t.max_lines;
+  return k;
+}
+
+std::uint64_t mix_hash(std::uint64_t h, std::uint64_t v) {
+  return (h ^ v) * 0x100000001b3ULL + 0x9e3779b97f4a7c15ULL;
+}
+
+std::uint64_t measure_hash(const TextStyle& k, int available) {
+  std::uint64_t h = 0xcbf29ce484222325ULL;
+  h = mix_hash(h, std::hash<std::string>{}(k.text));
+  h = mix_hash(h, std::hash<std::string>{}(k.family));
+  h = mix_hash(h, std::hash<std::string>{}(k.language));
+  h = mix_hash(h, static_cast<std::uint64_t>(k.weight));
+  h = mix_hash(h, std::hash<float>{}(k.size));
+  h = mix_hash(h, static_cast<std::uint64_t>(k.inset));
+  h = mix_hash(h, (k.wrap ? 1U : 0U) | (static_cast<std::uint64_t>(k.max_lines) << 1));
+  h = mix_hash(h, static_cast<std::uint64_t>(static_cast<std::uint32_t>(available)));
+  return h;
+}
+
+constexpr std::size_t kMeasureCacheMax = 8192;
+
+}  // namespace
+
+std::optional<LeafSize> LayoutTree::Impl::measure_content(std::uint32_t index, int available) {
+  const NodeStyle& style = render.style(NodeId{index});
+  if (leaf_measure && !default_measure) {
+    return leaf_measure(style, available);
+  }
+  const TextStyle& text = style.text;
+  const FontCatalog* fonts = render.fonts();
+  if (fonts == nullptr || text.text.empty() || text.size <= 0.0F) {
+    return std::nullopt;
+  }
+  // A non-wrapping run is one line whatever the offer, so it shares one cache entry.
+  const int offer = text.wrap ? available : kUnbounded;
+  if (measure_cache_fonts != fonts->size() || measure_cache.size() >= kMeasureCacheMax) {
+    measure_cache.clear();  // font set changed, or bound the growth
+    measure_cache_fonts = fonts->size();
+  }
+  const TextStyle key = measure_key(text);
+  const std::uint64_t hash = measure_hash(key, offer);
+  auto found = measure_cache.find(hash);
+  if (found == measure_cache.end() || found->second.available != offer ||
+      found->second.text != key) {
+    ++measure_misses;
+    MeasureEntry entry;
+    entry.text = key;
+    entry.available = offer;
+    entry.extent = measure_text(*fonts, text, offer);
+    found = measure_cache.insert_or_assign(hash, std::move(entry)).first;
+  }
+  return LeafSize{found->second.extent.width, found->second.extent.height};
+}
+
+void LayoutTree::set_leaf_measure(LeafMeasureFn fn) {
+  impl_->leaf_measure = std::move(fn);
+  impl_->default_measure = false;
+  impl_->mark_needs_layout(0, true);
+}
+
+std::size_t LayoutTree::text_measure_misses() const {
+  return impl_->measure_misses;
+}
+
 LayoutTree::Impl::Impl(const TreeSpec& spec)
     : render(spec), max_damage_rects(spec.max_damage_rects) {
+  render.set_text_changed_hook([this](NodeId id, const TextStyle& previous) {
+    if (id.index >= nodes.size() || !nodes[id.index].children.empty()) {
+      return;
+    }
+    const LayoutNode& node = nodes[id.index];
+    if (node.box.width.has_value() && node.box.height.has_value()) {
+      return;
+    }
+    if (measure_key(previous) == measure_key(render.style(id).text)) {
+      return;
+    }
+    mark_needs_layout(id.index, true);
+  });
   LayoutNode root_node;
   root_node.box.kind = LayoutKind::kColumn;
   root_node.used = root_node.box;

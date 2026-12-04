@@ -79,6 +79,7 @@ add_executable(drawgui_unit_test
   unit/test_text_damage.cpp
   unit/test_widget_pipeline.cpp
   unit/test_layout.cpp
+  unit/test_text_leaf_layout.cpp
   unit/test_layout_identity.cpp
   unit/test_wrap.cpp
   unit/test_sizing.cpp
@@ -536,3 +537,7 @@ if(DRAWGUI_HAVE_SDL3)
   target_link_libraries(drawgui_style_bench PRIVATE ${DRAWGUI_SDL3_LINK_TARGET})
 endif()
 add_dependencies(drawgui_style_bench drawgui_test_fonts)
+
+# Full-layout cost of a ~5k-node tree. On demand (`make drawgui_layout_bench`).
+add_executable(drawgui_layout_bench EXCLUDE_FROM_ALL bench/layout_bench.cpp)
+target_link_libraries(drawgui_layout_bench PRIVATE drawgui::drawgui skia2::skia2 drawgui_sanitizers)

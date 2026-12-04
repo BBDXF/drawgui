@@ -6,6 +6,7 @@
 // radios share a RadioSet (exclusivity + arrow-key navigation) owned by a RADIO_GROUP or by an integer
 // group id (DG_PROP_RADIO_GROUP).
 
+#include <string_view>
 #include <algorithm>
 #include <cstdint>
 #include <cstdlib>
@@ -63,6 +64,10 @@ dg_node_t* child(dg_node_t* parent, std::uint16_t type, const char* cls) {
   if (cls != nullptr) node_set_class(c, cls);
   NodeSlot* s = slot_of_unrestricted(c);
   if (s != nullptr) s->toggle_owner = parent;
+  if (type == DG_NODE_TYPE_LABEL && cls != nullptr && std::string_view(cls) == "label") {
+    put_auto(c, DG_PROP_WIDTH);  // the label sizes to its text (the row's app size still wins)
+    put_auto(c, DG_PROP_HEIGHT);
+  }
   return c;
 }
 

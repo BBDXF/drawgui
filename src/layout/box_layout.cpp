@@ -661,6 +661,16 @@ PixelSize LayoutTree::Impl::measure_leaf(std::uint32_t index, const SizeLimits& 
     content.width = std::max(content.width, size.width + margin.horizontal());
     content.height = std::max(content.height, size.height + margin.vertical());
   }
+  // A childless leaf with text (or whatever the measure callback knows) is sized from that
+  // content unless both axes are already settled. Width offered = what is left inside the
+  // padding; wrapping text asks for its height at the width it ends up with.
+  if (children.empty() && box.kind == LayoutKind::kLeaf &&
+      !(limits.tight_width() && limits.tight_height())) {
+    if (const std::optional<LeafSize> leaf = measure_content(index, inner.max_width)) {
+      content.width = leaf->width;
+      content.height = leaf->height;
+    }
+  }
   return resolved_size(box, limits, insets, content);
 }
 
@@ -1136,9 +1146,25 @@ void LayoutTree::Impl::place_absolute(std::uint32_t, const std::vector<std::uint
 
     const AbsoluteAxis horizontal = absolute_axis(room_width, child_box.left, child_box.right);
     const AbsoluteAxis vertical = absolute_axis(room_height, child_box.top, child_box.bottom);
-    const PixelSize child_size =
-        layout_node(child, BoxConstraints{horizontal.min_extent, horizontal.max_extent,
-                                          vertical.min_extent, vertical.max_extent});
+    BoxConstraints wanted{horizontal.min_extent, horizontal.max_extent, vertical.min_extent,
+                          vertical.max_extent};
+    // Shrink-to-fit: an out-of-flow box with an auto width (and not pinned on both sides) is as
+    // wide as its content, not as wide as the room. Pass 1 asks at an unbounded width, where
+    // grow and stretch have nothing to distribute and the children report their max-content
+    // width; pass 2 lays out at that width (clamped to the room and, by limits_for(), to the
+    // box's own min/max-width), so grow/stretch fill it and wrapping text takes its height at
+    // the final width. Only out-of-flow roots pay for the second pass.
+    const bool shrink_to_fit = !child_box.width.has_value() &&
+                               !(child_box.left.has_value() && child_box.right.has_value()) &&
+                               is_bounded(wanted.max_width);
+    if (shrink_to_fit) {
+      const PixelSize natural = layout_node(
+          child, BoxConstraints{0, kUnbounded, vertical.min_extent, vertical.max_extent});
+      const int fitted = std::clamp(natural.width, wanted.min_width, wanted.max_width);
+      wanted.min_width = fitted;
+      wanted.max_width = fitted;
+    }
+    const PixelSize child_size = layout_node(child, wanted);
 
     const int x = horizontal.pin_to_end
                       ? std::max(0, room_width - horizontal.end - child_size.width)

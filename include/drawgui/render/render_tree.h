@@ -25,6 +25,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -829,6 +830,14 @@ class RenderTree {
   // a debug/test probe for the paint-side paragraph cache
   // (doc/limitations.md A1), not something an application needs.
   [[nodiscard]] std::size_t paragraph_cache_size() const;
+
+  // The tree's font catalog, or null when it has none (then no node draws or measures text).
+  [[nodiscard]] const FontCatalog* fonts() const;
+
+  // Called after set_style()/set_text() changed a node's TextStyle (text, font, size, weight, wrap,
+  // padding mirror...), which is the one thing a text leaf's intrinsic size depends on. LayoutTree
+  // installs it to mark auto-sized text leaves for relayout. One hook per tree.
+  void set_text_changed_hook(std::function<void(NodeId, const TextStyle&)> hook);
 
  private:
   struct Impl;

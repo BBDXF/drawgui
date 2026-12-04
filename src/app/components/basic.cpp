@@ -90,6 +90,7 @@ void basic_defaults(const AppState& app, NodeKind kind, dg::BoxStyle& box,
     style.text.font = app.default_font;
     style.text.size = cs.font_size;
     style.text.color = cs.on_surface;
+    style.text.align = dg::TextAlign::kLeft;  // labels read from the left edge
   } else if (kind == NodeKind::kCheckbox) {
     // The box itself is the visible checkbox (size.indicator square); its
     // border, radius and colours come from the stylesheet (app/style_layer.cpp),

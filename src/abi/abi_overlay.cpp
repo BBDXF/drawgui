@@ -127,26 +127,11 @@ void pad(dg_node_t* n, double v, double h) {
   put_f(n, DG_PROP_PADDING_R, h);
 }
 
-// Auto-width labels fill the available width in this engine (it has no max-content pass), so the
-// overlay boxes are shrink-wrapped to the REAL shaped text width (CJK included) via the font catalog.
-// Set per fill/open from the owning app; no byte-count estimate.
-struct Meas {
-  dg::FontCatalog* fonts = nullptr;
-  dg::FontId font;
-};
-thread_local Meas g_meas;
-void use_app(AppImpl& impl) {
-  g_meas.fonts = impl.app.fonts();
-  g_meas.font = impl.app.default_font();
-}
-void use_node(dg_node_t* n) { use_app(*app_of(n->app)); }
-int est_px(const std::string& t) { return dg::measure_text_width(g_meas.fonts, g_meas.font, 14.0F, t); }
-
 dg_node_t* mk(dg_node_t* parent, std::uint16_t type, const char* cls) {
   dg_node_t* c = node_create(parent->app, type);
   if (c == nullptr || node_insert_before(parent, c, nullptr) != DG_ERR_OK) return nullptr;
   if (cls != nullptr) node_set_class(c, cls);
-  if (type == DG_NODE_TYPE_BOX) {  // a BOX defaults to 120 px: size to content
+  if (type == DG_NODE_TYPE_BOX || type == DG_NODE_TYPE_LABEL) {  // default fixed sizes: size to content
     put_auto(c, DG_PROP_WIDTH);
     put_auto(c, DG_PROP_HEIGHT);
   }
@@ -352,10 +337,8 @@ void clear_level_rows(Ovl& o, Level& l) {
 
 // Builds (or rebuilds) the rows of one level: the items whose parent is `l.parent_key`.
 void fill_level(Ovl& o, Level& l) {
-  use_node(o.node);
   clear_level_rows(o, l);
   const bool menu = o.kind != DG_COMPONENT_DROPDOWN;
-  int widest = 60;
   for (int i : children_of(o, l.parent_key)) {
     const Item& it = o.items[static_cast<std::size_t>(i)];
     dg_node_t* row = nullptr;
@@ -373,12 +356,10 @@ void fill_level(Ovl& o, Level& l) {
       put_f(row, DG_PROP_GAP, 24);
       pad(row, 5, 10);
       if (dg_node_t* lb = label(row, it.text, "label")) {
-        put_len(lb, DG_PROP_WIDTH, est_px(it.text));
         put_f(lb, DG_PROP_GROW, 1);
       }
       if (menu && (!it.shortcut.empty() || it.has_children)) {
-        dg_node_t* tail = label(row, it.has_children ? "\xE2\x80\xBA" : it.shortcut, it.has_children ? "chevron" : "shortcut");
-        if (tail != nullptr) put_len(tail, DG_PROP_WIDTH, it.has_children ? 12 : est_px(it.shortcut));
+        (void)label(row, it.has_children ? "\xE2\x80\xBA" : it.shortcut, it.has_children ? "chevron" : "shortcut");
       }
       if (!it.disabled) {
         node_set_behaviors(row, DG_BEHAVIOR_PRESSABLE);
@@ -390,9 +371,10 @@ void fill_level(Ovl& o, Level& l) {
     owned(row, o.node);
     l.rows.push_back(row);
     l.item_of_row.push_back(i);
-    if (!it.sep) widest = std::max(widest, est_px(it.text) + (menu && (!it.shortcut.empty() || it.has_children) ? 24 + est_px(it.has_children ? "  " : it.shortcut) : 0) + 20);
   }
-  put_len(l.pop, DG_PROP_WIDTH, std::max(widest, l.min_w) + 10);
+  // Popup root shrinks to its widest row (max-content); a dropdown is at least its field wide.
+  put_auto(l.pop, DG_PROP_WIDTH);
+  put_len(l.pop, DG_PROP_MIN_WIDTH, std::max(l.min_w, 60));
 }
 
 dg_node_t* row_of_item(const Level& l, int item) {
@@ -518,7 +500,6 @@ void rebuild_tabs(Ovl& o) {
     put_enum(tab, DG_PROP_DIRECTION, DG_DIRECTION_COLUMN);
     put_enum(tab, DG_PROP_ALIGN, DG_ALIGN_STRETCH);
     pad(tab, 6, 14);
-    put_len(tab, DG_PROP_WIDTH, est_px(it.text) + 28);
     label(tab, it.text, "label");
     dg_node_t* ind = mk(tab, DG_NODE_TYPE_BOX, "indicator");
     if (ind != nullptr) put_len(ind, DG_PROP_HEIGHT, 2);
@@ -554,7 +535,6 @@ void rebuild_menubar(Ovl& o) {
     if (t == nullptr) continue;
     put_enum(t, DG_PROP_ALIGN, DG_ALIGN_CENTER);
     pad(t, 5, 12);
-    put_len(t, DG_PROP_WIDTH, est_px(it.text) + 24);
     label(t, it.text, "label");
     if (!it.disabled) {
       node_set_behaviors(t, DG_BEHAVIOR_PRESSABLE);
@@ -617,7 +597,6 @@ void ovl_build(dg_node_t* node, dg_node_t* parent, std::int32_t kind) {
   NodeSlot* slot = slot_of_unrestricted(node);
   if (slot == nullptr) return;
   AppImpl& impl = *app_of(node->app);
-  use_app(impl);
   auto o = std::make_shared<Ovl>();
   o->kind = kind;
   o->node = node;
@@ -783,8 +762,6 @@ bool ovl_set_text(dg_node_t* node, const char* utf8, std::uint32_t len) {
     case DG_COMPONENT_DROPDOWN: o->placeholder = t; update_field(*o); return true;
     case DG_COMPONENT_TOOLTIP:
       set_text(o->text, t);
-      use_node(node);
-      if (o->pop != nullptr) put_len(o->pop, DG_PROP_WIDTH, est_px(t) + 20);
       return true;
     case DG_COMPONENT_DIALOG: set_text(o->title, t); return true;
     default: return false;

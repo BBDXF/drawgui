@@ -1,4 +1,5 @@
 #include "render/skia_paint.h"
+#include "drawgui/render/text_measure.h"
 
 #include <algorithm>
 #include <cmath>
@@ -183,6 +184,11 @@ float text_origin_x(const PixelRect& bounds, const TextStyle& text, float width)
   const auto left = static_cast<float>(bounds.left());
   const auto right = static_cast<float>(bounds.right());
   const auto inset = static_cast<float>(text.inset);
+  // Text wider than its box starts at the leading edge and is clipped at the trailing one; centring
+  // or right-aligning it would push the START out of the box (the clipped first glyphs).
+  if (width + (2.0F * inset) > static_cast<float>(bounds.width)) {
+    return left + inset;
+  }
   switch (text.align) {
     case TextAlign::kLeft:
       return left + inset;
@@ -647,3 +653,48 @@ void paint_node(SkCanvas& canvas, const PixelRect& bounds, const NodeStyle& styl
 }
 
 }  // namespace dg::detail
+
+namespace dg {
+
+TextExtent measure_text(const FontCatalog& fonts, const TextStyle& text, int available) {
+  TextExtent out;
+  if (text.text.empty() || text.size <= 0.0F) {
+    return out;
+  }
+  const int inset2 = 2 * std::max(0, text.inset);
+  if (!text.wrap) {
+    sk_sp<SkTypeface> primary = FontAccess::styled(
+        fonts, FontAccess::typeface(fonts, FontAccess::effective_font(fonts, text)), text.weight);
+    if (!primary) {
+      return out;
+    }
+    const std::vector<TextRun> runs = FontAccess::runs(fonts, text);
+    float width = 0.0F;
+    for (const TextRun& run : runs) {
+      width += detail::run_width(run, detail::run_font(run.typeface, text.size), text.text);
+    }
+    SkFontMetrics metrics{};
+    detail::run_font(primary, text.size).getMetrics(&metrics);
+    out.max_width = static_cast<int>(std::ceil(width)) + inset2;
+    out.min_width = out.max_width;
+    out.width = out.max_width;
+    out.height = static_cast<int>(std::ceil(metrics.fDescent - metrics.fAscent));
+    return out;
+  }
+  const auto infinite = 100000.0F;
+  std::unique_ptr<skia::textlayout::Paragraph> p = detail::build_paragraph(fonts, text, infinite);
+  if (!p) {
+    return out;
+  }
+  out.max_width = static_cast<int>(std::ceil(p->getMaxIntrinsicWidth())) + inset2;
+  out.min_width = std::min(out.max_width,
+                           static_cast<int>(std::ceil(p->getMinIntrinsicWidth())) + inset2);
+  out.width = (available >= 0 && available < out.max_width) ? std::max(available, out.min_width)
+                                                              : out.max_width;
+  const float lay = static_cast<float>(std::max(0, out.width - inset2));
+  p->layout(lay);
+  out.height = static_cast<int>(std::ceil(p->getHeight()));
+  return out;
+}
+
+}  // namespace dg

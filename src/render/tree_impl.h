@@ -14,6 +14,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <functional>
 #include <optional>
 #include <vector>
 
@@ -182,6 +183,7 @@ struct RenderTree::Impl {
   PixelSize viewport;
   float scale = 1.0F;  // device pixels per logical pixel
   std::optional<FontCatalog> fonts;
+  std::function<void(NodeId, const TextStyle&)> text_changed;
   std::optional<ImageCatalog> images;
   PaintMode paint_mode = PaintMode::kDirect;
   std::size_t max_damage_rects = DamageRegion::kDefaultMaxRects;

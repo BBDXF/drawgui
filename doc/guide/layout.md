@@ -226,3 +226,30 @@ group_style.opacity = 0.5F;   // 整个子树作为一张图片淡出，不是�
 - `examples/03_gallery` —— `Overflow::kClip` 对绘制/命中测试/damage 的联合影响
 - `examples/03_gallery` —— 组透明度 vs 逐对象 alpha 的对比
 - `examples/04_data` —— 运行时：百分比/`grow` 撑满的主从布局、`visible` 收起详情面板
+
+## Text sizing (intrinsic size)
+
+A childless leaf with text is sized from its shaped text (`dg::measure_text`, cached by text, style
+and width; re-measured when text, font, size, weight, wrap or padding change). Precedence, as in CSS:
+
+1. An explicit `width` / `height` always wins over the measured size.
+2. Then flex / percent allocation (a tight constraint from the parent).
+3. The measured size applies only to an `auto` axis, then `min_*` / `max_*` clamp it.
+
+- **Auto width** = max-content (the widest line) + padding; with a bounded room and `wrap`, the
+  room limits it (the text wraps; it never goes below the longest word unless `max_width` forces it).
+- **Auto height** = the text laid out at the *final* width: it grows when the width gets narrower.
+- Fixed height smaller than the text: the text is clipped by the box (no auto ellipsis yet).
+- Non-wrapping text wider than its box starts at the left edge and is clipped at the right
+  (centred/right-aligned overflow no longer pushes the start out of the box). `text_align` defaults to
+  left for labels.
+- **Out-of-flow roots (popups, menus, tooltips)** shrink to fit: width = the widest content
+  (max-content), clamped by the room and by the box's own `min_width` / `max_width`; `grow` and
+  `stretch` then fill that width. Rows in a menu only need `grow` on the label; no hand-computed widths.
+- Composed kinds: the label of checkbox / switch / radio is auto-sized. A button keeps its default
+  size (app sizes win).
+
+Not implemented yet (next task): flex min-size = min-content for text (a measured child is not
+shrunk by flex; it is clamped only by the incoming constraint), automatic ellipsis and hover
+tooltip for truncated text, default max-widths (tooltip ~320px, menu ~50% window, dialog ~560px),
+`word-break: break-all`, dialog body scroll.
