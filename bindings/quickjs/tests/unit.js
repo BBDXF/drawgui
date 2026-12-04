@@ -92,7 +92,7 @@ function throwsOrErr(fn, msg) { try { fn(); ok(false, msg + ": no throw"); } cat
 // --- surface ---------------------------------------------------------------------------------------
 test("surface: every ABI function is exported", () => {
   const fns = Object.keys(dg).filter((k) => k.startsWith("dg_"));
-  eq(fns.length, 218, "dg_* function count"); // = gen_qjs.py "(N in JS)": 221 ABI functions, three are C-callback-only
+  eq(fns.length, 169, "dg_* function count"); // = gen_qjs.py "(N in JS)": 172 ABI functions, three are C-callback-only
   eq(dg.dg_abi_version(), (K.DG_ABI_VERSION_MAJOR << 16) | K.DG_ABI_VERSION_MINOR, "abi version");
   eq(K.DG_EVENT_CLICK, 2, "DG_EVENT_CLICK");
   eq(K.DG_ERR_OK, 0, "DG_ERR_OK");
@@ -117,44 +117,20 @@ test("strings: UTF-8 round trip incl. CJK, emoji, long text", () => {
   eq(dg.dg_chord_label(app, "ctrl+c") !== undefined, true, "dg_chord_label returns string|null");
 });
 
-test("string arrays and lists (10k items)", () => {
-  const list = live(K.DG_NODE_TYPE_LIST);
+test("string arrays and uniform list/table/dropdown API (10k items)", () => {
+  const list = ui.create(root, "list").handle;
   const items = [];
   for (let i = 0; i < 10000; i++) items.push(`曲 ${i}`);
-  eq(dg.dg_list_set_items(list, items, 28), 0, "list_set_items");
-  eq(dg.dg_list_update_items(list, 0, items.slice(0, 5), 7), 0, "update_items shrink");
-  eq(dg.dg_list_set_selected(list, 3), 0, "set_selected");
-  eq(dg.dg_list_get_selected(list), 3, "get_selected");
-  eq(dg.dg_list_set_selected(list, 7), K.DG_ERR_VALUE_OUT_OF_RANGE, "set_selected out of range -> status");
-  throwsType(() => dg.dg_list_set_items(list, ["a", 5], 28), "non-string array element");
-  throwsType(() => dg.dg_list_set_items(list, "abc", 28), "string instead of array");
-  eq(dg.dg_list_set_items(list, [], 28), 0, "empty list");
-});
-
-test("table cells: the array length is passed, a wrong count is rejected", () => {
-  const t = live(K.DG_NODE_TYPE_TABLE);
-  eq(dg.dg_table_set_columns(t, ["A", "B"], null, null, null), 0, "table_set_columns");
-  eq(dg.dg_table_set_cells(t, ["1", "2", "3", "4"], 2), 0, "2 rows x 2 cols");
-  eq(dg.dg_table_set_cells(t, ["1", "2", "3"], 2), K.DG_ERR_INVALID_ARGUMENT, "too few cells");
-  eq(dg.dg_table_set_cells(t, ["1", "2", "3", "4", "5"], 2), K.DG_ERR_INVALID_ARGUMENT, "too many cells");
-  eq(dg.dg_table_set_cells(t, ["1", "2", "3", "4"], 1), K.DG_ERR_INVALID_ARGUMENT, "rows mismatch");
-  eq(dg.dg_table_set_cells_ex(t, ["1", "2"], null, [0, 0], 1), 0, "_ex 1 row");
-  eq(dg.dg_table_set_cells_ex(t, ["1", "2"], null, [0, 0], 2), K.DG_ERR_INVALID_ARGUMENT, "_ex rows mismatch");
-  throwsType(() => dg.dg_table_set_cells_ex(t, ["1", "2"], null, [0, 0, 0], 1), "_ex flags length differs from cells");
-});
-
-test("derived counts: parallel arrays must agree", () => {
-  const bar = live(K.DG_NODE_TYPE_MENUBAR);
-  eq(dg.dg_menubar_set_menus(bar, ["File", "Edit"], [1, 2], ["Open", "Cut", "Copy"], ["Ctrl+O", "Ctrl+X", "Ctrl+C"], [0, 0, 0], [1, 2, 3]), 0, "menubar_set_menus");
-  throwsType(() => dg.dg_menubar_set_menus(bar, ["File"], [1, 2], ["Open"], null, null, null), "menu_count mismatch");
-  throwsType(() => dg.dg_menubar_set_menus(bar, ["File"], [1], ["Open"], ["a", "b"], null, null), "entry_total mismatch");
-  const d = live(K.DG_NODE_TYPE_DROPDOWN);
-  eq(dg.dg_dropdown_set_items(d, ["一", "二", "三"]), 0, "dropdown_set_items");
-  eq(dg.dg_dropdown_set_selected(d, 2), 0, "dropdown_set_selected");
-  eq(dg.dg_dropdown_get_selected(d), 2, "dropdown_get_selected");
-  const keys = live(K.DG_NODE_TYPE_LIST);
-  eq(dg.dg_list_set_items(keys, ["a", "b"], 28), 0, "items");
-  eq(dg.dg_list_set_row_keys(keys, [1, 2n ** 40n]), 0, "u64 keys (number + BigInt)");
+  eq(dg.dg_set_items(list, items.join("\n")), 0, "set_items 10k");
+  eq(dg.dg_set_items(list, ""), 0, "empty list");
+  const t = ui.create(root, "table").handle;
+  eq(dg.dg_set_columns(t, "A\t100\nB\t80"), 0, "set_columns");
+  eq(dg.dg_set_columns(list, "A"), K.DG_ERR_UNSUPPORTED, "columns on a list -> status");
+  const d = ui.create(root, "dropdown").handle;
+  eq(dg.dg_set_items(d, "一\n二\n三"), 0, "dropdown set_items");
+  // string-array marshalling (filters/paths) is still exercised by the platform dialog calls
+  throwsType(() => dg.dg_window_show_open_file_dialog(window, ["a", 5], 0, null), "non-string array element");
+  throwsType(() => dg.dg_window_show_open_file_dialog(window, "abc", 0, null), "string instead of array");
 });
 
 test("buffers: ArrayBuffer, typed array views, errors", () => {

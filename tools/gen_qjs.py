@@ -79,14 +79,6 @@ MANUAL["dg_call"] = (
     3,
 )
 
-MANUAL["dg_lazy_set"] = (
-    "(list: dg_node_t, row_height: number, count: number, provider: "
-    "((row: number, root: dg_node_t | null, built_type: number, list: dg_node_t) => number) | null): number",
-    "takes a JS function as the synchronous row provider (type query: root null, returns the row's "
-    "type; bind: root + built_type)",
-    4,
-)
-
 MANUAL["dg_set_provider_ex"] = (
     "(node: dg_node_t, provider: ((op: number, index: number, cell: dg_node_t | null, built: number, "
     "node: dg_node_t) => number) | null): number",

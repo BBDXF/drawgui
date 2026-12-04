@@ -1259,33 +1259,6 @@ export declare namespace DrawguiAbi {
   // DG_NODE_TYPE_TEXT_AREA is scrolled, in device pixels (0,0 = at the start).
   // Either out-param may be null. DG_ERR_UNSUPPORTED for any other node type.
   function dg_node_get_scroll_offset(node: dg_node_t | null, x: Int32Array | null, y: Int32Array | null): number;
-  // ABI 0.2: replaces a LIVE DG_NODE_TYPE_LIST's rows with `count` NUL-terminated
-  // UTF-8 strings, copied before returning (`items` may be null when count is 0;
-  // a null entry is an empty row). `item_height` is every row's height in device
-  // pixels; 0 keeps the current height (28 by default). The scroll offset is
-  // clamped to the new content and the selection cleared. DG_ERR_INVALID_ARGUMENT
-  // for a null array with count > 0, a negative item_height, or count above 2^24;
-  // DG_ERR_UNSUPPORTED for a node that is not a list.
-  function dg_list_set_items(node: dg_node_t | null, items: BigUint64Array | null, count: number, item_height: number): number;
-  // ABI 0.2: incrementally edits a LIVE DG_NODE_TYPE_LIST: sets the row count to
-  // `total` (negative keeps it; rows added are empty, rows past it are dropped)
-  // and replaces rows [first, first + count) with `count` NUL-terminated UTF-8
-  // strings (copied; a null entry is an empty row; `items` may be null when count
-  // is 0). Costs O(count) when `total` is unchanged. Selection, scroll offset,
-  // row keys and rich-row data are kept (the selection is cleared if it falls
-  // past `total`; the offset is clamped). DG_ERR_INVALID_ARGUMENT for a null
-  // array with count > 0, first + count above the new total, or total above 2^24;
-  // DG_ERR_UNSUPPORTED for a node that is not a list.
-  function dg_list_update_items(node: dg_node_t | null, first: number, items: BigUint64Array | null, count: number, total: number): number;
-  // ABI 0.2: the selected row index of a LIVE DG_NODE_TYPE_LIST (non-negative),
-  // -1 when nothing is selected - or a negative DG_ERR_* below -1
-  // (DG_ERR_INVALID_HANDLE, DG_ERR_NO_WINDOW, DG_ERR_UNSUPPORTED). Note
-  // DG_ERR_OOM is -1 too, but this function allocates nothing.
-  function dg_list_get_selected(node: dg_node_t | null): number;
-  // ABI 0.2: selects row `index` of a LIVE DG_NODE_TYPE_LIST (-1 clears the
-  // selection). Does not scroll and queues no event. DG_ERR_VALUE_OUT_OF_RANGE
-  // for an index outside -1..count-1.
-  function dg_list_set_selected(node: dg_node_t | null, index: number): number;
   // ABI 0.2: decodes a complete PNG, JPEG, WebP or SVG file's bytes (sniffed -
   // SVG is anything starting with '<'; copied, not retained) and shows it in a
   // LIVE DG_NODE_TYPE_IMAGE or DG_NODE_TYPE_BOX, keeping its DG_PROP_IMAGE_FIT.
@@ -1357,38 +1330,6 @@ export declare namespace DrawguiAbi {
   // drawgui count). DG_ERR_INVALID_ARGUMENT for an unknown button or negative
   // clicks.
   function dg_debug_post_pointer_button_ex(window: dg_window_t | null, down: number, x: number, y: number, button: number, clicks: number): number;
-  // ABI 0.2 phase B: opens a popup menu (dg::Menu) over `window` - below the live
-  // node `anchor` (min width = its width), or, when `anchor` is null, at the
-  // point x/y (device pixels, e.g. a DG_EVENT_CONTEXT_CLICK's position).
-  // `labels`/`flags` are `count` parallel entries (copied; `flags` may be null =
-  // all 0; a null label is empty): DG_MENU_ITEM_*. Returns the menu id (positive)
-  // or a negative DG_ERR_*. While it is open the pump routes every
-  // pointer/key/text event of the window to it first (Up/Down/Home/End move,
-  // Enter or a click activates, Escape or a click outside dismisses, typing a
-  // letter jumps); it closes itself and queues DG_EVENT_MENU_ACTIVATE or
-  // DG_EVENT_MENU_DISMISS. One menu per window: opening another dismisses the
-  // first (DG_EVENT_MENU_DISMISS for it). DG_ERR_INVALID_ARGUMENT for count 0, a
-  // null `labels`, count above 4096 or a menu with no selectable item. Allowed
-  // while a dialog is open: the menu stacks above it and takes events first;
-  // Escape or a click outside closes only the menu (the dialog and its focus trap
-  // stay), and a right press in the dialog content still queues
-  // DG_EVENT_CONTEXT_CLICK.
-  function dg_menu_open(window: dg_window_t | null, anchor: dg_node_t | null, x: number, y: number, labels: BigUint64Array | null, flags: Uint32Array | null, count: number): number;
-  // ABI 0.2 phase B: closes the window's open dg_menu_open() menu without queuing
-  // an event (DG_ERR_OK even when none is open). Focus returns where it was.
-  function dg_menu_close(window: dg_window_t | null): number;
-  // ABI 0.2 phase B: replaces a LIVE DG_NODE_TYPE_DROPDOWN's options with `count`
-  // UTF-8 strings (copied; a null entry is empty) and clears the selection (the
-  // placeholder shows). Closes its menu if open. DG_ERR_INVALID_ARGUMENT for a
-  // null array with count > 0 or count above 4096; DG_ERR_UNSUPPORTED for another
-  // node type.
-  function dg_dropdown_set_items(node: dg_node_t | null, items: BigUint64Array | null, count: number): number;
-  // ABI 0.2 phase B: the selected option index of a LIVE DG_NODE_TYPE_DROPDOWN,
-  // -1 when none, or a DG_ERR_* below -1.
-  function dg_dropdown_get_selected(node: dg_node_t | null): number;
-  // ABI 0.2 phase B: selects option `index` (-1 clears it, showing the
-  // placeholder). Queues no event. DG_ERR_VALUE_OUT_OF_RANGE outside -1..count-1.
-  function dg_dropdown_set_selected(node: dg_node_t | null, index: number): number;
   // ABI 0.2 phase B: gives a LIVE node a tooltip (dg::Tooltip; copied). Hovering
   // the node - or any descendant without a tooltip of its own - for the tooltip
   // delay shows a small popup below it; moving off, pressing, scrolling or
@@ -1531,79 +1472,6 @@ export declare namespace DrawguiAbi {
   // 0..60000 ms (default 500). Applies to every window, including ones already
   // open. DG_ERR_VALUE_OUT_OF_RANGE outside that range.
   function dg_app_set_tooltip_delay(app: dg_app_t | null, delay_ms: number): number;
-  // ABI 0.2 phase B: opens a modal dialog (dg::Dialog) over the whole window: a
-  // scrim, a panel with `title`, the wrapped `body` (may be null) and `count`
-  // buttons (copied; count 0 means one "OK" button). `default_button` gets
-  // initial focus and answers Enter (-1 = none), `cancel_button` answers Escape
-  // (-1 = Escape reports -1). Returns the dialog id (positive) or a negative
-  // DG_ERR_*. While it is open every pointer/key event of the window goes to it
-  // (Tab cycles its buttons, nothing behind it reacts); any open menu is
-  // dismissed first. Closing queues DG_EVENT_DIALOG_RESULT. DG_ERR_UNSUPPORTED if
-  // a dialog is already open on the window; DG_ERR_INVALID_ARGUMENT for a null
-  // title, null buttons with count > 0, count above 8, or a button index outside
-  // -1..buttons-1.
-  function dg_dialog_open(window: dg_window_t | null, title: string | null, body: string | null, buttons: BigUint64Array | null, count: number, default_button: number, cancel_button: number): number;
-  // ABI 0.2 phase B: closes the window's open dialog without queuing an event
-  // (DG_ERR_OK even when none is open). Focus returns where it was.
-  function dg_dialog_close(window: dg_window_t | null): number;
-  // ABI 0.2 phase B: appends a tab labelled `label` (copied; nonzero `disabled`
-  // makes it unselectable) to a LIVE DG_NODE_TYPE_TABS and returns its panel: a
-  // live column DG_NODE_TYPE_BOX filling the panel area. Insert the tab's content
-  // into it with dg_node_insert_before(); removing the panel (dg_node_remove())
-  // leaves the tab with an empty panel. The first selectable tab becomes
-  // selected. Null on failure (dg_last_error() says why); at most 64 tabs.
-  function dg_tabs_add(node: dg_node_t | null, label: string | null, disabled: number): dg_node_t | null;
-  // ABI 0.2 phase B: the selected tab index of a LIVE DG_NODE_TYPE_TABS, -1 when
-  // none, or a DG_ERR_* below -1.
-  function dg_tabs_get_selected(node: dg_node_t | null): number;
-  // ABI 0.2 phase B: selects tab `index`, showing its panel. Queues no event.
-  // DG_ERR_VALUE_OUT_OF_RANGE for an index outside the tabs or a disabled tab.
-  function dg_tabs_set_selected(node: dg_node_t | null, index: number): number;
-  // ABI 0.2 phase B: replaces a LIVE DG_NODE_TYPE_TREE's items with a flattened,
-  // pre-order list of `count` entries (copied): labels[i] (null = empty),
-  // depths[i] (0 = top level; the first item must be 0 and each item at most one
-  // deeper than the one before - an item has children when the next one is
-  // deeper), flags[i] (DG_TREE_ITEM_*; `flags` may be null). Clears the selection
-  // and scroll offset. DG_ERR_INVALID_ARGUMENT for null arrays with count > 0,
-  // bad depths or count above 2^24.
-  function dg_tree_set_items(node: dg_node_t | null, labels: BigUint64Array | null, depths: Int32Array | null, flags: Uint32Array | null, count: number): number;
-  // ABI 0.2 phase B: the selected item index of a LIVE DG_NODE_TYPE_TREE, -1 when
-  // none, or a DG_ERR_* below -1.
-  function dg_tree_get_selected(node: dg_node_t | null): number;
-  // ABI 0.2 phase B: selects item `index`, expanding its ancestors and scrolling
-  // it into view (-1 clears the selection). Queues no event.
-  // DG_ERR_VALUE_OUT_OF_RANGE outside -1..count-1.
-  function dg_tree_set_selected(node: dg_node_t | null, index: number): number;
-  // ABI 0.2 phase B: expands (nonzero) or collapses item `index`. Queues no
-  // event. DG_ERR_VALUE_OUT_OF_RANGE for an index outside the items; an item
-  // without children is accepted and ignored.
-  function dg_tree_set_expanded(node: dg_node_t | null, index: number, expanded: number): number;
-  // ABI 0.2 phase B: defines a LIVE DG_NODE_TYPE_TABLE's `count` columns (1..64;
-  // copied): titles[i] (null = empty), widths[i] in units[i] (DG_LENGTH_UNIT_PX
-  // or _PERCENT of the row width; a width <= 0 - or a null `widths` - shares the
-  // remaining space), flags[i] (DG_TABLE_COLUMN_*; null `units`/`flags` mean
-  // pixels/0). Clears the rows (push them again with dg_table_set_cells()), the
-  // selection and the sort indicator. DG_ERR_INVALID_ARGUMENT for bad arrays,
-  // count 0 or above 64, a non-finite width or an unknown unit.
-  function dg_table_set_columns(node: dg_node_t | null, titles: BigUint64Array | null, widths: Float32Array | null, units: Uint32Array | null, flags: Uint32Array | null, count: number): number;
-  // ABI 0.2 phase B: replaces a LIVE DG_NODE_TYPE_TABLE's rows with `rows` rows
-  // of the current column count, read row-major from `cells` (copied; a null cell
-  // is empty). ABI 0.3: `count` is the number of entries in `cells` and must
-  // equal rows x the current column count, otherwise DG_ERR_INVALID_ARGUMENT
-  // (nothing is read). Clears the selection; the scroll offset is clamped.
-  // DG_ERR_INVALID_ARGUMENT also for null cells with count > 0, no columns yet
-  // with rows > 0, or rows x columns above 2^24.
-  function dg_table_set_cells(node: dg_node_t | null, cells: BigUint64Array | null, count: number, rows: number): number;
-  // ABI 0.2 phase B: the selected row of a LIVE DG_NODE_TYPE_TABLE, -1 when none,
-  // or a DG_ERR_* below -1.
-  function dg_table_get_selected(node: dg_node_t | null): number;
-  // ABI 0.2 phase B: selects `row`, scrolling it into view (-1 clears it). Queues
-  // no event. DG_ERR_VALUE_OUT_OF_RANGE outside -1..rows-1.
-  function dg_table_set_selected(node: dg_node_t | null, row: number): number;
-  // ABI 0.2 phase B: shows an ascending (nonzero) or descending arrow on header
-  // `column` (-1 removes it). drawgui does not sort. DG_ERR_VALUE_OUT_OF_RANGE
-  // outside -1..columns-1.
-  function dg_table_set_sort_indicator(node: dg_node_t | null, column: number, ascending: number): number;
   // TEST-ONLY. ABI 0.2 phase B: how many nodes the window's tree holds right now,
   // composed children and open popups included - the leak oracle for component
   // lifetimes (open/close a menu, remove a component: the count returns to its
@@ -1663,66 +1531,6 @@ export declare namespace DrawguiAbi {
   function dg_app_load_image_file_ex(app: dg_app_t | null, path: string | null, svg_tint_argb: number, max_dimension: number, flags: number): number;
   // ABI 0.2: dg_app_load_image() with the bytes read from `path`.
   function dg_app_load_image_file(app: dg_app_t | null, path: string | null, svg_tint_argb: number): number;
-  // ABI 0.2: dg_list_set_items() with rich rows: texts[i], secondaries[i] (dimmed
-  // second text), icons[i] (a dg_app_load_image() id, 0 = none), flags[i]
-  // (DG_ROW_*), trailing_actions[i] (how many of dg_list_set_row_actions()'
-  // buttons it shows, 0..8). Every array but `texts` may be null; a null string
-  // is empty.
-  function dg_list_set_rows(node: dg_node_t | null, texts: BigUint64Array | null, secondaries: BigUint64Array | null, icons: Uint32Array | null, flags: Uint32Array | null, trailing_actions: Uint32Array | null, count: number, item_height: number): number;
-  // ABI 0.2: the trailing action buttons (at most 8; icon ids and tooltips,
-  // either array may be null) the rows of a DG_NODE_TYPE_LIST pick from. A press
-  // queues DG_EVENT_ROW_PART with x = DG_ROW_PART_ACTION.
-  function dg_list_set_row_actions(node: dg_node_t | null, icons: Uint32Array | null, tooltips: BigUint64Array | null, count: number): number;
-  // ABI 0.2: 1/0 for a dg_list_set_rows() row's check box, or a negative DG_ERR_*
-  // (DG_ERR_NOT_APPLICABLE for a row without one).
-  function dg_list_row_checked(node: dg_node_t | null, row: number): number;
-  // ABI 0.2: dg_tree_set_items() plus icons[i] (image ids, 0 = none),
-  // secondaries[i] and flags[i]'s DG_TREE_ITEM_CHECKABLE/CHECKED.
-  // `icons`/`secondaries` may be null.
-  function dg_tree_set_items_ex(node: dg_node_t | null, labels: BigUint64Array | null, depths: Int32Array | null, flags: Uint32Array | null, icons: Uint32Array | null, secondaries: BigUint64Array | null, count: number): number;
-  // ABI 0.2: 1/0 for a dg_tree_set_items_ex() item's check box, or a negative
-  // DG_ERR_*.
-  function dg_tree_row_checked(node: dg_node_t | null, index: number): number;
-  // ABI 0.2: dg_table_set_cells() plus row-major icons (image ids, 0 = none) and
-  // flags (DG_ROW_*) per cell; either may be null, otherwise each holds `count`
-  // entries (ABI 0.3: `count` must equal rows x the column count, as for
-  // dg_table_set_cells()).
-  function dg_table_set_cells_ex(node: dg_node_t | null, cells: BigUint64Array | null, icons: Uint32Array | null, flags: Uint32Array | null, count: number, rows: number): number;
-  // ABI 0.2: 1/0 for a dg_table_set_cells_ex() cell's check box, or a negative
-  // DG_ERR_*.
-  function dg_table_cell_checked(node: dg_node_t | null, row: number, column: number): number;
-  // ABI 0.2: one app key per row of a DG_NODE_TYPE_LIST (count must equal the row
-  // count; replaced by the next dg_list_set_items()/dg_list_set_rows()). Echoed
-  // as dg_event::item_key; never dereferenced.
-  function dg_list_set_row_keys(node: dg_node_t | null, keys: BigUint64Array | null, count: number): number;
-  // ABI 0.2: one app key per pre-order item of a DG_NODE_TYPE_TREE (count must
-  // equal the item count; replaced by the next dg_tree_set_items*()). Echoed as
-  // dg_event::item_key.
-  function dg_tree_set_item_keys(node: dg_node_t | null, keys: BigUint64Array | null, count: number): number;
-  // ABI 0.2: one app key per row of a DG_NODE_TYPE_TABLE (count must equal the
-  // row count; cleared by the next dg_table_set_cells*()). Echoed as
-  // dg_event::item_key.
-  function dg_table_set_row_keys(node: dg_node_t | null, keys: BigUint64Array | null, count: number): number;
-  // ABI 0.2: replaces a DG_NODE_TYPE_MENUBAR's menus: `menu_count` titles, menu i
-  // owning the next entry_counts[i] entries of the flattened
-  // labels/shortcut_labels/flags (DG_MENU_ITEM_*)/commands arrays (`entry_total`
-  // = their sum; shortcut_labels/flags/commands may be null).
-  function dg_menubar_set_menus(node: dg_node_t | null, titles: BigUint64Array | null, entry_counts: Uint32Array | null, menu_count: number, labels: BigUint64Array | null, shortcut_labels: BigUint64Array | null, flags: Uint32Array | null, commands: Int32Array | null, entry_total: number): number;
-  // ABI 0.2: replaces one entry of a menu bar menu. DG_ERR_VALUE_OUT_OF_RANGE for
-  // a missing menu/item.
-  function dg_menubar_set_entry(node: dg_node_t | null, menu: number, item: number, label: string | null, shortcut_label: string | null, flags: number, command: number): number;
-  // ABI 0.2: dg_menu_open() plus right-aligned shortcut labels and per-entry
-  // commands (echoed in DG_EVENT_MENU_ACTIVATE's `command`); either array may be
-  // null.
-  function dg_menu_open_ex(window: dg_window_t | null, anchor: dg_node_t | null, x: number, y: number, labels: BigUint64Array | null, flags: Uint32Array | null, shortcut_labels: BigUint64Array | null, commands: Int32Array | null, count: number): number;
-  // ABI 0.2: dg_dialog_open() plus `content` (may be null): a LIVE node of
-  // `window` the dialog body shows below `body` while open; it is detached
-  // (alive, parentless) when the dialog closes.
-  function dg_dialog_open_ex(window: dg_window_t | null, title: string | null, body: string | null, buttons: BigUint64Array | null, count: number, default_button: number, cancel_button: number, content: dg_node_t | null): number;
-  // ABI 0.2: disables (nonzero) or enables one button of the open dialog
-  // `dialog_id`. DG_ERR_UNKNOWN_ID when it is not open; DG_ERR_VALUE_OUT_OF_RANGE
-  // for a missing button.
-  function dg_dialog_set_button_disabled(window: dg_window_t | null, dialog_id: number, button: number, disabled: number): number;
   // ABI 0.2: nonzero makes the title-bar close of `window` queue
   // DG_EVENT_CLOSE_REQUESTED instead of closing it; 0 (the default) closes it at
   // once (DG_EVENT_WINDOW_CLOSED).
@@ -1809,88 +1617,11 @@ export declare namespace DrawguiAbi {
   // dialog callback would (from any thread, via the wake mechanism); `window` may
   // be null. For ERROR, paths[0] is the message.
   function dg_debug_post_file_dialog_result(app: dg_app_t | null, window: dg_window_t | null, request_id: number, status: number, paths: BigUint64Array | null, count: number): number;
-  // ABI 0.9: makes `list` (DG_NODE_TYPE_LIST) a LAZY CONTAINER of `count` rows
-  // whose rows (heights vary: `row_height` is only the ESTIMATE used for
-  // unmeasured rows and the scrollbar; a materialised row is measured after
-  // layout and the scroll position stays anchored to the first visible row) are
-  // arbitrary subtrees built by the provider `fn`; only the visible window plus a
-  // small margin exists as nodes (100k rows cost about a screenful of nodes).
-  // With fn NULL (poll fallback) the engine instead queues DG_EVENT_ROW_BIND for
-  // each row entering the window and shows an empty placeholder box until the app
-  // fills it through dg_lazy_row_root(). May be called again to change row height
-  // / count / provider (existing rows are dropped and the window re-provided).
-  // The list stays one focus item and the Tab stop:
-  // Up/Down/Home/End/PageUp/PageDown move the selection (DG_EVENT_LIST_SELECT),
-  // Enter activates it (DG_EVENT_LIST_SELECT with clicks 2). DG_ERR_UNSUPPORTED
-  // for a non-list, DG_ERR_INVALID_ARGUMENT for row_height <= 0 or count outside
-  // 0..2^24, DG_ERR_REENTRANT from inside a provider.
-  function dg_lazy_set(list: dg_node_t | null, row_height: number, count: number, fn: dg_lazy_provider_fn, user: unknown): number;
-  // ABI 0.9: the new row count (data added/removed); the visible rows are
-  // provided again. DG_ERR_NOT_APPLICABLE on a list that is not lazy,
-  // DG_ERR_INVALID_ARGUMENT for count < 0, DG_ERR_REENTRANT inside a provider.
-  function dg_lazy_set_count(list: dg_node_t | null, count: number): number;
-  // ABI 0.9: re-provides every materialised row (the app's data changed): the
-  // provider is called again (type query + bind; a row whose type changed is
-  // rebuilt in a different recycled subtree), or DG_EVENT_ROW_BIND is queued per
-  // visible row in poll mode.
-  function dg_lazy_rebind(list: dg_node_t | null): number;
-  // ABI 0.9: row keys of a lazy list (0 = no key for that row; keys must be
-  // unique). `count` must equal the row count, or keys NULL / count 0 makes the
-  // list unkeyed. When the list already had keys, rows are matched by key:
-  // measured heights, the selection, the scroll anchor (first visible row) and
-  // the bound rows follow their key to the new index; rows that vanished are
-  // dropped, new ones are provided. Call it after dg_lazy_set_count() when the
-  // data was replaced by a different set. DG_ERR_NOT_APPLICABLE on a non-lazy
-  // list, DG_ERR_INVALID_ARGUMENT for a wrong count or duplicate keys.
-  function dg_lazy_set_keys(list: dg_node_t | null, keys: BigUint64Array | null, count: number): number;
-  // ABI 0.9: n new rows at index `at` (0..count). The data model change only:
-  // selection, the scroll anchor (first visible row stays at the same screen y)
-  // and measured heights of the rows after `at` shift with them, materialised
-  // rows keep their binding under the new index, and only the new rows are
-  // provided (at the estimated height until measured). On a keyed list the new
-  // rows have key 0 until dg_lazy_set_keys(). DG_ERR_INVALID_ARGUMENT for at/n
-  // out of range or too many rows.
-  function dg_lazy_insert(list: dg_node_t | null, at: number, n: number): number;
-  // ABI 0.9: removes rows [at, at+n). Selection inside the range is cleared,
-  // after it shifts; scroll anchor and measured heights are kept (an anchor row
-  // inside the range falls back to the row now at `at`).
-  function dg_lazy_remove(list: dg_node_t | null, at: number, n: number): number;
-  // ABI 0.9: moves the n rows starting at `from` so that they start at `to`
-  // afterwards. Selection, anchor, measured heights and bound rows follow their
-  // rows.
-  function dg_lazy_move(list: dg_node_t | null, from: number, n: number, to: number): number;
-  // ABI 0.9: the root BOX of the materialised row `row`, NULL when that row is
-  // not in the window right now (dg_last_error() says why when refused).
-  // *out_built (may be NULL) = 0 when the row's subtree was filled before (a
-  // recycled row: only rebind it), -1 when it is empty (build into it); in poll
-  // mode the call marks it filled (a provider-mode row's built state is the
-  // provider's own). Poll-mode apps use it from their DG_EVENT_ROW_BIND handler;
-  // poll-mode rows are all one type (0). Counts as binding the row for
-  // dg_lazy_get_stats().
-  function dg_lazy_row_root(list: dg_node_t | null, row: number, out_built: Int32Array | null): dg_node_t | null;
   // ABI 0.9: the lazy container and row a node inside a row lives in (either out
   // may be NULL). DG_ERR_NOT_APPLICABLE outside a lazy container. Events from
   // controls inside a row (DG_EVENT_CLICK on a row's button) carry the ROW in
   // dg_event.item (the list is the one dg_node_get_row() returns).
   function dg_node_get_row(node: dg_node_t | null, out_list: dg_node_t | null, out_row: Int32Array | null): number;
-  // ABI 0.9 (diagnostic): counters of a lazy container since dg_lazy_set():
-  // damaged frames painted, of which painted while a visible row was still
-  // unbound (poll mode: the app had not filled it yet; provider mode is always
-  // 0), provider calls (both calls of a materialisation count), ROW_BIND events
-  // queued, the number of row root nodes that currently exist, and the number of
-  // node handle slots in use by the whole app (trimmed rows give theirs back: it
-  // stays flat while scrolling). Any out may be NULL.
-  function dg_lazy_get_stats(list: dg_node_t | null, out_frames: BigUint64Array | null, out_stale_frames: BigUint64Array | null, out_provider_calls: BigUint64Array | null, out_bind_events: BigUint64Array | null, out_nodes: BigUint64Array | null, out_abi_slots: BigUint64Array | null): number;
-  // ABI 0.12: the rows currently visible in the lazy container's viewport (not
-  // the materialised margin): first/last, both -1 when empty (either out may be
-  // NULL). DG_ERR_NOT_APPLICABLE on a non-lazy list. The scroll offset is
-  // dg_node_get_scroll_offset()/dg_node_scroll_to(list, 0, y, 0).
-  function dg_lazy_get_range(list: dg_node_t | null, out_first: Int32Array | null, out_last: Int32Array | null): number;
-  // ABI 0.12: scrolls the lazy container (immediately) so `row` sits per `align`:
-  // 0 nearest (minimum scroll), 1 start, 2 center, 3 end, clamped to the
-  // scrollable range. DG_ERR_VALUE_OUT_OF_RANGE for a bad row/align,
-  // DG_ERR_NOT_APPLICABLE on a non-lazy list.
-  function dg_lazy_scroll_to_row(list: dg_node_t | null, row: number, align: number): number;
   // ABI 0.19: creates a registered component and appends it to LIVE `parent` (its
   // app is the parent's). `kind` != 0 (DG_COMPONENT_*) wins; kind ==
   // DG_COMPONENT_BY_NAME resolves `name` in the registry. `init` is an array of

@@ -37,13 +37,13 @@
 extern "C" {
 #endif
 
-/* MAJOR<<16 | MINOR. Current build: 0.28
+/* MAJOR<<16 | MINOR. Current build: 0.29
  * (design.md section 5.8 decision 4). Compare dg_abi_version() against
  * this at link time if the two might disagree (a plugin scenario);
  * this project's own examples do not, because they always link the
  * library they were built against. */
 #define DG_ABI_VERSION_MAJOR 0u
-#define DG_ABI_VERSION_MINOR 28u
+#define DG_ABI_VERSION_MINOR 29u
 
 /* -- Opaque handle types --------------------------------------------------- */
 
@@ -2393,39 +2393,6 @@ DG_EXPORT int32_t dg_node_get_rect(dg_node_t* node, int32_t* x, int32_t* y, int3
 /* Either out-param may be null. DG_ERR_UNSUPPORTED for any other node type. */
 DG_EXPORT int32_t dg_node_get_scroll_offset(dg_node_t* node, int32_t* x, int32_t* y);
 
-/* ABI 0.2: replaces a LIVE DG_NODE_TYPE_LIST's rows with `count` NUL-terminated */
-/* UTF-8 strings, copied before returning (`items` may be null when count is 0; */
-/* a null entry is an empty row). `item_height` is every row's height in device */
-/* pixels; 0 keeps the current height (28 by default). The scroll offset is */
-/* clamped to the new content and the selection cleared. DG_ERR_INVALID_ARGUMENT */
-/* for a null array with count > 0, a negative item_height, or count above 2^24; */
-/* DG_ERR_UNSUPPORTED for a node that is not a list. */
-DG_EXPORT int32_t dg_list_set_items(dg_node_t* node, const char* const* items, uint32_t count,
-                                    int32_t item_height);
-
-/* ABI 0.2: incrementally edits a LIVE DG_NODE_TYPE_LIST: sets the row count to */
-/* `total` (negative keeps it; rows added are empty, rows past it are dropped) */
-/* and replaces rows [first, first + count) with `count` NUL-terminated UTF-8 */
-/* strings (copied; a null entry is an empty row; `items` may be null when count */
-/* is 0). Costs O(count) when `total` is unchanged. Selection, scroll offset, */
-/* row keys and rich-row data are kept (the selection is cleared if it falls */
-/* past `total`; the offset is clamped). DG_ERR_INVALID_ARGUMENT for a null */
-/* array with count > 0, first + count above the new total, or total above 2^24; */
-/* DG_ERR_UNSUPPORTED for a node that is not a list. */
-DG_EXPORT int32_t dg_list_update_items(dg_node_t* node, uint32_t first,
-                                       const char* const* items, uint32_t count, int32_t total);
-
-/* ABI 0.2: the selected row index of a LIVE DG_NODE_TYPE_LIST (non-negative), */
-/* -1 when nothing is selected - or a negative DG_ERR_* below -1 */
-/* (DG_ERR_INVALID_HANDLE, DG_ERR_NO_WINDOW, DG_ERR_UNSUPPORTED). Note */
-/* DG_ERR_OOM is -1 too, but this function allocates nothing. */
-DG_EXPORT int32_t dg_list_get_selected(dg_node_t* node);
-
-/* ABI 0.2: selects row `index` of a LIVE DG_NODE_TYPE_LIST (-1 clears the */
-/* selection). Does not scroll and queues no event. DG_ERR_VALUE_OUT_OF_RANGE */
-/* for an index outside -1..count-1. */
-DG_EXPORT int32_t dg_list_set_selected(dg_node_t* node, int32_t index);
-
 /* ABI 0.2: decodes a complete PNG, JPEG, WebP or SVG file's bytes (sniffed - */
 /* SVG is anything starting with '<'; copied, not retained) and shows it in a */
 /* LIVE DG_NODE_TYPE_IMAGE or DG_NODE_TYPE_BOX, keeping its DG_PROP_IMAGE_FIT. */
@@ -2511,46 +2478,6 @@ DG_EXPORT int32_t dg_debug_post_wheel(dg_window_t* window, float dx, float dy);
 /* clicks. */
 DG_EXPORT int32_t dg_debug_post_pointer_button_ex(dg_window_t* window, int32_t down, int32_t x,
                                                   int32_t y, int32_t button, int32_t clicks);
-
-/* ABI 0.2 phase B: opens a popup menu (dg::Menu) over `window` - below the live */
-/* node `anchor` (min width = its width), or, when `anchor` is null, at the */
-/* point x/y (device pixels, e.g. a DG_EVENT_CONTEXT_CLICK's position). */
-/* `labels`/`flags` are `count` parallel entries (copied; `flags` may be null = */
-/* all 0; a null label is empty): DG_MENU_ITEM_*. Returns the menu id (positive) */
-/* or a negative DG_ERR_*. While it is open the pump routes every */
-/* pointer/key/text event of the window to it first (Up/Down/Home/End move, */
-/* Enter or a click activates, Escape or a click outside dismisses, typing a */
-/* letter jumps); it closes itself and queues DG_EVENT_MENU_ACTIVATE or */
-/* DG_EVENT_MENU_DISMISS. One menu per window: opening another dismisses the */
-/* first (DG_EVENT_MENU_DISMISS for it). DG_ERR_INVALID_ARGUMENT for count 0, a */
-/* null `labels`, count above 4096 or a menu with no selectable item. Allowed */
-/* while a dialog is open: the menu stacks above it and takes events first; */
-/* Escape or a click outside closes only the menu (the dialog and its focus trap */
-/* stay), and a right press in the dialog content still queues */
-/* DG_EVENT_CONTEXT_CLICK. */
-DG_EXPORT int32_t dg_menu_open(dg_window_t* window, dg_node_t* anchor, int32_t x, int32_t y,
-                               const char* const* labels, const uint32_t* flags,
-                               uint32_t count);
-
-/* ABI 0.2 phase B: closes the window's open dg_menu_open() menu without queuing */
-/* an event (DG_ERR_OK even when none is open). Focus returns where it was. */
-DG_EXPORT int32_t dg_menu_close(dg_window_t* window);
-
-/* ABI 0.2 phase B: replaces a LIVE DG_NODE_TYPE_DROPDOWN's options with `count` */
-/* UTF-8 strings (copied; a null entry is empty) and clears the selection (the */
-/* placeholder shows). Closes its menu if open. DG_ERR_INVALID_ARGUMENT for a */
-/* null array with count > 0 or count above 4096; DG_ERR_UNSUPPORTED for another */
-/* node type. */
-DG_EXPORT int32_t dg_dropdown_set_items(dg_node_t* node, const char* const* items,
-                                        uint32_t count);
-
-/* ABI 0.2 phase B: the selected option index of a LIVE DG_NODE_TYPE_DROPDOWN, */
-/* -1 when none, or a DG_ERR_* below -1. */
-DG_EXPORT int32_t dg_dropdown_get_selected(dg_node_t* node);
-
-/* ABI 0.2 phase B: selects option `index` (-1 clears it, showing the */
-/* placeholder). Queues no event. DG_ERR_VALUE_OUT_OF_RANGE outside -1..count-1. */
-DG_EXPORT int32_t dg_dropdown_set_selected(dg_node_t* node, int32_t index);
 
 /* ABI 0.2 phase B: gives a LIVE node a tooltip (dg::Tooltip; copied). Hovering */
 /* the node - or any descendant without a tooltip of its own - for the tooltip */
@@ -2715,101 +2642,6 @@ DG_EXPORT int32_t dg_node_get_user_data(dg_node_t* node, uint64_t* out_value);
 /* open. DG_ERR_VALUE_OUT_OF_RANGE outside that range. */
 DG_EXPORT int32_t dg_app_set_tooltip_delay(dg_app_t* app, int32_t delay_ms);
 
-/* ABI 0.2 phase B: opens a modal dialog (dg::Dialog) over the whole window: a */
-/* scrim, a panel with `title`, the wrapped `body` (may be null) and `count` */
-/* buttons (copied; count 0 means one "OK" button). `default_button` gets */
-/* initial focus and answers Enter (-1 = none), `cancel_button` answers Escape */
-/* (-1 = Escape reports -1). Returns the dialog id (positive) or a negative */
-/* DG_ERR_*. While it is open every pointer/key event of the window goes to it */
-/* (Tab cycles its buttons, nothing behind it reacts); any open menu is */
-/* dismissed first. Closing queues DG_EVENT_DIALOG_RESULT. DG_ERR_UNSUPPORTED if */
-/* a dialog is already open on the window; DG_ERR_INVALID_ARGUMENT for a null */
-/* title, null buttons with count > 0, count above 8, or a button index outside */
-/* -1..buttons-1. */
-DG_EXPORT int32_t dg_dialog_open(dg_window_t* window, const char* title, const char* body,
-                                 const char* const* buttons, uint32_t count,
-                                 int32_t default_button, int32_t cancel_button);
-
-/* ABI 0.2 phase B: closes the window's open dialog without queuing an event */
-/* (DG_ERR_OK even when none is open). Focus returns where it was. */
-DG_EXPORT int32_t dg_dialog_close(dg_window_t* window);
-
-/* ABI 0.2 phase B: appends a tab labelled `label` (copied; nonzero `disabled` */
-/* makes it unselectable) to a LIVE DG_NODE_TYPE_TABS and returns its panel: a */
-/* live column DG_NODE_TYPE_BOX filling the panel area. Insert the tab's content */
-/* into it with dg_node_insert_before(); removing the panel (dg_node_remove()) */
-/* leaves the tab with an empty panel. The first selectable tab becomes */
-/* selected. Null on failure (dg_last_error() says why); at most 64 tabs. */
-DG_EXPORT dg_node_t* dg_tabs_add(dg_node_t* node, const char* label, int32_t disabled);
-
-/* ABI 0.2 phase B: the selected tab index of a LIVE DG_NODE_TYPE_TABS, -1 when */
-/* none, or a DG_ERR_* below -1. */
-DG_EXPORT int32_t dg_tabs_get_selected(dg_node_t* node);
-
-/* ABI 0.2 phase B: selects tab `index`, showing its panel. Queues no event. */
-/* DG_ERR_VALUE_OUT_OF_RANGE for an index outside the tabs or a disabled tab. */
-DG_EXPORT int32_t dg_tabs_set_selected(dg_node_t* node, int32_t index);
-
-/* ABI 0.2 phase B: replaces a LIVE DG_NODE_TYPE_TREE's items with a flattened, */
-/* pre-order list of `count` entries (copied): labels[i] (null = empty), */
-/* depths[i] (0 = top level; the first item must be 0 and each item at most one */
-/* deeper than the one before - an item has children when the next one is */
-/* deeper), flags[i] (DG_TREE_ITEM_*; `flags` may be null). Clears the selection */
-/* and scroll offset. DG_ERR_INVALID_ARGUMENT for null arrays with count > 0, */
-/* bad depths or count above 2^24. */
-DG_EXPORT int32_t dg_tree_set_items(dg_node_t* node, const char* const* labels,
-                                    const int32_t* depths, const uint32_t* flags,
-                                    uint32_t count);
-
-/* ABI 0.2 phase B: the selected item index of a LIVE DG_NODE_TYPE_TREE, -1 when */
-/* none, or a DG_ERR_* below -1. */
-DG_EXPORT int32_t dg_tree_get_selected(dg_node_t* node);
-
-/* ABI 0.2 phase B: selects item `index`, expanding its ancestors and scrolling */
-/* it into view (-1 clears the selection). Queues no event. */
-/* DG_ERR_VALUE_OUT_OF_RANGE outside -1..count-1. */
-DG_EXPORT int32_t dg_tree_set_selected(dg_node_t* node, int32_t index);
-
-/* ABI 0.2 phase B: expands (nonzero) or collapses item `index`. Queues no */
-/* event. DG_ERR_VALUE_OUT_OF_RANGE for an index outside the items; an item */
-/* without children is accepted and ignored. */
-DG_EXPORT int32_t dg_tree_set_expanded(dg_node_t* node, int32_t index, int32_t expanded);
-
-/* ABI 0.2 phase B: defines a LIVE DG_NODE_TYPE_TABLE's `count` columns (1..64; */
-/* copied): titles[i] (null = empty), widths[i] in units[i] (DG_LENGTH_UNIT_PX */
-/* or _PERCENT of the row width; a width <= 0 - or a null `widths` - shares the */
-/* remaining space), flags[i] (DG_TABLE_COLUMN_*; null `units`/`flags` mean */
-/* pixels/0). Clears the rows (push them again with dg_table_set_cells()), the */
-/* selection and the sort indicator. DG_ERR_INVALID_ARGUMENT for bad arrays, */
-/* count 0 or above 64, a non-finite width or an unknown unit. */
-DG_EXPORT int32_t dg_table_set_columns(dg_node_t* node, const char* const* titles,
-                                       const float* widths, const uint32_t* units,
-                                       const uint32_t* flags, uint32_t count);
-
-/* ABI 0.2 phase B: replaces a LIVE DG_NODE_TYPE_TABLE's rows with `rows` rows */
-/* of the current column count, read row-major from `cells` (copied; a null cell */
-/* is empty). ABI 0.3: `count` is the number of entries in `cells` and must */
-/* equal rows x the current column count, otherwise DG_ERR_INVALID_ARGUMENT */
-/* (nothing is read). Clears the selection; the scroll offset is clamped. */
-/* DG_ERR_INVALID_ARGUMENT also for null cells with count > 0, no columns yet */
-/* with rows > 0, or rows x columns above 2^24. */
-DG_EXPORT int32_t dg_table_set_cells(dg_node_t* node, const char* const* cells, uint32_t count,
-                                     uint32_t rows);
-
-/* ABI 0.2 phase B: the selected row of a LIVE DG_NODE_TYPE_TABLE, -1 when none, */
-/* or a DG_ERR_* below -1. */
-DG_EXPORT int32_t dg_table_get_selected(dg_node_t* node);
-
-/* ABI 0.2 phase B: selects `row`, scrolling it into view (-1 clears it). Queues */
-/* no event. DG_ERR_VALUE_OUT_OF_RANGE outside -1..rows-1. */
-DG_EXPORT int32_t dg_table_set_selected(dg_node_t* node, int32_t row);
-
-/* ABI 0.2 phase B: shows an ascending (nonzero) or descending arrow on header */
-/* `column` (-1 removes it). drawgui does not sort. DG_ERR_VALUE_OUT_OF_RANGE */
-/* outside -1..columns-1. */
-DG_EXPORT int32_t dg_table_set_sort_indicator(dg_node_t* node, int32_t column,
-                                              int32_t ascending);
-
 /* TEST-ONLY. ABI 0.2 phase B: how many nodes the window's tree holds right now, */
 /* composed children and open popups included - the leak oracle for component */
 /* lifetimes (open/close a menu, remove a component: the count returns to its */
@@ -2886,104 +2718,6 @@ DG_EXPORT int32_t dg_app_load_image_file_ex(dg_app_t* app, const char* path,
 /* ABI 0.2: dg_app_load_image() with the bytes read from `path`. */
 DG_EXPORT int32_t dg_app_load_image_file(dg_app_t* app, const char* path,
                                          uint32_t svg_tint_argb);
-
-/* ABI 0.2: dg_list_set_items() with rich rows: texts[i], secondaries[i] (dimmed */
-/* second text), icons[i] (a dg_app_load_image() id, 0 = none), flags[i] */
-/* (DG_ROW_*), trailing_actions[i] (how many of dg_list_set_row_actions()' */
-/* buttons it shows, 0..8). Every array but `texts` may be null; a null string */
-/* is empty. */
-DG_EXPORT int32_t dg_list_set_rows(dg_node_t* node, const char* const* texts,
-                                   const char* const* secondaries, const uint32_t* icons,
-                                   const uint32_t* flags, const uint32_t* trailing_actions,
-                                   uint32_t count, int32_t item_height);
-
-/* ABI 0.2: the trailing action buttons (at most 8; icon ids and tooltips, */
-/* either array may be null) the rows of a DG_NODE_TYPE_LIST pick from. A press */
-/* queues DG_EVENT_ROW_PART with x = DG_ROW_PART_ACTION. */
-DG_EXPORT int32_t dg_list_set_row_actions(dg_node_t* node, const uint32_t* icons,
-                                          const char* const* tooltips, uint32_t count);
-
-/* ABI 0.2: 1/0 for a dg_list_set_rows() row's check box, or a negative DG_ERR_* */
-/* (DG_ERR_NOT_APPLICABLE for a row without one). */
-DG_EXPORT int32_t dg_list_row_checked(dg_node_t* node, int32_t row);
-
-/* ABI 0.2: dg_tree_set_items() plus icons[i] (image ids, 0 = none), */
-/* secondaries[i] and flags[i]'s DG_TREE_ITEM_CHECKABLE/CHECKED. */
-/* `icons`/`secondaries` may be null. */
-DG_EXPORT int32_t dg_tree_set_items_ex(dg_node_t* node, const char* const* labels,
-                                       const int32_t* depths, const uint32_t* flags,
-                                       const uint32_t* icons, const char* const* secondaries,
-                                       uint32_t count);
-
-/* ABI 0.2: 1/0 for a dg_tree_set_items_ex() item's check box, or a negative */
-/* DG_ERR_*. */
-DG_EXPORT int32_t dg_tree_row_checked(dg_node_t* node, int32_t index);
-
-/* ABI 0.2: dg_table_set_cells() plus row-major icons (image ids, 0 = none) and */
-/* flags (DG_ROW_*) per cell; either may be null, otherwise each holds `count` */
-/* entries (ABI 0.3: `count` must equal rows x the column count, as for */
-/* dg_table_set_cells()). */
-DG_EXPORT int32_t dg_table_set_cells_ex(dg_node_t* node, const char* const* cells,
-                                        const uint32_t* icons, const uint32_t* flags,
-                                        uint32_t count, uint32_t rows);
-
-/* ABI 0.2: 1/0 for a dg_table_set_cells_ex() cell's check box, or a negative */
-/* DG_ERR_*. */
-DG_EXPORT int32_t dg_table_cell_checked(dg_node_t* node, int32_t row, int32_t column);
-
-/* ABI 0.2: one app key per row of a DG_NODE_TYPE_LIST (count must equal the row */
-/* count; replaced by the next dg_list_set_items()/dg_list_set_rows()). Echoed */
-/* as dg_event::item_key; never dereferenced. */
-DG_EXPORT int32_t dg_list_set_row_keys(dg_node_t* node, const uint64_t* keys, uint32_t count);
-
-/* ABI 0.2: one app key per pre-order item of a DG_NODE_TYPE_TREE (count must */
-/* equal the item count; replaced by the next dg_tree_set_items*()). Echoed as */
-/* dg_event::item_key. */
-DG_EXPORT int32_t dg_tree_set_item_keys(dg_node_t* node, const uint64_t* keys, uint32_t count);
-
-/* ABI 0.2: one app key per row of a DG_NODE_TYPE_TABLE (count must equal the */
-/* row count; cleared by the next dg_table_set_cells*()). Echoed as */
-/* dg_event::item_key. */
-DG_EXPORT int32_t dg_table_set_row_keys(dg_node_t* node, const uint64_t* keys, uint32_t count);
-
-/* ABI 0.2: replaces a DG_NODE_TYPE_MENUBAR's menus: `menu_count` titles, menu i */
-/* owning the next entry_counts[i] entries of the flattened */
-/* labels/shortcut_labels/flags (DG_MENU_ITEM_*)/commands arrays (`entry_total` */
-/* = their sum; shortcut_labels/flags/commands may be null). */
-DG_EXPORT int32_t dg_menubar_set_menus(dg_node_t* node, const char* const* titles,
-                                       const uint32_t* entry_counts, uint32_t menu_count,
-                                       const char* const* labels,
-                                       const char* const* shortcut_labels,
-                                       const uint32_t* flags, const int32_t* commands,
-                                       uint32_t entry_total);
-
-/* ABI 0.2: replaces one entry of a menu bar menu. DG_ERR_VALUE_OUT_OF_RANGE for */
-/* a missing menu/item. */
-DG_EXPORT int32_t dg_menubar_set_entry(dg_node_t* node, int32_t menu, int32_t item,
-                                       const char* label, const char* shortcut_label,
-                                       uint32_t flags, int32_t command);
-
-/* ABI 0.2: dg_menu_open() plus right-aligned shortcut labels and per-entry */
-/* commands (echoed in DG_EVENT_MENU_ACTIVATE's `command`); either array may be */
-/* null. */
-DG_EXPORT int32_t dg_menu_open_ex(dg_window_t* window, dg_node_t* anchor, int32_t x, int32_t y,
-                                  const char* const* labels, const uint32_t* flags,
-                                  const char* const* shortcut_labels, const int32_t* commands,
-                                  uint32_t count);
-
-/* ABI 0.2: dg_dialog_open() plus `content` (may be null): a LIVE node of */
-/* `window` the dialog body shows below `body` while open; it is detached */
-/* (alive, parentless) when the dialog closes. */
-DG_EXPORT int32_t dg_dialog_open_ex(dg_window_t* window, const char* title, const char* body,
-                                    const char* const* buttons, uint32_t count,
-                                    int32_t default_button, int32_t cancel_button,
-                                    dg_node_t* content);
-
-/* ABI 0.2: disables (nonzero) or enables one button of the open dialog */
-/* `dialog_id`. DG_ERR_UNKNOWN_ID when it is not open; DG_ERR_VALUE_OUT_OF_RANGE */
-/* for a missing button. */
-DG_EXPORT int32_t dg_dialog_set_button_disabled(dg_window_t* window, int32_t dialog_id,
-                                                int32_t button, int32_t disabled);
 
 /* ABI 0.2: nonzero makes the title-bar close of `window` queue */
 /* DG_EVENT_CLOSE_REQUESTED instead of closing it; 0 (the default) closes it at */
@@ -3102,103 +2836,11 @@ DG_EXPORT int32_t dg_debug_post_file_dialog_result(dg_app_t* app, dg_window_t* w
                                                    uint32_t request_id, int32_t status,
                                                    const char* const* paths, uint32_t count);
 
-/* ABI 0.9: makes `list` (DG_NODE_TYPE_LIST) a LAZY CONTAINER of `count` rows */
-/* whose rows (heights vary: `row_height` is only the ESTIMATE used for */
-/* unmeasured rows and the scrollbar; a materialised row is measured after */
-/* layout and the scroll position stays anchored to the first visible row) are */
-/* arbitrary subtrees built by the provider `fn`; only the visible window plus a */
-/* small margin exists as nodes (100k rows cost about a screenful of nodes). */
-/* With fn NULL (poll fallback) the engine instead queues DG_EVENT_ROW_BIND for */
-/* each row entering the window and shows an empty placeholder box until the app */
-/* fills it through dg_lazy_row_root(). May be called again to change row height */
-/* / count / provider (existing rows are dropped and the window re-provided). */
-/* The list stays one focus item and the Tab stop: */
-/* Up/Down/Home/End/PageUp/PageDown move the selection (DG_EVENT_LIST_SELECT), */
-/* Enter activates it (DG_EVENT_LIST_SELECT with clicks 2). DG_ERR_UNSUPPORTED */
-/* for a non-list, DG_ERR_INVALID_ARGUMENT for row_height <= 0 or count outside */
-/* 0..2^24, DG_ERR_REENTRANT from inside a provider. */
-DG_EXPORT int32_t dg_lazy_set(dg_node_t* list, int32_t row_height, int32_t count,
-                              dg_lazy_provider_fn fn, void* user);
-
-/* ABI 0.9: the new row count (data added/removed); the visible rows are */
-/* provided again. DG_ERR_NOT_APPLICABLE on a list that is not lazy, */
-/* DG_ERR_INVALID_ARGUMENT for count < 0, DG_ERR_REENTRANT inside a provider. */
-DG_EXPORT int32_t dg_lazy_set_count(dg_node_t* list, int32_t count);
-
-/* ABI 0.9: re-provides every materialised row (the app's data changed): the */
-/* provider is called again (type query + bind; a row whose type changed is */
-/* rebuilt in a different recycled subtree), or DG_EVENT_ROW_BIND is queued per */
-/* visible row in poll mode. */
-DG_EXPORT int32_t dg_lazy_rebind(dg_node_t* list);
-
-/* ABI 0.9: row keys of a lazy list (0 = no key for that row; keys must be */
-/* unique). `count` must equal the row count, or keys NULL / count 0 makes the */
-/* list unkeyed. When the list already had keys, rows are matched by key: */
-/* measured heights, the selection, the scroll anchor (first visible row) and */
-/* the bound rows follow their key to the new index; rows that vanished are */
-/* dropped, new ones are provided. Call it after dg_lazy_set_count() when the */
-/* data was replaced by a different set. DG_ERR_NOT_APPLICABLE on a non-lazy */
-/* list, DG_ERR_INVALID_ARGUMENT for a wrong count or duplicate keys. */
-DG_EXPORT int32_t dg_lazy_set_keys(dg_node_t* list, const uint64_t* keys, int32_t count);
-
-/* ABI 0.9: n new rows at index `at` (0..count). The data model change only: */
-/* selection, the scroll anchor (first visible row stays at the same screen y) */
-/* and measured heights of the rows after `at` shift with them, materialised */
-/* rows keep their binding under the new index, and only the new rows are */
-/* provided (at the estimated height until measured). On a keyed list the new */
-/* rows have key 0 until dg_lazy_set_keys(). DG_ERR_INVALID_ARGUMENT for at/n */
-/* out of range or too many rows. */
-DG_EXPORT int32_t dg_lazy_insert(dg_node_t* list, int32_t at, int32_t n);
-
-/* ABI 0.9: removes rows [at, at+n). Selection inside the range is cleared, */
-/* after it shifts; scroll anchor and measured heights are kept (an anchor row */
-/* inside the range falls back to the row now at `at`). */
-DG_EXPORT int32_t dg_lazy_remove(dg_node_t* list, int32_t at, int32_t n);
-
-/* ABI 0.9: moves the n rows starting at `from` so that they start at `to` */
-/* afterwards. Selection, anchor, measured heights and bound rows follow their */
-/* rows. */
-DG_EXPORT int32_t dg_lazy_move(dg_node_t* list, int32_t from, int32_t n, int32_t to);
-
-/* ABI 0.9: the root BOX of the materialised row `row`, NULL when that row is */
-/* not in the window right now (dg_last_error() says why when refused). */
-/* *out_built (may be NULL) = 0 when the row's subtree was filled before (a */
-/* recycled row: only rebind it), -1 when it is empty (build into it); in poll */
-/* mode the call marks it filled (a provider-mode row's built state is the */
-/* provider's own). Poll-mode apps use it from their DG_EVENT_ROW_BIND handler; */
-/* poll-mode rows are all one type (0). Counts as binding the row for */
-/* dg_lazy_get_stats(). */
-DG_EXPORT dg_node_t* dg_lazy_row_root(dg_node_t* list, int32_t row, int32_t* out_built);
-
 /* ABI 0.9: the lazy container and row a node inside a row lives in (either out */
 /* may be NULL). DG_ERR_NOT_APPLICABLE outside a lazy container. Events from */
 /* controls inside a row (DG_EVENT_CLICK on a row's button) carry the ROW in */
 /* dg_event.item (the list is the one dg_node_get_row() returns). */
 DG_EXPORT int32_t dg_node_get_row(dg_node_t* node, dg_node_t** out_list, int32_t* out_row);
-
-/* ABI 0.9 (diagnostic): counters of a lazy container since dg_lazy_set(): */
-/* damaged frames painted, of which painted while a visible row was still */
-/* unbound (poll mode: the app had not filled it yet; provider mode is always */
-/* 0), provider calls (both calls of a materialisation count), ROW_BIND events */
-/* queued, the number of row root nodes that currently exist, and the number of */
-/* node handle slots in use by the whole app (trimmed rows give theirs back: it */
-/* stays flat while scrolling). Any out may be NULL. */
-DG_EXPORT int32_t dg_lazy_get_stats(dg_node_t* list, uint64_t* out_frames,
-                                    uint64_t* out_stale_frames, uint64_t* out_provider_calls,
-                                    uint64_t* out_bind_events, uint64_t* out_nodes,
-                                    uint64_t* out_abi_slots);
-
-/* ABI 0.12: the rows currently visible in the lazy container's viewport (not */
-/* the materialised margin): first/last, both -1 when empty (either out may be */
-/* NULL). DG_ERR_NOT_APPLICABLE on a non-lazy list. The scroll offset is */
-/* dg_node_get_scroll_offset()/dg_node_scroll_to(list, 0, y, 0). */
-DG_EXPORT int32_t dg_lazy_get_range(dg_node_t* list, int32_t* out_first, int32_t* out_last);
-
-/* ABI 0.12: scrolls the lazy container (immediately) so `row` sits per `align`: */
-/* 0 nearest (minimum scroll), 1 start, 2 center, 3 end, clamped to the */
-/* scrollable range. DG_ERR_VALUE_OUT_OF_RANGE for a bad row/align, */
-/* DG_ERR_NOT_APPLICABLE on a non-lazy list. */
-DG_EXPORT int32_t dg_lazy_scroll_to_row(dg_node_t* list, int32_t row, int32_t align);
 
 /* ABI 0.19: creates a registered component and appends it to LIVE `parent` (its */
 /* app is the parent's). `kind` != 0 (DG_COMPONENT_*) wins; kind == */

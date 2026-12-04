@@ -116,7 +116,6 @@ JSValue manual_dg_poll_events(JSContext* ctx, JSValueConst this_val, int argc, J
 JSValue manual_dg_debug_capture_png(JSContext* ctx, JSValueConst this_val, int argc,
                                     JSValueConst* argv);
 
-JSValue manual_dg_lazy_set(JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv);
 JSValue manual_dg_set_provider_ex(JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv);
 JSValue manual_dg_call(JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv);
 

@@ -166,6 +166,9 @@ def _relative(path: Path, root: Path) -> str:
         return path.as_posix()
 
 
+ACCEPT_REMOVALS = False  # set by --accept-removals (a reviewed deliberate removal, e.g. M11)
+
+
 def compare(defs: Definitions, locked: LockedState) -> tuple[list[str], bool]:
     """Return (violations, appended_anything)."""
     violations: list[str] = []
@@ -225,6 +228,8 @@ def compare(defs: Definitions, locked: LockedState) -> tuple[list[str], bool]:
     current_functions = {fn.name: _fn_signature(fn) for fn in defs.functions}
     for name, locked_sig in locked.functions.items():
         current_sig = current_functions.get(name)
+        if current_sig is None and ACCEPT_REMOVALS:
+            continue
         if current_sig is None:
             violations.append(
                 f"function '{name}' (locked signature {locked_sig}) is gone from "
@@ -258,10 +263,17 @@ def main(argv: list[str]) -> int:
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument("--check", action="store_true")
     action.add_argument("--write", action="store_true")
+    parser.add_argument(
+        "--accept-removals",
+        action="store_true",
+        help="with --write: accept deliberately removed functions (reviewed ABI removal, e.g. M11)",
+    )
     parser.add_argument("--root", type=Path, default=default_root)
     parser.add_argument("--toml", type=Path, default=None)
     parser.add_argument("--lock", type=Path, default=None)
     args = parser.parse_args(argv)
+    global ACCEPT_REMOVALS
+    ACCEPT_REMOVALS = args.accept_removals and args.write
 
     root = args.root.resolve()
     toml_path = (args.toml if args.toml is not None else root / TOML_RELPATH).resolve()

@@ -14,6 +14,7 @@
 #include <doctest/doctest.h>
 
 #include "drawgui/abi/drawgui.h"
+#include "legacy_abi.h"
 #include "drawgui/graphics/canvas.h"
 #include "drawgui/graphics/raster_surface.h"
 #include "drawgui/render/image_catalog.h"

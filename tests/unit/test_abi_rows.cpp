@@ -11,6 +11,7 @@
 #include <doctest/doctest.h>
 
 #include "drawgui/abi/drawgui.h"
+#include "legacy_abi.h"
 #include "drawgui/render/prop_ids.generated.h"
 #include "dg_test_env.h"
 

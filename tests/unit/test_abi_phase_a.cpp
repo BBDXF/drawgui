@@ -14,6 +14,7 @@
 #include <doctest/doctest.h>
 
 #include "drawgui/abi/drawgui.h"
+#include "legacy_abi.h"
 #include "drawgui/render/prop_ids.generated.h"
 #include "drawgui/theme/theme_loader.h"
 #include "drawgui/theme/token_ids.generated.h"
