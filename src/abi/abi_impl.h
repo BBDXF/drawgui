@@ -59,6 +59,24 @@ std::int32_t node_set_text(dg_node_t* node, std::uint16_t prop_id, const char* u
                            std::uint32_t len);
 std::int32_t node_insert_before(dg_node_t* parent, dg_node_t* child, dg_node_t* ref);
 std::int32_t node_remove(dg_node_t* node);
+// ABI 0.19 component registry (abi_registry.cpp)
+dg_node_t* create(dg_node_t* parent, std::int32_t kind, const char* name, const dg_prop_kv* init,
+                  std::int32_t n);
+std::int32_t kind_by_name(const char* name);
+const char* kind_name(std::int32_t kind);
+std::int32_t call(dg_node_t* node, std::int32_t method, const dg_value* args, std::int32_t n,
+                  dg_value* ret);
+std::int32_t on(dg_node_t* node, std::int32_t event);
+std::int32_t component_info(std::int32_t kind, dg_component_desc* out);
+std::int32_t component_decl(std::int32_t kind, std::int32_t category, std::uint32_t index,
+                            std::int32_t* out_id, char* buf, std::uint32_t cap,
+                            std::uint32_t* out_len);
+std::int32_t component_supports(std::int32_t kind, std::int32_t category, std::int32_t id);
+std::int32_t method_by_name(const char* name);
+const char* method_name(std::int32_t method);
+std::int32_t method_info(std::int32_t method, dg_method_desc* out);
+std::int32_t event_by_name(const char* name);
+const char* event_name(std::int32_t event);
 std::int32_t node_get_checked(dg_node_t* node);
 std::int32_t node_get_composition(dg_node_t* node, char* buf, std::uint32_t cap,
                                   std::uint32_t* out_len);

@@ -305,6 +305,10 @@ schema_version = 1
 #        DG_NODE_TYPE_BUTTON/CHECKBOX/SLIDER are helper constructors (BOX + class + behaviours);
 #        their removal as separate ids lands with the breaking release.
 #   0.17 dg_node_set_key_events() + DG_EVENT_KEY (key down/up on the focused opted-in node) + DG_KEY_*.
+#   0.19 Component registry (components.md M1): dg_create (kind enum or registered name), dg_kind_by_name/dg_kind_name,
+#        dg_call + DG_METHOD_*, dg_component_info/dg_component_decl, dg_prop_kv, DG_COMPONENT_* (8 primitives;
+#        DG_COMPONENT_USER_BASE reserved). dg_on = validate/subscribe (events still arrive on the existing queue), per-kind declared methods/events with inheritance,
+#        dg_component_supports, dg_method_*/dg_event_* name<->id + dg_method_desc signatures.
 #   0.18 DG_EVENT_COMPOSITION (IME preedit changed on the focused editor) + dg_node_get_composition().
 #   0.12 DG_EVENT_ROW_RELEASED, dg_lazy_get_range(), dg_lazy_scroll_to_row(); lazy row roots
 #        and descendants carry :hover/:selected/:focus; recycled node slots get a
@@ -317,7 +321,7 @@ schema_version = 1
 #        hand-written dg_exp_* experimental header (no compatibility kept).
 [meta]
 abi_major = 0
-abi_minor = 18
+abi_minor = 19
 
 # --- Opaque handle types -----------------------------------------------------
 #
@@ -362,6 +366,45 @@ fields = [
   { name = "type", type = "uint32_t", summary = "DG_VALUE_* - which field below is meaningful." },
   { name = "number", type = "float", summary = "meaningful for DG_VALUE_FLOAT / DG_VALUE_LENGTH." },
   { name = "bits", type = "uint32_t", summary = "ARGB for DG_VALUE_COLOR, ordinal for DG_VALUE_ENUM, 0/1 for DG_VALUE_BOOL, token_id for DG_VALUE_TOKEN, DG_LENGTH_UNIT_* for DG_VALUE_LENGTH (ABI 0.2; 0 = pixels, what it always meant)." },
+]
+
+[[struct]]
+name = "dg_prop_kv"
+summary = "ABI 0.19: one initial property of dg_create(): prop_id plus a flattened dg_value (type/number/bits, same meaning as dg_value). Text props are set afterwards with dg_node_set_text()."
+fields = [
+  { name = "size", type = "uint32_t", summary = "sizeof(dg_prop_kv)." },
+  { name = "prop_id", type = "uint32_t", summary = "DG_PROP_*." },
+  { name = "type", type = "uint32_t", summary = "DG_VALUE_* of the value." },
+  { name = "number", type = "float", summary = "as dg_value::number." },
+  { name = "bits", type = "uint32_t", summary = "as dg_value::bits." },
+]
+
+[[struct]]
+name = "dg_component_desc"
+summary = "ABI 0.19: what dg_component_info() reports about a registered component kind. Walk the declared lists with dg_component_decl()."
+fields = [
+  { name = "size", type = "uint32_t", summary = "sizeof(dg_component_desc)." },
+  { name = "kind", type = "int32_t", summary = "DG_COMPONENT_* (or a user kind)." },
+  { name = "node_type", type = "int32_t", summary = "The DG_NODE_TYPE_* the component is built on." },
+  { name = "n_props", type = "uint32_t", summary = "Declared DG_PROP_* ids." },
+  { name = "n_events", type = "uint32_t", summary = "Declared DG_EVENT_* kinds." },
+  { name = "n_methods", type = "uint32_t", summary = "Declared DG_METHOD_* ids." },
+  { name = "n_parts", type = "uint32_t", summary = "Declared styling parts (names)." },
+]
+
+[[struct]]
+name = "dg_method_desc"
+summary = "ABI 0.19: a method's generic signature, so a binding converts/validates arguments without per-method code. Types are DG_VALUE_* (0 = none/unused)."
+fields = [
+  { name = "size", type = "uint32_t", summary = "sizeof(dg_method_desc)." },
+  { name = "id", type = "int32_t", summary = "DG_METHOD_*." },
+  { name = "min_args", type = "uint32_t", summary = "Fewest arguments." },
+  { name = "max_args", type = "uint32_t", summary = "Most arguments (<= 4)." },
+  { name = "arg0_type", type = "uint32_t", summary = "DG_VALUE_* of argument 0." },
+  { name = "arg1_type", type = "uint32_t", summary = "DG_VALUE_* of argument 1." },
+  { name = "arg2_type", type = "uint32_t", summary = "DG_VALUE_* of argument 2." },
+  { name = "arg3_type", type = "uint32_t", summary = "DG_VALUE_* of argument 3." },
+  { name = "ret_type", type = "uint32_t", summary = "DG_VALUE_* of the result, 0 = nothing." },
 ]
 
 [[struct]]
@@ -673,6 +716,57 @@ values = [
   { name = "PAGE_UP", id = 12, summary = "Page Up." },
   { name = "PAGE_DOWN", id = 13, summary = "Page Down." },
   { name = "SPACE", id = 14, summary = "Space bar." },
+]
+
+[[constant_group]]
+name = "component"
+prefix = "DG_COMPONENT_"
+c_type = "int32_t"
+summary = "ABI 0.19: component kinds for dg_create(). Built-ins are registered with a name (lower-case of the suffix, 'text_field') and this value."
+values = [
+  { name = "BY_NAME", id = 0, summary = "dg_create(): resolve the `name` argument instead." },
+  { name = "BOX", id = 1, summary = "Primitive: plain box (DG_NODE_TYPE_BOX)." },
+  { name = "TEXT", id = 2, summary = "Primitive: static text (DG_NODE_TYPE_LABEL)." },
+  { name = "IMAGE", id = 3, summary = "Primitive: image (DG_NODE_TYPE_IMAGE)." },
+  { name = "ICON", id = 4, summary = "Primitive: icon (an IMAGE node; set the icon with dg_node_set_icon())." },
+  { name = "SCROLL", id = 5, summary = "Primitive: scroll view (DG_NODE_TYPE_SCROLL_VIEW)." },
+  { name = "LAZY", id = 6, summary = "Primitive: lazy container (DG_NODE_TYPE_LIST; arm it with dg_lazy_set())." },
+  { name = "TEXT_FIELD", id = 7, summary = "Primitive: single-line editor." },
+  { name = "TEXT_AREA", id = 8, summary = "Primitive: multi-line editor." },
+  { name = "USER_BASE", id = 1024, summary = "First kind reserved for dg_register_component() (not implemented yet)." },
+]
+
+[[constant_group]]
+name = "method"
+prefix = "DG_METHOD_"
+c_type = "int32_t"
+summary = "ABI 0.19: global dg_call() method ids; each component declares the subset it supports (DG_ERR_UNSUPPORTED otherwise)."
+values = [
+  { name = "FOCUS", id = 1, summary = "Focus the node. No args." },
+  { name = "SCROLL_TO", id = 2, summary = "SCROLL/TEXT_AREA: args (x, y) floats in device pixels. LAZY: args (row) [, align]." },
+  { name = "OPEN", id = 3, summary = "Reserved (popup components, later)." },
+  { name = "CLOSE", id = 4, summary = "Reserved." },
+  { name = "TOGGLE", id = 5, summary = "Reserved." },
+  { name = "SELECT", id = 6, summary = "Reserved." },
+  { name = "CLEAR", id = 7, summary = "Reserved." },
+  { name = "REFRESH", id = 8, summary = "LAZY: rebind the visible rows (dg_lazy_rebind)." },
+  { name = "SORT_BY", id = 9, summary = "Reserved." },
+  { name = "EXPAND", id = 10, summary = "Reserved." },
+  { name = "COLLAPSE", id = 11, summary = "Reserved." },
+  { name = "ADD_ITEM", id = 12, summary = "Reserved." },
+  { name = "REMOVE_ITEM", id = 13, summary = "Reserved." },
+]
+
+[[constant_group]]
+name = "component_member"
+prefix = "DG_MEMBER_"
+c_type = "int32_t"
+summary = "ABI 0.19: `category` of dg_component_decl()/dg_component_supports()."
+values = [
+  { name = "PROP", id = 1, summary = "Declared prop ids (out_id = DG_PROP_*); includes the inherited base list." },
+  { name = "EVENT", id = 2, summary = "Declared event kinds (out_id = DG_EVENT_*); includes inherited." },
+  { name = "METHOD", id = 3, summary = "Declared methods (out_id = DG_METHOD_*); includes inherited." },
+  { name = "PART", id = 4, summary = "Styling parts: name in buf (two-trip), out_id = index." },
 ]
 
 [[constant_group]]
@@ -1988,3 +2082,94 @@ ret = "int32_t"
 impl = "lazy_scroll_to_row"
 params = [{ name = "list", type = "dg_node_t*" }, { name = "row", type = "int32_t" }, { name = "align", type = "int32_t" }]
 summary = "ABI 0.12: scrolls the lazy container (immediately) so `row` sits per `align`: 0 nearest (minimum scroll), 1 start, 2 center, 3 end, clamped to the scrollable range. DG_ERR_VALUE_OUT_OF_RANGE for a bad row/align, DG_ERR_NOT_APPLICABLE on a non-lazy list."
+
+[[function]]
+name = "dg_create"
+ret = "dg_node_t*"
+impl = "create"
+params = [{ name = "parent", type = "dg_node_t*" }, { name = "kind", type = "int32_t" }, { name = "name", type = "const char*" }, { name = "init", type = "const dg_prop_kv*" }, { name = "n", type = "int32_t" }]
+summary = "ABI 0.19: creates a registered component and appends it to LIVE `parent` (its app is the parent's). `kind` != 0 (DG_COMPONENT_*) wins; kind == DG_COMPONENT_BY_NAME resolves `name` in the registry. `init` is an array of `n` dg_prop_kv applied in order after insertion (the old dg_node_create + dg_node_insert_before + dg_node_set_prop path keeps working). NULL with dg_last_error() set on an unknown kind/name, a dead parent or a rejected initial prop (the half-built node is removed). Events arrive on the existing queue (dg_poll_events()/dg_wait_events()/dg_set_event_callback()); see dg_on()."
+
+[[function]]
+name = "dg_kind_by_name"
+ret = "int32_t"
+impl = "kind_by_name"
+params = [{ name = "name", type = "const char*" }]
+summary = "ABI 0.19: the component kind registered under `name`, or DG_ERR_NOT_FOUND."
+
+[[function]]
+name = "dg_kind_name"
+ret = "const char*"
+impl = "kind_name"
+params = [{ name = "kind", type = "int32_t" }]
+summary = "ABI 0.19: the registered name of `kind` (static string), NULL when unknown."
+
+[[function]]
+name = "dg_call"
+ret = "int32_t"
+impl = "call"
+params = [{ name = "node", type = "dg_node_t*" }, { name = "method", type = "int32_t" }, { name = "args", type = "const dg_value*" }, { name = "n", type = "int32_t" }, { name = "ret", type = "dg_value*" }]
+summary = "ABI 0.19: invokes DG_METHOD_* `method` on a live node made by dg_create() (or a node whose type matches a component). DG_ERR_UNSUPPORTED when the node's component does not declare the method. `args` (n values, may be NULL when n == 0) and `ret` (may be NULL) use dg_value; today every method returns nothing."
+
+[[function]]
+name = "dg_component_info"
+ret = "int32_t"
+impl = "component_info"
+params = [{ name = "kind", type = "int32_t" }, { name = "out", type = "dg_component_desc*" }]
+summary = "ABI 0.19: fills `out` for a registered kind. DG_ERR_NOT_FOUND for an unknown kind."
+
+[[function]]
+name = "dg_component_decl"
+ret = "int32_t"
+impl = "component_decl"
+params = [{ name = "kind", type = "int32_t" }, { name = "category", type = "int32_t" }, { name = "index", type = "uint32_t" }, { name = "out_id", type = "int32_t*" }, { name = "buf", type = "char*" }, { name = "cap", type = "uint32_t" }, { name = "out_len", type = "uint32_t*" }]
+summary = "ABI 0.19: the `index`-th declared prop/event/method id (DG_MEMBER_*) of `kind` in *out_id, or for DG_MEMBER_PART its name in buf (dg_node_get_text()'s two-trip shape; out_id = index). DG_ERR_NOT_FOUND for an unknown kind, DG_ERR_VALUE_OUT_OF_RANGE for index >= the count, DG_ERR_INVALID_ARGUMENT for a bad category."
+
+[[function]]
+name = "dg_on"
+ret = "int32_t"
+impl = "on"
+params = [{ name = "node", type = "dg_node_t*" }, { name = "event", type = "int32_t" }]
+summary = "ABI 0.19: subscribes `node` to DG_EVENT_* `event`. DG_ERR_UNSUPPORTED when the node's component kind does not declare that event (an unknown/future id included) - never silently accepted. DG_ERR_INVALID_HANDLE for a dead node. Delivery uses the existing queue (dg_poll_events()/dg_wait_events()/dg_set_event_callback()); there is no per-node callback, so the host dispatches by dg_event::node/kind. Today subscription is validation only (all declared events are delivered regardless)."
+
+[[function]]
+name = "dg_component_supports"
+ret = "int32_t"
+impl = "component_supports"
+params = [{ name = "kind", type = "int32_t" }, { name = "category", type = "int32_t" }, { name = "id", type = "int32_t" }]
+summary = "ABI 0.19: 1 when `kind` (inherited members included) declares prop/event/method `id` of DG_MEMBER_* `category`, 0 when not (unknown/future ids too), DG_ERR_NOT_FOUND for an unknown kind, DG_ERR_INVALID_ARGUMENT for a bad category."
+
+[[function]]
+name = "dg_method_by_name"
+ret = "int32_t"
+impl = "method_by_name"
+params = [{ name = "name", type = "const char*" }]
+summary = "ABI 0.19: the DG_METHOD_* id of a snake_case name (\"scroll_to\"), or DG_ERR_NOT_FOUND."
+
+[[function]]
+name = "dg_method_name"
+ret = "const char*"
+impl = "method_name"
+params = [{ name = "method", type = "int32_t" }]
+summary = "ABI 0.19: the stable snake_case name of a method id (static string), NULL when unknown."
+
+[[function]]
+name = "dg_method_info"
+ret = "int32_t"
+impl = "method_info"
+params = [{ name = "method", type = "int32_t" }, { name = "out", type = "dg_method_desc*" }]
+summary = "ABI 0.19: the method's argument/return signature. DG_ERR_UNSUPPORTED for an unknown (future) id."
+
+[[function]]
+name = "dg_event_by_name"
+ret = "int32_t"
+impl = "event_by_name"
+params = [{ name = "name", type = "const char*" }]
+summary = "ABI 0.19: the DG_EVENT_* id of a snake_case name (\"text_changed\"), or DG_ERR_NOT_FOUND."
+
+[[function]]
+name = "dg_event_name"
+ret = "const char*"
+impl = "event_name"
+params = [{ name = "event", type = "int32_t" }]
+summary = "ABI 0.19: the stable snake_case name of an event id (static string), NULL when unknown."

@@ -16,6 +16,33 @@ export interface dg_value {
   bits?: number;
 }
 
+export interface dg_prop_kv {
+  prop_id?: number;
+  type?: number;
+  number?: number;
+  bits?: number;
+}
+
+export interface dg_component_desc {
+  kind?: number;
+  node_type?: number;
+  n_props?: number;
+  n_events?: number;
+  n_methods?: number;
+  n_parts?: number;
+}
+
+export interface dg_method_desc {
+  id?: number;
+  min_args?: number;
+  max_args?: number;
+  arg0_type?: number;
+  arg1_type?: number;
+  arg2_type?: number;
+  arg3_type?: number;
+  ret_type?: number;
+}
+
 export interface dg_app_opts {
 }
 
@@ -226,3 +253,16 @@ export function dg_lazy_row_root(list: dg_node_t | null, row: number): { value: 
 export function dg_lazy_get_stats(list: dg_node_t | null): { status: number; out_frames: number | bigint; out_stale_frames: number | bigint; out_provider_calls: number | bigint; out_bind_events: number | bigint; out_nodes: number | bigint; out_abi_slots: number | bigint };
 export function dg_lazy_get_range(list: dg_node_t | null): { status: number; out_first: number; out_last: number };
 export function dg_lazy_scroll_to_row(list: dg_node_t | null, row: number, align: number): number;
+export function dg_create(parent: dg_node_t | null, kind: number, name: string | null, init: Partial<dg_prop_kv> | null, n: number): dg_node_t | null;
+export function dg_kind_by_name(name: string | null): number;
+export function dg_kind_name(kind: number): string | null;
+export function dg_call(node: dg_node_t | null, method: number, args: Partial<dg_value> | null, n: number): { status: number; ret: { type: number; number: number; bits: number } };
+export function dg_component_info(kind: number): { status: number; out: { kind: number; node_type: number; n_props: number; n_events: number; n_methods: number; n_parts: number } };
+export function dg_component_decl(kind: number, category: number, index: number): { status: number; out_id: number; text: string };
+export function dg_on(node: dg_node_t | null, event: number): number;
+export function dg_component_supports(kind: number, category: number, id: number): number;
+export function dg_method_by_name(name: string | null): number;
+export function dg_method_name(method: number): string | null;
+export function dg_method_info(method: number): { status: number; out: { id: number; min_args: number; max_args: number; arg0_type: number; arg1_type: number; arg2_type: number; arg3_type: number; ret_type: number } };
+export function dg_event_by_name(name: string | null): number;
+export function dg_event_name(event: number): string | null;

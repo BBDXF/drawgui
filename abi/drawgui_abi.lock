@@ -20,6 +20,9 @@ dg_theme_t
 
 [struct]
 dg_value: size:uint32_t,type:uint32_t,number:float,bits:uint32_t
+dg_prop_kv: size:uint32_t,prop_id:uint32_t,type:uint32_t,number:float,bits:uint32_t
+dg_component_desc: size:uint32_t,kind:int32_t,node_type:int32_t,n_props:uint32_t,n_events:uint32_t,n_methods:uint32_t,n_parts:uint32_t
+dg_method_desc: size:uint32_t,id:int32_t,min_args:uint32_t,max_args:uint32_t,arg0_type:uint32_t,arg1_type:uint32_t,arg2_type:uint32_t,arg3_type:uint32_t,ret_type:uint32_t
 dg_app_opts: size:uint32_t
 dg_window_opts: size:uint32_t,title:const char*,width:int32_t,height:int32_t,background_argb:uint32_t,resizable:int32_t,min_width:int32_t,min_height:int32_t,max_width:int32_t,max_height:int32_t,flags:uint32_t
 dg_event: size:uint32_t,kind:uint32_t,window:dg_window_t*,node:dg_node_t*,x:int32_t,y:int32_t,action_id:uint16_t,clicks:uint16_t,item:int32_t,column:int32_t,command:int32_t,item_key:uint64_t
@@ -148,6 +151,33 @@ key.ENTER=11
 key.PAGE_UP=12
 key.PAGE_DOWN=13
 key.SPACE=14
+component.BY_NAME=0
+component.BOX=1
+component.TEXT=2
+component.IMAGE=3
+component.ICON=4
+component.SCROLL=5
+component.LAZY=6
+component.TEXT_FIELD=7
+component.TEXT_AREA=8
+component.USER_BASE=1024
+method.FOCUS=1
+method.SCROLL_TO=2
+method.OPEN=3
+method.CLOSE=4
+method.TOGGLE=5
+method.SELECT=6
+method.CLEAR=7
+method.REFRESH=8
+method.SORT_BY=9
+method.EXPAND=10
+method.COLLAPSE=11
+method.ADD_ITEM=12
+method.REMOVE_ITEM=13
+component_member.PROP=1
+component_member.EVENT=2
+component_member.METHOD=3
+component_member.PART=4
 behavior.PRESSABLE=1
 behavior.TOGGLE=2
 behavior.DRAGGABLE=4
@@ -362,4 +392,17 @@ dg_node_get_row: int32_t(dg_node_t*,dg_node_t**,int32_t*)
 dg_lazy_get_stats: int32_t(dg_node_t*,uint64_t*,uint64_t*,uint64_t*,uint64_t*,uint64_t*,uint64_t*)
 dg_lazy_get_range: int32_t(dg_node_t*,int32_t*,int32_t*)
 dg_lazy_scroll_to_row: int32_t(dg_node_t*,int32_t,int32_t)
+dg_create: dg_node_t*(dg_node_t*,int32_t,const char*,const dg_prop_kv*,int32_t)
+dg_kind_by_name: int32_t(const char*)
+dg_kind_name: const char*(int32_t)
+dg_call: int32_t(dg_node_t*,int32_t,const dg_value*,int32_t,dg_value*)
+dg_component_info: int32_t(int32_t,dg_component_desc*)
+dg_component_decl: int32_t(int32_t,int32_t,uint32_t,int32_t*,char*,uint32_t,uint32_t*)
+dg_on: int32_t(dg_node_t*,int32_t)
+dg_component_supports: int32_t(int32_t,int32_t,int32_t)
+dg_method_by_name: int32_t(const char*)
+dg_method_name: const char*(int32_t)
+dg_method_info: int32_t(int32_t,dg_method_desc*)
+dg_event_by_name: int32_t(const char*)
+dg_event_name: const char*(int32_t)
 

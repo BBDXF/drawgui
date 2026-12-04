@@ -2699,3 +2699,202 @@ extern "C" DG_EXPORT int32_t dg_lazy_scroll_to_row(dg_node_t* list, int32_t row,
     return DG_ERR_INTERNAL;
   }
 }
+
+extern "C" DG_EXPORT dg_node_t* dg_create(dg_node_t* parent, int32_t kind, const char* name,
+                                          const dg_prop_kv* init, int32_t n) {
+  try {
+    return dg::abi::create(parent, kind, name, init, n);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_create: out of memory");
+    return nullptr;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_create: ") + e.what());
+    return nullptr;
+  } catch (...) {
+    dg::abi::set_last_error("dg_create: unknown exception");
+    return nullptr;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_kind_by_name(const char* name) {
+  try {
+    return dg::abi::kind_by_name(name);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_kind_by_name: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_kind_by_name: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_kind_by_name: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT const char* dg_kind_name(int32_t kind) {
+  try {
+    return dg::abi::kind_name(kind);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_kind_name: out of memory");
+    return nullptr;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_kind_name: ") + e.what());
+    return nullptr;
+  } catch (...) {
+    dg::abi::set_last_error("dg_kind_name: unknown exception");
+    return nullptr;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_call(dg_node_t* node, int32_t method, const dg_value* args,
+                                     int32_t n, dg_value* ret) {
+  try {
+    return dg::abi::call(node, method, args, n, ret);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_call: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_call: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_call: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_component_info(int32_t kind, dg_component_desc* out) {
+  try {
+    return dg::abi::component_info(kind, out);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_component_info: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_component_info: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_component_info: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_component_decl(int32_t kind, int32_t category, uint32_t index,
+                                               int32_t* out_id, char* buf, uint32_t cap,
+                                               uint32_t* out_len) {
+  try {
+    return dg::abi::component_decl(kind, category, index, out_id, buf, cap, out_len);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_component_decl: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_component_decl: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_component_decl: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_on(dg_node_t* node, int32_t event) {
+  try {
+    return dg::abi::on(node, event);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_on: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_on: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_on: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_component_supports(int32_t kind, int32_t category, int32_t id) {
+  try {
+    return dg::abi::component_supports(kind, category, id);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_component_supports: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_component_supports: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_component_supports: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_method_by_name(const char* name) {
+  try {
+    return dg::abi::method_by_name(name);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_method_by_name: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_method_by_name: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_method_by_name: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT const char* dg_method_name(int32_t method) {
+  try {
+    return dg::abi::method_name(method);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_method_name: out of memory");
+    return nullptr;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_method_name: ") + e.what());
+    return nullptr;
+  } catch (...) {
+    dg::abi::set_last_error("dg_method_name: unknown exception");
+    return nullptr;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_method_info(int32_t method, dg_method_desc* out) {
+  try {
+    return dg::abi::method_info(method, out);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_method_info: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_method_info: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_method_info: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_event_by_name(const char* name) {
+  try {
+    return dg::abi::event_by_name(name);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_event_by_name: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_event_by_name: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_event_by_name: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT const char* dg_event_name(int32_t event) {
+  try {
+    return dg::abi::event_name(event);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_event_name: out of memory");
+    return nullptr;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_event_name: ") + e.what());
+    return nullptr;
+  } catch (...) {
+    dg::abi::set_last_error("dg_event_name: unknown exception");
+    return nullptr;
+  }
+}

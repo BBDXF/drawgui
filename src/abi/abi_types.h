@@ -86,6 +86,7 @@ struct NodeSlot {
 
   State state = State::kPending;
   std::uint16_t type_id = 0;
+  std::int32_t component_kind = 0;  // ABI 0.19: set by dg_create(); 0 = derive from type_id
   std::uint32_t gen = 0;  // see dg_node_s::gen
 
   // Meaningful only when state == kLive.

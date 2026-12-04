@@ -14,6 +14,16 @@ bool read_dg_app_opts([[maybe_unused]] dgq::Call& c, [[maybe_unused]] JSValueCon
   return true;
 }
 
+bool read_dg_prop_kv([[maybe_unused]] dgq::Call& c, [[maybe_unused]] JSValueConst obj, [[maybe_unused]] const char* pname, dg_prop_kv* out) {
+  *out = {};
+  out->size = static_cast<uint32_t>(sizeof(dg_prop_kv));
+  if (!c.field_u32(obj, pname, "prop_id", &out->prop_id)) return false;
+  if (!c.field_u32(obj, pname, "type", &out->type)) return false;
+  if (!c.field_f32(obj, pname, "number", &out->number)) return false;
+  if (!c.field_u32(obj, pname, "bits", &out->bits)) return false;
+  return true;
+}
+
 bool read_dg_value([[maybe_unused]] dgq::Call& c, [[maybe_unused]] JSValueConst obj, [[maybe_unused]] const char* pname, dg_value* out) {
   *out = {};
   out->size = static_cast<uint32_t>(sizeof(dg_value));
@@ -39,9 +49,41 @@ bool read_dg_window_opts([[maybe_unused]] dgq::Call& c, [[maybe_unused]] JSValue
   return true;
 }
 
+JSValue write_dg_component_desc(JSContext* ctx, const dg_component_desc& v) {
+  JSValue o = JS_NewObject(ctx);
+  JS_SetPropertyStr(ctx, o, "kind", dgq::num_i32(ctx, v.kind));
+  JS_SetPropertyStr(ctx, o, "node_type", dgq::num_i32(ctx, v.node_type));
+  JS_SetPropertyStr(ctx, o, "n_props", dgq::num_u32(ctx, v.n_props));
+  JS_SetPropertyStr(ctx, o, "n_events", dgq::num_u32(ctx, v.n_events));
+  JS_SetPropertyStr(ctx, o, "n_methods", dgq::num_u32(ctx, v.n_methods));
+  JS_SetPropertyStr(ctx, o, "n_parts", dgq::num_u32(ctx, v.n_parts));
+  return o;
+}
+
+JSValue write_dg_method_desc(JSContext* ctx, const dg_method_desc& v) {
+  JSValue o = JS_NewObject(ctx);
+  JS_SetPropertyStr(ctx, o, "id", dgq::num_i32(ctx, v.id));
+  JS_SetPropertyStr(ctx, o, "min_args", dgq::num_u32(ctx, v.min_args));
+  JS_SetPropertyStr(ctx, o, "max_args", dgq::num_u32(ctx, v.max_args));
+  JS_SetPropertyStr(ctx, o, "arg0_type", dgq::num_u32(ctx, v.arg0_type));
+  JS_SetPropertyStr(ctx, o, "arg1_type", dgq::num_u32(ctx, v.arg1_type));
+  JS_SetPropertyStr(ctx, o, "arg2_type", dgq::num_u32(ctx, v.arg2_type));
+  JS_SetPropertyStr(ctx, o, "arg3_type", dgq::num_u32(ctx, v.arg3_type));
+  JS_SetPropertyStr(ctx, o, "ret_type", dgq::num_u32(ctx, v.ret_type));
+  return o;
+}
+
 JSValue write_dg_theme_err(JSContext* ctx, const dg_theme_err& v) {
   JSValue o = JS_NewObject(ctx);
   JS_SetPropertyStr(ctx, o, "status", dgq::num_u32(ctx, v.status));
+  return o;
+}
+
+JSValue write_dg_value(JSContext* ctx, const dg_value& v) {
+  JSValue o = JS_NewObject(ctx);
+  JS_SetPropertyStr(ctx, o, "type", dgq::num_u32(ctx, v.type));
+  JS_SetPropertyStr(ctx, o, "number", dgq::num_f32(ctx, v.number));
+  JS_SetPropertyStr(ctx, o, "bits", dgq::num_u32(ctx, v.bits));
   return o;
 }
 
@@ -2195,6 +2237,174 @@ JSValue js_dg_lazy_scroll_to_row(JSContext* ctx, JSValueConst, int argc, JSValue
   return JS_NewInt32(ctx, r_);
 }
 
+JSValue js_dg_create(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_create");
+  dg_node_t* parent = nullptr;
+  if (!c.handle(0, "parent", dgq::kNode, reinterpret_cast<void**>(&parent))) return JS_EXCEPTION;
+  int32_t kind = 0;
+  if (!c.i32(1, "kind", &kind)) return JS_EXCEPTION;
+  const char* name = nullptr;
+  if (!c.str(2, "name", &name, nullptr)) return JS_EXCEPTION;
+  dg_prop_kv init__v;
+  const dg_prop_kv* init = nullptr;
+  if (!JS_IsNull(argv[3]) && !JS_IsUndefined(argv[3])) {
+    if (!JS_IsObject(argv[3])) { c.fail("'init' must be an object"); return JS_EXCEPTION; }
+    if (!read_dg_prop_kv(c, argv[3], "init", &init__v)) return JS_EXCEPTION;
+    init = &init__v;
+  }
+  int32_t n = 0;
+  if (!c.i32(4, "n", &n)) return JS_EXCEPTION;
+  const auto r_ = dg_create(parent, kind, name, init, n);
+  return dgq::handle_to_js(ctx, dgq::kNode, r_);
+}
+
+JSValue js_dg_kind_by_name(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_kind_by_name");
+  const char* name = nullptr;
+  if (!c.str(0, "name", &name, nullptr)) return JS_EXCEPTION;
+  const auto r_ = dg_kind_by_name(name);
+  return JS_NewInt32(ctx, r_);
+}
+
+JSValue js_dg_kind_name(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_kind_name");
+  int32_t kind = 0;
+  if (!c.i32(0, "kind", &kind)) return JS_EXCEPTION;
+  const auto r_ = dg_kind_name(kind);
+  return dgq::str_or_null(ctx, r_);
+}
+
+JSValue js_dg_call(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_call");
+  dg_node_t* node = nullptr;
+  if (!c.handle(0, "node", dgq::kNode, reinterpret_cast<void**>(&node))) return JS_EXCEPTION;
+  int32_t method = 0;
+  if (!c.i32(1, "method", &method)) return JS_EXCEPTION;
+  dg_value args__v;
+  const dg_value* args = nullptr;
+  if (!JS_IsNull(argv[2]) && !JS_IsUndefined(argv[2])) {
+    if (!JS_IsObject(argv[2])) { c.fail("'args' must be an object"); return JS_EXCEPTION; }
+    if (!read_dg_value(c, argv[2], "args", &args__v)) return JS_EXCEPTION;
+    args = &args__v;
+  }
+  int32_t n = 0;
+  if (!c.i32(3, "n", &n)) return JS_EXCEPTION;
+  dg_value ret = {};
+  ret.size = static_cast<uint32_t>(sizeof(dg_value));
+  const auto r_ = dg_call(node, method, args, n, &ret);
+  JSValue o_ = JS_NewObject(ctx);
+  JS_SetPropertyStr(ctx, o_, "status", JS_NewInt32(ctx, r_));
+  JS_SetPropertyStr(ctx, o_, "ret", write_dg_value(ctx, ret));
+  return o_;
+}
+
+JSValue js_dg_component_info(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_component_info");
+  int32_t kind = 0;
+  if (!c.i32(0, "kind", &kind)) return JS_EXCEPTION;
+  dg_component_desc out = {};
+  out.size = static_cast<uint32_t>(sizeof(dg_component_desc));
+  const auto r_ = dg_component_info(kind, &out);
+  JSValue o_ = JS_NewObject(ctx);
+  JS_SetPropertyStr(ctx, o_, "status", JS_NewInt32(ctx, r_));
+  JS_SetPropertyStr(ctx, o_, "out", write_dg_component_desc(ctx, out));
+  return o_;
+}
+
+JSValue js_dg_component_decl(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_component_decl");
+  int32_t kind = 0;
+  if (!c.i32(0, "kind", &kind)) return JS_EXCEPTION;
+  int32_t category = 0;
+  if (!c.i32(1, "category", &category)) return JS_EXCEPTION;
+  uint32_t index = 0;
+  if (!c.u32(2, "index", &index)) return JS_EXCEPTION;
+  int32_t out_id = 0;
+  std::vector<char> buf;
+  uint32_t out_len = 0;
+  int32_t r_ = dg_component_decl(kind, category, index, &out_id, nullptr, 0, &out_len);
+  if (r_ == 0 && out_len > 0) {
+    buf.resize(static_cast<size_t>(out_len) + 1);
+    const uint32_t cap_ = static_cast<uint32_t>(buf.size());
+    r_ = dg_component_decl(kind, category, index, &out_id, buf.data(), cap_, &out_len);
+    if (out_len >= cap_) out_len = cap_ - 1;
+  } else {
+    out_len = 0;
+  }
+  JSValue o_ = JS_NewObject(ctx);
+  JS_SetPropertyStr(ctx, o_, "status", JS_NewInt32(ctx, r_));
+  JS_SetPropertyStr(ctx, o_, "out_id", dgq::num_i32(ctx, out_id));
+  JS_SetPropertyStr(ctx, o_, "text", JS_NewStringLen(ctx, buf.empty() ? "" : buf.data(), out_len));
+  return o_;
+}
+
+JSValue js_dg_on(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_on");
+  dg_node_t* node = nullptr;
+  if (!c.handle(0, "node", dgq::kNode, reinterpret_cast<void**>(&node))) return JS_EXCEPTION;
+  int32_t event = 0;
+  if (!c.i32(1, "event", &event)) return JS_EXCEPTION;
+  const auto r_ = dg_on(node, event);
+  return JS_NewInt32(ctx, r_);
+}
+
+JSValue js_dg_component_supports(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_component_supports");
+  int32_t kind = 0;
+  if (!c.i32(0, "kind", &kind)) return JS_EXCEPTION;
+  int32_t category = 0;
+  if (!c.i32(1, "category", &category)) return JS_EXCEPTION;
+  int32_t id = 0;
+  if (!c.i32(2, "id", &id)) return JS_EXCEPTION;
+  const auto r_ = dg_component_supports(kind, category, id);
+  return JS_NewInt32(ctx, r_);
+}
+
+JSValue js_dg_method_by_name(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_method_by_name");
+  const char* name = nullptr;
+  if (!c.str(0, "name", &name, nullptr)) return JS_EXCEPTION;
+  const auto r_ = dg_method_by_name(name);
+  return JS_NewInt32(ctx, r_);
+}
+
+JSValue js_dg_method_name(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_method_name");
+  int32_t method = 0;
+  if (!c.i32(0, "method", &method)) return JS_EXCEPTION;
+  const auto r_ = dg_method_name(method);
+  return dgq::str_or_null(ctx, r_);
+}
+
+JSValue js_dg_method_info(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_method_info");
+  int32_t method = 0;
+  if (!c.i32(0, "method", &method)) return JS_EXCEPTION;
+  dg_method_desc out = {};
+  out.size = static_cast<uint32_t>(sizeof(dg_method_desc));
+  const auto r_ = dg_method_info(method, &out);
+  JSValue o_ = JS_NewObject(ctx);
+  JS_SetPropertyStr(ctx, o_, "status", JS_NewInt32(ctx, r_));
+  JS_SetPropertyStr(ctx, o_, "out", write_dg_method_desc(ctx, out));
+  return o_;
+}
+
+JSValue js_dg_event_by_name(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_event_by_name");
+  const char* name = nullptr;
+  if (!c.str(0, "name", &name, nullptr)) return JS_EXCEPTION;
+  const auto r_ = dg_event_by_name(name);
+  return JS_NewInt32(ctx, r_);
+}
+
+JSValue js_dg_event_name(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_event_name");
+  int32_t event = 0;
+  if (!c.i32(0, "event", &event)) return JS_EXCEPTION;
+  const auto r_ = dg_event_name(event);
+  return dgq::str_or_null(ctx, r_);
+}
+
 }  // namespace
 
 namespace dgq {
@@ -2369,12 +2579,25 @@ const FunctionEntry kFunctions[] = {
     {"dg_lazy_get_stats", js_dg_lazy_get_stats, 1},
     {"dg_lazy_get_range", js_dg_lazy_get_range, 1},
     {"dg_lazy_scroll_to_row", js_dg_lazy_scroll_to_row, 3},
+    {"dg_create", js_dg_create, 5},
+    {"dg_kind_by_name", js_dg_kind_by_name, 1},
+    {"dg_kind_name", js_dg_kind_name, 1},
+    {"dg_call", js_dg_call, 4},
+    {"dg_component_info", js_dg_component_info, 1},
+    {"dg_component_decl", js_dg_component_decl, 3},
+    {"dg_on", js_dg_on, 2},
+    {"dg_component_supports", js_dg_component_supports, 3},
+    {"dg_method_by_name", js_dg_method_by_name, 1},
+    {"dg_method_name", js_dg_method_name, 1},
+    {"dg_method_info", js_dg_method_info, 1},
+    {"dg_event_by_name", js_dg_event_by_name, 1},
+    {"dg_event_name", js_dg_event_name, 1},
 };
 const size_t kFunctionCount = sizeof(kFunctions) / sizeof(kFunctions[0]);
 
 const ConstEntry kConstants[] = {
     {"DG_ABI_VERSION_MAJOR", 0.0},
-    {"DG_ABI_VERSION_MINOR", 18.0},
+    {"DG_ABI_VERSION_MINOR", 19.0},
     {"DG_NODE_TYPE_BOX", 1.0},
     {"DG_NODE_TYPE_BUTTON", 2.0},
     {"DG_NODE_TYPE_LABEL", 3.0},
@@ -2497,6 +2720,33 @@ const ConstEntry kConstants[] = {
     {"DG_KEY_PAGE_UP", 12.0},
     {"DG_KEY_PAGE_DOWN", 13.0},
     {"DG_KEY_SPACE", 14.0},
+    {"DG_COMPONENT_BY_NAME", 0.0},
+    {"DG_COMPONENT_BOX", 1.0},
+    {"DG_COMPONENT_TEXT", 2.0},
+    {"DG_COMPONENT_IMAGE", 3.0},
+    {"DG_COMPONENT_ICON", 4.0},
+    {"DG_COMPONENT_SCROLL", 5.0},
+    {"DG_COMPONENT_LAZY", 6.0},
+    {"DG_COMPONENT_TEXT_FIELD", 7.0},
+    {"DG_COMPONENT_TEXT_AREA", 8.0},
+    {"DG_COMPONENT_USER_BASE", 1024.0},
+    {"DG_METHOD_FOCUS", 1.0},
+    {"DG_METHOD_SCROLL_TO", 2.0},
+    {"DG_METHOD_OPEN", 3.0},
+    {"DG_METHOD_CLOSE", 4.0},
+    {"DG_METHOD_TOGGLE", 5.0},
+    {"DG_METHOD_SELECT", 6.0},
+    {"DG_METHOD_CLEAR", 7.0},
+    {"DG_METHOD_REFRESH", 8.0},
+    {"DG_METHOD_SORT_BY", 9.0},
+    {"DG_METHOD_EXPAND", 10.0},
+    {"DG_METHOD_COLLAPSE", 11.0},
+    {"DG_METHOD_ADD_ITEM", 12.0},
+    {"DG_METHOD_REMOVE_ITEM", 13.0},
+    {"DG_MEMBER_PROP", 1.0},
+    {"DG_MEMBER_EVENT", 2.0},
+    {"DG_MEMBER_METHOD", 3.0},
+    {"DG_MEMBER_PART", 4.0},
     {"DG_BEHAVIOR_PRESSABLE", 1.0},
     {"DG_BEHAVIOR_TOGGLE", 2.0},
     {"DG_BEHAVIOR_DRAGGABLE", 4.0},

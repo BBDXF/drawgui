@@ -977,3 +977,85 @@ export function sleep(ms) {
 
 export const env = host.env;
 export const argv = host.argv;
+
+// --- component registry (ABI 0.19, doc/design/components.md section 11) ----------------------
+
+/** Component kinds by short name: COMPONENT.box === DG_COMPONENT_BOX (also .scroll, .text_field ...). */
+export const COMPONENT = group("DG_COMPONENT_");
+
+function kindArg(k) {
+  if (typeof k === "number") return [k, null];
+  if (typeof k === "string") return [0, k];
+  throw new TypeError("component kind must be a name or COMPONENT.* number");
+}
+
+/**
+ * create(parent, nameOrKind, props) - dg_create(): a registered component appended to the live
+ * `parent`. `props` ({width: 100, ...}) go through setProp() after creation (text props too).
+ * Returns the node handle.
+ */
+export function create(parent, nameOrKind, props = {}) {
+  const [kind, name] = kindArg(nameOrKind);
+  const node = dg.dg_create(parent, kind, name, null, 0);
+  if (node === null) throw new Error(`dg_create(${nameOrKind}) failed: ${dg.dg_last_error()}`);
+  for (const [p, v] of Object.entries(props)) setProp(node, p, v);
+  return node;
+}
+
+/** call(node, "scroll_to", x, y) - dg_call() by method name; unsupported/unknown -> DrawguiError. */
+export function call(node, method, ...args) {
+  const id = typeof method === "number" ? method : dg.dg_method_by_name(method);
+  if (id < 0) throw new DrawguiError(`unknown method '${method}'`, K.DG_ERR_UNSUPPORTED);
+  const vals = args.map((a) =>
+    typeof a === "boolean" ? { type: K.DG_VALUE_BOOL, bits: a ? 1 : 0 } : { type: K.DG_VALUE_FLOAT, number: a });
+  const r = dg.dg_call(node, id, vals[0] ?? null, vals.length, null);
+  return check(typeof r === "object" && r !== null ? r.status : r, `call ${method}`);
+}
+
+/** listen(node, "select", fn) - like on() but validated against the node's component (dg_on()). */
+export function listen(node, event, fn) {
+  const id = typeof event === "number" ? event : dg.dg_event_by_name(event);
+  if (id < 0) throw new DrawguiError(`unknown event '${event}'`, K.DG_ERR_UNSUPPORTED);
+  check(dg.dg_on(node, id), `on ${event}`);
+  return on(node, id, fn);
+}
+
+/** Declared members of a kind: {methods, events, props, parts}. */
+export function componentInfo(nameOrKind) {
+  const [k0, name] = kindArg(nameOrKind);
+  const kind = k0 || dg.dg_kind_by_name(name);
+  const d = dg.dg_component_info(kind);
+  if (!d || d.status < 0) throw new Error(`unknown component '${nameOrKind}'`);
+  const list = (cat, n, nameOf) => {
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      const r = dg.dg_component_decl(kind, cat, i);
+      out.push(nameOf ? nameOf(r.out_id) : r.out_id);
+    }
+    return out;
+  };
+  return {
+    kind,
+    name: dg.dg_kind_name(kind),
+    props: list(K.DG_MEMBER_PROP, d.out.n_props),
+    events: list(K.DG_MEMBER_EVENT, d.out.n_events, (id) => dg.dg_event_name(id)),
+    methods: list(K.DG_MEMBER_METHOD, d.out.n_methods, (id) => dg.dg_method_name(id)),
+  };
+}
+
+/**
+ * component(parent, nameOrKind, props) - create() wrapped in {handle, call, on, <method>...}:
+ * sugar exposes only the methods the kind declares (box has focus(); scroll adds scroll_to()).
+ */
+export function component(parent, nameOrKind, props = {}) {
+  const handle = create(parent, nameOrKind, props);
+  const info = componentInfo(nameOrKind);
+  const w = {
+    handle,
+    kind: info.kind,
+    call: (m, ...a) => call(handle, m, ...a),
+    on: (e, fn) => listen(handle, e, fn),
+  };
+  for (const m of info.methods) w[m] = (...a) => call(handle, m, ...a);
+  return w;
+}

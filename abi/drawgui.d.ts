@@ -30,6 +30,43 @@ export interface dg_value {
   bits: number;
 }
 
+// ABI 0.19: one initial property of dg_create(): prop_id plus a flattened
+// dg_value (type/number/bits, same meaning as dg_value). Text props are set
+// afterwards with dg_node_set_text().
+export interface dg_prop_kv {
+  size: number;
+  prop_id: number;
+  type: number;
+  number: number;
+  bits: number;
+}
+
+// ABI 0.19: what dg_component_info() reports about a registered component kind.
+// Walk the declared lists with dg_component_decl().
+export interface dg_component_desc {
+  size: number;
+  kind: number;
+  node_type: number;
+  n_props: number;
+  n_events: number;
+  n_methods: number;
+  n_parts: number;
+}
+
+// ABI 0.19: a method's generic signature, so a binding converts/validates
+// arguments without per-method code. Types are DG_VALUE_* (0 = none/unused).
+export interface dg_method_desc {
+  size: number;
+  id: number;
+  min_args: number;
+  max_args: number;
+  arg0_type: number;
+  arg1_type: number;
+  arg2_type: number;
+  arg3_type: number;
+  ret_type: number;
+}
+
 // Reserved for future app-level options. Empty today; `size` alone makes it
 // extensible.
 export interface dg_app_opts {
@@ -299,6 +336,47 @@ export const key = {
   PAGE_UP: 12,
   PAGE_DOWN: 13,
   SPACE: 14,
+} as const;
+
+// ABI 0.19: component kinds for dg_create(). Built-ins are registered with a
+// name (lower-case of the suffix, 'text_field') and this value.
+export const component = {
+  BY_NAME: 0,
+  BOX: 1,
+  TEXT: 2,
+  IMAGE: 3,
+  ICON: 4,
+  SCROLL: 5,
+  LAZY: 6,
+  TEXT_FIELD: 7,
+  TEXT_AREA: 8,
+  USER_BASE: 1024,
+} as const;
+
+// ABI 0.19: global dg_call() method ids; each component declares the subset it
+// supports (DG_ERR_UNSUPPORTED otherwise).
+export const method = {
+  FOCUS: 1,
+  SCROLL_TO: 2,
+  OPEN: 3,
+  CLOSE: 4,
+  TOGGLE: 5,
+  SELECT: 6,
+  CLEAR: 7,
+  REFRESH: 8,
+  SORT_BY: 9,
+  EXPAND: 10,
+  COLLAPSE: 11,
+  ADD_ITEM: 12,
+  REMOVE_ITEM: 13,
+} as const;
+
+// ABI 0.19: `category` of dg_component_decl()/dg_component_supports().
+export const component_member = {
+  PROP: 1,
+  EVENT: 2,
+  METHOD: 3,
+  PART: 4,
 } as const;
 
 // ABI 0.16: bits of dg_node_set_behaviors()' `mask`.
@@ -1660,4 +1738,62 @@ export declare namespace DrawguiAbi {
   // scrollable range. DG_ERR_VALUE_OUT_OF_RANGE for a bad row/align,
   // DG_ERR_NOT_APPLICABLE on a non-lazy list.
   function dg_lazy_scroll_to_row(list: dg_node_t | null, row: number, align: number): number;
+  // ABI 0.19: creates a registered component and appends it to LIVE `parent` (its
+  // app is the parent's). `kind` != 0 (DG_COMPONENT_*) wins; kind ==
+  // DG_COMPONENT_BY_NAME resolves `name` in the registry. `init` is an array of
+  // `n` dg_prop_kv applied in order after insertion (the old dg_node_create +
+  // dg_node_insert_before + dg_node_set_prop path keeps working). NULL with
+  // dg_last_error() set on an unknown kind/name, a dead parent or a rejected
+  // initial prop (the half-built node is removed). Events arrive on the existing
+  // queue (dg_poll_events()/dg_wait_events()/dg_set_event_callback()); see
+  // dg_on().
+  function dg_create(parent: dg_node_t | null, kind: number, name: string | null, init: dg_prop_kv, n: number): dg_node_t | null;
+  // ABI 0.19: the component kind registered under `name`, or DG_ERR_NOT_FOUND.
+  function dg_kind_by_name(name: string | null): number;
+  // ABI 0.19: the registered name of `kind` (static string), NULL when unknown.
+  function dg_kind_name(kind: number): string | null;
+  // ABI 0.19: invokes DG_METHOD_* `method` on a live node made by dg_create() (or
+  // a node whose type matches a component). DG_ERR_UNSUPPORTED when the node's
+  // component does not declare the method. `args` (n values, may be NULL when n
+  // == 0) and `ret` (may be NULL) use dg_value; today every method returns
+  // nothing.
+  function dg_call(node: dg_node_t | null, method: number, args: dg_value, n: number, ret: dg_value): number;
+  // ABI 0.19: fills `out` for a registered kind. DG_ERR_NOT_FOUND for an unknown
+  // kind.
+  function dg_component_info(kind: number, out: dg_component_desc): number;
+  // ABI 0.19: the `index`-th declared prop/event/method id (DG_MEMBER_*) of
+  // `kind` in *out_id, or for DG_MEMBER_PART its name in buf
+  // (dg_node_get_text()'s two-trip shape; out_id = index). DG_ERR_NOT_FOUND for
+  // an unknown kind, DG_ERR_VALUE_OUT_OF_RANGE for index >= the count,
+  // DG_ERR_INVALID_ARGUMENT for a bad category.
+  function dg_component_decl(kind: number, category: number, index: number, out_id: Int32Array | null, buf: Uint8Array | null, cap: number, out_len: Uint32Array | null): number;
+  // ABI 0.19: subscribes `node` to DG_EVENT_* `event`. DG_ERR_UNSUPPORTED when
+  // the node's component kind does not declare that event (an unknown/future id
+  // included) - never silently accepted. DG_ERR_INVALID_HANDLE for a dead node.
+  // Delivery uses the existing queue
+  // (dg_poll_events()/dg_wait_events()/dg_set_event_callback()); there is no
+  // per-node callback, so the host dispatches by dg_event::node/kind. Today
+  // subscription is validation only (all declared events are delivered
+  // regardless).
+  function dg_on(node: dg_node_t | null, event: number): number;
+  // ABI 0.19: 1 when `kind` (inherited members included) declares
+  // prop/event/method `id` of DG_MEMBER_* `category`, 0 when not (unknown/future
+  // ids too), DG_ERR_NOT_FOUND for an unknown kind, DG_ERR_INVALID_ARGUMENT for a
+  // bad category.
+  function dg_component_supports(kind: number, category: number, id: number): number;
+  // ABI 0.19: the DG_METHOD_* id of a snake_case name ("scroll_to"), or
+  // DG_ERR_NOT_FOUND.
+  function dg_method_by_name(name: string | null): number;
+  // ABI 0.19: the stable snake_case name of a method id (static string), NULL
+  // when unknown.
+  function dg_method_name(method: number): string | null;
+  // ABI 0.19: the method's argument/return signature. DG_ERR_UNSUPPORTED for an
+  // unknown (future) id.
+  function dg_method_info(method: number, out: dg_method_desc): number;
+  // ABI 0.19: the DG_EVENT_* id of a snake_case name ("text_changed"), or
+  // DG_ERR_NOT_FOUND.
+  function dg_event_by_name(name: string | null): number;
+  // ABI 0.19: the stable snake_case name of an event id (static string), NULL
+  // when unknown.
+  function dg_event_name(event: number): string | null;
 }

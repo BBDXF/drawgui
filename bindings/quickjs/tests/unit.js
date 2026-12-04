@@ -45,10 +45,31 @@ function live(type) {
   return n;
 }
 
+test("components: create/call/listen/info", () => {
+  const C = ui.COMPONENT;
+  const sv = ui.create(root, "scroll", { width: 50 });
+  ok(sv !== null && ui.create(root, C.text_field) !== null, "create by name/kind");
+  throwsOrErr(() => ui.create(root, "nope"), "unknown name");
+  ui.call(sv, "scroll_to", 0, 10);
+  const box = ui.create(root, "box");
+  let thrown = false;
+  try { ui.call(box, "scroll_to", 0, 0); } catch (e) { thrown = e.status === K.DG_ERR_UNSUPPORTED; }
+  ok(thrown, "undeclared method -> UNSUPPORTED");
+  thrown = false;
+  try { ui.listen(box, "text_changed", () => {}); } catch (e) { thrown = e.status === K.DG_ERR_UNSUPPORTED; }
+  ok(thrown, "undeclared event -> UNSUPPORTED");
+  ui.listen(sv, "scroll", () => {});
+  const info = ui.componentInfo("scroll");
+  ok(info.methods.includes("scroll_to") && info.methods.includes("focus"), "info methods");
+  const w = ui.component(root, "scroll");
+  ok(typeof w.scroll_to === "function" && typeof ui.component(root, "box").scroll_to === "undefined", "sugar only declared");
+});
+function throwsOrErr(fn, msg) { try { fn(); ok(false, msg + ": no throw"); } catch (e) { ok(true, msg); } }
+
 // --- surface ---------------------------------------------------------------------------------------
 test("surface: every ABI function is exported", () => {
   const fns = Object.keys(dg).filter((k) => k.startsWith("dg_"));
-  eq(fns.length, 169, "dg_* function count"); // = gen_qjs.py "(N in JS)": 170 ABI functions, one is C-callback-only
+  eq(fns.length, 182, "dg_* function count"); // = gen_qjs.py "(N in JS)": 183 ABI functions, one is C-callback-only
   eq(dg.dg_abi_version(), (K.DG_ABI_VERSION_MAJOR << 16) | K.DG_ABI_VERSION_MINOR, "abi version");
   eq(K.DG_EVENT_CLICK, 2, "DG_EVENT_CLICK");
   eq(K.DG_ERR_OK, 0, "DG_ERR_OK");

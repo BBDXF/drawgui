@@ -149,6 +149,7 @@ if(DRAWGUI_HAVE_SDL3)
     unit/test_abi_tree_ops.cpp
     unit/test_window_ops.cpp
     unit/test_abi_window_ops.cpp
+    unit/test_abi_components_registry.cpp
     unit/test_abi_res.cpp
     unit/test_text_area.cpp
     unit/test_cursor.cpp

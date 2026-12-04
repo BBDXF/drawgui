@@ -1,0 +1,374 @@
+// ABI 0.19: component registry (docs: doc/design/components.md section 11).
+// name <-> kind <-> node type, with per-kind declared props/events/methods/parts
+// and a base list the kinds inherit. dg_create/dg_call/dg_on/dg_component_*.
+
+#include <cstdint>
+#include <cstring>
+#include <string>
+#include <vector>
+
+#include "abi_impl.h"
+#include "abi_internal.h"
+
+namespace dg::abi {
+namespace {
+
+struct Base {
+  std::vector<std::int32_t> props, events, methods;
+};
+
+struct Component {
+  std::int32_t kind;
+  const char* name;
+  std::uint16_t node_type;
+  const Base* base;  // inherited declarations (may be null)
+  std::vector<std::int32_t> props, events, methods;
+  std::vector<const char*> parts;
+};
+
+const Base& node_base() {
+  static const Base b{{DG_PROP_WIDTH, DG_PROP_HEIGHT, DG_PROP_BACKGROUND_COLOR, DG_PROP_DISABLED},
+                      {DG_EVENT_CLICK, DG_EVENT_FOCUS_CHANGED, DG_EVENT_BLUR, DG_EVENT_RESIZED,
+                       DG_EVENT_KEY},
+                      {DG_METHOD_FOCUS}};
+  return b;
+}
+
+const std::vector<Component>& registry() {
+  static const std::vector<Component> r = {
+      {DG_COMPONENT_BOX, "box", DG_NODE_TYPE_BOX, &node_base(), {}, {}, {}, {}},
+      {DG_COMPONENT_TEXT, "text", DG_NODE_TYPE_LABEL, &node_base(), {DG_PROP_TEXT}, {}, {}, {}},
+      {DG_COMPONENT_IMAGE, "image", DG_NODE_TYPE_IMAGE, &node_base(), {}, {}, {}, {}},
+      {DG_COMPONENT_ICON, "icon", DG_NODE_TYPE_IMAGE, &node_base(), {}, {}, {}, {}},
+      {DG_COMPONENT_SCROLL, "scroll", DG_NODE_TYPE_SCROLL_VIEW, &node_base(),
+       {DG_PROP_SCROLL_AXIS, DG_PROP_OVERFLOW_X, DG_PROP_OVERFLOW_Y, DG_PROP_SCROLLBAR},
+       {DG_EVENT_SCROLL}, {DG_METHOD_SCROLL_TO}, {"scrollbar", "thumb"}},
+      {DG_COMPONENT_LAZY, "lazy", DG_NODE_TYPE_LIST, &node_base(), {},
+       {DG_EVENT_SCROLL, DG_EVENT_ROW_BIND, DG_EVENT_ROW_RELEASED},
+       {DG_METHOD_SCROLL_TO, DG_METHOD_REFRESH}, {"row"}},
+      {DG_COMPONENT_TEXT_FIELD, "text_field", DG_NODE_TYPE_TEXT_FIELD, &node_base(),
+       {DG_PROP_TEXT, DG_PROP_PLACEHOLDER, DG_PROP_MAX_LENGTH},
+       {DG_EVENT_TEXT_CHANGED, DG_EVENT_SUBMIT, DG_EVENT_COMPOSITION}, {},
+       {"caret", "selection", "placeholder"}},
+      {DG_COMPONENT_TEXT_AREA, "text_area", DG_NODE_TYPE_TEXT_AREA, &node_base(),
+       {DG_PROP_TEXT, DG_PROP_PLACEHOLDER, DG_PROP_MAX_LENGTH},
+       {DG_EVENT_TEXT_CHANGED, DG_EVENT_COMPOSITION, DG_EVENT_SCROLL}, {DG_METHOD_SCROLL_TO},
+       {"caret", "selection", "placeholder", "scrollbar", "thumb"}},
+  };
+  return r;
+}
+
+const Component* find_kind(std::int32_t kind) {
+  if (kind <= 0) return nullptr;
+  for (const Component& c : registry()) {
+    if (c.kind == kind) return &c;
+  }
+  return nullptr;
+}
+
+const Component* find_name(const char* name) {
+  if (name == nullptr) return nullptr;
+  for (const Component& c : registry()) {
+    if (std::strcmp(c.name, name) == 0) return &c;
+  }
+  return nullptr;
+}
+
+// A node's component: the kind dg_create recorded, else derived from its node type.
+const Component* component_of(const NodeSlot& slot) {
+  if (slot.component_kind != 0) return find_kind(slot.component_kind);
+  for (const Component& c : registry()) {
+    if (c.node_type == slot.type_id) return &c;  // ICON shares IMAGE: IMAGE is listed first
+  }
+  return nullptr;
+}
+
+// Own members followed by inherited ones.
+std::vector<std::int32_t> members(const Component& c, std::int32_t category) {
+  std::vector<std::int32_t> out;
+  const auto add = [&](const std::vector<std::int32_t>& v) { out.insert(out.end(), v.begin(), v.end()); };
+  switch (category) {
+    case DG_MEMBER_PROP: add(c.props); if (c.base) add(c.base->props); break;
+    case DG_MEMBER_EVENT: add(c.events); if (c.base) add(c.base->events); break;
+    case DG_MEMBER_METHOD: add(c.methods); if (c.base) add(c.base->methods); break;
+    default: break;
+  }
+  return out;
+}
+
+bool declares(const Component& c, std::int32_t category, std::int32_t id) {
+  for (std::int32_t v : members(c, category)) {
+    if (v == id) return true;
+  }
+  return false;
+}
+
+struct MethodSig {
+  std::int32_t id;
+  const char* name;
+  std::uint32_t min_args, max_args;
+  std::uint32_t arg[4];
+  std::uint32_t ret;
+};
+
+const MethodSig kMethods[] = {
+    {DG_METHOD_FOCUS, "focus", 0, 0, {0, 0, 0, 0}, 0},
+    {DG_METHOD_SCROLL_TO, "scroll_to", 1, 3, {DG_VALUE_FLOAT, DG_VALUE_FLOAT, DG_VALUE_FLOAT, 0}, 0},
+    {DG_METHOD_OPEN, "open", 0, 0, {0, 0, 0, 0}, 0},
+    {DG_METHOD_CLOSE, "close", 0, 0, {0, 0, 0, 0}, 0},
+    {DG_METHOD_TOGGLE, "toggle", 0, 0, {0, 0, 0, 0}, 0},
+    {DG_METHOD_SELECT, "select", 0, 1, {DG_VALUE_FLOAT, 0, 0, 0}, 0},
+    {DG_METHOD_CLEAR, "clear", 0, 0, {0, 0, 0, 0}, 0},
+    {DG_METHOD_REFRESH, "refresh", 0, 0, {0, 0, 0, 0}, 0},
+    {DG_METHOD_SORT_BY, "sort_by", 1, 2, {DG_VALUE_FLOAT, DG_VALUE_BOOL, 0, 0}, 0},
+    {DG_METHOD_EXPAND, "expand", 0, 1, {DG_VALUE_FLOAT, 0, 0, 0}, 0},
+    {DG_METHOD_COLLAPSE, "collapse", 0, 1, {DG_VALUE_FLOAT, 0, 0, 0}, 0},
+    {DG_METHOD_ADD_ITEM, "add_item", 0, 1, {DG_VALUE_FLOAT, 0, 0, 0}, 0},
+    {DG_METHOD_REMOVE_ITEM, "remove_item", 0, 1, {DG_VALUE_FLOAT, 0, 0, 0}, 0},
+};
+
+const MethodSig* find_method(std::int32_t id) {
+  for (const MethodSig& m : kMethods) {
+    if (m.id == id) return &m;
+  }
+  return nullptr;
+}
+
+struct EventName {
+  std::int32_t id;
+  const char* name;
+};
+const EventName kEvents[] = {
+    {DG_EVENT_WINDOW_CLOSED, "window_closed"},
+    {DG_EVENT_CLICK, "click"},
+    {DG_EVENT_ACTION, "action"},
+    {DG_EVENT_TEXT_CHANGED, "text_changed"},
+    {DG_EVENT_WINDOW_RESIZED, "window_resized"},
+    {DG_EVENT_WINDOW_MOVED, "window_moved"},
+    {DG_EVENT_WINDOW_MINIMIZED, "window_minimized"},
+    {DG_EVENT_WINDOW_MAXIMIZED, "window_maximized"},
+    {DG_EVENT_WINDOW_RESTORED, "window_restored"},
+    {DG_EVENT_WINDOW_FOCUS_GAINED, "window_focus_gained"},
+    {DG_EVENT_WINDOW_FOCUS_LOST, "window_focus_lost"},
+    {DG_EVENT_WINDOW_FULLSCREEN_ENTERED, "window_fullscreen_entered"},
+    {DG_EVENT_WINDOW_FULLSCREEN_LEFT, "window_fullscreen_left"},
+    {DG_EVENT_FOCUS_CHANGED, "focus_changed"},
+    {DG_EVENT_TIMER, "timer"},
+    {DG_EVENT_USER, "user"},
+    {DG_EVENT_CONTEXT_CLICK, "context_click"},
+    {DG_EVENT_LIST_SELECT, "list_select"},
+    {DG_EVENT_MENU_ACTIVATE, "menu_activate"},
+    {DG_EVENT_MENU_DISMISS, "menu_dismiss"},
+    {DG_EVENT_VALUE_CHANGED, "value_changed"},
+    {DG_EVENT_DIALOG_RESULT, "dialog_result"},
+    {DG_EVENT_TAB_SELECT, "tab_select"},
+    {DG_EVENT_TREE_SELECT, "tree_select"},
+    {DG_EVENT_TREE_EXPAND, "tree_expand"},
+    {DG_EVENT_TREE_COLLAPSE, "tree_collapse"},
+    {DG_EVENT_TABLE_SELECT, "table_select"},
+    {DG_EVENT_TABLE_SORT, "table_sort"},
+    {DG_EVENT_SLIDER_CHANGED, "slider_changed"},
+    {DG_EVENT_ROW_PART, "row_part"},
+    {DG_EVENT_CLOSE_REQUESTED, "close_requested"},
+    {DG_EVENT_ANIMATION_FINISHED, "animation_finished"},
+    {DG_EVENT_IMAGE_LOADED, "image_loaded"},
+    {DG_EVENT_DROP_BEGIN, "drop_begin"},
+    {DG_EVENT_DROP_POSITION, "drop_position"},
+    {DG_EVENT_DROP_FILE, "drop_file"},
+    {DG_EVENT_DROP_TEXT, "drop_text"},
+    {DG_EVENT_DROP_COMPLETE, "drop_complete"},
+    {DG_EVENT_FILE_DIALOG, "file_dialog"},
+    {DG_EVENT_SUBMIT, "submit"},
+    {DG_EVENT_BLUR, "blur"},
+    {DG_EVENT_ROW_BIND, "row_bind"},
+    {DG_EVENT_DRAG, "drag"},
+    {DG_EVENT_ROW_RELEASED, "row_released"},
+    {DG_EVENT_RESIZED, "resized"},
+    {DG_EVENT_KEY, "key"},
+    {DG_EVENT_COMPOSITION, "composition"},
+    {DG_EVENT_SCROLL, "scroll"}
+};
+
+}  // namespace
+
+dg_node_t* create(dg_node_t* parent, std::int32_t kind, const char* name, const dg_prop_kv* init,
+                  std::int32_t n) {
+  if (parent == nullptr || n < 0 || (n > 0 && init == nullptr)) {
+    set_last_error("dg_create: invalid parent/init");
+    return nullptr;
+  }
+  const Component* c = kind != DG_COMPONENT_BY_NAME ? find_kind(kind) : find_name(name);
+  if (c == nullptr) {
+    set_last_error("dg_create: unknown component kind/name");
+    return nullptr;
+  }
+  dg_node_t* node = node_create(parent->app, c->node_type);
+  if (node == nullptr) return nullptr;
+  if (NodeSlot* slot = slot_of(node)) slot->component_kind = c->kind;
+  if (node_insert_before(parent, node, nullptr) != DG_ERR_OK) {
+    set_last_error("dg_create: parent is not a live node");
+    return nullptr;
+  }
+  for (std::int32_t i = 0; i < n; ++i) {
+    dg_value v{};
+    v.size = sizeof(dg_value);
+    v.type = init[i].type;
+    v.number = init[i].number;
+    v.bits = init[i].bits;
+    if (node_set_prop(node, static_cast<std::uint16_t>(init[i].prop_id), &v) != DG_ERR_OK) {
+      set_last_error("dg_create: initial property rejected");
+      node_remove(node);
+      return nullptr;
+    }
+  }
+  return node;
+}
+
+std::int32_t kind_by_name(const char* name) {
+  const Component* c = find_name(name);
+  return c != nullptr ? c->kind : DG_ERR_NOT_FOUND;
+}
+
+const char* kind_name(std::int32_t kind) {
+  const Component* c = find_kind(kind);
+  return c != nullptr ? c->name : nullptr;
+}
+
+std::int32_t call(dg_node_t* node, std::int32_t method, const dg_value* args, std::int32_t n,
+                  dg_value* ret) {
+  if (node == nullptr || n < 0 || (n > 0 && args == nullptr)) return DG_ERR_INVALID_ARGUMENT;
+  NodeSlot* slot = slot_of(node);
+  if (slot == nullptr) return DG_ERR_INVALID_HANDLE;
+  const Component* c = component_of(*slot);
+  if (c == nullptr || !declares(*c, DG_MEMBER_METHOD, method)) return DG_ERR_UNSUPPORTED;
+  const MethodSig* sig = find_method(method);
+  if (sig == nullptr) return DG_ERR_UNSUPPORTED;
+  if (static_cast<std::uint32_t>(n) < sig->min_args || static_cast<std::uint32_t>(n) > sig->max_args) {
+    return DG_ERR_INVALID_ARGUMENT;
+  }
+  if (ret != nullptr) {
+    *ret = dg_value{};
+    ret->size = sizeof(dg_value);
+  }
+  const bool lazy = c->kind == DG_COMPONENT_LAZY;
+  switch (method) {
+    case DG_METHOD_FOCUS:
+      return node_focus(node);
+    case DG_METHOD_SCROLL_TO:
+      if (lazy) {
+        return lazy_scroll_to_row(node, static_cast<std::int32_t>(args[0].number),
+                                  n > 1 ? static_cast<std::int32_t>(args[1].number) : 0);
+      }
+      return node_scroll_to(node, static_cast<std::int32_t>(args[0].number),
+                            n > 1 ? static_cast<std::int32_t>(args[1].number) : 0,
+                            n > 2 ? static_cast<std::int32_t>(args[2].number) : 0);
+    case DG_METHOD_REFRESH:
+      return lazy_rebind(node);
+    default:
+      return DG_ERR_UNSUPPORTED;
+  }
+}
+
+std::int32_t on(dg_node_t* node, std::int32_t event) {
+  if (node == nullptr) return DG_ERR_INVALID_ARGUMENT;
+  NodeSlot* slot = slot_of(node);
+  if (slot == nullptr) return DG_ERR_INVALID_HANDLE;
+  const Component* c = component_of(*slot);
+  if (c == nullptr || !declares(*c, DG_MEMBER_EVENT, event)) return DG_ERR_UNSUPPORTED;
+  return DG_ERR_OK;
+}
+
+std::int32_t component_info(std::int32_t kind, dg_component_desc* out) {
+  if (out == nullptr) return DG_ERR_INVALID_ARGUMENT;
+  const Component* c = find_kind(kind);
+  if (c == nullptr) return DG_ERR_NOT_FOUND;
+  out->size = sizeof(dg_component_desc);
+  out->kind = c->kind;
+  out->node_type = c->node_type;
+  out->n_props = static_cast<std::uint32_t>(members(*c, DG_MEMBER_PROP).size());
+  out->n_events = static_cast<std::uint32_t>(members(*c, DG_MEMBER_EVENT).size());
+  out->n_methods = static_cast<std::uint32_t>(members(*c, DG_MEMBER_METHOD).size());
+  out->n_parts = static_cast<std::uint32_t>(c->parts.size());
+  return DG_ERR_OK;
+}
+
+std::int32_t component_decl(std::int32_t kind, std::int32_t category, std::uint32_t index,
+                            std::int32_t* out_id, char* buf, std::uint32_t cap,
+                            std::uint32_t* out_len) {
+  const Component* c = find_kind(kind);
+  if (c == nullptr) return DG_ERR_NOT_FOUND;
+  if (category == DG_MEMBER_PART) {
+    if (index >= c->parts.size()) return DG_ERR_VALUE_OUT_OF_RANGE;
+    const std::string s = c->parts[index];
+    if (cap > 0 && buf == nullptr) return DG_ERR_INVALID_ARGUMENT;
+    if (out_len != nullptr) *out_len = static_cast<std::uint32_t>(s.size());
+    if (cap > 0) std::memcpy(buf, s.data(), s.size() < cap ? s.size() : cap);
+    if (out_id != nullptr) *out_id = static_cast<std::int32_t>(index);
+    return DG_ERR_OK;
+  }
+  if (category != DG_MEMBER_PROP && category != DG_MEMBER_EVENT && category != DG_MEMBER_METHOD) {
+    return DG_ERR_INVALID_ARGUMENT;
+  }
+  const std::vector<std::int32_t> list = members(*c, category);
+  if (index >= list.size()) return DG_ERR_VALUE_OUT_OF_RANGE;
+  if (out_id == nullptr) return DG_ERR_INVALID_ARGUMENT;
+  *out_id = list[index];
+  return DG_ERR_OK;
+}
+
+std::int32_t component_supports(std::int32_t kind, std::int32_t category, std::int32_t id) {
+  const Component* c = find_kind(kind);
+  if (c == nullptr) return DG_ERR_NOT_FOUND;
+  if (category != DG_MEMBER_PROP && category != DG_MEMBER_EVENT && category != DG_MEMBER_METHOD) {
+    return DG_ERR_INVALID_ARGUMENT;
+  }
+  return declares(*c, category, id) ? 1 : 0;
+}
+
+std::int32_t method_by_name(const char* name) {
+  if (name != nullptr) {
+    for (const MethodSig& m : kMethods) {
+      if (std::strcmp(m.name, name) == 0) return m.id;
+    }
+  }
+  return DG_ERR_NOT_FOUND;
+}
+
+const char* method_name(std::int32_t method) {
+  const MethodSig* m = find_method(method);
+  return m != nullptr ? m->name : nullptr;
+}
+
+std::int32_t method_info(std::int32_t method, dg_method_desc* out) {
+  if (out == nullptr) return DG_ERR_INVALID_ARGUMENT;
+  const MethodSig* m = find_method(method);
+  if (m == nullptr) return DG_ERR_UNSUPPORTED;
+  out->size = sizeof(dg_method_desc);
+  out->id = m->id;
+  out->min_args = m->min_args;
+  out->max_args = m->max_args;
+  out->arg0_type = m->arg[0];
+  out->arg1_type = m->arg[1];
+  out->arg2_type = m->arg[2];
+  out->arg3_type = m->arg[3];
+  out->ret_type = m->ret;
+  return DG_ERR_OK;
+}
+
+std::int32_t event_by_name(const char* name) {
+  if (name != nullptr) {
+    for (const EventName& e : kEvents) {
+      if (std::strcmp(e.name, name) == 0) return e.id;
+    }
+  }
+  return DG_ERR_NOT_FOUND;
+}
+
+const char* event_name(std::int32_t event) {
+  for (const EventName& e : kEvents) {
+    if (e.id == event) return e.name;
+  }
+  return nullptr;
+}
+
+}  // namespace dg::abi

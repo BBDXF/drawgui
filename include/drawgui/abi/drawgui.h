@@ -37,13 +37,13 @@
 extern "C" {
 #endif
 
-/* MAJOR<<16 | MINOR. Current build: 0.18
+/* MAJOR<<16 | MINOR. Current build: 0.19
  * (design.md section 5.8 decision 4). Compare dg_abi_version() against
  * this at link time if the two might disagree (a plugin scenario);
  * this project's own examples do not, because they always link the
  * library they were built against. */
 #define DG_ABI_VERSION_MAJOR 0u
-#define DG_ABI_VERSION_MINOR 18u
+#define DG_ABI_VERSION_MINOR 19u
 
 /* -- Opaque handle types --------------------------------------------------- */
 
@@ -77,6 +77,64 @@ typedef struct dg_value {
   /* = pixels, what it always meant). */
   uint32_t bits;
 } dg_value;
+
+/* ABI 0.19: one initial property of dg_create(): prop_id plus a flattened */
+/* dg_value (type/number/bits, same meaning as dg_value). Text props are set */
+/* afterwards with dg_node_set_text(). */
+typedef struct dg_prop_kv {
+  /* sizeof(dg_prop_kv). */
+  uint32_t size;
+  /* DG_PROP_*. */
+  uint32_t prop_id;
+  /* DG_VALUE_* of the value. */
+  uint32_t type;
+  /* as dg_value::number. */
+  float number;
+  /* as dg_value::bits. */
+  uint32_t bits;
+} dg_prop_kv;
+
+/* ABI 0.19: what dg_component_info() reports about a registered component kind. */
+/* Walk the declared lists with dg_component_decl(). */
+typedef struct dg_component_desc {
+  /* sizeof(dg_component_desc). */
+  uint32_t size;
+  /* DG_COMPONENT_* (or a user kind). */
+  int32_t kind;
+  /* The DG_NODE_TYPE_* the component is built on. */
+  int32_t node_type;
+  /* Declared DG_PROP_* ids. */
+  uint32_t n_props;
+  /* Declared DG_EVENT_* kinds. */
+  uint32_t n_events;
+  /* Declared DG_METHOD_* ids. */
+  uint32_t n_methods;
+  /* Declared styling parts (names). */
+  uint32_t n_parts;
+} dg_component_desc;
+
+/* ABI 0.19: a method's generic signature, so a binding converts/validates */
+/* arguments without per-method code. Types are DG_VALUE_* (0 = none/unused). */
+typedef struct dg_method_desc {
+  /* sizeof(dg_method_desc). */
+  uint32_t size;
+  /* DG_METHOD_*. */
+  int32_t id;
+  /* Fewest arguments. */
+  uint32_t min_args;
+  /* Most arguments (<= 4). */
+  uint32_t max_args;
+  /* DG_VALUE_* of argument 0. */
+  uint32_t arg0_type;
+  /* DG_VALUE_* of argument 1. */
+  uint32_t arg1_type;
+  /* DG_VALUE_* of argument 2. */
+  uint32_t arg2_type;
+  /* DG_VALUE_* of argument 3. */
+  uint32_t arg3_type;
+  /* DG_VALUE_* of the result, 0 = nothing. */
+  uint32_t ret_type;
+} dg_method_desc;
 
 /* Reserved for future app-level options. Empty today; `size` alone makes it */
 /* extensible. */
@@ -813,6 +871,69 @@ typedef int32_t (*dg_lazy_provider_fn)(dg_node_t* list, int32_t row, dg_node_t* 
 #define DG_KEY_PAGE_DOWN 13
 /* Space bar. */
 #define DG_KEY_SPACE 14
+
+/* ABI 0.19: component kinds for dg_create(). Built-ins are registered with a */
+/* name (lower-case of the suffix, 'text_field') and this value. */
+/* dg_create(): resolve the `name` argument instead. */
+#define DG_COMPONENT_BY_NAME 0
+/* Primitive: plain box (DG_NODE_TYPE_BOX). */
+#define DG_COMPONENT_BOX 1
+/* Primitive: static text (DG_NODE_TYPE_LABEL). */
+#define DG_COMPONENT_TEXT 2
+/* Primitive: image (DG_NODE_TYPE_IMAGE). */
+#define DG_COMPONENT_IMAGE 3
+/* Primitive: icon (an IMAGE node; set the icon with dg_node_set_icon()). */
+#define DG_COMPONENT_ICON 4
+/* Primitive: scroll view (DG_NODE_TYPE_SCROLL_VIEW). */
+#define DG_COMPONENT_SCROLL 5
+/* Primitive: lazy container (DG_NODE_TYPE_LIST; arm it with dg_lazy_set()). */
+#define DG_COMPONENT_LAZY 6
+/* Primitive: single-line editor. */
+#define DG_COMPONENT_TEXT_FIELD 7
+/* Primitive: multi-line editor. */
+#define DG_COMPONENT_TEXT_AREA 8
+/* First kind reserved for dg_register_component() (not implemented yet). */
+#define DG_COMPONENT_USER_BASE 1024
+
+/* ABI 0.19: global dg_call() method ids; each component declares the subset it */
+/* supports (DG_ERR_UNSUPPORTED otherwise). */
+/* Focus the node. No args. */
+#define DG_METHOD_FOCUS 1
+/* SCROLL/TEXT_AREA: args (x, y) floats in device pixels. LAZY: args (row) [, */
+/* align]. */
+#define DG_METHOD_SCROLL_TO 2
+/* Reserved (popup components, later). */
+#define DG_METHOD_OPEN 3
+/* Reserved. */
+#define DG_METHOD_CLOSE 4
+/* Reserved. */
+#define DG_METHOD_TOGGLE 5
+/* Reserved. */
+#define DG_METHOD_SELECT 6
+/* Reserved. */
+#define DG_METHOD_CLEAR 7
+/* LAZY: rebind the visible rows (dg_lazy_rebind). */
+#define DG_METHOD_REFRESH 8
+/* Reserved. */
+#define DG_METHOD_SORT_BY 9
+/* Reserved. */
+#define DG_METHOD_EXPAND 10
+/* Reserved. */
+#define DG_METHOD_COLLAPSE 11
+/* Reserved. */
+#define DG_METHOD_ADD_ITEM 12
+/* Reserved. */
+#define DG_METHOD_REMOVE_ITEM 13
+
+/* ABI 0.19: `category` of dg_component_decl()/dg_component_supports(). */
+/* Declared prop ids (out_id = DG_PROP_*); includes the inherited base list. */
+#define DG_MEMBER_PROP 1
+/* Declared event kinds (out_id = DG_EVENT_*); includes inherited. */
+#define DG_MEMBER_EVENT 2
+/* Declared methods (out_id = DG_METHOD_*); includes inherited. */
+#define DG_MEMBER_METHOD 3
+/* Styling parts: name in buf (two-trip), out_id = index. */
+#define DG_MEMBER_PART 4
 
 /* ABI 0.16: bits of dg_node_set_behaviors()' `mask`. */
 /* Hover/:active/click (DG_EVENT_CLICK); focusable; Space/Enter on the focused */
@@ -2705,6 +2826,81 @@ DG_EXPORT int32_t dg_lazy_get_range(dg_node_t* list, int32_t* out_first, int32_t
 /* scrollable range. DG_ERR_VALUE_OUT_OF_RANGE for a bad row/align, */
 /* DG_ERR_NOT_APPLICABLE on a non-lazy list. */
 DG_EXPORT int32_t dg_lazy_scroll_to_row(dg_node_t* list, int32_t row, int32_t align);
+
+/* ABI 0.19: creates a registered component and appends it to LIVE `parent` (its */
+/* app is the parent's). `kind` != 0 (DG_COMPONENT_*) wins; kind == */
+/* DG_COMPONENT_BY_NAME resolves `name` in the registry. `init` is an array of */
+/* `n` dg_prop_kv applied in order after insertion (the old dg_node_create + */
+/* dg_node_insert_before + dg_node_set_prop path keeps working). NULL with */
+/* dg_last_error() set on an unknown kind/name, a dead parent or a rejected */
+/* initial prop (the half-built node is removed). Events arrive on the existing */
+/* queue (dg_poll_events()/dg_wait_events()/dg_set_event_callback()); see */
+/* dg_on(). */
+DG_EXPORT dg_node_t* dg_create(dg_node_t* parent, int32_t kind, const char* name,
+                               const dg_prop_kv* init, int32_t n);
+
+/* ABI 0.19: the component kind registered under `name`, or DG_ERR_NOT_FOUND. */
+DG_EXPORT int32_t dg_kind_by_name(const char* name);
+
+/* ABI 0.19: the registered name of `kind` (static string), NULL when unknown. */
+DG_EXPORT const char* dg_kind_name(int32_t kind);
+
+/* ABI 0.19: invokes DG_METHOD_* `method` on a live node made by dg_create() (or */
+/* a node whose type matches a component). DG_ERR_UNSUPPORTED when the node's */
+/* component does not declare the method. `args` (n values, may be NULL when n */
+/* == 0) and `ret` (may be NULL) use dg_value; today every method returns */
+/* nothing. */
+DG_EXPORT int32_t dg_call(dg_node_t* node, int32_t method, const dg_value* args, int32_t n,
+                          dg_value* ret);
+
+/* ABI 0.19: fills `out` for a registered kind. DG_ERR_NOT_FOUND for an unknown */
+/* kind. */
+DG_EXPORT int32_t dg_component_info(int32_t kind, dg_component_desc* out);
+
+/* ABI 0.19: the `index`-th declared prop/event/method id (DG_MEMBER_*) of */
+/* `kind` in *out_id, or for DG_MEMBER_PART its name in buf */
+/* (dg_node_get_text()'s two-trip shape; out_id = index). DG_ERR_NOT_FOUND for */
+/* an unknown kind, DG_ERR_VALUE_OUT_OF_RANGE for index >= the count, */
+/* DG_ERR_INVALID_ARGUMENT for a bad category. */
+DG_EXPORT int32_t dg_component_decl(int32_t kind, int32_t category, uint32_t index,
+                                    int32_t* out_id, char* buf, uint32_t cap,
+                                    uint32_t* out_len);
+
+/* ABI 0.19: subscribes `node` to DG_EVENT_* `event`. DG_ERR_UNSUPPORTED when */
+/* the node's component kind does not declare that event (an unknown/future id */
+/* included) - never silently accepted. DG_ERR_INVALID_HANDLE for a dead node. */
+/* Delivery uses the existing queue */
+/* (dg_poll_events()/dg_wait_events()/dg_set_event_callback()); there is no */
+/* per-node callback, so the host dispatches by dg_event::node/kind. Today */
+/* subscription is validation only (all declared events are delivered */
+/* regardless). */
+DG_EXPORT int32_t dg_on(dg_node_t* node, int32_t event);
+
+/* ABI 0.19: 1 when `kind` (inherited members included) declares */
+/* prop/event/method `id` of DG_MEMBER_* `category`, 0 when not (unknown/future */
+/* ids too), DG_ERR_NOT_FOUND for an unknown kind, DG_ERR_INVALID_ARGUMENT for a */
+/* bad category. */
+DG_EXPORT int32_t dg_component_supports(int32_t kind, int32_t category, int32_t id);
+
+/* ABI 0.19: the DG_METHOD_* id of a snake_case name ("scroll_to"), or */
+/* DG_ERR_NOT_FOUND. */
+DG_EXPORT int32_t dg_method_by_name(const char* name);
+
+/* ABI 0.19: the stable snake_case name of a method id (static string), NULL */
+/* when unknown. */
+DG_EXPORT const char* dg_method_name(int32_t method);
+
+/* ABI 0.19: the method's argument/return signature. DG_ERR_UNSUPPORTED for an */
+/* unknown (future) id. */
+DG_EXPORT int32_t dg_method_info(int32_t method, dg_method_desc* out);
+
+/* ABI 0.19: the DG_EVENT_* id of a snake_case name ("text_changed"), or */
+/* DG_ERR_NOT_FOUND. */
+DG_EXPORT int32_t dg_event_by_name(const char* name);
+
+/* ABI 0.19: the stable snake_case name of an event id (static string), NULL */
+/* when unknown. */
+DG_EXPORT const char* dg_event_name(int32_t event);
 
 #ifdef __cplusplus
 } /* extern "C" */

@@ -344,6 +344,7 @@ if(DRAWGUI_HAVE_SDL3)
   # static one must not.
   set(DRAWGUI_ABI_SOURCES
     src/abi/abi_components.cpp
+    src/abi/abi_registry.cpp
     src/abi/abi_enterprise.cpp
     src/abi/abi_lazy.cpp
     src/abi/abi_impl.cpp
