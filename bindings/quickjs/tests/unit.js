@@ -45,25 +45,26 @@ function live(type) {
   return n;
 }
 
-test("components: create/call/listen/info", () => {
+test("components: generated layer (create/call/listen/info, sugar only for declared methods)", () => {
   const C = ui.COMPONENT;
   const sv = ui.create(root, "scroll", { width: 50 });
-  ok(sv !== null && ui.create(root, C.text_field) !== null, "create by name/kind");
+  ok(sv instanceof ui.Node && ui.create(root, C.text_field) !== null, "create by name/kind returns Node");
   throwsOrErr(() => ui.create(root, "nope"), "unknown name");
-  ui.call(sv, "scroll_to", 0, 10);
-  const box = ui.create(root, "box");
+  sv.call("scroll_to", 0, 10);
+  const bx = ui.box(root);
   let thrown = false;
-  try { ui.call(box, "scroll_to", 0, 0); } catch (e) { thrown = e.status === K.DG_ERR_UNSUPPORTED; }
+  try { bx.call("scroll_to", 0, 0); } catch (e) { thrown = e.status === K.DG_ERR_UNSUPPORTED; }
   ok(thrown, "undeclared method -> UNSUPPORTED");
   thrown = false;
-  try { ui.listen(box, "text_changed", () => {}); } catch (e) { thrown = e.status === K.DG_ERR_UNSUPPORTED; }
+  try { bx.on("text_changed", () => {}); } catch (e) { thrown = e.status === K.DG_ERR_UNSUPPORTED; }
   ok(thrown, "undeclared event -> UNSUPPORTED");
-  ui.listen(sv, "scroll", () => {});
+  sv.on("scroll", () => {});
   const info = ui.componentInfo("scroll");
   ok(info.methods.includes("scroll_to") && info.methods.includes("focus"), "info methods");
-  const w = ui.component(root, "scroll");
-  ok(typeof w.scroll_to === "function" && typeof ui.component(root, "box").scroll_to === "undefined", "sugar only declared");
+  ok(typeof sv.scroll_to === "function" && typeof bx.scroll_to === "undefined", "sugar only declared");
+  ui.call(sv, "scroll_to", 0, 5); // raw helpers accept Nodes
 });
+
 test("model: ui.model rows, sort/filter per list, string keys, tree", () => {
   const list = ui.create(root, "lazy");
   const m = ui.model({ columns: [{ name: "title", type: "text" }, { name: "n", type: "number" }, { name: "h", type: "user" }] });
@@ -391,142 +392,247 @@ test("capture: PNG bytes arrive as an ArrayBuffer", async () => {
   ok(range, "poll_events max out of range -> RangeError");
 });
 
-test("helpers: ui.button / ui.checkbox are BOX + behaviours", () => {
-  const t0 = () => ui.button(root, { text: "OK", class: "extra" });
-  const b = t0();
-  eq(typeof b, typeof t0(), "button returns a node");
-  const t = ui.button(root, { text: "T", checked: true });
-  eq(ui.getChecked(t), true, "toggle button starts checked");
-  const c = ui.checkbox(root, { text: "Opt", checked: true });
-  eq(ui.getChecked(c), true, "checkbox starts checked");
-  eq(dg.dg_node_set_behaviors(c, K.DG_BEHAVIOR_DRAGGABLE), 0, "DRAGGABLE accepted");
-  ui.setChecked(c, false);
-  eq(ui.getChecked(c), false, "setChecked(false)");
+// one case per generated kind: create, set/get a prop, call a method, receive an event
+const win2 = ui.createWindow(app, { title: "kinds", width: 320, height: 240 });
+const root2 = dg.dg_node_create(app, K.DG_NODE_TYPE_BOX);
+ui.check(dg.dg_window_set_root(win2, root2), "set_root2");
+let S = null; // per-test scene box (the runner replaces it)
+const settle = () => ui.sleep(80);
+function center(n) { const r = dg.dg_node_get_rect(unwrap(n)); return [r.x + (r.w >> 1), r.y + (r.h >> 1)]; }
+const unwrap = ui.unwrap;
+function click(n) { const [x, y] = center(n); dg.dg_debug_warp_pointer(win2, x, y); dg.dg_debug_post_pointer_button(win2, 1, x, y); dg.dg_debug_post_pointer_button(win2, 0, x, y); }
+function collect(n, ev) { const got = []; n.on(ev, (e) => got.push(e)); return got; }
+
+test("kind box/text/image/icon/scroll: create + prop + sugar", () => {
+  const b = ui.box(S, { width: 40, height: 20 });
+  ui.text(b, { text: "t" });
+  ui.image(b, {});
+  ui.icon(b, {});
+  const scr = ui.scroll(S, { width: 50, height: 50 });
+  scr.scroll_to(0, 3);
+  ok(typeof b.focus === "function", "box has focus()");
+  ok(b.part("nope") === null, "missing part -> null");
 });
 
-test("helpers: ui.radio / ui.switch / ui.progress", () => {
-  const a = ui.radio(root, { text: "A", group: "g", checked: true });
-  const b = ui.radio(root, { text: "B", group: "g" });
-  eq(ui.getChecked(a), true, "radio a checked");
-  ui.radioSelect(b);
-  eq([ui.getChecked(a), ui.getChecked(b)].join(), "false,true", "selecting b unchecks a");
-  eq(ui.radioMove(b, 1), a, "radioMove wraps");
-  eq(ui.getChecked(a), true, "moved to a");
-  const g = ui.radioGroup(root, { items: ["x", [7, "y"]] });
-  eq(ui.radioValue(g), -1, "group starts unselected");
-  ui.call(g, "select", 7);
-  eq(ui.radioValue(g), 7, "group select by key (array args)");
-  eq(dg.dg_call(g, K.DG_METHOD_GET_VALUE, null).ret, 7, "dg_call returns ret");
-  const sw = ui.switch(root, { text: "S", checked: true });
-  eq(ui.getChecked(sw), true, "switch checked");
-  const p = ui.progress(root, { value: 0.4 });
-  ui.setProgress(p, 2);
-  ok(true, "progress set");
+test("kind text_field/text_area: text prop + injected text -> text_changed", async () => {
+  ui.run(app);
+  const f = ui.textField(S, { width: 100, height: 24 });
+  const got = collect(f, "text_changed");
+  f.call("focus");
+  dg.dg_debug_post_text_input(win2, "ab");
+  await settle();
+  ok(got.length >= 1, "text_changed received");
+  eq(ui.getText(f), "ab", "typed text");
+  const ta = ui.textArea(S, { width: 100, height: 50 });
+  ta.set("text", "x\ny");
+  eq(ui.getText(ta), "x\ny", "text_area text");
 });
 
-test("M5 kinds: slider/splitter/button/titlebar wrappers, JS provider on a table + list", async () => {
-  const sl = ui.slider(root, { min: 0, max: 10, step: 1, value: 3 });
-  eq(ui.call(sl, "get_value"), 3, "slider value");
-  const sp = ui.splitter(root, { direction: "row", size: 90, width: 300, height: 80 });
-  const [p1, p2] = ui.splitterPanes(sp);
-  ok(p1 !== null && p2 !== null, "splitter panes");
-  eq(ui.call(sp, "get_value"), 90, "splitter size");
-  const b = ui.button(root, { text: "Go" });
-  ok(ui.listen(b, "activate", () => {}) !== undefined, "button listen activate");
-  const tb = ui.titlebar(root, { title: "T" });
-  ok(ui.titlebarSlot(tb) !== null, "titlebar slot");
+test("kind button: class/text, activate via injected click, toggle", async () => {
+  ui.run(app);
+  const b = ui.button(S, { text: "OK", class: "extra", width: 60, height: 24 });
+  const got = collect(b, "activate");
+  await settle();
+  click(b);
+  await settle();
+  ok(got.length >= 1, "activate received");
+  const t = ui.button(S, { text: "T", toggle: true, checked: true });
+  eq(t.get("checked"), true, "toggle button checked");
+  b.set("disabled", true);
+});
 
-  const t = ui.create(root, "table", { width: 300, height: 120 });
-  check0(dg.dg_set_columns(t, "row_height=24 header_height=20\nA\t100\t20\t1000\t0\tl\t\nB\t100\t20\t1000\t0\tl\t"));
+test("kind checkbox/switch: checked prop, toggle method + event", async () => {
+  ui.run(app);
+  for (const make of [ui.checkbox, ui.switch]) {
+    const c = make(S, { text: "Opt", checked: true });
+    eq(c.get("checked"), true, "starts checked");
+    const got = collect(c, "toggle");
+    c.toggle();
+    await settle();
+    eq(c.get("checked"), false, "toggled off");
+    eq(c.get("value"), 0, "get_value");
+    ok(got.length >= 1, "toggle event");
+  }
+});
+
+test("kind radio/radio_group: exclusive set, select by key, change event", async () => {
+  ui.run(app);
+  const a = ui.radio(S, { text: "A", group: "g", checked: true });
+  const b = ui.radio(S, { text: "B", group: "g" });
+  b.select();
+  eq([a.get("checked"), b.get("checked")].join(), "false,true", "selecting b unchecks a");
+  const g = ui.radioGroup(S, { items: ["x", [7, "y"]] });
+  eq(g.get("value"), -1, "group starts unselected");
+  const got = collect(g, "change");
+  g.select(7);
+  await settle();
+  eq(g.get("value"), 7, "group select by key");
+  ok(got.length >= 1, "change event");
+});
+
+test("kind slider/progress/splitter: props, keys, events", async () => {
+  ui.run(app);
+  const sl = ui.slider(S, { min: 0, max: 10, step: 1, value: 3, width: 100 });
+  eq(sl.get("value"), 3, "slider value");
+  const got = collect(sl, "change");
+  await settle();
+  sl.call("focus");
+  dg.dg_debug_post_key(win2, 1, "Right"); dg.dg_debug_post_key(win2, 0, "Right");
+  await settle();
+  eq(sl.get("value"), 4, "Right key");
+  ok(got.length >= 1, "change event");
+  const p = ui.progress(S, { value: 0.4, min: 0, max: 2 });
+  eq(p.get("max"), 2, "progress max");
+  const sp = ui.splitter(S, { direction: "row", size: 90, width: 300, height: 80 });
+  eq(sp.get("value"), 90, "splitter size");
+  ok(sp.part("first") !== null && sp.part("second") !== null, "splitter panes");
+});
+
+test("kind titlebar: title + slot part", () => {
+  const tb = ui.titlebar(S, { title: "T" });
+  ok(tb.part("slot") !== null, "titlebar slot");
+});
+
+test("kind table: columns, JS provider cells, sort_by + sort event", async () => {
+  ui.run(app);
   const seen = new Set();
-  let freed = 0;
-  ui.provider(t, {
-    count: () => 5,
-    key: (i) => i + 1,
-    cell: (i, col, cell) => { seen.add(`${i}:${col}`); const l = dg.dg_node_create(app, K.DG_NODE_TYPE_LABEL); dg.dg_node_insert_before(cell, l, null); ui.setText(l, `r${i}c${col}`); },
+  const t = ui.table(S, {
+    width: 300, height: 120, rowHeight: 24, headerHeight: 20,
+    columns: [{ title: "A", width: 100, sortable: true }, { title: "B", width: 100 }],
+    provider: { count: () => 5, key: (i) => i + 1, cell: (i, col, cell) => { seen.add(`${i}:${col}`); ui.label?.(cell); } },
   });
-  await ui.sleep(60);
-  ok(seen.size >= 2 && seen.has("0:0") && seen.has("0:1"), `table JS cells bound (${seen.size})`);
-  const lst = ui.create(root, "lazy", { width: 200, height: 100 });
-  let bound = 0;
-  ui.provider(lst, { count: () => 4, bind: (i, cell) => { bound++; }, type: () => 0 });
-  await ui.sleep(60);
-  ok(bound > 0, "list JS bind ran");
-  ui.provider(lst, null);
-  dg.dg_node_remove(t); // node destroy releases the function
-  await ui.sleep(30);
+  const got = collect(t, "sort");
+  await settle();
+  ok(seen.has("0:0") && seen.has("0:1"), `table JS cells bound (${seen.size})`);
+  t.sort_by(0, true);
+  await settle();
+  ok(got.length >= 1, "sort event");
+  t.remove();
 });
-test("M6 kinds: list/tree/grid wrappers (items, tree model, grid provider)", async () => {
-  const l = ui.list(root, { items: [[10, "one"], [20, "two"]], width: 200, height: 100, onSelect: () => {} });
-  await ui.sleep(30);
-  ui.call(l, "select", 20);
+
+test("kind lazy/list/tree/grid: items, model, provider, select event, expand", async () => {
+  ui.run(app);
+  const lz = ui.lazy(S, { width: 100, height: 50 });
+  let lb = 0;
+  ui.provider(lz, { count: () => 4, bind: () => { lb++; }, type: () => 0 });
+  await settle();
+  ok(lb > 0, "lazy provider bound");
+  ui.provider(lz, null);
+  const l = ui.list(S, { items: [[10, "one"], [20, "two"]], width: 200, height: 100 });
+  const sel = collect(l, "select");
+  await settle();
+  l.select(20);
+  await settle();
+  eq(l.get("selected"), 20, "list selected key");
+  l.call("focus");
+  dg.dg_debug_post_key(win2, 1, "Up"); dg.dg_debug_post_key(win2, 0, "Up");
+  await settle();
+  ok(sel.length >= 1, "list select event from injected Up key");
   const m = ui.model({ columns: [{ name: "name" }], tree: true });
   m.addMany([{ key: 1, name: "a" }, { key: 2, name: "b", parent: 1 }]);
-  const t = ui.tree(root, { model: m, width: 200, height: 100, expanded: [1] });
-  await ui.sleep(30);
-  eq(m.count(t), 2, "tree: expanded row shows its child");
-  eq(ui.get(t, "expanded_keys"), "1", "tree: EXPANDED_KEYS");
-  ui.call(t, "collapse", 1);
-  eq(m.count(t), 1, "tree: collapse");
+  const t = ui.tree(S, { model: m, width: 200, height: 100, expanded: [1] });
+  await settle();
+  eq(m.count(t.handle), 2, "tree: expanded row shows its child");
+  eq(t.get("expanded_keys"), "1", "tree: EXPANDED_KEYS");
+  t.collapse(1);
+  eq(m.count(t.handle), 1, "tree: collapse");
   let bound = 0;
-  const g = ui.grid(root, { cellWidth: 40, cellHeight: 30, width: 200, height: 90, provider: { count: () => 50, key: (i) => i + 1, bind: () => { bound++; } } });
-  await ui.sleep(60);
-  ok(bound > 0, "grid JS bind ran");
-  eq(ui.get(g, "count"), 50, "grid count");
-  ui.set(g, "columns", 2);
-  eq(ui.get(g, "columns"), 2, "grid COLUMNS");
-  ui.call(g, "scroll_to", 40);
-  dg.dg_node_remove(g);
+  const g = ui.grid(S, { cellWidth: 40, cellHeight: 30, width: 200, height: 90, provider: { count: () => 50, key: (i) => i + 1, bind: () => { bound++; } } });
+  await settle();
+  ok(bound > 0, "grid bind ran");
+  eq(g.get("count"), 50, "grid count");
+  g.set("columns", 2);
+  eq(g.get("columns"), 2, "grid COLUMNS");
+  g.scroll_to(40);
+  g.remove();
 });
-test("M8: ui.popup wrapper opens, closes with a reason, placement enum", async () => {
-  const anchorBtn = ui.button(root, { text: "A" });
+
+test("kind popup: anchor, placement enum, open/close + close reason event", async () => {
+  ui.run(app);
+  const anchorBtn = ui.button(S, { text: "A" });
   const closes = [];
-  const p = ui.popup(root, { anchor: anchorBtn, placement: "top", offset: 6, onClose: (e) => closes.push(e.index) });
+  const p = ui.popup(S, { anchor: anchorBtn, placement: "top", offset: 6, onClose: (e) => closes.push(e.index) });
   ui.button(p, { text: "inside" });
-  eq(ui.get(p, "placement"), "top", "placement round-trips as a name");
-  eq(ui.get(p, "offset"), 6, "offset");
-  ui.popupOpen(p);
-  await ui.sleep(60);
-  eq(ui.get(p, "open"), true, "open");
-  ui.popupClose(p);
-  await ui.sleep(60);
-  eq(ui.get(p, "open"), false, "closed");
+  eq(p.get("placement"), "top", "placement round-trips as a name");
+  eq(p.get("offset"), 6, "offset");
+  p.open();
+  await settle();
+  eq(p.get("open"), true, "open");
+  p.close();
+  await settle();
+  eq(p.get("open"), false, "closed");
   eq(closes.length, 1, "close event");
   eq(closes[0], 0, "reason api");
-  dg.dg_node_remove(p);
+  p.remove();
 });
-test("M9: dropdown/menu/dialog/tabs/tooltip wrappers", async () => {
+
+test("kind dropdown: items, select by key, select event", async () => {
+  ui.run(app);
   const picks = [];
-  const dd = ui.dropdown(root, { items: [[10, "Apple"], [20, "Banana"]], placeholder: "Pick", onSelect: (e) => picks.push(e.key) });
-  eq(ui.get(dd, "selected"), 0, "dropdown starts empty");
-  ui.call(dd, "select", 20);
-  eq(ui.get(dd, "selected"), 20, "dropdown select by key");
-  await ui.sleep(40);
+  const dd = ui.dropdown(S, { items: [[10, "Apple"], [20, "Banana"]], placeholder: "Pick", onSelect: (e) => picks.push(e.key) });
+  eq(dd.get("selected"), 0, "dropdown starts empty");
+  dd.select(20);
+  eq(dd.get("selected"), 20, "select by key");
+  await settle();
   eq(picks[0], 20, "select event key");
-  const m = ui.menu(root, { items: [{ key: 1, text: "New", shortcut: "Ctrl+N" }, { separator: true }, { key: 4, text: "Recent", children: [{ key: 41, text: "a.txt" }] }] });
-  ui.popupOpen(m, 10, 10);
-  await ui.sleep(60);
-  eq(ui.get(m, "open"), true, "menu open");
-  ui.popupClose(m);
-  const tb = ui.tabs(root, { items: ["One", "Two"] });
-  eq(ui.get(tb, "selected"), 1, "first tab selected");
-  ui.tabsAdd(tb, "Three");
-  ok(ui.tabPanel(tb, 3) !== null, "added tab has a panel");
-  ui.tabsRemove(tb, 3);
-  const dl = ui.dialog(root, { title: "T", body: "B", buttons: [[1, "OK"], [2, "Cancel"]] });
-  ui.popupOpen(dl);
-  await ui.sleep(60);
-  eq(ui.get(dl, "open"), true, "dialog open");
-  ui.popupClose(dl);
-  ui.set(dd, "tooltip", "hello");
-  dg.dg_node_remove(dd); dg.dg_node_remove(m); dg.dg_node_remove(tb); dg.dg_node_remove(dl);
+  dd.remove();
 });
+
+test("kind menu/menubar: nested items, open, activate via leaf", async () => {
+  ui.run(app);
+  const items = [{ key: 1, text: "New", shortcut: "Ctrl+N" }, { separator: true }, { key: 4, text: "Recent", children: [{ key: 41, text: "a.txt" }] }];
+  const m = ui.menu(S, { items });
+  m.open(10, 10);
+  await settle();
+  eq(m.get("open"), true, "menu open");
+  m.close();
+  const mb = ui.menubar(S, { items: [{ key: 1, text: "File", children: items }] });
+  ok(mb.part("title:0") !== null, "menubar title part");
+  m.remove();
+  mb.remove();
+});
+
+test("kind tooltip: text/delay props, TOOLTIP prop on any node", () => {
+  const b = ui.button(S, { text: "H" });
+  const tp = ui.tooltip(b, { text: "tip", delay: 100, placement: "bottom" });
+  eq(tp.get("delay"), 100, "delay");
+  b.set("tooltip", "hello");
+});
+
+test("kind dialog: title/body/buttons, open, close", async () => {
+  ui.run(app);
+  const dl = ui.dialog(S, { title: "T", body: "B", buttons: [[1, "OK"], [2, "Cancel"]] });
+  dl.open();
+  await settle();
+  eq(dl.get("open"), true, "dialog open");
+  ok(dl.part("body") !== null, "body part");
+  dl.close();
+  dl.remove();
+});
+
+test("kind tabs: items, selected, add/remove item", async () => {
+  ui.run(app);
+  const tb = ui.tabs(S, { items: ["One", "Two"] });
+  eq(tb.get("selected"), 1, "first tab selected");
+  const got = collect(tb, "select");
+  tb.select(2);
+  await settle();
+  ok(got.length >= 1, "select event");
+  tb.set("item_text", "Three");
+  tb.add_item(3);
+  ok(tb.part("panel:3") !== null, "added tab has a panel");
+  tb.remove_item(3);
+  tb.remove();
+});
+
 function check0(r) { ok(r === 0, `status ${r}`); }
 
 // --- runner -----------------------------------------------------------------------------------------------------------
 (async () => {
   for (const [name, fn] of tests) {
     const before = failures.length;
+    if (S) S.remove();
+    S = ui.box(root2, { width: 300, height: 220 });
     try {
       await fn();
     } catch (e) {

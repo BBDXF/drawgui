@@ -281,6 +281,33 @@ TEST_SUITE("abi overlays") {
     CHECK(e.count(DG_EVENT_CLOSE, tip) == 1);
   }
 
+  TEST_CASE("tooltip shows on hover while a dropdown is open (not over its popup)") {
+    Env e;
+    dg_node_t* b = dg_create(e.root, DG_COMPONENT_BUTTON, nullptr, nullptr, 0);
+    dg_node_set_text(b, DG_PROP_TEXT, "Hover me", 8);
+    dg_node_t* tip = dg_create(b, DG_COMPONENT_TOOLTIP, nullptr, nullptr, 0);
+    REQUIRE(tip != nullptr);
+    setp(tip, DG_PROP_DELAY, val(DG_VALUE_FLOAT, 50));
+    dg_node_set_text(tip, DG_PROP_TEXT, "tip", 3);
+    dg_node_t* dd = dg_create(e.root, DG_COMPONENT_DROPDOWN, nullptr, nullptr, 0);
+    REQUIRE(dg_set_items(dd, "1\tOne\n2\tTwo") == DG_ERR_OK);
+    e.pump();
+    REQUIRE(dg_call(dd, DG_METHOD_OPEN, nullptr, 0, nullptr) == DG_ERR_OK);
+    e.pump();
+    REQUIRE(e.open(dd));
+    std::int32_t x = 0, y = 0, w = 0, h = 0;
+    REQUIRE(dg_node_get_rect(b, &x, &y, &w, &h) == DG_ERR_OK);
+    REQUIRE(dg_debug_warp_pointer(e.win, x + w / 2, y + h / 2) == DG_ERR_OK);
+    const auto t0 = std::chrono::steady_clock::now();
+    while (!e.open(tip) && std::chrono::steady_clock::now() - t0 < std::chrono::seconds(2)) {
+      REQUIRE(dg_wait_events(e.app, 100) >= 0);
+      dg_event ev[16];
+      const auto n = dg_poll_events(e.app, ev, 16);
+      e.log.insert(e.log.end(), ev, ev + n);
+    }
+    CHECK(e.open(tip));
+  }
+
   TEST_CASE("tabs: click, arrow keys, add/remove item, panels") {
     Env e;
     dg_node_t* t = dg_create(e.root, DG_COMPONENT_TABS, nullptr, nullptr, 0);

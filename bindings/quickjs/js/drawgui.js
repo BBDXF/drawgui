@@ -145,6 +145,7 @@ const STATES = ["normal", "hover", "active", "focus", "checked", "selected", "di
  * are not reachable through this helper.
  */
 export function setProp(node, name, v, state) {
+  node = unwrap(node);
   const info = dg.prop_info[name];
   if (!info) throw new Error(`unknown property '${name}'`);
   const slot = state === undefined ? 0 : typeof state === "string" ? STATES.indexOf(state) : state;
@@ -190,273 +191,90 @@ export function setProp(node, name, v, state) {
   return check(r, `set ${name}`);
 }
 
-// --- component kinds as thin wrappers (C++ does the work: abi_controls.cpp, abi_toggle.cpp) -----------------
+// --- generated component layer (M10a, doc/design/components.md section 22) ---------------------------------
+//
+// Everything below is driven by the C++ registry (dg_component_info / dg_component_decl / dg_method_info /
+// dg_prop_by_name): one Node wrapper class per kind whose sugar methods are exactly the kind's declared
+// methods, and one constructor per kind (ui.button(parent, props) ...). There is no per-component logic.
 
-/**
- * button(parent, {text, icon, class, toggle, checked}) - thin wrapper over the BUTTON kind (pressable,
- * parts .label .icon); listen with on(node, "click" | "activate"). `icon` is an image id. With
- * `toggle: true` (or `checked` given) it is a toggle button (.toggle) keeping :checked.
- */
-export function button(parent, opts = {}) {
-  const toggle = !!opts.toggle || opts.checked !== undefined;
-  const node = create(parent, "button", {});
-  const cls = ["dg-button", toggle ? "toggle" : "", opts.class ?? ""].filter(Boolean).join(" ");
-  check(dg.dg_node_set_class(node, cls), "dg_node_set_class");
-  if (toggle) check(dg.dg_node_set_behaviors(node, BEHAVIOR.toggle), "dg_node_set_behaviors");
-  if (opts.icon !== undefined) check(dg.dg_node_set_image_id(dg.dg_component_part(node, "icon"), opts.icon), "dg_node_set_image_id");
-  if (opts.text !== undefined) setText(node, opts.text);
-  if (toggle && opts.checked) setChecked(node, true);
-  return node;
+/** Unwraps a Node wrapper to its raw dg_node handle (raw handles pass through). */
+export function unwrap(n) {
+  return n instanceof Node ? n.handle : n;
 }
 
-/**
- * checkbox(parent, {text, checked, class, app}) - thin wrapper over the CHECKBOX kind (C++: toggle
- * behaviour, parts .box .mark .label). Returns the component node: on(node, "click" | "toggle" |
- * "change"), getChecked(node).
- */
-export function checkbox(parent, opts = {}) {
-  return toggleKind(parent, "checkbox", "dg-checkbox box", opts);
+const snake = (s) => s.replace(/[A-Z]/g, (c) => "_" + c.toLowerCase());
+
+/** Component kinds by short name: COMPONENT.box === DG_COMPONENT_BOX (also .scroll, .text_field ...). */
+export const COMPONENT = group("DG_COMPONENT_");
+
+function kindArg(k) {
+  if (typeof k === "number") return [k, null];
+  if (typeof k === "string") return [0, k];
+  throw new TypeError("component kind must be a name or COMPONENT.* number");
 }
 
-function toggleKind(parent, kind, boxClass, opts) {
-  const node = create(parent, kind, {});
-  if (opts.class) check(dg.dg_node_set_class(dg.dg_component_part(node, "box"), `${boxClass} ${opts.class}`), "dg_node_set_class");
-  if (opts.text !== undefined) setText(node, opts.text);
-  if (opts.checked) setChecked(node, true);
-  return node;
+/** Declared members of a kind: {kind, name, props (names), events, methods, parts}. */
+export function componentInfo(nameOrKind) {
+  const [k0, name] = kindArg(nameOrKind);
+  const kind = k0 || dg.dg_kind_by_name(name);
+  const d = dg.dg_component_info(kind);
+  if (!d || d.status < 0) throw new Error(`unknown component '${nameOrKind}'`);
+  const list = (cat, n, nameOf) => {
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      const r = dg.dg_component_decl(kind, cat, i);
+      out.push(nameOf ? nameOf(r.out_id) : r.out_id);
+    }
+    return out;
+  };
+  return {
+    kind,
+    name: dg.dg_kind_name(kind),
+    props: list(K.DG_MEMBER_PROP, d.out.n_props, (id) => dg.dg_prop_name(id)),
+    events: list(K.DG_MEMBER_EVENT, d.out.n_events, (id) => dg.dg_event_name(id)),
+    methods: list(K.DG_MEMBER_METHOD, d.out.n_methods, (id) => dg.dg_method_name(id)),
+  };
 }
 
-const groupIds = new Map(); // group name -> integer id (DG_PROP_RADIO_GROUP)
+// property aliases per kind: the friendly option name -> the registry prop name
+const ALIAS = {
+  slider: { min: "min_value", max: "max_value" },
+  splitter: { size: "value" },
+  dropdown: { placeholder: "text" },
+  dialog: { title: "text", buttons: "items" },
+  titlebar: { title: "text" },
+  grid: { minWidth: "min_cell_width", gap: "gap_cells" },
+};
+// class of the kind node (button) or of its `box` part (toggles), kept when the app adds its own classes
+const BASE_CLASS = { button: ["", "dg-button"], checkbox: ["box", "dg-checkbox box"], radio: ["box", "dg-radio box"], switch: ["box", "dg-switch track"] };
+const ITEM_KINDS = new Set(["list", "tree", "grid", "dropdown", "menu", "menubar", "tabs", "dialog", "radio_group"]);
+const SELECT_KINDS = new Set(["dropdown", "tabs"]); // `selected` = select(key) (list/tree/grid: read-only prop)
+const groupIds = new Map(); // radio group name -> integer id (DG_PROP_RADIO_GROUP)
 
-/**
- * radio(parent, {text, checked, group, value, class, app}) - thin wrapper over the RADIO kind.
- * Radios sharing `group` (a name) - or created inside a radioGroup() - are exclusive; arrow keys move
- * the selection (all in C++). Returns the component node (on "click" | "select" | "change").
- */
-export function radio(parent, opts = {}) {
-  const node = create(parent, "radio", {});
-  if (opts.group !== undefined && opts.group !== "") {
-    if (!groupIds.has(opts.group)) groupIds.set(opts.group, groupIds.size + 1);
-    setProp(node, "radio_group", groupIds.get(opts.group));
-  }
-  if (opts.value !== undefined) setProp(node, "value", opts.value);
-  if (opts.class) check(dg.dg_node_set_class(dg.dg_component_part(node, "box"), `dg-radio box ${opts.class}`), "dg_node_set_class");
-  if (opts.text !== undefined) setText(node, opts.text);
-  if (opts.checked) setChecked(node, true);
-  return node;
-}
-
-/** radioGroup(parent, {items: ["a", [key, "b"]...], value}) - RADIO_GROUP kind; read with radioValue(). */
-export function radioGroup(parent, opts = {}) {
-  const node = create(parent, "radio_group", {});
-  if (opts.items) {
-    const lines = opts.items.map((it, i) => (Array.isArray(it) ? `${it[0]}\t${it[1]}` : String(it)));
-    check(dg.dg_set_items(node, lines.join("\n")), "dg_set_items");
-  }
-  if (opts.value !== undefined) setProp(node, "value", opts.value);
-  return node;
-}
-
-/** The selected key of a radioGroup() (-1 none), the key of a radio, 0/1 of a checkbox/switch. */
-export function radioValue(node) {
-  return call(node, "get_value");
-}
-
-/** keyNav(node, {prev, next}, fn) - generic key-driven navigation for JS-built controls (see KEY). */
-export function keyNav(node, keys, fn) {
-  check(dg.dg_node_set_key_events(node, 1), "dg_node_set_key_events");
-  return on(node, "key", (e) => {
-    if (e.clicks !== 1 || e.y !== 0) return;
-    if (keys.next?.includes(e.x)) fn(1);
-    else if (keys.prev?.includes(e.x)) fn(-1);
-  });
-}
-
-/** Selects a radio (clears the others of its set). */
-export function radioSelect(node) {
-  call(node, "select");
-}
-
-/** Selects the next (+1) / previous (-1) radio of the set, wrapping; returns it. */
-export function radioMove(node, delta) {
-  const to = dg.dg_component_part(node, delta > 0 ? "next" : "prev");
-  call(to, "select");
-  return to;
-}
-
-/** switch_(parent, {text, checked, class}) - thin wrapper over the SWITCH kind (.track .thumb). Exported as `switch`. */
-export function switch_(parent, opts = {}) {
-  return toggleKind(parent, "switch", "dg-switch track", opts);
-}
-export { switch_ as switch };
-
-/** progress(parent, {value 0..1, indeterminate, width}) - PROGRESS kind (native bar; indeterminate = endless sweep). */
-export function progress(parent, opts = {}) {
-  const node = create(parent, "progress", {});
-  if (opts.width !== undefined) setProp(node, "width", opts.width);
-  if (opts.min !== undefined) set(node, "min", opts.min);
-  if (opts.max !== undefined) set(node, "max", opts.max);
-  if (opts.indeterminate) setProp(node, "indeterminate", true);
-  setProgress(node, opts.value ?? 0);
-  return node;
-}
-
-/** Sets a progress() value (clamped to its min..max, default 0..1). */
-export function setProgress(node, v) {
-  const lo = get(node, "min"), hi = get(node, "max");
-  setProp(node, "value", Math.min(hi, Math.max(lo, Number(v) || 0)));
-}
-
-/** slider(parent, {min, max, step, value, width}) - SLIDER kind (keys, drag native); on(node, "change") has e.value. */
-export function slider(parent, opts = {}) {
-  const node = create(parent, "slider", {});
-  for (const [k, p] of [["min", "min_value"], ["max", "max_value"], ["step", "step"], ["width", "width"], ["value", "value"]]) {
-    if (opts[k] !== undefined) setProp(node, p, opts[k]);
-  }
-  return node;
-}
-
-/**
- * splitter(parent, {direction: "row"|"column", size, width, height, grow}) - SPLITTER kind; put content in
- * splitterPanes(node) = [first, second]; on(node, "change") / "resize" report the first pane's size (e.value).
- */
-export function splitter(parent, opts = {}) {
-  const node = create(parent, "splitter", {});
-  if (opts.orientation !== undefined) set(node, "orientation", opts.orientation);
-  for (const [k, p] of [["direction", "direction"], ["width", "width"], ["height", "height"], ["grow", "grow"], ["size", "value"]]) {
-    if (opts[k] !== undefined) setProp(node, p, opts[k]);
-  }
-  return node;
-}
-export function splitterPanes(node) {
-  return [dg.dg_component_part(node, "first"), dg.dg_component_part(node, "second")];
-}
-
-/**
- * popup(parent, {anchor, placement: "bottom-start"|"bottom"|"bottom-end"|"top-start"|"top"|"top-end"|"left"|"right"|"auto",
- * offset, modal, dismiss, onOpen, onClose(e): e.index = "api"(0)|"outside"(1)|"escape"(2)|"parent"(3)}) - POPUP kind on the
- * window's overlay layer; put content with ui.create(popupNode, ...). popupOpen(node [, x, y]) / popupClose(node);
- * ui.get(node, "open").
- */
-export function popup(parent, opts = {}) {
-  const node = create(parent, "popup", {});
-  if (opts.placement !== undefined) set(node, "placement", opts.placement);
-  for (const k of ["offset", "modal", "dismiss"]) if (opts[k] !== undefined) set(node, k, opts[k]);
-  if (opts.anchor) popupAnchor(node, opts.anchor);
-  if (opts.onOpen) on(node, "open", opts.onOpen);
-  if (opts.onClose) on(node, "close", opts.onClose);
-  return node;
-}
-export function popupAnchor(node, anchor) { check(dg.dg_popup_set_anchor(node, anchor), "popupAnchor"); }
-export function popupOpen(node, x, y) { return x === undefined ? call(node, "open") : call(node, "open", x, y); }
-export function popupClose(node) { return call(node, "close"); }
-
-// --- M9: overlay components (C++: DROPDOWN, MENU, MENUBAR, TOOLTIP, DIALOG, TABS) --------------------------------------
-// items: ["text", ...] | [[key, "text"], ...] | [{key, text, shortcut, disabled, separator, children: [...]}] (menus nest);
-// numeric keys (default index + 1). Or {model: ui.model(...)} (first text column = label; menus: tree-mode model).
+// items: ["text", ...] | [[key, "text"], ...] | [{key, text, shortcut, disabled, separator, children: [...]}] (menus nest)
 function itemLines(items, depth = 0, out = []) {
-  items.forEach((it, i) => {
+  items.forEach((it) => {
     const o = Array.isArray(it) ? { key: it[0], text: it[1] } : typeof it === "string" ? { text: it } : it;
     const text = o.separator ? "-" : o.text;
     const fields = [o.key !== undefined ? String(o.key) : "", text];
     if (o.shortcut || o.disabled) fields.push(o.shortcut ?? "", o.disabled ? "d" : "");
-    // a leading key only when given (the C++ parser reads `digits<TAB>label`)
-    const line = o.key !== undefined ? fields.join("\t") : fields.slice(1).join("\t");
-    out.push(">".repeat(depth) + line);
+    out.push(">".repeat(depth) + (o.key !== undefined ? fields.join("\t") : fields.slice(1).join("\t")));
     if (o.children) itemLines(o.children, depth + 1, out);
   });
   return out;
 }
-function overlay(parent, kind, opts, props = {}) {
-  const node = create(parent, kind, {});
-  for (const k of ["width", "height", "grow"]) if (opts[k] !== undefined) setProp(node, k, opts[k]);
-  for (const [k, v] of Object.entries(props)) if (v !== undefined) set(node, k, v);
-  if (opts.model) opts.model.attach(node);
-  else if (opts.items) check(dg.dg_set_items(node, itemLines(opts.items).join("\n")), "dg_set_items");
-  if (opts.anchor) popupAnchor(node, opts.anchor);
-  for (const [ev, k] of [["select", "onSelect"], ["change", "onChange"], ["activate", "onActivate"], ["open", "onOpen"], ["close", "onClose"]]) {
-    if (opts[k]) on(node, ev, opts[k]);
-  }
-  if (opts.selected !== undefined) call(node, "select", opts.selected);
-  return node;
-}
-/** dropdown(parent, {items | model, selected (key), placeholder, placement, width, onSelect(e), onChange(e), onOpen, onClose}); e.key = the item key. */
-export function dropdown(parent, opts = {}) {
-  return overlay(parent, "dropdown", opts, { placement: opts.placement, text: opts.placeholder });
-}
-/** menu(parent, {items | model, anchor, onActivate(e): e.key}) - popupOpen(menu [, x, y]) / popupClose(menu). */
-export function menu(parent, opts = {}) {
-  return overlay(parent, "menu", opts, { placement: opts.placement });
-}
-/** menubar(parent, {items (top level = titles, children = menus) | model, onActivate(e): e.key}). */
-export function menubar(parent, opts = {}) {
-  return overlay(parent, "menubar", opts);
-}
-/** tooltip(parent, {text, delay (ms), placement}) - shows over its parent after the delay. (setProp(node, "tooltip", text) does it for any node: ui.set(node, "tooltip", "text").) */
-export function tooltip(parent, opts = {}) {
-  return overlay(parent, "tooltip", opts, { text: opts.text, delay: opts.delay, placement: opts.placement });
-}
-/** dialog(parent, {title, body (text), buttons: ["OK", [key, "Cancel"]], onActivate(e): e.key, onClose(e)}) - body part: dialogBody(node); popupOpen/popupClose. */
-export function dialog(parent, opts = {}) {
-  const node = overlay(parent, "dialog", { ...opts, items: opts.buttons }, { text: opts.title, body: opts.body });
-  return node;
-}
-export function dialogBody(node) { return dg.dg_component_part(node, "body"); }
-/** tabs(parent, {items | model, selected, onSelect(e), onChange}); tabPanel(tabs, key) = the content box of a tab; tabs.add/remove via call(node, "add_item", key) / "remove_item". */
-export function tabs(parent, opts = {}) {
-  return overlay(parent, "tabs", opts);
-}
-export function tabPanel(node, key) { return dg.dg_component_part(node, key === undefined ? "panel" : `panel:${key}`); }
-export function tabsAdd(node, text, key) {
-  set(node, "item_text", text);
-  return key === undefined ? call(node, "add_item") : call(node, "add_item", key);
-}
-export function tabsRemove(node, key) { return call(node, "remove_item", key); }
 
-/** titlebar(parent, {title}) - TITLEBAR kind (the window's built-in title bar); titlebarSlot(node) is its free slot. */
-export function titlebar(parent, opts = {}) {
-  const node = create(parent, "titlebar", {});
-  if (opts.title !== undefined) setText(node, opts.title);
-  return node;
-}
-export function titlebarSlot(node) {
-  return dg.dg_component_part(node, "slot");
-}
-
-/**
- * provider(node, p | null) - a JS-supplied provider for a TABLE (cells) or LIST/lazy (rows):
- * p = {count(), key?(i), type?(i), bind?(i, cell, built) (list), cell?(i, col, cell, rebind) (table)}.
- * The function lives on the node and is released with it (dg_set_provider_ex). refresh with call(node, "refresh").
- */
-export function provider(node, p) {
-  if (p === null || p === undefined) return check(dg.dg_set_provider_ex(node, null), "dg_set_provider_ex");
-  const fn = (op, index, cell, built) => {
-    switch (op) {
-      case K.DG_PROVIDER_COUNT: return p.count();
-      case K.DG_PROVIDER_KEY: return p.key ? p.key(index) : 0;
-      case K.DG_PROVIDER_TYPE: return p.type ? p.type(index) : 0;
-      case K.DG_PROVIDER_BIND: p.bind?.(index, cell, built); return 0;
-      case K.DG_PROVIDER_CELL: p.cell?.(index, built & 0xffff, cell, (built & 0x40000000) !== 0); return 0;
-      default: return 0;
-    }
-  };
-  return check(dg.dg_set_provider_ex(node, fn), "dg_set_provider_ex");
-}
-
-/**
- * set(node, "expanded_keys", [1, 2]) / get(node, "columns") - component-level props (DG_PROP_COMPONENT_BASE+n:
- * expanded_keys lazy columns cell_width cell_height min_cell_width gap_cells orientation min max count selected).
- * Render props go through setProp(); set()/get() accept both for writing, only component props for reading.
- */
-function compProp(name) {
-  const id = dg.dg_prop_by_name(name);
-  return id >= K.DG_PROP_COMPONENT_BASE ? id : -1;
-}
 const COMP_ENUMS = {
   orientation: ["horizontal", "vertical"],
   placement: ["bottom-start", "bottom", "bottom-end", "top-start", "top", "top-end", "left", "right", "auto"],
 };
-export function set(node, name, v) {
+
+function compProp(name) {
+  const id = dg.dg_prop_by_name(name);
+  return id >= K.DG_PROP_COMPONENT_BASE ? id : -1;
+}
+
+function setNamed(node, name, v) {
   const id = compProp(name);
   if (id < 0) return setProp(node, name, v);
   switch (dg.dg_prop_type(id)) {
@@ -473,86 +291,219 @@ export function set(node, name, v) {
       return check(dg.dg_node_set_prop(node, id, { type: K.DG_VALUE_FLOAT, number: v }), `set ${name}`);
   }
 }
-export function get(node, name) {
+
+function getNamed(node, name) {
   const id = compProp(name);
-  if (id < 0) throw new Error(`'${name}' is not a component prop`);
-  const t = dg.dg_prop_type(id);
-  if (t === K.DG_VALUE_TEXT) {
-    const r = dg.dg_node_get_prop_text(node, id);
+  if (id >= 0) {
+    const t = dg.dg_prop_type(id);
+    if (t === K.DG_VALUE_TEXT) {
+      const r = dg.dg_node_get_prop_text(node, id);
+      check(r.status, `get ${name}`);
+      return r.text;
+    }
+    const r = dg.dg_node_get_prop(node, id);
     check(r.status, `get ${name}`);
-    return r.text;
+    if (t === K.DG_VALUE_BOOL) return r.out.bits !== 0;
+    if (t === K.DG_VALUE_ENUM) return COMP_ENUMS[name]?.[r.out.bits] ?? r.out.bits;
+    return r.out.number;
   }
-  const r = dg.dg_node_get_prop(node, id);
-  check(r.status, `get ${name}`);
-  if (t === K.DG_VALUE_BOOL) return r.out.bits !== 0;
-  if (t === K.DG_VALUE_ENUM) return COMP_ENUMS[name]?.[r.out.bits] ?? r.out.bits;
-  return r.out.number;
+  if (name === "checked") {
+    const r = dg.dg_node_get_checked(node);
+    check(r, "get checked");
+    return r === 1;
+  }
+  if (name === "text") return getText(node);
+  if (name === "value") return call(node, "get_value");
+  throw new Error(`'${name}' cannot be read`);
 }
 
-function collection(parent, kind, opts, o = {}) {
-  const node = create(parent, kind, {});
-  for (const k of ["width", "height", "grow"]) if (opts[k] !== undefined) setProp(node, k, opts[k]);
-  for (const [k, v] of Object.entries(o)) if (v !== undefined) set(node, k, v);
-  if (opts.model) opts.model.attach(node);
-  else if (opts.provider) provider(node, opts.provider);
-  else if (opts.items) {
-    const lines = opts.items.map((it) => (Array.isArray(it) ? `${it[0]}\t${it[1]}` : String(it)));
-    check(dg.dg_set_items(node, lines.join("\n")), "dg_set_items");
-  }
-  if (opts.onSelect) on(node, "select", opts.onSelect);
-  if (opts.onActivate) on(node, "activate", opts.onActivate);
-  return node;
+/** set(node, "expanded_keys", [1, 2]) - one prop by name (render or component prop; Node or raw handle). */
+export function set(node, name, v) {
+  return setNamed(unwrap(node), name, v);
+}
+/** get(node, "selected") - component props, plus checked / text / value (GET_VALUE). */
+export function get(node, name) {
+  return getNamed(unwrap(node), name);
 }
 
-/** list(parent, {items | model | provider, rowHeight, width, height, grow, onSelect, onActivate}) - LIST kind. */
-export function list(parent, opts = {}) {
-  return collection(parent, "list", opts, { row_height: opts.rowHeight });
+/** call(node, "scroll_to", x, y) - dg_call() by method name; unsupported/unknown -> DrawguiError. */
+export function call(node, method, ...args) {
+  const id = typeof method === "number" ? method : dg.dg_method_by_name(method);
+  if (id < 0) throw new DrawguiError(`unknown method '${method}'`, K.DG_ERR_UNSUPPORTED);
+  const r = dg.dg_call(unwrap(node), id, args);
+  check(r.status, `call ${method}`);
+  return r.ret;
+}
+
+/** listen(node, "select", fn) - like on() but validated against the node's component (dg_on()). */
+export function listen(node, event, fn) {
+  const id = typeof event === "number" ? event : dg.dg_event_by_name(snake(event));
+  if (id < 0) throw new DrawguiError(`unknown event '${event}'`, K.DG_ERR_UNSUPPORTED);
+  check(dg.dg_on(unwrap(node), id), `on ${event}`);
+  return on(node, id, fn);
 }
 
 /**
- * tree(parent, {model (a tree ui.model), lazy, expanded: [keys], onSelect, onToggle(e): e.key, e.value 1 = expanded})
- * - TREE kind. Expand/collapse programmatically with call(node, "expand"|"collapse", key).
+ * provider(node, p | null) - a JS-supplied provider for a TABLE (cells) or LIST/lazy (rows):
+ * p = {count(), key?(i), type?(i), bind?(i, cell, built) (list), cell?(i, col, cell, rebind) (table)}.
+ * The function lives on the node and is released with it (dg_set_provider_ex). refresh with node.refresh().
  */
-export function tree(parent, opts = {}) {
-  const node = collection(parent, "tree", { ...opts, model: undefined }, { row_height: opts.rowHeight, lazy: opts.lazy });
-  if (opts.model) opts.model.attach(node);
-  if (opts.expanded) set(node, "expanded_keys", opts.expanded.map((k) => (opts.model ? opts.model.key(k) : k)));
-  if (opts.onToggle) on(node, "toggle", opts.onToggle);
+export function provider(node, p) {
+  node = unwrap(node);
+  if (p === null || p === undefined) return check(dg.dg_set_provider_ex(node, null), "dg_set_provider_ex");
+  const fn = (op, index, cell, built) => {
+    switch (op) {
+      case K.DG_PROVIDER_COUNT: return p.count();
+      case K.DG_PROVIDER_KEY: return p.key ? p.key(index) : 0;
+      case K.DG_PROVIDER_TYPE: return p.type ? p.type(index) : 0;
+      case K.DG_PROVIDER_BIND: p.bind?.(index, wrap(cell), built); return 0;
+      case K.DG_PROVIDER_CELL: p.cell?.(index, built & 0xffff, wrap(cell), (built & 0x40000000) !== 0); return 0;
+      default: return 0;
+    }
+  };
+  return check(dg.dg_set_provider_ex(node, fn), "dg_set_provider_ex");
+}
+
+const ctors = new Map(); // kind id -> Node subclass
+function ctorOf(kind) {
+  let C = ctors.get(kind);
+  if (C) return C;
+  C = class extends Node {};
+  const info = componentInfo(kind);
+  C.kindName = info.name;
+  for (const m of info.methods) if (!(m in Node.prototype)) C.prototype[m] = function (...a) { return call(this.handle, m, ...a); };
+  ctors.set(kind, C);
+  return C;
+}
+
+/**
+ * One JS object per node: {handle, kind}, set/get/on/call/part + sugar methods for the methods the kind
+ * declares (button.focus(), table.sort_by(col, asc), popup.open(), dropdown.select(key) ...).
+ */
+export class Node {
+  constructor(handle, kind) {
+    this.handle = handle;
+    this.kind = kind ?? 0;
+  }
+  /** set("text", "x") or set({text: "x", rowHeight: 40, onSelect: fn}) */
+  set(name, v) {
+    if (typeof name === "object") { applyNodeProps(this, name); return this; }
+    applyProp(this, name, v);
+    return this;
+  }
+  get(name) { return getNamed(this.handle, name); }
+  /** on("select", fn) - validated against the kind's declared events; returns an unsubscribe function. */
+  on(event, fn) { return listen(this.handle, event, fn); }
+  call(method, ...args) { return call(this.handle, method, ...args); }
+  /** A named part (dg_component_part) as a generic Node, or null. */
+  part(name) {
+    const p = dg.dg_component_part(this.handle, name);
+    return p === null || p === undefined ? null : new Node(p, 0);
+  }
+  remove() { return check(dg.dg_node_remove(this.handle), "dg_node_remove"); }
+  get kindName() { return dg.dg_kind_name(this.kind); }
+}
+
+/** Wraps a raw node handle (e.g. `e.node` of an event) as a generic Node. */
+export function wrap(handle) {
+  return handle === null || handle === undefined ? null : handle instanceof Node ? handle : new Node(handle, 0);
+}
+
+const ORDER = ["rowHeight", "headerHeight", "columns", "model", "provider", "items", "buttons"];
+function applyNodeProps(node, props) {
+  const keys = Object.keys(props).filter((k) => props[k] !== undefined);
+  const rank = (k) => (ORDER.includes(k) ? ORDER.indexOf(k) : /^on[A-Z]/.test(k) ? 98 : k === "selected" || k === "expanded" ? 99 : 50);
+  keys.sort((a, b) => rank(a) - rank(b));
+  for (const k of keys) applyProp(node, k, props[k]);
+}
+
+function tableSpec(node) {
+  const t = node._tbl;
+  if (!t.columns) return;
+  const al = { left: "l", center: "c", right: "r" };
+  const rows = t.columns.map((c) => [c.title ?? "", c.width ?? 120, c.min ?? 24, c.max ?? 1e6, c.flex ?? 0, al[c.align] ?? "l", (c.sortable ? "s" : "") + (c.resizable === false ? "f" : "")].join("\t"));
+  check(dg.dg_set_columns(node.handle, `row_height=${t.rowHeight ?? 36} header_height=${t.headerHeight ?? 32}\n${rows.join("\n")}`), "dg_set_columns");
+}
+
+function applyProp(node, name, v) {
+  if (v === undefined) return;
+  const h = node.handle;
+  const kn = node.constructor.kindName;
+  if (typeof v === "function" && /^on[A-Z]/.test(name)) { node.on(name[2].toLowerCase() + name.slice(3), v); return; }
+  name = ALIAS[kn]?.[name] ?? name;
+  if (kn === "table" && (name === "columns" || name === "rowHeight" || name === "headerHeight")) {
+    (node._tbl ??= {})[name] = v;
+    tableSpec(node);
+    return;
+  }
+  switch (name) {
+    case "model": node._model = v; check(dg.dg_model_attach(h, v.handle), "model attach"); return;
+    case "provider": provider(h, v); return;
+    case "items": check(dg.dg_set_items(h, itemLines(v).join("\n")), "dg_set_items"); return;
+    case "anchor": check(dg.dg_popup_set_anchor(h, unwrap(v)), "popup anchor"); return;
+    case "class": {
+      const [part, base] = BASE_CLASS[kn] ?? [null, ""];
+      const target = part ? dg.dg_component_part(h, part) : h;
+      check(dg.dg_node_set_class(target, [base, v].filter(Boolean).join(" ")), "dg_node_set_class");
+      return;
+    }
+    case "icon": check(dg.dg_node_set_image_id(dg.dg_component_part(h, "icon"), v), "dg_node_set_image_id"); return;
+    case "toggle": if (v) { dg.dg_node_set_behaviors(h, BEHAVIOR.toggle); dg.dg_node_set_class(h, "dg-button toggle"); } return;
+    case "text": setText(h, v); return;
+    case "selected": if (SELECT_KINDS.has(kn)) { call(h, "select", v); return; } break;
+    case "expanded": setNamed(h, "expanded_keys", v.map((k) => (node._model ? node._model.key(k) : k))); return;
+    case "group":
+      if (v !== "") {
+        if (!groupIds.has(v)) groupIds.set(v, groupIds.size + 1);
+        setNamed(h, "radio_group", groupIds.get(v));
+      }
+      return;
+    default: break;
+  }
+  setNamed(h, snake(name), v);
+}
+
+/**
+ * create(parent, nameOrKind, props) - dg_create() of a registered kind appended to the live `parent`
+ * (Node or raw handle); `props` are set by name (camelCase accepted) in a sensible order: columns / model /
+ * provider / items first, onXxx handlers (-> node.on("xxx")), then selected. Returns a Node.
+ */
+export function create(parent, nameOrKind, props = {}) {
+  const [k0, name] = kindArg(nameOrKind);
+  const h = dg.dg_create(unwrap(parent), k0, name, null, 0);
+  if (h === null) throw new Error(`dg_create(${nameOrKind}) failed: ${dg.dg_last_error()}`);
+  const node = new (ctorOf(k0 || dg.dg_kind_by_name(name)))(h, k0 || dg.dg_kind_by_name(name));
+  applyNodeProps(node, props);
   return node;
 }
 
-/** grid(parent, {model | provider | items, cellWidth, cellHeight, minWidth, columns, gap, ...}) - GRID kind (virtual, auto columns). */
-export function grid(parent, opts = {}) {
-  return collection(parent, "grid", opts, {
-    cell_width: opts.cellWidth, cell_height: opts.cellHeight, min_cell_width: opts.minWidth, columns: opts.columns, gap_cells: opts.gap,
-  });
+// ui.<kind>(parent, props): generated from the registry (every built-in kind that is registered).
+function kindFn(name) {
+  return (parent, props = {}) => create(parent, name, props);
 }
+export const box = kindFn("box"), text = kindFn("text"), image = kindFn("image"), icon = kindFn("icon"), scroll = kindFn("scroll"),
+  lazy = kindFn("lazy"), textField = kindFn("text_field"), textArea = kindFn("text_area"), table = kindFn("table"),
+  checkbox = kindFn("checkbox"), radio = kindFn("radio"), radioGroup = kindFn("radio_group"), switch_ = kindFn("switch"),
+  button = kindFn("button"), slider = kindFn("slider"), progress = kindFn("progress"), splitter = kindFn("splitter"),
+  titlebar = kindFn("titlebar"), list = kindFn("list"), tree = kindFn("tree"), grid = kindFn("grid"), popup = kindFn("popup"),
+  dropdown = kindFn("dropdown"), menu = kindFn("menu"), menubar = kindFn("menubar"), tooltip = kindFn("tooltip"),
+  dialog = kindFn("dialog"), tabs = kindFn("tabs");
+export { switch_ as switch, textField as text_field, textArea as text_area, radioGroup as radio_group };
 
-/** :checked of a behaviour-built toggle (button({toggle}) / checkbox()). */
-export function getChecked(node) {
-  const r = dg.dg_node_get_checked(node);
-  check(r, "dg_node_get_checked");
-  return r === 1;
-}
-
-/** Sets :checked of a toggle node (DG_PROP_CHECKED). */
-export function setChecked(node, on) {
-  setProp(node, "checked", !!on);
-}
-
-/** Text of a TEXT_FIELD / TEXT_AREA. */
+/** Text of a TEXT_FIELD / TEXT_AREA (or a kind's label). */
 export function getText(node) {
-  const r = dg.dg_node_get_text(node);
+  const r = dg.dg_node_get_text(unwrap(node));
   check(r, "dg_node_get_text");
   return r.text;
 }
 
 export function setText(node, text) {
-  return check(dg.dg_node_set_text(node, K.DG_PROP_TEXT, String(text)), "dg_node_set_text");
+  return check(dg.dg_node_set_text(unwrap(node), K.DG_PROP_TEXT, String(text)), "dg_node_set_text");
 }
 
+/** Value of a native slider node (dg_slider_get_value). */
 export function getSlider(node) {
-  const r = dg.dg_slider_get_value(node);
+  const r = dg.dg_slider_get_value(unwrap(node));
   check(r, "dg_slider_get_value");
   return r.out_value;
 }
@@ -610,290 +561,7 @@ function mountInto(app, parent, ref, spec) {
 
 /** Builds `spec` (same shape as mount()) as the last child of the live node `parent`. Returns the node. */
 export function append(app, parent, spec) {
-  return mountInto(app, parent, null, spec).node;
-}
-
-/**
- * Lazy container over a LIST node `list` (dg_lazy_set): `count` rows whose height is
- * `rowHeight` px until they have been laid out (an ESTIMATE: rows size themselves from
- * their content, or from a `height` the build/bind sets; the engine measures them and keeps
- * the first visible row anchored), each an arbitrary subtree built on demand by a JS provider that the engine calls
- * synchronously during layout/scroll (so no stale frame is ever painted).
- *
- *   lazyList(app, list, {
- *     rowHeight: 40, count: 100000,
- *     rowType: (row) => (row % 10 === 0 ? "header" : "item"),   // optional; default: first type
- *     types: {
- *       item:   { build(root) { ...return state }, bind(state, row, root) { ... } },
- *       header: { ... },
- *     },
- *   })
- *
- * build(root) runs once per fresh row root (use append()/setProp() on `root` and its
- * children, return the controls you will rebind); bind() runs every time the row shows
- * data row `row`, on a fresh OR recycled subtree of that type. Only visible rows plus a
- * small margin exist; recycling is per type. Events from controls inside a row carry the
- * row in e.item; stateOf(row) returns that row's build() state to tell the controls apart.
- * A provider may only touch its own `root` subtree (anything else: DG_ERR_REENTRANT).
- */
-export function lazyList(app, list, { rowHeight, count, rowType, types }) {
-  const names = Object.keys(types);
-  const states = new Map();
-  let nextId = 1;
-  const typeOf = (row) => {
-    const i = rowType ? names.indexOf(rowType(row)) : 0;
-    if (i < 0) throw new Error(`lazyList: rowType(${row}) is not one of ${names.join("|")}`);
-    return i;
-  };
-  const stateAt = (root) => states.get(Number(dg.dg_node_get_user_data(root).out_value));
-  const provider = (row, root, built) => {
-    const t = typeOf(row);
-    if (root === null) return t; // call 1: the row's type
-    const def = types[names[t]];
-    let st;
-    if (built < 0) {
-      st = def.build(root);
-      const id = nextId++;
-      states.set(id, st);
-      check(dg.dg_node_set_user_data(root, id), "dg_node_set_user_data");
-    } else {
-      st = stateAt(root);
-    }
-    def.bind(st, row, root);
-    return 0;
-  };
-  check(dg.dg_lazy_set(list, rowHeight, count, provider), "dg_lazy_set");
-  // The engine trims row roots (scroll away, shrink): drop their build() state (ROW_RELEASED
-  // carries the root's user data in e.y).
-  on(list, "row_released", (e) => states.delete(e.y));
-  return {
-    // Selection (single; survives insert/remove/move/setKeys of a keyed list). The row root
-    // and its descendants carry :hover/:selected/:focus. "list_select" fires on user changes.
-    focus: () => dg.dg_node_focus(list),
-    selected: () => dg.dg_list_get_selected(list),
-    select: (row) => check(dg.dg_list_set_selected(list, row), "dg_list_set_selected"),
-    // Scroll: offset in px, visible rows {first,last} (-1/-1 empty), scrollToRow(row, align)
-    // with align "nearest" | "start" | "center" | "end".
-    scrollOffset: () => dg.dg_node_get_scroll_offset(list).y,
-    setScrollOffset: (y) => check(dg.dg_node_scroll_to(list, 0, y, 0), "dg_node_scroll_to"),
-    range: () => {
-      const r = dg.dg_lazy_get_range(list);
-      return { first: r.out_first, last: r.out_last };
-    },
-    scrollToRow: (row, align = "nearest") =>
-      check(
-        dg.dg_lazy_scroll_to_row(list, row, { nearest: 0, start: 1, center: 2, end: 3 }[align] ?? align),
-        "dg_lazy_scroll_to_row",
-      ),
-    setCount: (n) => check(dg.dg_lazy_set_count(list, n), "dg_lazy_set_count"),
-    rebind: () => check(dg.dg_lazy_rebind(list), "dg_lazy_rebind"),
-    stateOf: (row) => {
-      const r = dg.dg_lazy_row_root(list, row);
-      return r.value === null ? undefined : stateAt(r.value);
-    },
-    stats: () => dg.dg_lazy_get_stats(list),
-    // Data changes (selection, measured heights and the scroll anchor stay stable):
-    insert: (at, n) => check(dg.dg_lazy_insert(list, at, n), "dg_lazy_insert"),
-    remove: (at, n) => check(dg.dg_lazy_remove(list, at, n), "dg_lazy_remove"),
-    move: (from, n, to) => check(dg.dg_lazy_move(list, from, n, to), "dg_lazy_move"),
-    // Optional unique row keys (BigInt/number, 0 = none): rows are matched by key afterwards.
-    setKeys: (keys) => check(dg.dg_lazy_set_keys(list, keys, keys ? keys.length : 0), "dg_lazy_set_keys"),
-  };
-}
-
-/**
- * Table: a thin wrapper over the C++ TABLE component (ui.create("table"), doc/design/components.md
- * section 15). The C++ side owns the header (.header .cell .resizer), the column model (px /
- * min / max / flex fill), divider-drag resizing, header-click sorting, the horizontal scroll
- * with a sticky header and the body list (.row:hover / .row:selected from the default sheet).
- * This wrapper keeps the old option names and drives the body with JS row builders:
- *
- *   const t = table(app, parent, {
- *     count: 100000, rowHeight: 40, headerHeight: 32,
- *     columns: [{ title: "Title", width: 200, min: 60, max: 600, flex: 1, resizable: true,
- *                 sortable: true, align: "left",
- *                 build(cellBox, col) { return state },      // once per fresh cell (optional)
- *                 bind(state, row, col, cellBox) { ... },     // every time it shows `row`
- *                 text: (row, col) => "..." }],              // default cell: a Label showing text()
- *     onSort(col, ascending) {}, onResize(col, width) {}, onSelect(row, activated) {},
- *     rowClass: (row) => "playing",   // extra classes of the row root (".row.playing"); re-evaluated on rebind()
- *     model,                          // optional ui.model(): the C++ table shows it (default cells,
- *   });                               //   header click sorts the view) instead of count/text/bind
- *   t.setCount(n) t.rebind() t.insert/remove/move/setKeys   (as lazyList)
- *   t.selected() t.select(row) t.range() t.scrollToRow(row, align) t.scrollOffset() t.setScrollOffset(y)
- *   t.setSort(col, asc)  (indicator)   t.widths()   t.cellOf(e) -> {row, col} | null
- *   t.stateOf(row) -> {cells: [state per column]}  t.setColumnWidth(col, px)  t.sortBy(col, asc)
- *   t.root (the table node) t.header t.list (the body part)
- * Sizing: 100% of the parent by default (pass grow:1, or width/height in px).
- */
-export function table(app, parent, opts) {
-  const cols = opts.columns.map((c) => ({
-    title: "",
-    width: 120,
-    min: 24,
-    max: 1e6,
-    flex: 0,
-    resizable: true,
-    sortable: false,
-    align: "left",
-    ...c,
-  }));
-  const rh = opts.rowHeight ?? 36;
-  const hh = opts.headerHeight ?? 32;
-  const sv = create(parent, "table", {
-    ...(typeof opts.width === "number" ? { width: opts.width } : {}),
-    ...(typeof opts.height === "number" ? { height: opts.height } : {}),
-    ...(opts.grow !== undefined ? { grow: opts.grow } : {}),
-  });
-  const spec =
-    `row_height=${rh} header_height=${hh}\n` +
-    cols
-      .map(
-        (c) =>
-          [c.title, c.width, c.min, c.max, c.flex, { left: "l", center: "c", right: "r" }[c.align] ?? "l",
-           (c.sortable ? "s" : "") + (c.resizable ? "" : "f")].join("\t"),
-      )
-      .join("\n");
-  check(dg.dg_set_columns(sv, spec), "dg_set_columns");
-  const part = (n) => dg.dg_component_part(sv, n);
-  const list = part("body");
-  const header = part("header");
-
-  // live column state mirrored from C++ (RESIZE events)
-  let eff = cols.map((c) => Math.max(c.min, Math.min(c.max, c.width)));
-  let W = 0;
-  let version = 1;
-  const sync = () => {
-    const f = dg.dg_get_columns(sv).text.split("\t").map(Number);
-    W = f[0];
-    eff = f.slice(3);
-    ++version;
-  };
-  sync();
-  let silent = null;
-  let sortCol = -1;
-  let sortAsc = true;
-
-  // JS cells go through ui.provider on the C++ table (DG_PROVIDER_CELL): the table builds one box per
-  // column in each row, cell(i, col, box, rebind) fills it.
-  let count = opts.count ?? 0;
-  const boxState = new Map(); // cell box -> build() state
-  const rowSt = new Map(); // row -> {boxes, cells} (last bind; visible rows are current)
-  if (!opts.model) {
-    provider(sv, {
-      count: () => count,
-      cell(row, c, box, rebind) {
-        const col = cols[c];
-        let st = boxState.get(box);
-        if (!rebind || st === undefined) {
-          st = col.build ? col.build(box, c) : append(app, box, { type: "label", props: { grow: 1, text_align: col.align, height: rh - 8 } });
-          boxState.set(box, st);
-        }
-        let rs = rowSt.get(row);
-        if (!rs) rowSt.set(row, (rs = { boxes: [], cells: [] }));
-        rs.boxes[c] = box;
-        rs.cells[c] = st;
-        if (col.bind) col.bind(st, row, c, box);
-        else setText(st, col.text ? col.text(row, c) : "");
-        if (c === 0) applyRowClass(row);  // in bind: also on pure scroll (rows materialised/rebound)
-      },
-    });
-  }
-  const applyRowClass = (row) => {
-    if (!opts.rowClass) return;
-    const root = dg.dg_lazy_row_root(list, row).value;
-    if (root === null) return;
-    const cls = `row ${opts.rowClass(row) ?? ""}`.trim();
-    check(dg.dg_node_set_class(root, cls), "dg_node_set_class");
-  };
-  const applyRowClasses = () => {
-    if (!opts.rowClass) return;
-    const r = dg.dg_lazy_get_range(list);
-    for (let row = r.out_first; row >= 0 && row <= r.out_last; ++row) applyRowClass(row);
-  };
-  const rows = opts.model
-    ? null
-    : {
-        focus: () => dg.dg_node_focus(list),
-        selected: () => dg.dg_list_get_selected(list),
-        select: (row) => check(dg.dg_list_set_selected(list, row), "dg_list_set_selected"),
-        scrollOffset: () => dg.dg_node_get_scroll_offset(list).y,
-        setScrollOffset: (y) => check(dg.dg_node_scroll_to(list, 0, y, 0), "dg_node_scroll_to"),
-        range: () => {
-          const r = dg.dg_lazy_get_range(list);
-          return { first: r.out_first, last: r.out_last };
-        },
-        scrollToRow: (row, align = "nearest") => callOn("scroll_to", row, { nearest: 0, start: 1, center: 2, end: 3 }[align] ?? align),
-        setCount: (n) => { count = n; check(dg.dg_call(sv, K.DG_METHOD_REFRESH, null).status, "refresh"); applyRowClasses(); },
-        rebind: () => { check(dg.dg_call(sv, K.DG_METHOD_REFRESH, null).status, "refresh"); applyRowClasses(); },
-        stateOf: (row) => {
-          const r = dg.dg_lazy_get_range(list);
-          return row >= r.out_first && row <= r.out_last ? rowSt.get(row) : undefined;
-        },
-        stats: () => dg.dg_lazy_get_stats(list),
-        insert: (at, n) => { count += n; check(dg.dg_lazy_insert(list, at, n), "dg_lazy_insert"); },
-        remove: (at, n) => { count -= n; check(dg.dg_lazy_remove(list, at, n), "dg_lazy_remove"); },
-        move: (from, n, to) => check(dg.dg_lazy_move(list, from, n, to), "dg_lazy_move"),
-        setKeys: (keys) => check(dg.dg_lazy_set_keys(list, keys, keys ? keys.length : 0), "dg_lazy_set_keys"),
-      };
-  if (opts.model) check(dg.dg_model_attach(sv, opts.model.handle), "model attach");
-
-  on(sv, "resize", (e) => {
-    sync();
-    if (rows) rows.rebind();  // (the table re-binds its own cells on a width change; this re-applies row classes)
-    if (e.index >= 0 && opts.onResize) opts.onResize(e.index, eff[e.index]);
-  });
-  on(sv, "sort", (e) => {
-    const asc = e.value !== 0;
-    sortCol = e.index;
-    sortAsc = asc;
-    if (silent && silent.col === e.index && silent.asc === asc) {
-      silent = null;
-      return;
-    }
-    if (opts.onSort) opts.onSort(e.index, asc);
-  });
-  if (opts.onSelect) on(list, "list_select", (e) => opts.onSelect(e.x, e.clicks === 2));
-  const callOn = (method, ...args) => call(sv, method, ...args);
-
-  return {
-    root: sv,
-    list,
-    header,
-    ...(rows ?? {
-      focus: () => dg.dg_node_focus(list),
-      selected: () => dg.dg_list_get_selected(list),
-      select: (row) => check(dg.dg_list_set_selected(list, row), "dg_list_set_selected"),
-      scrollOffset: () => dg.dg_node_get_scroll_offset(list).y,
-      setScrollOffset: (y) => check(dg.dg_node_scroll_to(list, 0, y, 0), "dg_node_scroll_to"),
-      rebind: () => check(dg.dg_call(sv, K.DG_METHOD_REFRESH, null).status, "refresh"),
-      stats: () => dg.dg_lazy_get_stats(list),
-    }),
-    viewportWidth: () => W,
-    widths: () => [...eff],
-    setColumnWidth: (i, w) => callOn("set_column_width", i, Math.round(w)),
-    sortBy: (col, asc = true) => callOn("sort_by", col, !!asc),
-    setSort(col, asc = true) {
-      // indicator only: no onSort callback
-      silent = { col, asc };
-      callOn("sort_by", col, !!asc);
-      sortCol = col;
-      sortAsc = asc;
-    },
-    cellOf(e) {
-      if (!rows || e.item < 0) return null;
-      const st = rows.stateOf(e.item);
-      if (!st) return null;
-      for (let i = 0; i < cols.length; ++i) {
-        const cell = st.cells[i];
-        if (cell === e.node || st.boxes[i] === e.node) return { row: e.item, col: i };
-        if (cell !== null && typeof cell === "object" && Object.values(cell).includes(e.node)) {
-          return { row: e.item, col: i };
-        }
-      }
-      return null;
-    },
-  };
+  return mountInto(app, unwrap(parent), null, spec).node;
 }
 
 /** Mounts `spec` as the root of `window`. Returns the mounted tree for patch(). */
@@ -974,6 +642,7 @@ const handlers = new Map();
  * fn receives the event object. Returns an unsubscribe function.
  */
 export function on(target, kind, fn) {
+  target = unwrap(target);
   const k = kindOf(kind);
   const t = target ?? "*";
   let byKind = handlers.get(t);
@@ -989,6 +658,7 @@ export function on(target, kind, fn) {
 
 /** Promise that resolves with the next matching event (then unsubscribes). */
 export function once(target, kind) {
+  target = unwrap(target);
   return new Promise((resolve) => {
     const off = on(target, kind, (e) => {
       off();
@@ -1031,87 +701,6 @@ export function sleep(ms) {
 
 export const env = host.env;
 export const argv = host.argv;
-
-// --- component registry (ABI 0.19, doc/design/components.md section 11) ----------------------
-
-/** Component kinds by short name: COMPONENT.box === DG_COMPONENT_BOX (also .scroll, .text_field ...). */
-export const COMPONENT = group("DG_COMPONENT_");
-
-function kindArg(k) {
-  if (typeof k === "number") return [k, null];
-  if (typeof k === "string") return [0, k];
-  throw new TypeError("component kind must be a name or COMPONENT.* number");
-}
-
-/**
- * create(parent, nameOrKind, props) - dg_create(): a registered component appended to the live
- * `parent`. `props` ({width: 100, ...}) go through setProp() after creation (text props too).
- * Returns the node handle.
- */
-export function create(parent, nameOrKind, props = {}) {
-  const [kind, name] = kindArg(nameOrKind);
-  const node = dg.dg_create(parent, kind, name, null, 0);
-  if (node === null) throw new Error(`dg_create(${nameOrKind}) failed: ${dg.dg_last_error()}`);
-  for (const [p, v] of Object.entries(props)) setProp(node, p, v);
-  return node;
-}
-
-/** call(node, "scroll_to", x, y) - dg_call() by method name; unsupported/unknown -> DrawguiError. */
-export function call(node, method, ...args) {
-  const id = typeof method === "number" ? method : dg.dg_method_by_name(method);
-  if (id < 0) throw new DrawguiError(`unknown method '${method}'`, K.DG_ERR_UNSUPPORTED);
-  const r = dg.dg_call(node, id, args);
-  check(r.status, `call ${method}`);
-  return r.ret;
-}
-
-/** listen(node, "select", fn) - like on() but validated against the node's component (dg_on()). */
-export function listen(node, event, fn) {
-  const id = typeof event === "number" ? event : dg.dg_event_by_name(event);
-  if (id < 0) throw new DrawguiError(`unknown event '${event}'`, K.DG_ERR_UNSUPPORTED);
-  check(dg.dg_on(node, id), `on ${event}`);
-  return on(node, id, fn);
-}
-
-/** Declared members of a kind: {methods, events, props, parts}. */
-export function componentInfo(nameOrKind) {
-  const [k0, name] = kindArg(nameOrKind);
-  const kind = k0 || dg.dg_kind_by_name(name);
-  const d = dg.dg_component_info(kind);
-  if (!d || d.status < 0) throw new Error(`unknown component '${nameOrKind}'`);
-  const list = (cat, n, nameOf) => {
-    const out = [];
-    for (let i = 0; i < n; i++) {
-      const r = dg.dg_component_decl(kind, cat, i);
-      out.push(nameOf ? nameOf(r.out_id) : r.out_id);
-    }
-    return out;
-  };
-  return {
-    kind,
-    name: dg.dg_kind_name(kind),
-    props: list(K.DG_MEMBER_PROP, d.out.n_props),
-    events: list(K.DG_MEMBER_EVENT, d.out.n_events, (id) => dg.dg_event_name(id)),
-    methods: list(K.DG_MEMBER_METHOD, d.out.n_methods, (id) => dg.dg_method_name(id)),
-  };
-}
-
-/**
- * component(parent, nameOrKind, props) - create() wrapped in {handle, call, on, <method>...}:
- * sugar exposes only the methods the kind declares (box has focus(); scroll adds scroll_to()).
- */
-export function component(parent, nameOrKind, props = {}) {
-  const handle = create(parent, nameOrKind, props);
-  const info = componentInfo(nameOrKind);
-  const w = {
-    handle,
-    kind: info.kind,
-    call: (m, ...a) => call(handle, m, ...a),
-    on: (e, fn) => listen(handle, e, fn),
-  };
-  for (const m of info.methods) w[m] = (...a) => call(handle, m, ...a);
-  return w;
-}
 
 const MODEL_COL = { text: "DG_MODEL_COL_TEXT", number: "DG_MODEL_COL_NUMBER", image: "DG_MODEL_COL_IMAGE", check: "DG_MODEL_COL_CHECK", user: "DG_MODEL_COL_USER" };
 
@@ -1187,16 +776,16 @@ export function model({ columns, tree = false }) {
     clear: () => { check(dg.dg_model_clear(m), "model clear"); known.clear(); },
     expand: (key, on = true) => check(dg.dg_model_set_expanded(m, k(key), on ? 1 : 0), "model expand"),
     columnWidth: (c, px) => check(dg.dg_model_set_column_width(m, col(c), px), "model width"),
-    attach: (list) => check(dg.dg_model_attach(list, m), "model attach"),
-    detach: (list) => check(dg.dg_model_attach(list, null), "model detach"),
-    sort: (list, c, desc = false) => check(dg.dg_model_set_sort(m, list, c == null ? -1 : col(c), desc ? 1 : 0), "model sort"),
-    filter: (list, text, cols = []) => check(dg.dg_model_set_filter(m, list, text, cols.map(col)), "model filter"),
-    count: (list, total = false) => dg.dg_model_count(m, list, total ? 1 : 0),
-    keyAt: (list, i) => { const r = dg.dg_model_key_at(m, list, i); return r.status === 0 ? w.keyName(r.out_key) : null; },
-    indexOf: (list, key) => dg.dg_model_index_of(m, list, k(key)),
-    select: (list, key) => check(dg.dg_model_select_key(m, list, k(key)), "model select"),
-    selected: (list) => { const r = dg.dg_model_selected_key(m, list); return r.status === 0 && r.out_key !== 0 ? w.keyName(r.out_key) : null; },
-    scrollTo: (list, key, align = 0) => check(dg.dg_model_scroll_to_key(m, list, k(key), align), "model scroll"),
+    attach: (list) => check(dg.dg_model_attach(unwrap(list), m), "model attach"),
+    detach: (list) => check(dg.dg_model_attach(unwrap(list), null), "model detach"),
+    sort: (list, c, desc = false) => check(dg.dg_model_set_sort(m, unwrap(list), c == null ? -1 : col(c), desc ? 1 : 0), "model sort"),
+    filter: (list, text, cols = []) => check(dg.dg_model_set_filter(m, unwrap(list), text, cols.map(col)), "model filter"),
+    count: (list, total = false) => dg.dg_model_count(m, unwrap(list), total ? 1 : 0),
+    keyAt: (list, i) => { const r = dg.dg_model_key_at(m, unwrap(list), i); return r.status === 0 ? w.keyName(r.out_key) : null; },
+    indexOf: (list, key) => dg.dg_model_index_of(m, unwrap(list), k(key)),
+    select: (list, key) => check(dg.dg_model_select_key(m, unwrap(list), k(key)), "model select"),
+    selected: (list) => { const r = dg.dg_model_selected_key(m, unwrap(list)); return r.status === 0 && r.out_key !== 0 ? w.keyName(r.out_key) : null; },
+    scrollTo: (list, key, align = 0) => check(dg.dg_model_scroll_to_key(m, unwrap(list), k(key), align), "model scroll"),
     destroy: () => check(dg.dg_model_destroy(m), "model destroy"),
   };
   return w;
