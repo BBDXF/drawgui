@@ -21,6 +21,15 @@
 
 #include "drawgui/abi/drawgui.h"
 
+// ABI 0.30: native node types that only exist as the bodies of components (dg_create()); not part of
+// the public ABI (dg_node_create() rejects them).
+#define DG_NODE_TYPE_LIST 8u
+#define DG_NODE_TYPE_DROPDOWN 10u
+#define DG_NODE_TYPE_TABS 12u
+#define DG_NODE_TYPE_TREE 13u
+#define DG_NODE_TYPE_TABLE 14u
+#define DG_NODE_TYPE_MENUBAR 17u
+
 namespace dg::abi {
 
 class AppImpl;
@@ -60,6 +69,8 @@ std::int32_t window_set_icon(dg_window_t* window, const void* pixels, std::int32
 std::int32_t window_get_state(dg_window_t* window);
 
 dg_node_t* node_create(dg_app_t* app, std::uint16_t type_id);
+// dg_node_create(): node_create() minus the internal composition types below.
+dg_node_t* node_create_public(dg_app_t* app, std::uint16_t type_id);
 std::int32_t node_set_prop(dg_node_t* node, std::uint16_t prop_id, const dg_value* value);
 std::int32_t node_set_text(dg_node_t* node, std::uint16_t prop_id, const char* utf8,
                            std::uint32_t len);

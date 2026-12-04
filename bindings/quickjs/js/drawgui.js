@@ -501,11 +501,9 @@ export function setText(node, text) {
   return check(dg.dg_node_set_text(unwrap(node), K.DG_PROP_TEXT, String(text)), "dg_node_set_text");
 }
 
-/** Value of a native slider node (dg_slider_get_value). */
+/** Value of a native slider node (call(node, "get_value")). */
 export function getSlider(node) {
-  const r = dg.dg_slider_get_value(unwrap(node));
-  check(r, "dg_slider_get_value");
-  return r.out_value;
+  return call(node, "get_value");
 }
 
 // --- declarative mounting + keyed reconciler -----------------------------------------------

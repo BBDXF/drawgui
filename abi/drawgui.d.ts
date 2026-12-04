@@ -189,16 +189,10 @@ export const node_type = {
   TEXT_FIELD: 5,
   TEXT_AREA: 6,
   SCROLL_VIEW: 7,
-  LIST: 8,
   IMAGE: 9,
-  DROPDOWN: 10,
   PROGRESS: 11,
-  TABS: 12,
-  TREE: 13,
-  TABLE: 14,
   SLIDER: 15,
   RADIO: 16,
-  MENUBAR: 17,
 } as const;
 
 // dg_value::type.
@@ -885,7 +879,9 @@ export declare namespace DrawguiAbi {
   // root.
   function dg_window_set_root(window: dg_window_t | null, node: dg_node_t | null): number;
   // Allocates a PENDING node - not yet part of any window's tree. See
-  // DG_NODE_TYPE_*.
+  // DG_NODE_TYPE_*. ABI 0.30: collections, dropdowns, tabs and menu bars are
+  // components - make them with dg_create(); their native node types are internal
+  // and rejected here.
   function dg_node_create(app: dg_app_t | null, type_id: number): dg_node_t | null;
   // dg::set_prop() at the ABI boundary. Works on pending or live nodes.
   function dg_node_set_prop(node: dg_node_t | null, prop_id: number, value: dg_value): number;
@@ -1477,14 +1473,6 @@ export declare namespace DrawguiAbi {
   // lifetimes (open/close a menu, remove a component: the count returns to its
   // baseline). Negative DG_ERR_* on failure.
   function dg_debug_node_count(window: dg_window_t | null): number;
-  // ABI 0.2: writes a LIVE DG_NODE_TYPE_SLIDER's current value to `out_value`.
-  // DG_ERR_INVALID_ARGUMENT for a null `out_value`; DG_ERR_UNSUPPORTED for
-  // another node type.
-  function dg_slider_get_value(node: dg_node_t | null, out_value: Float32Array | null): number;
-  // ABI 0.2: selects a LIVE DG_NODE_TYPE_RADIO, clearing the other radios of its
-  // group, and repaints them. Queues no event. DG_ERR_UNSUPPORTED for another
-  // node type.
-  function dg_radio_select(node: dg_node_t | null): number;
   // ABI 0.2: binds `chord` (input/shortcuts.toml syntax, e.g. Ctrl+Shift+K) to
   // `action_id` (>= DG_USER_ACTION_BASE) in every window of the app (router level
   // 4); it queues DG_EVENT_ACTION with a null node. Rebinding a chord replaces
@@ -1727,7 +1715,9 @@ export declare namespace DrawguiAbi {
   function dg_popup_set_anchor(popup: dg_node_t | null, anchor: dg_node_t | null): number;
   // ABI 0.22: the node handle of a composed component's part: table `header`,
   // `body` (the lazy list: dg_lazy_set()/events), `inner`, `cell:N` (header
-  // cell), `resizer:N`. NULL when there is none.
+  // cell), `resizer:N`. ABI 0.30: `row:N` on a LAZY/LIST/TREE/GRID/TABLE = the
+  // materialised row root of row N (NULL when not built). NULL when there is
+  // none.
   function dg_component_part(node: dg_node_t | null, name: string | null): dg_node_t | null;
   // ABI 0.20: the DG_PROP_* id of a snake_case property name
   // ("background_color"), or DG_ERR_NOT_FOUND.

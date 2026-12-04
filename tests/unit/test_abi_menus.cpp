@@ -10,7 +10,6 @@
 #include <doctest/doctest.h>
 
 #include "drawgui/abi/drawgui.h"
-#include "legacy_abi.h"
 #include "drawgui/render/prop_ids.generated.h"
 #include "dg_test_env.h"
 
@@ -112,12 +111,6 @@ std::vector<dg_event> of_kind(const std::vector<dg_event>& events, std::uint32_t
   return out;
 }
 
-std::string text_of(dg_node_t* node) {
-  char buf[64] = {};
-  std::uint32_t len = 0;
-  REQUIRE(dg_node_get_text(node, buf, sizeof(buf), &len) == DG_ERR_OK);
-  return std::string(buf, len);
-}
 
 }  // namespace
 
@@ -153,85 +146,4 @@ TEST_SUITE("abi menus") {
     CHECK(dg_app_remove_shortcut(a.app, "F2") == DG_ERR_UNKNOWN_ID);
   }
 
-  TEST_CASE("menu bar and dg_menu_open_ex: commands and shortcut labels") {
-    App a;
-    dg_node_t* bar = a.add(DG_NODE_TYPE_MENUBAR);
-    const char* titles[] = {"File", "Edit"};
-    const std::uint32_t counts[] = {2, 1};
-    const char* labels[] = {"New", "Open", "Undo"};
-    const char* shortcuts[] = {"Ctrl+N", nullptr, "Ctrl+Z"};
-    const std::int32_t commands[] = {10, 11, 20};
-    REQUIRE(dg_menubar_set_menus(bar, titles, counts, 2, labels, shortcuts, nullptr, commands,
-                                 3) == DG_ERR_OK);
-    CHECK(dg_menubar_set_menus(bar, titles, counts, 2, labels, nullptr, nullptr, nullptr, 2) ==
-          DG_ERR_INVALID_ARGUMENT);
-    (void)a.pump(2);
-
-    // Keyboard: F10, Right, Down opens Edit; Enter chooses Undo.
-    a.chord("F10");
-    a.key("Right");
-    a.key("Down");
-    a.key("Enter");
-    std::vector<dg_event> menu = of_kind(a.pump(), DG_EVENT_MENU_ACTIVATE);
-    REQUIRE(menu.size() == 1);
-    CHECK(menu[0].node == bar);
-    CHECK(menu[0].column == 1);
-    CHECK(menu[0].item == 0);
-    CHECK(menu[0].command == 20);
-
-    // Mouse: the File title sits at the bar's left edge.
-    a.press(12, 14);
-    (void)a.pump();
-    a.key("Down");
-    a.key("Enter");
-    menu = of_kind(a.pump(), DG_EVENT_MENU_ACTIVATE);
-    REQUIRE(menu.size() == 1);
-    CHECK(menu[0].column == 0);
-    CHECK(menu[0].command == 11);
-
-    CHECK(dg_menubar_set_entry(bar, 0, 1, "Open...", "Ctrl+O", DG_MENU_ITEM_DISABLED, 12) ==
-          DG_ERR_OK);
-    CHECK(dg_menubar_set_entry(bar, 3, 0, "x", nullptr, 0, 0) == DG_ERR_VALUE_OUT_OF_RANGE);
-
-    const char* items[] = {"Save", "Quit"};
-    const char* accel[] = {"Ctrl+S", "Ctrl+Q"};
-    const std::int32_t ids[] = {7, 8};
-    const std::int32_t id =
-        dg_menu_open_ex(a.window, nullptr, 40, 80, items, nullptr, accel, ids, 2);
-    REQUIRE(id > 0);
-    (void)a.pump(1);
-    a.key("Down");
-    a.key("Enter");
-    menu = of_kind(a.pump(), DG_EVENT_MENU_ACTIVATE);
-    REQUIRE(menu.size() == 1);
-    CHECK(menu[0].y == id);
-    CHECK(menu[0].command == 8);
-    CHECK(menu[0].column == -1);
-  }
-
-  TEST_CASE("form dialog: dg_dialog_open_ex content, disabled default button") {
-    App a;
-    dg_node_t* field = a.add(DG_NODE_TYPE_TEXT_FIELD);
-    (void)a.pump(1);
-    const char* buttons[] = {"OK", "Cancel"};
-    const std::int32_t id =
-        dg_dialog_open_ex(a.window, "Rename", "Name:", buttons, 2, 0, 1, field);
-    REQUIRE(id > 0);
-    (void)a.pump(1);
-    CHECK(dg_dialog_set_button_disabled(a.window, id, 0, 1) == DG_ERR_OK);
-    CHECK(dg_dialog_set_button_disabled(a.window, id, 9, 1) == DG_ERR_VALUE_OUT_OF_RANGE);
-    CHECK(dg_dialog_set_button_disabled(a.window, id + 50, 0, 1) == DG_ERR_UNKNOWN_ID);
-    REQUIRE(dg_node_focus(field) == DG_ERR_OK);
-    REQUIRE(dg_debug_post_text_input(a.window, "ok") == DG_ERR_OK);
-    a.key("Enter");
-    CHECK(of_kind(a.pump(), DG_EVENT_DIALOG_RESULT).empty());
-    CHECK(text_of(field) == "ok");
-    CHECK(dg_dialog_set_button_disabled(a.window, id, 0, 0) == DG_ERR_OK);
-    a.key("Enter");
-    const std::vector<dg_event> result = of_kind(a.pump(), DG_EVENT_DIALOG_RESULT);
-    REQUIRE(result.size() == 1);
-    CHECK(result[0].x == 0);
-    CHECK(result[0].y == id);
-    CHECK(text_of(field) == "ok");
-  }
 }

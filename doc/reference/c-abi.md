@@ -404,3 +404,8 @@ try {
 - 属性写入的完整语义（`PropStatus`/`PropValue`）：`doc/reference/properties.md`
 - 主题包加载的完整设计：`include/drawgui/theme/theme_package.h`、`include/drawgui/theme/theme_loader.h` 的注释
 - 快捷键/action 路由的四级模型：`design.md` 第 5.5.2/5.5.3 节
+
+## ABI 0.30 (M11b)
+
+The per-type functions are gone; every component is driven by the uniform API: `dg_create`, `dg_set_prop`/`dg_node_get_prop`, `dg_call` (DG_METHOD_*), `dg_on` (DG_EVENT_*), `dg_set_items`, `dg_set_provider`, `dg_model_*`, `dg_component_part` (`row:N` = a materialised row of a lazy collection). `dg_slider_get_value`/`dg_radio_select` were removed (GET_VALUE / SELECT). `DG_NODE_TYPE_LIST/DROPDOWN/TABS/TREE/TABLE/MENUBAR` are internal; `dg_node_create` rejects them.
+Kept: `dg_titlebar_*` (window chrome for borderless windows), `dg_node_set_item_icon`, `dg_node_get_row` (no kind equivalent yet).

@@ -354,8 +354,9 @@ SPECS = [
         # is the DejaVu Sans trap in miniature. DejaVu carries a MONOCHROME
         # outline for that emoji, so a chain where the named family always wins
         # would answer every emoji with line art on a machine that has a colour
-        # font. DgTest Colour below is what must beat this entry.
-        codepoints=list(range(0x20, 0x7F)) + [0x03B1, 0x1F600],
+        # font. DgTest Colour below is what must beat this entry. U+2713 is the
+        # check mark of the checkbox kind (test_default_fill).
+        codepoints=list(range(0x20, 0x7F)) + [0x03B1, 0x2713, 0x1F600],
         shape=rect(200, 0, 400, 700),
         codepages=0x00000001,  # Latin-1
     ),

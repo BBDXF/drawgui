@@ -12,7 +12,6 @@
 #include <doctest/doctest.h>
 
 #include "drawgui/abi/drawgui.h"
-#include "legacy_abi.h"
 #include "drawgui/render/prop_ids.generated.h"
 #include "dg_test_env.h"
 
@@ -150,123 +149,18 @@ long long elapsed_ms(std::chrono::steady_clock::time_point since) {
 
 }  // namespace
 
+namespace {
+// DG_METHOD_GET_VALUE on a slider (the old dg_slider_get_value()).
+std::int32_t slider_value(dg_node_t* node, float* out) {
+  dg_value v{};
+  v.size = sizeof(v);
+  const std::int32_t rc = dg_call(node, DG_METHOD_GET_VALUE, nullptr, 0, &v);
+  if (rc == DG_ERR_OK) *out = v.number;
+  return rc;
+}
+}  // namespace
+
 TEST_SUITE("abi phase b") {
-  TEST_CASE("menus: keys, clicks, right-click, outside dismissal, replacement, baselines") {
-    App a;
-    const int baseline = a.count();
-    const char* labels[] = {"Cut", "", "Paste", "Delete"};
-    const std::uint32_t flags[] = {0, DG_MENU_ITEM_SEPARATOR, DG_MENU_ITEM_DISABLED,
-                                   DG_MENU_ITEM_CHECKABLE | DG_MENU_ITEM_CHECKED};
-
-    const std::int32_t id = dg_menu_open(a.window, nullptr, 40, 40, labels, flags, 4);
-    REQUIRE(id > 0);
-    (void)a.pump(1);
-    CHECK(a.count() > baseline);
-    a.key("Down");  // the first item starts highlighted
-    a.key("Enter");
-    std::vector<dg_event> activated = of_kind(a.pump(), DG_EVENT_MENU_ACTIVATE);
-    REQUIRE(activated.size() == 1);
-    CHECK(activated[0].x == 3);  // Down skips the separator and the disabled item
-    CHECK(activated[0].y == id);
-    CHECK(a.count() == baseline);
-
-    // Escape dismisses.
-    const std::int32_t second = dg_menu_open(a.window, nullptr, 40, 40, labels, flags, 4);
-    REQUIRE(second > id);
-    (void)a.pump(1);
-    a.key("Escape");
-    std::vector<dg_event> dismissed = of_kind(a.pump(), DG_EVENT_MENU_DISMISS);
-    REQUIRE(dismissed.size() == 1);
-    CHECK(dismissed[0].y == second);
-    CHECK(dismissed[0].x == -1);
-    CHECK(a.count() == baseline);
-
-    // A right-click reports its position; a menu opened there takes a click.
-    dg_node_t* target = a.add(DG_NODE_TYPE_BOX);
-    (void)a.pump(1);
-    const int with_target = a.count();
-    a.press(60, 60, DG_POINTER_BUTTON_SECONDARY);
-    const std::vector<dg_event> context = of_kind(a.pump(), DG_EVENT_CONTEXT_CLICK);
-    REQUIRE(context.size() == 1);
-    CHECK(context[0].node == target);
-    const std::int32_t third =
-        dg_menu_open(a.window, context[0].node, context[0].x, context[0].y, labels, flags, 4);
-    REQUIRE(third > 0);
-    (void)a.pump(1);
-    // Anchored below `target` (0,0 240x120): the first row starts under it.
-    a.press(40, 120 + 8 + 15);
-    activated = of_kind(a.pump(), DG_EVENT_MENU_ACTIVATE);
-    REQUIRE(activated.size() == 1);
-    CHECK(activated[0].x == 0);
-    CHECK(activated[0].node == target);
-    CHECK(a.count() == with_target);
-
-    // A click outside dismisses and is consumed; opening over an open menu
-    // dismisses the first one.
-    REQUIRE(dg_menu_open(a.window, nullptr, 10, 10, labels, flags, 4) > 0);
-    const std::int32_t replacing = dg_menu_open(a.window, nullptr, 20, 20, labels, flags, 4);
-    std::vector<dg_event> events = a.pump(1);
-    a.press(470, 350);
-    const std::vector<dg_event> later = a.pump();
-    events.insert(events.end(), later.begin(), later.end());
-    CHECK(of_kind(events, DG_EVENT_MENU_DISMISS).size() == 2);
-    CHECK(of_kind(events, DG_EVENT_MENU_DISMISS).back().y == replacing);
-    CHECK(of_kind(events, DG_EVENT_CLICK).empty());
-    CHECK(a.count() == with_target);
-
-    // dg_menu_close() closes silently.
-    REQUIRE(dg_menu_open(a.window, nullptr, 10, 10, labels, flags, 4) > 0);
-    CHECK(dg_menu_close(a.window) == DG_ERR_OK);
-    CHECK(of_kind(a.pump(), DG_EVENT_MENU_DISMISS).empty());
-    CHECK(a.count() == with_target);
-
-    const std::uint32_t none[] = {DG_MENU_ITEM_DISABLED};
-    CHECK(dg_menu_open(a.window, nullptr, 0, 0, labels, none, 1) == DG_ERR_INVALID_ARGUMENT);
-    CHECK(dg_menu_open(a.window, nullptr, 0, 0, nullptr, nullptr, 1) ==
-          DG_ERR_INVALID_ARGUMENT);
-  }
-
-  TEST_CASE("dropdown: open, choose, VALUE_CHANGED, set/get, removal while open") {
-    App a;
-    const int baseline = a.count();
-    dg_node_t* dropdown = a.add(DG_NODE_TYPE_DROPDOWN);
-    CHECK(dg_dropdown_get_selected(dropdown) == -1);
-    const char* items[] = {"apple", "banana", "cherry"};
-    REQUIRE(dg_dropdown_set_items(dropdown, items, 3) == DG_ERR_OK);
-    REQUIRE(dg_node_set_text(dropdown, DG_PROP_TEXT, "Pick", 4) == DG_ERR_OK);
-    (void)a.pump(1);
-    const int closed = a.count();
-    a.press(100, 16);
-    (void)a.pump(1);
-    CHECK(a.count() > closed);
-    a.key("Down");
-    a.key("Down");
-    a.key("Enter");
-    std::vector<dg_event> changed = of_kind(a.pump(), DG_EVENT_VALUE_CHANGED);
-    REQUIRE(changed.size() == 1);
-    CHECK(changed[0].node == dropdown);
-    CHECK(changed[0].x == dg_dropdown_get_selected(dropdown));
-    CHECK(changed[0].y == -1);
-    CHECK(a.count() == closed);
-
-    CHECK(dg_dropdown_set_selected(dropdown, 2) == DG_ERR_OK);
-    CHECK(dg_dropdown_get_selected(dropdown) == 2);
-    CHECK(dg_dropdown_set_selected(dropdown, 3) == DG_ERR_VALUE_OUT_OF_RANGE);
-    CHECK(dg_dropdown_set_selected(dropdown, -1) == DG_ERR_OK);
-    CHECK(of_kind(a.pump(1), DG_EVENT_VALUE_CHANGED).empty());
-
-    // Down on the focused dropdown opens it too; removing it while open
-    // takes the menu with it.
-    REQUIRE(dg_node_focus(dropdown) == DG_ERR_OK);
-    a.key("Down");
-    (void)a.pump(1);
-    CHECK(a.count() > closed);
-    REQUIRE(dg_node_remove(dropdown) == DG_ERR_OK);
-    (void)a.pump(1);
-    CHECK(a.count() == baseline);
-    CHECK(dg_dropdown_get_selected(dropdown) == DG_ERR_INVALID_HANDLE);
-  }
-
   TEST_CASE("tooltips: the wait wakes for the delay; moving off or removing hides it") {
     App a;
     REQUIRE(dg_app_set_tooltip_delay(a.app, 60) == DG_ERR_OK);
@@ -304,63 +198,6 @@ TEST_SUITE("abi phase b") {
     CHECK(dg_node_set_tooltip(other, nullptr) == DG_ERR_OK);
   }
 
-  TEST_CASE("dialogs: modal, Escape cancels, Enter defaults, Tab moves, ids and baselines") {
-    App a;
-    dg_node_t* button = a.add(DG_NODE_TYPE_BUTTON);
-    (void)a.pump(1);
-    const int baseline = a.count();
-    const char* buttons[] = {"OK", "Cancel"};
-    const std::int32_t id =
-        dg_dialog_open(a.window, "Delete?", "This cannot be undone.", buttons, 2, 0, 1);
-    REQUIRE(id > 0);
-    CHECK(dg_dialog_open(a.window, "again", nullptr, nullptr, 0, -1, -1) == DG_ERR_UNSUPPORTED);
-    (void)a.pump(1);
-    CHECK(a.count() > baseline);
-    a.press(20, 20);  // over the button behind the scrim
-    std::vector<dg_event> events = a.pump();
-    CHECK(of_kind(events, DG_EVENT_CLICK).empty());
-    a.key("Escape");
-    events = of_kind(a.pump(), DG_EVENT_DIALOG_RESULT);
-    REQUIRE(events.size() == 1);
-    CHECK(events[0].x == 1);
-    CHECK(events[0].y == id);
-    CHECK(a.count() == baseline);
-
-    REQUIRE(dg_dialog_open(a.window, "Save?", nullptr, buttons, 2, 0, -1) > 0);
-    (void)a.pump(1);
-    a.key("Enter");
-    events = of_kind(a.pump(), DG_EVENT_DIALOG_RESULT);
-    REQUIRE(events.size() == 1);
-    CHECK(events[0].x == 0);
-
-    REQUIRE(dg_dialog_open(a.window, "Save?", nullptr, buttons, 2, 0, -1) > 0);
-    (void)a.pump(1);
-    a.key("Tab");
-    a.key("Enter");
-    events = of_kind(a.pump(), DG_EVENT_DIALOG_RESULT);
-    REQUIRE(events.size() == 1);
-    CHECK(events[0].x == 1);
-
-    REQUIRE(dg_dialog_open(a.window, "Info", nullptr, nullptr, 0, -1, -1) > 0);
-    (void)a.pump(1);
-    a.key("Escape");
-    events = of_kind(a.pump(), DG_EVENT_DIALOG_RESULT);
-    REQUIRE(events.size() == 1);
-    CHECK(events[0].x == -1);
-
-    REQUIRE(dg_dialog_open(a.window, "Info", nullptr, nullptr, 0, -1, -1) > 0);
-    CHECK(dg_dialog_close(a.window) == DG_ERR_OK);
-    CHECK(of_kind(a.pump(), DG_EVENT_DIALOG_RESULT).empty());
-    CHECK(a.count() == baseline);
-    CHECK(dg_dialog_open(a.window, "x", nullptr, buttons, 2, 2, -1) == DG_ERR_INVALID_ARGUMENT);
-
-    // With no dialog the button clicks again.
-    a.press(20, 20);
-    events = of_kind(a.pump(), DG_EVENT_CLICK);
-    REQUIRE(events.size() == 1);
-    CHECK(events[0].node == button);
-  }
-
   TEST_CASE("progress: value, indeterminate animation wakes the wait, validation") {
     App a;
     const int baseline = a.count();
@@ -391,198 +228,35 @@ TEST_SUITE("abi phase b") {
     CHECK(a.count() == baseline);
   }
 
-  TEST_CASE("tabs: panels take children, clicks and keys select, disabled tabs skipped") {
-    App a;
-    const int baseline = a.count();
-    dg_node_t* tabs = a.add(DG_NODE_TYPE_TABS);
-    dg_node_t* first = dg_tabs_add(tabs, "One", 0);
-    dg_node_t* locked = dg_tabs_add(tabs, "Locked", 1);
-    dg_node_t* third = dg_tabs_add(tabs, "Three", 0);
-    REQUIRE(first != nullptr);
-    REQUIRE(locked != nullptr);
-    REQUIRE(third != nullptr);
-    dg_node_t* label = dg_node_create(a.app, DG_NODE_TYPE_BUTTON);
-    REQUIRE(dg_node_insert_before(first, label, nullptr) == DG_ERR_OK);
-    dg_node_t* stray = dg_node_create(a.app, DG_NODE_TYPE_BOX);
-    CHECK(dg_node_insert_before(tabs, stray, nullptr) == DG_ERR_UNSUPPORTED);
-    (void)a.pump(1);
-    CHECK(dg_tabs_get_selected(tabs) == 0);
-
-    REQUIRE(dg_node_focus(tabs) == DG_ERR_OK);
-    a.key("Right");
-    std::vector<dg_event> events = of_kind(a.pump(), DG_EVENT_TAB_SELECT);
-    REQUIRE(events.size() == 1);
-    CHECK(events[0].x == 2);
-    CHECK(events[0].node == tabs);
-    CHECK(dg_tabs_set_selected(tabs, 1) == DG_ERR_VALUE_OUT_OF_RANGE);
-
-    a.press(8, 16);  // the first tab, at the strip's left
-    events = of_kind(a.pump(), DG_EVENT_TAB_SELECT);
-    REQUIRE(events.size() == 1);
-    CHECK(events[0].x == 0);
-    CHECK(dg_tabs_set_selected(tabs, 2) == DG_ERR_OK);
-    CHECK(dg_tabs_get_selected(tabs) == 2);
-    CHECK(of_kind(a.pump(1), DG_EVENT_TAB_SELECT).empty());
-
-    REQUIRE(dg_node_remove(third) == DG_ERR_OK);  // the tab stays, its panel empties
-    CHECK(dg_tabs_add(tabs, "Four", 0) != nullptr);
-    REQUIRE(dg_node_remove(tabs) == DG_ERR_OK);
-    (void)a.pump(1);
-    CHECK(a.count() == baseline);
-    CHECK(dg_node_focus(label) == DG_ERR_INVALID_HANDLE);
-    CHECK(dg_tabs_add(tabs, "x", 0) == nullptr);
-  }
-
-  TEST_CASE("tree: items, keyboard, clicks, expand/collapse events, validation") {
-    App a;
-    const int baseline = a.count();
-    dg_node_t* tree = a.add(DG_NODE_TYPE_TREE);
-    const char* labels[] = {"src", "a.c", "b.c", "doc", "x.md"};
-    const std::int32_t depths[] = {0, 1, 1, 0, 1};
-    const std::uint32_t flags[] = {DG_TREE_ITEM_EXPANDED, 0, 0, 0, 0};
-    REQUIRE(dg_tree_set_items(tree, labels, depths, flags, 5) == DG_ERR_OK);
-    const std::int32_t bad[] = {0, 2, 0, 0, 0};
-    CHECK(dg_tree_set_items(tree, labels, bad, nullptr, 5) == DG_ERR_INVALID_ARGUMENT);
-    (void)a.pump(1);
-    const int built = a.count();
-
-    REQUIRE(dg_node_focus(tree) == DG_ERR_OK);
-    a.key("Down");
-    std::vector<dg_event> events = of_kind(a.pump(), DG_EVENT_TREE_SELECT);
-    REQUIRE(!events.empty());
-    CHECK(events.back().node == tree);
-    CHECK(dg_tree_get_selected(tree) == events.back().x);
-
-    REQUIRE(dg_tree_set_selected(tree, 0) == DG_ERR_OK);
-    a.key("Left");
-    events = of_kind(a.pump(), DG_EVENT_TREE_COLLAPSE);
-    REQUIRE(events.size() == 1);
-    CHECK(events[0].x == 0);
-    a.key("Right");
-    events = of_kind(a.pump(), DG_EVENT_TREE_EXPAND);
-    REQUIRE(events.size() == 1);
-    CHECK(events[0].x == 0);
-
-    // A click on the third visible row (b.c): frame 1px, rows 26px.
-    a.press(80, 1 + (26 * 2) + 13);
-    events = of_kind(a.pump(), DG_EVENT_TREE_SELECT);
-    REQUIRE(events.size() == 1);
-    CHECK(events[0].x == 2);
-
-    REQUIRE(dg_debug_warp_pointer(a.window, 80, 40) == DG_ERR_OK);
-    REQUIRE(dg_debug_post_wheel(a.window, 0.0F, -1.0F) == DG_ERR_OK);
-    (void)a.pump();
-    CHECK(a.count() == built);  // scrolling and expanding recycle the pool
-
-    CHECK(dg_tree_set_selected(tree, 4) == DG_ERR_OK);
-    CHECK(dg_tree_get_selected(tree) == 4);
-    CHECK(dg_tree_set_selected(tree, -1) == DG_ERR_OK);
-    CHECK(dg_tree_get_selected(tree) == -1);
-    CHECK(dg_tree_set_selected(tree, 5) == DG_ERR_VALUE_OUT_OF_RANGE);
-    CHECK(dg_tree_set_expanded(tree, 3, 1) == DG_ERR_OK);
-
-    REQUIRE(dg_node_remove(tree) == DG_ERR_OK);
-    (void)a.pump(1);
-    CHECK(a.count() == baseline);
-  }
-
-  TEST_CASE("table: header sort request, row select, keys, sort indicator, height") {
-    App a;
-    const int baseline = a.count();
-    dg_node_t* table = a.add(DG_NODE_TYPE_TABLE);
-    const char* titles[] = {"Name", "Size", "Flag"};
-    const float widths[] = {50.0F, 80.0F, 0.0F};
-    const std::uint32_t units[] = {DG_LENGTH_UNIT_PERCENT, DG_LENGTH_UNIT_PX,
-                                   DG_LENGTH_UNIT_PX};
-    const std::uint32_t flags[] = {DG_TABLE_COLUMN_SORTABLE, DG_TABLE_COLUMN_SORTABLE, 0};
-    REQUIRE(dg_table_set_columns(table, titles, widths, units, flags, 3) == DG_ERR_OK);
-    std::vector<std::string> storage;
-    for (int i = 0; i < 100; ++i) {
-      storage.push_back("row " + std::to_string(i));
-      storage.push_back(std::to_string(i * 7));
-      storage.push_back(i % 2 == 0 ? "yes" : "no");
-    }
-    std::vector<const char*> cells;
-    for (const std::string& cell : storage) {
-      cells.push_back(cell.c_str());
-    }
-    REQUIRE(dg_table_set_cells(table, cells.data(), 300, 100) == DG_ERR_OK);
-    (void)a.pump(1);
-    const int built = a.count();
-
-    // Header: frame 1px, 32px tall; the Size column starts at half the row.
-    a.press(200, 13);
-    std::vector<dg_event> events = of_kind(a.pump(), DG_EVENT_TABLE_SORT);
-    REQUIRE(events.size() == 1);
-    CHECK(events[0].x == 1);
-    CHECK(events[0].node == table);
-    a.press(340, 13);  // Flag is not sortable
-    CHECK(of_kind(a.pump(), DG_EVENT_TABLE_SORT).empty());
-    CHECK(dg_table_set_sort_indicator(table, 1, 0) == DG_ERR_OK);
-    CHECK(dg_table_set_sort_indicator(table, 3, 0) == DG_ERR_VALUE_OUT_OF_RANGE);
-
-    a.press(60, 1 + 32 + (32 * 3) + 16);  // the fourth row
-    events = of_kind(a.pump(), DG_EVENT_TABLE_SELECT);
-    REQUIRE(events.size() == 1);
-    CHECK(events[0].x == 3);
-    CHECK(events[0].clicks >= 1);
-    a.key("Down");
-    events = of_kind(a.pump(), DG_EVENT_TABLE_SELECT);
-    REQUIRE(events.size() == 1);
-    CHECK(events[0].x == 4);
-    CHECK(dg_table_get_selected(table) == 4);
-    CHECK(dg_table_set_selected(table, 99) == DG_ERR_OK);
-    CHECK(dg_table_set_selected(table, 100) == DG_ERR_VALUE_OUT_OF_RANGE);
-    CHECK(dg_table_set_selected(table, -1) == DG_ERR_OK);
-    CHECK(dg_table_get_selected(table) == -1);
-    CHECK(a.count() == built);
-
-    App::set(table, DG_PROP_HEIGHT, length(120));
-    (void)a.pump(1);
-    CHECK(a.count() < built);  // a shorter viewport needs fewer pooled rows
-    CHECK(dg_table_set_cells(table, nullptr, 3, 1) == DG_ERR_INVALID_ARGUMENT);
-    // ABI 0.3: the explicit count must equal rows x columns (3 here).
-    CHECK(dg_table_set_cells(table, cells.data(), 299, 100) == DG_ERR_INVALID_ARGUMENT);
-    CHECK(dg_table_set_cells(table, cells.data(), 301, 100) == DG_ERR_INVALID_ARGUMENT);
-    CHECK(dg_table_set_cells(table, cells.data(), 3, 2) == DG_ERR_INVALID_ARGUMENT);
-    CHECK(dg_table_set_cells(table, cells.data(), 0, 0) == DG_ERR_OK);
-    CHECK(dg_table_set_columns(table, titles, widths, units, flags, 0) ==
-          DG_ERR_INVALID_ARGUMENT);
-    REQUIRE(dg_node_remove(table) == DG_ERR_OK);
-    (void)a.pump(1);
-    CHECK(a.count() == baseline);
-  }
-
   TEST_CASE("a theme switch restyles components and keeps their state and node counts") {
     App a;
     dg_theme_t* theme =
         dg_theme_load_dir(a.app, DG_TEST_FIXTURE_DIR "/../../themes/builtin", nullptr);
     REQUIRE(theme != nullptr);
     REQUIRE(dg_app_set_theme(a.app, theme) == DG_ERR_OK);
-    dg_node_t* tabs = a.add(DG_NODE_TYPE_TABS);
-    dg_node_t* panel = dg_tabs_add(tabs, "One", 0);
-    REQUIRE(dg_tabs_add(tabs, "Two", 0) != nullptr);
-    dg_node_t* child = dg_node_create(a.app, DG_NODE_TYPE_TREE);
-    REQUIRE(dg_node_insert_before(panel, child, nullptr) == DG_ERR_OK);
-    const char* labels[] = {"a", "b"};
-    const std::int32_t depths[] = {0, 1};
-    REQUIRE(dg_tree_set_items(child, labels, depths, nullptr, 2) == DG_ERR_OK);
-    REQUIRE(dg_tree_set_selected(child, 1) == DG_ERR_OK);
-    dg_node_t* dropdown = a.add(DG_NODE_TYPE_DROPDOWN);
-    const char* items[] = {"x", "y"};
-    REQUIRE(dg_dropdown_set_items(dropdown, items, 2) == DG_ERR_OK);
-    REQUIRE(dg_dropdown_set_selected(dropdown, 1) == DG_ERR_OK);
-    REQUIRE(dg_tabs_set_selected(tabs, 1) == DG_ERR_OK);
+    dg_node_t* tabs = dg_create(a.root, DG_COMPONENT_TABS, nullptr, nullptr, 0);
+    REQUIRE(tabs != nullptr);
+    REQUIRE(dg_set_items(tabs, "One\nTwo") == DG_ERR_OK);
+    dg_node_t* dropdown = dg_create(a.root, DG_COMPONENT_DROPDOWN, nullptr, nullptr, 0);
+    REQUIRE(dropdown != nullptr);
+    REQUIRE(dg_set_items(dropdown, "x\ny") == DG_ERR_OK);
+    const dg_value two{sizeof(dg_value), DG_VALUE_FLOAT, 2.0F, 0};
+    REQUIRE(dg_call(dropdown, DG_METHOD_SELECT, &two, 1, nullptr) == DG_ERR_OK);
+    REQUIRE(dg_call(tabs, DG_METHOD_SELECT, &two, 1, nullptr) == DG_ERR_OK);
     (void)a.pump(1);
     const int before = a.count();
 
     REQUIRE(dg_theme_set_variant(theme, "light") == DG_ERR_OK);
     (void)a.pump(1);
     CHECK(a.count() == before);
-    CHECK(dg_tabs_get_selected(tabs) == 1);
-    CHECK(dg_tree_get_selected(child) == 1);
-    CHECK(dg_dropdown_get_selected(dropdown) == 1);
-    CHECK(dg_tree_set_selected(child, 0) == DG_ERR_OK);  // the handles survive
+    dg_value got{};
+    got.size = sizeof(got);
+    REQUIRE(dg_call(tabs, DG_METHOD_GET_VALUE, nullptr, 0, &got) == DG_ERR_OK);
+    CHECK(got.number == 2.0F);
+    got = {};
+    got.size = sizeof(got);
+    REQUIRE(dg_call(dropdown, DG_METHOD_GET_VALUE, nullptr, 0, &got) == DG_ERR_OK);
+    CHECK(got.number == 2.0F);  // the handles survive
   }
 
   TEST_CASE("slider: props, a press, keys, SLIDER_CHANGED, get_value, validation") {
@@ -590,13 +264,13 @@ TEST_SUITE("abi phase b") {
     const int baseline = a.count();
     dg_node_t* slider = a.add(DG_NODE_TYPE_SLIDER);
     float value = -1.0F;
-    REQUIRE(dg_slider_get_value(slider, &value) == DG_ERR_OK);
+    REQUIRE(slider_value(slider, &value) == DG_ERR_OK);
     CHECK(value == 0.0F);
-    CHECK(dg_slider_get_value(slider, nullptr) == DG_ERR_INVALID_ARGUMENT);
+    CHECK(dg_call(slider, DG_METHOD_GET_VALUE, nullptr, 0, nullptr) == DG_ERR_OK);
     App::set(slider, DG_PROP_MAX_VALUE, number(10.0F));
     App::set(slider, DG_PROP_STEP, number(1.0F));
     App::set(slider, DG_PROP_VALUE, number(3.4F));
-    REQUIRE(dg_slider_get_value(slider, &value) == DG_ERR_OK);
+    REQUIRE(slider_value(slider, &value) == DG_ERR_OK);
     CHECK(value == 3.0F);
     const dg_value bad_min = number(10.0F);
     CHECK(dg_node_set_prop(slider, DG_PROP_MIN_VALUE, &bad_min) == DG_ERR_VALUE_OUT_OF_RANGE);
@@ -615,26 +289,26 @@ TEST_SUITE("abi phase b") {
     REQUIRE(events.size() == 1);
     CHECK(events[0].node == slider);
     CHECK(events[0].x == 0);
-    REQUIRE(dg_slider_get_value(slider, &value) == DG_ERR_OK);
+    REQUIRE(slider_value(slider, &value) == DG_ERR_OK);
     CHECK(value == 10.0F);
     CHECK(dg_window_get_focus(a.window) == slider);
     a.key("Left");
     a.key("Home");
     events = of_kind(a.pump(), DG_EVENT_SLIDER_CHANGED);
     CHECK(events.size() == 2);
-    REQUIRE(dg_slider_get_value(slider, &value) == DG_ERR_OK);
+    REQUIRE(slider_value(slider, &value) == DG_ERR_OK);
     CHECK(value == 0.0F);
 
     dg_node_t* box = a.add(DG_NODE_TYPE_BOX);
-    CHECK(dg_slider_get_value(box, &value) == DG_ERR_UNSUPPORTED);
+    CHECK(slider_value(box, &value) == DG_ERR_UNSUPPORTED);
     REQUIRE(dg_node_remove(slider) == DG_ERR_OK);
     REQUIRE(dg_node_remove(box) == DG_ERR_OK);
     (void)a.pump(1);
     CHECK(a.count() == baseline);
-    CHECK(dg_slider_get_value(slider, &value) == DG_ERR_INVALID_HANDLE);
+    CHECK(slider_value(slider, &value) == DG_ERR_INVALID_HANDLE);
   }
 
-  TEST_CASE("radio: groups, CLICK then get_checked, arrow keys, dg_radio_select") {
+  TEST_CASE("radio: groups, CLICK then get_checked, arrow keys") {
     App a;
     dg_node_t* first = a.add(DG_NODE_TYPE_RADIO);
     dg_node_t* second = a.add(DG_NODE_TYPE_RADIO);
@@ -644,7 +318,6 @@ TEST_SUITE("abi phase b") {
     CHECK(dg_node_set_prop(other, DG_PROP_RADIO_GROUP, &half) == DG_ERR_VALUE_OUT_OF_RANGE);
     dg_node_t* checkbox = a.add(DG_NODE_TYPE_CHECKBOX);
     CHECK(dg_node_set_prop(checkbox, DG_PROP_RADIO_GROUP, &half) == DG_ERR_UNSUPPORTED);
-    CHECK(dg_radio_select(checkbox) == DG_ERR_UNSUPPORTED);
     (void)a.pump(1);
     CHECK(dg_node_get_checked(first) == 0);
 
@@ -664,72 +337,7 @@ TEST_SUITE("abi phase b") {
     CHECK(dg_node_get_checked(second) == 0);
     CHECK(dg_window_get_focus(a.window) == first);
 
-    CHECK(dg_radio_select(other) == DG_ERR_OK);
-    CHECK(dg_radio_select(second) == DG_ERR_OK);
-    CHECK(of_kind(a.pump(1), DG_EVENT_CLICK).empty());
-    CHECK(dg_node_get_checked(first) == 0);
-    CHECK(dg_node_get_checked(second) == 1);
-    CHECK(dg_node_get_checked(other) == 1);
   }
-  TEST_CASE("menus over a dialog: API and right-click in content, Escape keeps the dialog") {
-    App a;
-    dg_node_t* form = a.add(DG_NODE_TYPE_BOX);
-    App::set(form, DG_PROP_HEIGHT, length(160));
-    const char* buttons[] = {"OK", "Cancel"};
-    // A first dialog creates the window's (kept) parking box.
-    REQUIRE(dg_dialog_open_ex(a.window, "warm", nullptr, buttons, 2, 0, 1, form) > 0);
-    (void)a.pump(1);
-    REQUIRE(dg_dialog_close(a.window) == DG_ERR_OK);
-    REQUIRE(dg_node_insert_before(a.root, form, nullptr) == DG_ERR_OK);
-    (void)a.pump(1);
-    const int baseline = a.count();
-    const std::int32_t dialog =
-        dg_dialog_open_ex(a.window, "Form", nullptr, buttons, 2, 0, 1, form);
-    REQUIRE(dialog > 0);
-    (void)a.pump(1);
-    const int with_dialog = a.count();
-    const char* labels[] = {"Cut", "Paste"};
-    const std::int32_t commands[] = {7, 8};
-
-    for (int round = 0; round < 3; ++round) {
-      const std::int32_t id =
-          dg_menu_open_ex(a.window, nullptr, 40, 40, labels, nullptr, nullptr, commands, 2);
-      REQUIRE(id > 0);
-      (void)a.pump(1);
-      a.key("Down");
-      a.key("Enter");
-      std::vector<dg_event> events = a.pump();
-      std::vector<dg_event> hit = of_kind(events, DG_EVENT_MENU_ACTIVATE);
-      REQUIRE(hit.size() == 1);
-      CHECK(hit[0].y == id);
-      CHECK(hit[0].command != 0);
-      CHECK(of_kind(events, DG_EVENT_DIALOG_RESULT).empty());
-
-      // A right press in the content: a context click on it, then a menu.
-      a.press(240, 180, DG_POINTER_BUTTON_SECONDARY);
-      events = of_kind(a.pump(), DG_EVENT_CONTEXT_CLICK);
-      REQUIRE(events.size() == 1);
-      CHECK(events[0].node == form);
-      REQUIRE(dg_menu_open(a.window, nullptr, events[0].x, events[0].y, labels, nullptr, 2) > 0);
-      (void)a.pump(1);
-      CHECK(a.count() > with_dialog);
-      a.key("Escape");
-      events = a.pump();
-      CHECK(of_kind(events, DG_EVENT_MENU_DISMISS).size() == 1);
-      CHECK(of_kind(events, DG_EVENT_DIALOG_RESULT).empty());
-      CHECK(a.count() == with_dialog);
-    }
-
-    // The dialog is still there: Escape now cancels it.
-    a.key("Escape");
-    std::vector<dg_event> events = of_kind(a.pump(), DG_EVENT_DIALOG_RESULT);
-    REQUIRE(events.size() == 1);
-    CHECK(events[0].y == dialog);
-    REQUIRE(dg_node_insert_before(a.root, form, nullptr) == DG_ERR_OK);
-    (void)a.pump();
-    CHECK(a.count() == baseline);
-  }
-
   TEST_CASE("behaviours on a plain box: toggle by Space/Enter, bad masks") {
     App a;
     dg_node_t* box = a.add(DG_NODE_TYPE_BOX);

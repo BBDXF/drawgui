@@ -9,7 +9,6 @@
 #include <doctest/doctest.h>
 
 #include "drawgui/abi/drawgui.h"
-#include "legacy_abi.h"
 #include "drawgui/render/prop_ids.generated.h"
 #include "dg_test_env.h"
 
@@ -174,8 +173,7 @@ TEST_SUITE("abi collections") {
     CHECK(tg[0].value == 0.0);
     CHECK(dg_model_count(m, t, 0) == 2);
     // chevron click on row 0 (x of the chevron: the indent is 0 px wide, the chevron 18 px)
-    std::int32_t built = 0;
-    dg_node_t* root = dg_lazy_row_root(t, 0, &built);
+    dg_node_t* root = dg_component_part(t, "row:0");
     REQUIRE(root != nullptr);
     std::int32_t x = 0, y = 0, w = 0, h = 0;
     REQUIRE(dg_node_get_rect(root, &x, &y, &w, &h) == DG_ERR_OK);
@@ -276,8 +274,8 @@ TEST_SUITE("abi collections") {
     dg_value top = f(1);
     CHECK(dg_call(g, DG_METHOD_SCROLL_TO, &top, 1, nullptr) == DG_ERR_OK);
     (void)e.pump();
-    std::int32_t built = 0, x = 0, y = 0, w = 0, h = 0;
-    dg_node_t* root = dg_lazy_row_root(g, 1, &built);
+    std::int32_t x = 0, y = 0, w = 0, h = 0;
+    dg_node_t* root = dg_component_part(g, "row:1");
     REQUIRE(root != nullptr);
     REQUIRE(dg_node_get_rect(root, &x, &y, &w, &h) == DG_ERR_OK);
     click(e, x + 250, y + 10);

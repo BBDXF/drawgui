@@ -185,9 +185,66 @@ void checked_disabled_indicator() {
   dg_app_destroy(app);
 }
 
+// The tick of a checked checkbox is drawn in color.on-primary (white) over the primary box, with the
+// test font so the glyph rasterises headlessly: some indicator pixels are white, none are dark.
+void checked_tick_on_primary() {
+  dg::set_dummy_driver();
+  dg_app_t* app = dg_app_create(nullptr);
+  REQUIRE(dg_app_add_font(app, DG_TEST_FONT_DIR, "DgTest Latin") == DG_ERR_OK);
+  dg_theme_err err{};
+  dg_theme_t* t = dg_theme_load_pack(app, "fluent2", &err);
+  REQUIRE(t != nullptr);
+  REQUIRE(dg_theme_set_variant(t, "light") == DG_ERR_OK);
+  REQUIRE(dg_app_set_theme(app, t) == DG_ERR_OK);
+  dg_window_opts o{};
+  o.size = sizeof(o);
+  o.title = "t";
+  o.width = 200;
+  o.height = 100;
+  dg_window_t* w = dg_window_create(app, &o);
+  dg_node_t* root = dg_node_create(app, DG_NODE_TYPE_BOX);
+  dg_window_set_root(w, root);
+  dg_node_t* c = dg_create(root, DG_COMPONENT_CHECKBOX, nullptr, nullptr, 0);
+  REQUIRE(c != nullptr);
+  dg_value on{};
+  on.size = sizeof on;
+  on.type = DG_VALUE_BOOL;
+  on.bits = 1;
+  REQUIRE(dg_node_set_prop(c, DG_PROP_CHECKED, &on) == DG_ERR_OK);
+  dg_node_t* ind = dg_component_part(c, "indicator");
+  REQUIRE(ind != nullptr);
+  const char* png = nullptr;
+  for (int i = 0; i < 3; ++i) {
+    dg_wait_events(app, 5);
+    dg_event ev[8];
+    for (auto& e : ev) e.size = sizeof e;
+    dg_poll_events(app, ev, 8);
+    png = dg_debug_capture_png(w);
+  }
+  REQUIRE(png != nullptr);
+  const auto* bytes = reinterpret_cast<const std::uint8_t*>(png);
+  const auto img = dg::testing::decode_png(
+      std::vector<std::uint8_t>(bytes, bytes + dg_debug_capture_png_len()));
+  REQUIRE(img.has_value());
+  int x = 0, y = 0, rw = 0, rh = 0;
+  REQUIRE(dg_node_get_rect(ind, &x, &y, &rw, &rh) == DG_ERR_OK);
+  int white = 0, other = 0;
+  for (int py = y; py < y + rh; ++py) {
+    for (int px = x; px < x + rw; ++px) {
+      const Px p = at(*img, px, py);
+      if (p == 0xFFFFFFU) ++white;
+      else if (p != 0x0F6CBDU) ++other;  // anti-aliased edge pixels blend white into primary
+    }
+  }
+  CHECK(white > 0);  // the tick, color.on-primary
+  CHECK(white > other / 4);
+  dg_app_destroy(app);
+}
+
 }  // namespace
 
 TEST_SUITE("default fill") {
+  TEST_CASE("checked checkbox tick is on-primary") { checked_tick_on_primary(); }
   TEST_CASE("checked + disabled checkbox indicator takes the disabled colour") { checked_disabled_indicator(); }
   TEST_CASE("button and switch fills after creation") { run(0); }
   TEST_CASE("button and switch fills survive a theme re-apply") { run(2); }

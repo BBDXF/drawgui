@@ -1184,26 +1184,6 @@ JSValue js_dg_debug_node_count(JSContext* ctx, JSValueConst, int argc, JSValueCo
   return JS_NewInt32(ctx, r_);
 }
 
-JSValue js_dg_slider_get_value(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
-  dgq::Call c(ctx, argc, argv, "dg_slider_get_value");
-  dg_node_t* node = nullptr;
-  if (!c.handle(0, "node", dgq::kNode, reinterpret_cast<void**>(&node))) return JS_EXCEPTION;
-  float out_value = 0;
-  const auto r_ = dg_slider_get_value(node, &out_value);
-  JSValue o_ = JS_NewObject(ctx);
-  JS_SetPropertyStr(ctx, o_, "status", JS_NewInt32(ctx, r_));
-  JS_SetPropertyStr(ctx, o_, "out_value", dgq::num_f32(ctx, out_value));
-  return o_;
-}
-
-JSValue js_dg_radio_select(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
-  dgq::Call c(ctx, argc, argv, "dg_radio_select");
-  dg_node_t* node = nullptr;
-  if (!c.handle(0, "node", dgq::kNode, reinterpret_cast<void**>(&node))) return JS_EXCEPTION;
-  const auto r_ = dg_radio_select(node);
-  return JS_NewInt32(ctx, r_);
-}
-
 JSValue js_dg_app_add_shortcut(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   dgq::Call c(ctx, argc, argv, "dg_app_add_shortcut");
   dg_app_t* app = nullptr;
@@ -2240,8 +2220,6 @@ const FunctionEntry kFunctions[] = {
     {"dg_node_get_user_data", js_dg_node_get_user_data, 1},
     {"dg_app_set_tooltip_delay", js_dg_app_set_tooltip_delay, 2},
     {"dg_debug_node_count", js_dg_debug_node_count, 1},
-    {"dg_slider_get_value", js_dg_slider_get_value, 1},
-    {"dg_radio_select", js_dg_radio_select, 1},
     {"dg_app_add_shortcut", js_dg_app_add_shortcut, 3},
     {"dg_window_add_shortcut", js_dg_window_add_shortcut, 3},
     {"dg_app_remove_shortcut", js_dg_app_remove_shortcut, 2},
@@ -2319,7 +2297,7 @@ const size_t kFunctionCount = sizeof(kFunctions) / sizeof(kFunctions[0]);
 
 const ConstEntry kConstants[] = {
     {"DG_ABI_VERSION_MAJOR", 0.0},
-    {"DG_ABI_VERSION_MINOR", 29.0},
+    {"DG_ABI_VERSION_MINOR", 30.0},
     {"DG_NODE_TYPE_BOX", 1.0},
     {"DG_NODE_TYPE_BUTTON", 2.0},
     {"DG_NODE_TYPE_LABEL", 3.0},
@@ -2327,16 +2305,10 @@ const ConstEntry kConstants[] = {
     {"DG_NODE_TYPE_TEXT_FIELD", 5.0},
     {"DG_NODE_TYPE_TEXT_AREA", 6.0},
     {"DG_NODE_TYPE_SCROLL_VIEW", 7.0},
-    {"DG_NODE_TYPE_LIST", 8.0},
     {"DG_NODE_TYPE_IMAGE", 9.0},
-    {"DG_NODE_TYPE_DROPDOWN", 10.0},
     {"DG_NODE_TYPE_PROGRESS", 11.0},
-    {"DG_NODE_TYPE_TABS", 12.0},
-    {"DG_NODE_TYPE_TREE", 13.0},
-    {"DG_NODE_TYPE_TABLE", 14.0},
     {"DG_NODE_TYPE_SLIDER", 15.0},
     {"DG_NODE_TYPE_RADIO", 16.0},
-    {"DG_NODE_TYPE_MENUBAR", 17.0},
     {"DG_VALUE_FLOAT", 1.0},
     {"DG_VALUE_LENGTH", 2.0},
     {"DG_VALUE_COLOR", 3.0},

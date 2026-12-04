@@ -14,7 +14,6 @@
 #include <doctest/doctest.h>
 
 #include "drawgui/abi/drawgui.h"
-#include "legacy_abi.h"
 #include "drawgui/graphics/canvas.h"
 #include "drawgui/graphics/raster_surface.h"
 #include "drawgui/render/image_catalog.h"
@@ -158,8 +157,10 @@ TEST_CASE("abi image: rows keep an image alive after dg_app_release_image") {
   opts.height = 200;
   dg_window_t* window = dg_window_create(app, &opts);
   REQUIRE(window != nullptr);
-  dg_node_t* list = dg_node_create(app, DG_NODE_TYPE_LIST);
-  REQUIRE(dg_window_set_root(window, list) == DG_ERR_OK);
+  dg_node_t* root = dg_node_create(app, DG_NODE_TYPE_BOX);
+  REQUIRE(dg_window_set_root(window, root) == DG_ERR_OK);
+  dg_node_t* list = dg_create(root, DG_COMPONENT_LIST, nullptr, nullptr, 0);
+  REQUIRE(list != nullptr);
   REQUIRE(dg_app_set_image_cache_limit(app, 0) == DG_ERR_OK);
 
   const auto bytes = png(16, 16, 5);
@@ -169,10 +170,17 @@ TEST_CASE("abi image: rows keep an image alive after dg_app_release_image") {
   CHECK(dg_app_load_image(app, bytes.data(), static_cast<std::uint32_t>(bytes.size()), 0) == id);  // dedup
   CHECK(dg_app_release_image(app, id) == DG_ERR_OK);  // second load's ref
 
-  std::vector<const char*> texts(1000, "row");
-  std::vector<std::uint32_t> icons(1000, static_cast<std::uint32_t>(id));
-  REQUIRE(dg_list_set_rows(list, texts.data(), nullptr, icons.data(), nullptr, nullptr, 1000, 0) ==
-          DG_ERR_OK);
+  const std::int32_t cols[] = {DG_MODEL_COL_TEXT, DG_MODEL_COL_IMAGE};
+  dg_model_t* model = dg_model_create(cols, 2, 0);
+  REQUIRE(model != nullptr);
+  REQUIRE(dg_model_batch(model, 1) == DG_ERR_OK);
+  for (std::uint64_t k = 1; k <= 1000; ++k) {
+    REQUIRE(dg_model_add(model, k, 0) == DG_ERR_OK);
+    REQUIRE(dg_model_set_text(model, k, 0, "row") == DG_ERR_OK);
+    REQUIRE(dg_model_set_id(model, k, 1, static_cast<std::uint64_t>(id)) == DG_ERR_OK);
+  }
+  REQUIRE(dg_model_batch(model, 0) == DG_ERR_OK);
+  REQUIRE(dg_model_attach(list, model) == DG_ERR_OK);
   CHECK(dg_app_release_image(app, id) == DG_ERR_OK);       // caller's handle gone
   CHECK(dg_app_retain_image(app, id) == DG_ERR_OK);        // rows still hold it
   CHECK(dg_app_release_image(app, id) == DG_ERR_OK);
@@ -183,8 +191,8 @@ TEST_CASE("abi image: rows keep an image alive after dg_app_release_image") {
   CHECK(dg_app_release_image(app, b) == DG_ERR_OK);
 
   // Rows replaced with icon-less ones: now the image is gone.
-  const char* items[1] = {"x"};
-  REQUIRE(dg_list_set_items(list, items, 1, 0) == DG_ERR_OK);
+  REQUIRE(dg_model_destroy(model) == DG_ERR_OK);
+  REQUIRE(dg_set_items(list, "x") == DG_ERR_OK);
   CHECK(dg_app_release_image(app, id) == DG_ERR_INVALID_ARGUMENT);
   CHECK(dg_app_retain_image(app, id) == DG_ERR_INVALID_ARGUMENT);
   dg_app_destroy(app);

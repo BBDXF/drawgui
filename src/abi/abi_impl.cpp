@@ -1312,6 +1312,21 @@ dg_node_t* node_create(dg_app_t* app, std::uint16_t type_id) {
   return alloc_slot(app, *impl, slot);
 }
 
+dg_node_t* node_create_public(dg_app_t* app, std::uint16_t type_id) {
+  switch (type_id) {
+    case DG_NODE_TYPE_LIST:
+    case DG_NODE_TYPE_DROPDOWN:
+    case DG_NODE_TYPE_TABS:
+    case DG_NODE_TYPE_TREE:
+    case DG_NODE_TYPE_TABLE:
+    case DG_NODE_TYPE_MENUBAR:
+      set_last_error("dg_node_create: this type is a component now - use dg_create()");
+      return nullptr;
+    default:
+      return node_create(app, type_id);
+  }
+}
+
 std::int32_t node_set_prop(dg_node_t* node_h, std::uint16_t prop_id, const dg_value* value) {
   if (node_h == nullptr || value == nullptr) {
     return DG_ERR_INVALID_ARGUMENT;

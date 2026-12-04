@@ -183,8 +183,6 @@ export function dg_node_set_resize_events(node: dg_node_t | null, enabled: numbe
 export function dg_node_get_user_data(node: dg_node_t | null): { status: number; out_value: number | bigint };
 export function dg_app_set_tooltip_delay(app: dg_app_t | null, delay_ms: number): number;
 export function dg_debug_node_count(window: dg_window_t | null): number;
-export function dg_slider_get_value(node: dg_node_t | null): { status: number; out_value: number };
-export function dg_radio_select(node: dg_node_t | null): number;
 export function dg_app_add_shortcut(app: dg_app_t | null, chord: string | null, action_id: number): number;
 export function dg_window_add_shortcut(scope: dg_node_t | null, chord: string | null, action_id: number): number;
 export function dg_app_remove_shortcut(app: dg_app_t | null, chord: string | null): number;

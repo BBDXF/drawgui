@@ -92,7 +92,7 @@ function throwsOrErr(fn, msg) { try { fn(); ok(false, msg + ": no throw"); } cat
 // --- surface ---------------------------------------------------------------------------------------
 test("surface: every ABI function is exported", () => {
   const fns = Object.keys(dg).filter((k) => k.startsWith("dg_"));
-  eq(fns.length, 169, "dg_* function count"); // = gen_qjs.py "(N in JS)": 172 ABI functions, three are C-callback-only
+  eq(fns.length, 167, "dg_* function count"); // = gen_qjs.py "(N in JS)": 172 ABI functions, three are C-callback-only
   eq(dg.dg_abi_version(), (K.DG_ABI_VERSION_MAJOR << 16) | K.DG_ABI_VERSION_MINOR, "abi version");
   eq(K.DG_EVENT_CLICK, 2, "DG_EVENT_CLICK");
   eq(K.DG_ERR_OK, 0, "DG_ERR_OK");
@@ -164,9 +164,9 @@ test("out-params: returned as {status, ...} objects", () => {
   ui.setProp(sl, "min_value", 0);
   ui.setProp(sl, "max_value", 10);
   ui.setProp(sl, "value", 4.5);
-  const v = dg.dg_slider_get_value(sl);
+  const v = dg.dg_call(sl, dg.dg_method_by_name("get_value"), []);
   eq(v.status, 0, "slider status");
-  eq(v.out_value, 4.5, "slider value");
+  eq(Number(v.ret), 4.5, "slider value");
   // uint64 out-param: number when safe, BigInt above 2^53
   eq(dg.dg_node_set_user_data(sl, 12345), 0, "set_user_data");
   eq(dg.dg_node_get_user_data(sl).out_value, 12345, "user_data number");

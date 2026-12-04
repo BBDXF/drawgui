@@ -37,16 +37,10 @@ node_type.CHECKBOX=4
 node_type.TEXT_FIELD=5
 node_type.TEXT_AREA=6
 node_type.SCROLL_VIEW=7
-node_type.LIST=8
 node_type.IMAGE=9
-node_type.DROPDOWN=10
 node_type.PROGRESS=11
-node_type.TABS=12
-node_type.TREE=13
-node_type.TABLE=14
 node_type.SLIDER=15
 node_type.RADIO=16
-node_type.MENUBAR=17
 value_type.FLOAT=1
 value_type.LENGTH=2
 value_type.COLOR=3
@@ -397,8 +391,6 @@ dg_node_set_resize_events: int32_t(dg_node_t*,int32_t)
 dg_node_get_user_data: int32_t(dg_node_t*,uint64_t*)
 dg_app_set_tooltip_delay: int32_t(dg_app_t*,int32_t)
 dg_debug_node_count: int32_t(dg_window_t*)
-dg_slider_get_value: int32_t(dg_node_t*,float*)
-dg_radio_select: int32_t(dg_node_t*)
 dg_app_add_shortcut: int32_t(dg_app_t*,const char*,uint16_t)
 dg_window_add_shortcut: int32_t(dg_node_t*,const char*,uint16_t)
 dg_app_remove_shortcut: int32_t(dg_app_t*,const char*)

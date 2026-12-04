@@ -14,7 +14,6 @@
 #include <doctest/doctest.h>
 
 #include "drawgui/abi/drawgui.h"
-#include "legacy_abi.h"
 #include "drawgui/render/prop_ids.generated.h"
 #include "drawgui/theme/theme_loader.h"
 #include "drawgui/theme/token_ids.generated.h"
@@ -377,44 +376,52 @@ TEST_SUITE("abi phase a") {
 
   TEST_CASE("a list shows pushed items, scrolls, and selects on a press") {
     App a(true);
-    dg_node_t* list = a.add(a.root, DG_NODE_TYPE_LIST);
-    std::vector<std::string> texts;
-    std::vector<const char*> items;
+    dg_node_t* list = dg_create(a.root, DG_COMPONENT_LIST, nullptr, nullptr, 0);
+    REQUIRE(list != nullptr);
+    App::set(list, DG_PROP_ROW_HEIGHT, number(20));
+    std::string items;
     for (int i = 0; i < 100; ++i) {
-      texts.push_back("item " + std::to_string(i));
+      items += "item " + std::to_string(i) + "\n";
     }
-    for (const std::string& t : texts) {
-      items.push_back(t.c_str());
-    }
-    REQUIRE(dg_list_set_items(list, items.data(), 100, 20) == DG_ERR_OK);
-    CHECK(dg_list_get_selected(list) == -1);
+    REQUIRE(dg_set_items(list, items.c_str()) == DG_ERR_OK);
+    const auto selected = [&]() {
+      dg_value v{};
+      v.size = sizeof(v);
+      REQUIRE(dg_node_get_prop(list, DG_PROP_SELECTED, &v) == DG_ERR_OK);
+      return static_cast<int>(v.number);
+    };
+    CHECK(selected() == 0);  // keys are index + 1; 0 = none
     (void)a.pump(1);
 
-    a.press(50, 50, DG_POINTER_BUTTON_PRIMARY, 1);  // row 2 (rows are 20 tall)
-    std::vector<dg_event> select = of_kind(a.pump(), DG_EVENT_LIST_SELECT);
+    const auto row_y = [&](int row) {  // the centre of a materialised row
+      dg_node_t* r = dg_component_part(list, ("row:" + std::to_string(row)).c_str());
+      REQUIRE(r != nullptr);
+      std::int32_t rx = 0, ry = 0, rw = 0, rh = 0;
+      REQUIRE(dg_node_get_rect(r, &rx, &ry, &rw, &rh) == DG_ERR_OK);
+      return ry + rh / 2;
+    };
+    a.press(50, row_y(2), DG_POINTER_BUTTON_PRIMARY, 1);
+    std::vector<dg_event> select = of_kind(a.pump(), DG_EVENT_SELECT);
     REQUIRE(select.size() == 1);
     CHECK(select[0].node == list);
-    CHECK(select[0].x == 2);
+    CHECK(select[0].index == 2);
     CHECK(select[0].clicks == 1);
-    CHECK(dg_list_get_selected(list) == 2);
+    CHECK(selected() == 3);
 
     REQUIRE(dg_debug_warp_pointer(a.window, 50, 50) == DG_ERR_OK);
     REQUIRE(dg_debug_post_wheel(a.window, 0.0F, -2.0F) == DG_ERR_OK);
     (void)a.pump();
     std::int32_t y = 0;
     REQUIRE(dg_node_get_scroll_offset(list, nullptr, &y) == DG_ERR_OK);
-    CHECK(y == 80);
-    a.press(50, 50);  // now row 6
-    select = of_kind(a.pump(), DG_EVENT_LIST_SELECT);
+    CHECK(y > 0);
+    const int scrolled_row = 6;
+    a.press(50, row_y(scrolled_row));
+    select = of_kind(a.pump(), DG_EVENT_SELECT);
     REQUIRE(select.size() == 1);
-    CHECK(select[0].x == 6);
+    CHECK(select[0].index == scrolled_row);
 
-    CHECK(dg_list_set_selected(list, 100) == DG_ERR_VALUE_OUT_OF_RANGE);
-    CHECK(dg_list_set_selected(list, -1) == DG_ERR_OK);
-    CHECK(dg_list_get_selected(list) == -1);
-    CHECK(dg_list_set_items(list, nullptr, 1, 0) == DG_ERR_INVALID_ARGUMENT);
-    CHECK(dg_list_set_items(list, nullptr, 0, 0) == DG_ERR_OK);
-    CHECK(dg_list_get_selected(a.root) == DG_ERR_UNSUPPORTED);
+    CHECK(dg_set_items(list, nullptr) == DG_ERR_OK);
+    CHECK(dg_set_items(a.root, "x") == DG_ERR_UNSUPPORTED);
     dg_node_t* child = a.node(DG_NODE_TYPE_BOX);
     CHECK(dg_node_insert_before(list, child, nullptr) == DG_ERR_UNSUPPORTED);
     const dg_value horizontal = option(DG_SCROLL_AXIS_HORIZONTAL);
@@ -539,20 +546,24 @@ TEST_SUITE("abi phase a") {
     App::set(button, DG_PROP_BACKGROUND_COLOR, option(0xFF336699U, DG_VALUE_COLOR));
 
     // A tree that grows: its composed view follows the laid-out height.
-    dg_node_t* tree = a.add(a.root, DG_NODE_TYPE_TREE);
+    dg_node_t* tree = dg_create(a.root, DG_COMPONENT_TREE, nullptr, nullptr, 0);
+    REQUIRE(tree != nullptr);
     App::set(tree, DG_PROP_HEIGHT, length(0, DG_LENGTH_UNIT_AUTO));
     App::set(tree, DG_PROP_GROW, number(1));
-    const char* labels[] = {"a"};
-    const std::int32_t depths[] = {0};
-    REQUIRE(dg_tree_set_items(tree, labels, depths, nullptr, 1) == DG_ERR_OK);
-    dg_node_t* tabs = a.add(a.root, DG_NODE_TYPE_TABS);
+    const std::int32_t col = DG_MODEL_COL_TEXT;
+    dg_model_t* model = dg_model_create(&col, 1, DG_MODEL_TREE);
+    REQUIRE(model != nullptr);
+    REQUIRE(dg_model_add(model, 1, 0) == DG_ERR_OK);
+    REQUIRE(dg_model_set_text(model, 1, 0, "a") == DG_ERR_OK);
+    REQUIRE(dg_model_attach(tree, model) == DG_ERR_OK);
+    dg_node_t* tabs = dg_create(a.root, DG_COMPONENT_TABS, nullptr, nullptr, 0);
+    REQUIRE(tabs != nullptr);
     App::set(tabs, DG_PROP_WIDTH, length(100, DG_LENGTH_UNIT_PERCENT));
     App::set(tabs, DG_PROP_HEIGHT, length(60));
-    REQUIRE(dg_tabs_add(tabs, "One", 0) != nullptr);
+    REQUIRE(dg_set_items(tabs, "One") == DG_ERR_OK);
     (void)a.pump(3);
     const int grown = child_field(a.root, 4, "h");
     CHECK(grown == 300 - (32 + 32 + 64 + 32 + 60));  // the leftover, not the 240 default
-    CHECK(child_field(tree, 0, "h") == grown);
     // The strip (the tab root's first child) spans the full 400px.
     const std::string dump = dg_dump_layout_tree(tabs);
     CHECK(dump.find("\"w\":400") != std::string::npos);

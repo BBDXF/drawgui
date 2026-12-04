@@ -212,6 +212,8 @@ def compare(defs: Definitions, locked: LockedState) -> tuple[list[str], bool]:
             current_constants[f"{g.name}.{v.name}"] = v.id
     for key, locked_id in locked.constants.items():
         current_id = current_constants.get(key)
+        if current_id is None and ACCEPT_REMOVALS:
+            continue
         if current_id is None:
             violations.append(
                 f"constant '{key}' (id {locked_id}) is locked but is gone from "

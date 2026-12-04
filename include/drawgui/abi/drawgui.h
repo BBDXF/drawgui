@@ -37,13 +37,13 @@
 extern "C" {
 #endif
 
-/* MAJOR<<16 | MINOR. Current build: 0.29
+/* MAJOR<<16 | MINOR. Current build: 0.30
  * (design.md section 5.8 decision 4). Compare dg_abi_version() against
  * this at link time if the two might disagree (a plugin scenario);
  * this project's own examples do not, because they always link the
  * library they were built against. */
 #define DG_ABI_VERSION_MAJOR 0u
-#define DG_ABI_VERSION_MINOR 29u
+#define DG_ABI_VERSION_MINOR 30u
 
 /* -- Opaque handle types --------------------------------------------------- */
 
@@ -434,70 +434,18 @@ typedef int32_t (*dg_model_bind_fn)(dg_model_t* model, uint64_t key, int32_t ind
 /* bound DG_ACTION_SCROLL_* action is applied, then still reported as */
 /* DG_EVENT_ACTION). dg_node_get_scroll_offset() reads the offset. */
 #define DG_NODE_TYPE_SCROLL_VIEW 7u
-/* ABI 0.2: a virtualized single-column list of text rows (WidgetKind::kList), */
-/* 240x200 by default: a pool of row nodes sized from the viewport height is */
-/* recycled while it scrolls, so its item count is bounded only by 2^24 and any */
-/* viewport height shows a full page of rows. The data is pushed, not pulled: */
-/* dg_list_set_items() copies an array of UTF-8 strings (dg_list_update_items() */
-/* edits a range or resizes without re-sending everything); rows are 28px tall */
-/* unless dg_list_set_items() says otherwise. A primary press on a row selects */
-/* it (dg_list_get_selected()/dg_list_set_selected(); the row is filled with */
-/* color.primary at reduced opacity) and queues DG_EVENT_LIST_SELECT. The wheel */
-/* and its scrollbar scroll it, as for DG_NODE_TYPE_SCROLL_VIEW. Rows draw with */
-/* the default font in color.on-surface; DG_PROP_FONT_SIZE on the list sets */
-/* their size. Focusable (a press, Tab, dg_node_focus()): while focused, */
-/* Up/Down/Home/End/PageUp/PageDown move the selection, scroll it into view and */
-/* queue DG_EVENT_LIST_SELECT with `clicks` 0; Space toggles the selected row's */
-/* check box (DG_EVENT_ROW_PART). */
-#define DG_NODE_TYPE_LIST 8u
 /* ABI 0.2: a box that paints a decoded image (no fill of its own), 64x64 by */
 /* default. dg_node_set_image_data()/dg_node_set_image_file() set its picture */
 /* (PNG, JPEG, WebP or SVG); DG_PROP_IMAGE_FIT (default DG_IMAGE_FIT_CONTAIN) */
 /* and DG_PROP_IMAGE_PLACEHOLDER_COLOR apply. The image setters also work on a */
 /* DG_NODE_TYPE_BOX. */
 #define DG_NODE_TYPE_IMAGE 9u
-/* ABI 0.2 phase B: a dropdown (WidgetKind::kDropdown, dg::Dropdown), 200x32 by */
-/* default: a bordered button showing the selected option's text. A primary */
-/* press (or Down/Enter while focused) opens the option menu as an overlay */
-/* popup; choosing a different option queues DG_EVENT_VALUE_CHANGED. */
-/* dg_dropdown_set_items() sets the options, */
-/* dg_dropdown_get_selected()/dg_dropdown_set_selected() read/write the */
-/* selection; dg_node_set_text(DG_PROP_TEXT) sets the placeholder shown while */
-/* nothing is selected. Focusable. Colours come from the theme */
-/* (color.surface/on-surface/border). */
-#define DG_NODE_TYPE_DROPDOWN 10u
 /* ABI 0.2 phase B: a progress bar (dg::ProgressBar), 200x8 by default; the */
 /* track and fill fill the node. DG_PROP_VALUE (DG_VALUE_FLOAT, 0..1) sets the */
 /* fraction; DG_PROP_INDETERMINATE (DG_VALUE_BOOL) switches to an endless sweep */
 /* animated by dg_wait_events() (it wakes about every 16 ms while one is */
 /* visible). Not focusable. */
 #define DG_NODE_TYPE_PROGRESS 11u
-/* ABI 0.2 phase B: a tab strip with one panel per tab (dg::Tabs), 320x240 by */
-/* default. dg_tabs_add() appends a tab and returns its panel - a live column */
-/* DG_NODE_TYPE_BOX filling the panel area that takes children through */
-/* dg_node_insert_before(). Only the selected panel is shown; hidden panels are */
-/* disabled (they leave Tab order). A primary press on a tab, or */
-/* Left/Right/Home/End/Enter while a tab has focus, selects it and queues */
-/* DG_EVENT_TAB_SELECT. dg_tabs_get_selected()/dg_tabs_set_selected(). */
-#define DG_NODE_TYPE_TABS 12u
-/* ABI 0.2 phase B: a virtualized tree view (dg::TreeView), 240x240 by default. */
-/* dg_tree_set_items() pushes a flattened, depth-annotated item list (copied). */
-/* Clicks and Up/Down/Left/Right/Home/End/PageUp/PageDown/Enter select, expand */
-/* and collapse (DG_EVENT_TREE_SELECT/_EXPAND/_COLLAPSE); the wheel and its */
-/* scrollbar scroll it. Focusable. DG_PROP_HEIGHT sizes it; percentage heights, */
-/* DG_PROP_GROW and a parent's stretch are honoured too (the viewport follows */
-/* the laid-out size after each layout). */
-#define DG_NODE_TYPE_TREE 13u
-/* ABI 0.2 phase B: a virtualized table with a header row (dg::Table), 360x240 */
-/* by default. dg_table_set_columns() defines columns (title, width, sortable), */
-/* dg_table_set_cells() pushes the row-major cell strings (copied). A press on a */
-/* row (or Up/Down/Home/End/PageUp/PageDown while focused) selects it - */
-/* DG_EVENT_TABLE_SELECT; a press on a sortable header queues */
-/* DG_EVENT_TABLE_SORT - the caller sorts its data, pushes it again and calls */
-/* dg_table_set_sort_indicator(). Focusable. DG_PROP_HEIGHT sizes it; percentage */
-/* heights, DG_PROP_GROW and a parent's stretch are honoured too (the viewport */
-/* follows the laid-out size after each layout). */
-#define DG_NODE_TYPE_TABLE 14u
 /* ABI 0.2: a horizontal slider (WidgetKind::kSlider), 200x20 by default: a */
 /* rounded track (theme color.border) and a round thumb as tall as the track */
 /* (color.primary), a caller-invisible composed child. DG_PROP_VALUE */
@@ -525,12 +473,6 @@ typedef int32_t (*dg_model_bind_fn)(dg_model_t* model, uint64_t key, int32_t ind
 /* queue DG_EVENT_CLICK on it with clicks = 0 and x/y = 0. Each radio is its own */
 /* Tab stop. */
 #define DG_NODE_TYPE_RADIO 16u
-/* ABI 0.2: a horizontal menu bar */
-/* (dg_menubar_set_menus()/dg_menubar_set_entry()). A press on a title drops its */
-/* menu down; choosing an entry queues DG_EVENT_MENU_ACTIVATE with `node` = the */
-/* bar, `column` = the bar menu, `x`/`item` = the entry and `command` its */
-/* command. Takes no children. */
-#define DG_NODE_TYPE_MENUBAR 17u
 
 /* dg_value::type. */
 /* PropType::k_float. */
@@ -1948,7 +1890,9 @@ DG_EXPORT dg_window_t* dg_window_create(dg_app_t* app, const dg_window_opts* opt
 DG_EXPORT int32_t dg_window_set_root(dg_window_t* window, dg_node_t* node);
 
 /* Allocates a PENDING node - not yet part of any window's tree. See */
-/* DG_NODE_TYPE_*. */
+/* DG_NODE_TYPE_*. ABI 0.30: collections, dropdowns, tabs and menu bars are */
+/* components - make them with dg_create(); their native node types are internal */
+/* and rejected here. */
 DG_EXPORT dg_node_t* dg_node_create(dg_app_t* app, uint16_t type_id);
 
 /* dg::set_prop() at the ABI boundary. Works on pending or live nodes. */
@@ -2648,16 +2592,6 @@ DG_EXPORT int32_t dg_app_set_tooltip_delay(dg_app_t* app, int32_t delay_ms);
 /* baseline). Negative DG_ERR_* on failure. */
 DG_EXPORT int32_t dg_debug_node_count(dg_window_t* window);
 
-/* ABI 0.2: writes a LIVE DG_NODE_TYPE_SLIDER's current value to `out_value`. */
-/* DG_ERR_INVALID_ARGUMENT for a null `out_value`; DG_ERR_UNSUPPORTED for */
-/* another node type. */
-DG_EXPORT int32_t dg_slider_get_value(dg_node_t* node, float* out_value);
-
-/* ABI 0.2: selects a LIVE DG_NODE_TYPE_RADIO, clearing the other radios of its */
-/* group, and repaints them. Queues no event. DG_ERR_UNSUPPORTED for another */
-/* node type. */
-DG_EXPORT int32_t dg_radio_select(dg_node_t* node);
-
 /* ABI 0.2: binds `chord` (input/shortcuts.toml syntax, e.g. Ctrl+Shift+K) to */
 /* `action_id` (>= DG_USER_ACTION_BASE) in every window of the app (router level */
 /* 4); it queues DG_EVENT_ACTION with a null node. Rebinding a chord replaces */
@@ -2976,7 +2910,9 @@ DG_EXPORT int32_t dg_popup_set_anchor(dg_node_t* popup, dg_node_t* anchor);
 
 /* ABI 0.22: the node handle of a composed component's part: table `header`, */
 /* `body` (the lazy list: dg_lazy_set()/events), `inner`, `cell:N` (header */
-/* cell), `resizer:N`. NULL when there is none. */
+/* cell), `resizer:N`. ABI 0.30: `row:N` on a LAZY/LIST/TREE/GRID/TABLE = the */
+/* materialised row root of row N (NULL when not built). NULL when there is */
+/* none. */
 DG_EXPORT dg_node_t* dg_component_part(dg_node_t* node, const char* name);
 
 /* ABI 0.20: the DG_PROP_* id of a snake_case property name */

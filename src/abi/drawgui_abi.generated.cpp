@@ -110,7 +110,7 @@ extern "C" DG_EXPORT int32_t dg_window_set_root(dg_window_t* window, dg_node_t* 
 
 extern "C" DG_EXPORT dg_node_t* dg_node_create(dg_app_t* app, uint16_t type_id) {
   try {
-    return dg::abi::node_create(app, type_id);
+    return dg::abi::node_create_public(app, type_id);
   } catch (const std::bad_alloc&) {
     dg::abi::set_last_error("dg_node_create: out of memory");
     return nullptr;
@@ -1478,36 +1478,6 @@ extern "C" DG_EXPORT int32_t dg_debug_node_count(dg_window_t* window) {
     return DG_ERR_INTERNAL;
   } catch (...) {
     dg::abi::set_last_error("dg_debug_node_count: unknown exception");
-    return DG_ERR_INTERNAL;
-  }
-}
-
-extern "C" DG_EXPORT int32_t dg_slider_get_value(dg_node_t* node, float* out_value) {
-  try {
-    return dg::abi::slider_get_value(node, out_value);
-  } catch (const std::bad_alloc&) {
-    dg::abi::set_last_error("dg_slider_get_value: out of memory");
-    return DG_ERR_OOM;
-  } catch (const std::exception& e) {
-    dg::abi::set_last_error(std::string("dg_slider_get_value: ") + e.what());
-    return DG_ERR_INTERNAL;
-  } catch (...) {
-    dg::abi::set_last_error("dg_slider_get_value: unknown exception");
-    return DG_ERR_INTERNAL;
-  }
-}
-
-extern "C" DG_EXPORT int32_t dg_radio_select(dg_node_t* node) {
-  try {
-    return dg::abi::radio_select(node);
-  } catch (const std::bad_alloc&) {
-    dg::abi::set_last_error("dg_radio_select: out of memory");
-    return DG_ERR_OOM;
-  } catch (const std::exception& e) {
-    dg::abi::set_last_error(std::string("dg_radio_select: ") + e.what());
-    return DG_ERR_INTERNAL;
-  } catch (...) {
-    dg::abi::set_last_error("dg_radio_select: unknown exception");
     return DG_ERR_INTERNAL;
   }
 }

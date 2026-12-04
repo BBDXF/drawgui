@@ -322,6 +322,10 @@ std::int32_t get_columns(dg_node_t* node, char* buf, std::uint32_t cap, std::uin
 }
 
 dg_node_t* component_part(dg_node_t* node, const char* name) {
+  // `row:N`: the materialised row root of a lazy collection (LAZY/LIST/TREE/GRID, a table's body).
+  if (node != nullptr && name != nullptr && std::strncmp(name, "row:", 4) == 0) {
+    return lazy_row_root(table_body_of(node), std::atoi(name + 4), nullptr);
+  }
   if (node != nullptr && name != nullptr) {
     NodeSlot* s = slot_of_unrestricted(node);
     if (s != nullptr && s->toggle) return toggle_part(node, name);
