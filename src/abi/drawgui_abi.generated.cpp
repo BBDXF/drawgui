@@ -2914,6 +2914,22 @@ extern "C" DG_EXPORT int32_t dg_set_provider(dg_node_t* node, dg_provider_fn fn,
   }
 }
 
+extern "C" DG_EXPORT int32_t dg_set_provider_ex(dg_node_t* node, dg_provider_fn fn, void* user,
+                                                dg_release_fn release) {
+  try {
+    return dg::abi::set_provider_ex(node, fn, user, release);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_set_provider_ex: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_set_provider_ex: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_set_provider_ex: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
 extern "C" DG_EXPORT int32_t dg_set_items(dg_node_t* node, const char* items) {
   try {
     return dg::abi::set_items(node, items);

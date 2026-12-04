@@ -63,6 +63,16 @@ const std::vector<Component>& registry() {
        {DG_EVENT_CHANGE, DG_EVENT_SELECT}, {DG_METHOD_SELECT, DG_METHOD_GET_VALUE}, {"radio"}},
       {DG_COMPONENT_SWITCH, "switch", DG_NODE_TYPE_BOX, &node_base(), {DG_PROP_CHECKED, DG_PROP_TEXT},
        {DG_EVENT_TOGGLE, DG_EVENT_CHANGE}, {DG_METHOD_TOGGLE, DG_METHOD_GET_VALUE}, {"track", "thumb", "label"}},
+      {DG_COMPONENT_BUTTON, "button", DG_NODE_TYPE_BOX, &node_base(), {DG_PROP_TEXT, DG_PROP_CHECKED},
+       {DG_EVENT_ACTIVATE}, {}, {"label", "icon"}},
+      {DG_COMPONENT_SLIDER, "slider", DG_NODE_TYPE_SLIDER, &node_base(),
+       {DG_PROP_MIN_VALUE, DG_PROP_MAX_VALUE, DG_PROP_STEP, DG_PROP_VALUE},
+       {DG_EVENT_CHANGE}, {DG_METHOD_GET_VALUE}, {"track", "fill", "thumb"}},
+      {DG_COMPONENT_PROGRESS, "progress", DG_NODE_TYPE_PROGRESS, &node_base(),
+       {DG_PROP_VALUE, DG_PROP_INDETERMINATE}, {}, {DG_METHOD_GET_VALUE}, {"track", "bar"}},
+      {DG_COMPONENT_SPLITTER, "splitter", DG_NODE_TYPE_BOX, &node_base(), {DG_PROP_VALUE, DG_PROP_DIRECTION},
+       {DG_EVENT_CHANGE, DG_EVENT_RESIZE}, {DG_METHOD_GET_VALUE}, {"first", "handle", "second"}},
+      {DG_COMPONENT_TITLEBAR, "titlebar", DG_NODE_TYPE_BOX, &node_base(), {DG_PROP_TEXT}, {}, {}, {"slot"}},
       {DG_COMPONENT_TEXT_FIELD, "text_field", DG_NODE_TYPE_TEXT_FIELD, &node_base(),
        {DG_PROP_TEXT, DG_PROP_PLACEHOLDER, DG_PROP_MAX_LENGTH},
        {DG_EVENT_TEXT_CHANGED, DG_EVENT_SUBMIT, DG_EVENT_COMPOSITION}, {},
@@ -231,6 +241,13 @@ struct Provider {
   void* user = nullptr;
   bool model = false;  // installed by dg_model_attach
   std::shared_ptr<void> owner;  // keeps an ITEMS model alive
+  dg_release_fn release = nullptr;  // ABI 0.24: frees `user` with the provider
+  Provider() = default;
+  Provider(const Provider&) = delete;
+  Provider& operator=(const Provider&) = delete;
+  ~Provider() {
+    if (release != nullptr) release(user);
+  }
 };
 // The provider lives on the node slot (destroyed with it), not in a global map.
 Provider* provider_of(dg_node_t* node) {
@@ -350,6 +367,23 @@ dg_node_t* create(dg_node_t* parent, std::int32_t kind, const char* name, const 
     set_last_error("dg_create: unknown component kind/name");
     return nullptr;
   }
+  if (c->kind == DG_COMPONENT_TITLEBAR) {  // the window builds its own node
+    dg_node_t* tb = ctl_create(parent, c->kind);
+    if (tb == nullptr) return nullptr;
+    for (std::int32_t i = 0; i < n; ++i) {
+      dg_value v{};
+      v.size = sizeof(dg_value);
+      v.type = init[i].type;
+      v.number = init[i].number;
+      v.bits = init[i].bits;
+      if (node_set_prop(tb, static_cast<std::uint16_t>(init[i].prop_id), &v) != DG_ERR_OK) {
+        set_last_error("dg_create: initial property rejected");
+        node_remove(tb);
+        return nullptr;
+      }
+    }
+    return tb;
+  }
   dg_node_t* node = node_create(parent->app, c->node_type);
   if (node == nullptr) return nullptr;
   if (NodeSlot* slot = slot_of(node)) slot->component_kind = c->kind;
@@ -362,6 +396,7 @@ dg_node_t* create(dg_node_t* parent, std::int32_t kind, const char* name, const 
       c->kind == DG_COMPONENT_RADIO_GROUP || c->kind == DG_COMPONENT_SWITCH) {
     toggle_build(node, parent, c->kind);
   }
+  if (ctl_is_kind(c->kind)) ctl_build(node, c->kind);
   for (std::int32_t i = 0; i < n; ++i) {
     dg_value v{};
     v.size = sizeof(dg_value);
@@ -404,6 +439,7 @@ std::int32_t call(dg_node_t* node, std::int32_t method, const dg_value* args, st
     ret->size = sizeof(dg_value);
   }
   if (slot->toggle) return toggle_call(node, method, args, n, ret);
+  if (ctl_is_kind(c->kind) && method == DG_METHOD_GET_VALUE) return ctl_call(node, c->kind, method, ret);
   if (c->kind == DG_COMPONENT_TABLE) {
     if (method == DG_METHOD_FOCUS) return node_focus(table_body_of(node));
     return table_call(node, method, args, n);
@@ -541,6 +577,19 @@ std::int32_t set_provider(dg_node_t* node, dg_provider_fn fn, void* user) {
   p->user = user;
   p->model = g_next_is_model;
   g_next_is_model = false;
+  return install_provider(node, std::move(p));
+}
+
+std::int32_t set_provider_ex(dg_node_t* node, dg_provider_fn fn, void* user, dg_release_fn release) {
+  if (fn == nullptr) {
+    const std::int32_t rc = install_provider(node, nullptr);
+    if (release != nullptr) release(user);
+    return rc;
+  }
+  auto p = std::make_unique<Provider>();
+  p->fn = fn;
+  p->user = user;
+  p->release = release;  // a failed install destroys `p`, which releases `user`
   return install_provider(node, std::move(p));
 }
 

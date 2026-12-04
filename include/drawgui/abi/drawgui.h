@@ -37,13 +37,13 @@
 extern "C" {
 #endif
 
-/* MAJOR<<16 | MINOR. Current build: 0.23
+/* MAJOR<<16 | MINOR. Current build: 0.24
  * (design.md section 5.8 decision 4). Compare dg_abi_version() against
  * this at link time if the two might disagree (a plugin scenario);
  * this project's own examples do not, because they always link the
  * library they were built against. */
 #define DG_ABI_VERSION_MAJOR 0u
-#define DG_ABI_VERSION_MINOR 23u
+#define DG_ABI_VERSION_MINOR 24u
 
 /* -- Opaque handle types --------------------------------------------------- */
 
@@ -321,6 +321,10 @@ typedef int32_t (*dg_lazy_provider_fn)(dg_node_t* list, int32_t row, dg_node_t* 
 /* it); COUNT/KEY run from dg_set_provider()/dg_call(REFRESH). `user` must */
 /* outlive the provider. */
 typedef uint64_t (*dg_provider_fn)(dg_node_t* node, int32_t op, int32_t index, dg_node_t* cell, int32_t built, void* user);
+
+/* ABI 0.24: frees a provider's `user` once the provider is replaced, cleared or */
+/* its node is destroyed (dg_set_provider_ex()). */
+typedef void (*dg_release_fn)(void* user);
 
 /* ABI 0.21: per-column custom cell binder of a dg_model_t. Runs inside the lazy */
 /* provider scope (touch only `cell` and nodes inside it). `cell` is an empty */
@@ -982,6 +986,27 @@ typedef int32_t (*dg_model_bind_fn)(dg_model_t* model, uint64_t key, int32_t ind
 /* ABI 0.23: CHECKBOX behaviour with `.track` (class dg-switch) and `.thumb` */
 /* parts. */
 #define DG_COMPONENT_SWITCH 13
+/* ABI 0.24: pressable BOX row (class dg-button) with `.label` (DG_PROP_TEXT) */
+/* and `.icon` parts (created on first use); CLICK also queues ACTIVATE on this */
+/* node. DG_PROP_CHECKED/DG_PROP_DISABLED as on any BOX. */
+#define DG_COMPONENT_BUTTON 14
+/* ABI 0.24: the native slider node (DG_NODE_TYPE_SLIDER) as a kind: */
+/* MIN_VALUE/MAX_VALUE/STEP/VALUE; arrows, PageUp/PageDown, Home/End and drag */
+/* are native; every user change queues CHANGE (value) next to SLIDER_CHANGED. */
+/* GET_VALUE. Parts track/fill/thumb alias the node. */
+#define DG_COMPONENT_SLIDER 15
+/* ABI 0.24: the native progress node (DG_NODE_TYPE_PROGRESS) as a kind: VALUE */
+/* 0..1, INDETERMINATE = endless sweep. Parts track/bar alias the node. */
+#define DG_COMPONENT_PROGRESS 16
+/* ABI 0.24: BOX holding parts `first`, `handle`, `second` (put content into the */
+/* panes). DG_PROP_DIRECTION is the orientation (row = side-by-side panes), */
+/* DG_PROP_VALUE the first pane's size in px. Dragging the handle queues CHANGE */
+/* + RESIZE (value = size px). GET_VALUE. */
+#define DG_COMPONENT_SPLITTER 17
+/* ABI 0.24: dg_create() builds the window's built-in title bar */
+/* (dg_titlebar_create) under the parent; DG_PROP_TEXT = title; part `slot`. */
+/* Window-control buttons act by themselves. */
+#define DG_COMPONENT_TITLEBAR 18
 /* First kind reserved for dg_register_component() (not implemented yet). */
 #define DG_COMPONENT_USER_BASE 1024
 
@@ -3042,6 +3067,12 @@ DG_EXPORT const char* dg_event_name(int32_t event);
 /* without collection support. dg_call(DG_METHOD_REFRESH) re-queries count/keys */
 /* and rebinds. */
 DG_EXPORT int32_t dg_set_provider(dg_node_t* node, dg_provider_fn fn, void* user);
+
+/* ABI 0.24: dg_set_provider() plus `release`(user), called exactly once when */
+/* this provider is replaced/cleared or its node is destroyed (also if */
+/* installing fails). Lets a binding hold a script function per node. */
+DG_EXPORT int32_t dg_set_provider_ex(dg_node_t* node, dg_provider_fn fn, void* user,
+                                     dg_release_fn release);
 
 /* ABI 0.20: the ITEMS static provider: `items` is newline-separated lines, each */
 /* `key<TAB>text` (key an unsigned integer) or just `text` (key = index + 1). */

@@ -315,6 +315,8 @@ schema_version = 1
 #        dg_set_columns/dg_get_columns/dg_component_part, DG_PROVIDER_CELL, DG_METHOD_SORT_BY/SCROLL_TO on a table, RESIZE/SORT events.
 #   0.23 Components M4: DG_COMPONENT_CHECKBOX/SWITCH/RADIO/RADIO_GROUP (toggle behaviour: exclusivity, arrow keys, TOGGLE/CHANGE/SELECT events,
 #        parts), DG_METHOD_GET_VALUE; the QuickJS dg_call takes a JS array of values (SORT_BY/SET_COLUMN_WIDTH lose the `bits` form).
+#   0.24 Components M5: DG_COMPONENT_BUTTON/SLIDER/PROGRESS/SPLITTER/TITLEBAR (ACTIVATE, CHANGE, RESIZE), DG_METHOD_GET_VALUE on
+#        slider/splitter; QuickJS dg_set_provider (JS function per node, TABLE/LIST cell bind).
 #   0.21 Components M2b: dg_model_t data model (typed columns text/number/image/check/user, uint64 keys, tree mode,
 #        batch, in-component sort/filter, attach to a LAZY list, per-column custom bind dg_model_bind_fn);
 #        a provider now lives on its node slot and DG_PROP_ROW_HEIGHT on a lazy list is the row estimate.
@@ -330,7 +332,7 @@ schema_version = 1
 #        hand-written dg_exp_* experimental header (no compatibility kept).
 [meta]
 abi_major = 0
-abi_minor = 23
+abi_minor = 24
 
 # --- Opaque handle types -----------------------------------------------------
 #
@@ -763,6 +765,11 @@ values = [
   { name = "RADIO", id = 11, summary = "ABI 0.23: like CHECKBOX with `.dot`; radios of one set are exclusive (the parent RADIO_GROUP, else DG_PROP_RADIO_GROUP id, default 0 per app). VALUE = its key (default index in the set). Arrow keys Left/Up/Right/Down move focus and selection with wrap. Selecting queues SELECT + CHANGE (index, key) on the radio and its group. Methods SELECT, GET_VALUE (key)." },
   { name = "RADIO_GROUP", id = 12, summary = "ABI 0.23: column container owning a radio set; child radios created with this parent join it, dg_set_items() (`text` or `key<TAB>text` lines) builds them. DG_PROP_VALUE selects by key; SELECT(key) selects and queues events; GET_VALUE = selected key (-1 none). Events SELECT/CHANGE (index, key, value = key). Part `radio:N`." },
   { name = "SWITCH", id = 13, summary = "ABI 0.23: CHECKBOX behaviour with `.track` (class dg-switch) and `.thumb` parts." },
+  { name = "BUTTON", id = 14, summary = "ABI 0.24: pressable BOX row (class dg-button) with `.label` (DG_PROP_TEXT) and `.icon` parts (created on first use); CLICK also queues ACTIVATE on this node. DG_PROP_CHECKED/DG_PROP_DISABLED as on any BOX." },
+  { name = "SLIDER", id = 15, summary = "ABI 0.24: the native slider node (DG_NODE_TYPE_SLIDER) as a kind: MIN_VALUE/MAX_VALUE/STEP/VALUE; arrows, PageUp/PageDown, Home/End and drag are native; every user change queues CHANGE (value) next to SLIDER_CHANGED. GET_VALUE. Parts track/fill/thumb alias the node." },
+  { name = "PROGRESS", id = 16, summary = "ABI 0.24: the native progress node (DG_NODE_TYPE_PROGRESS) as a kind: VALUE 0..1, INDETERMINATE = endless sweep. Parts track/bar alias the node." },
+  { name = "SPLITTER", id = 17, summary = "ABI 0.24: BOX holding parts `first`, `handle`, `second` (put content into the panes). DG_PROP_DIRECTION is the orientation (row = side-by-side panes), DG_PROP_VALUE the first pane's size in px. Dragging the handle queues CHANGE + RESIZE (value = size px). GET_VALUE." },
+  { name = "TITLEBAR", id = 18, summary = "ABI 0.24: dg_create() builds the window's built-in title bar (dg_titlebar_create) under the parent; DG_PROP_TEXT = title; part `slot`. Window-control buttons act by themselves." },
   { name = "USER_BASE", id = 1024, summary = "First kind reserved for dg_register_component() (not implemented yet)." },
 ]
 
@@ -2253,6 +2260,19 @@ ret = "int32_t"
 impl = "set_provider"
 params = [{ name = "node", type = "dg_node_t*" }, { name = "fn", type = "dg_provider_fn" }, { name = "user", type = "void*" }]
 summary = "ABI 0.20: installs the unified pull provider on a collection component (today DG_COMPONENT_LAZY; table/tree later): queries COUNT and KEY, arms the lazy pool (row estimate 24 px). fn NULL clears. DG_ERR_UNSUPPORTED for a kind without collection support. dg_call(DG_METHOD_REFRESH) re-queries count/keys and rebinds."
+
+[[callback]]
+name = "dg_release_fn"
+ret = "void"
+params = [{ name = "user", type = "void*" }]
+summary = "ABI 0.24: frees a provider's `user` once the provider is replaced, cleared or its node is destroyed (dg_set_provider_ex())."
+
+[[function]]
+name = "dg_set_provider_ex"
+ret = "int32_t"
+impl = "set_provider_ex"
+params = [{ name = "node", type = "dg_node_t*" }, { name = "fn", type = "dg_provider_fn" }, { name = "user", type = "void*" }, { name = "release", type = "dg_release_fn" }]
+summary = "ABI 0.24: dg_set_provider() plus `release`(user), called exactly once when this provider is replaced/cleared or its node is destroyed (also if installing fails). Lets a binding hold a script function per node."
 
 [[function]]
 name = "dg_set_items"

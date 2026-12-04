@@ -84,6 +84,7 @@ std::int32_t event_by_name(const char* name);
 const char* event_name(std::int32_t event);
 // ABI 0.20 (abi_registry.cpp)
 std::int32_t set_provider(dg_node_t* node, dg_provider_fn fn, void* user);
+std::int32_t set_provider_ex(dg_node_t* node, dg_provider_fn fn, void* user, dg_release_fn release);
 std::int32_t set_items(dg_node_t* node, const char* items);
 // The `user` of the node's installed pull provider (nullptr: none / ITEMS). abi_model.cpp.
 void* provider_user_of(dg_node_t* node);
@@ -129,6 +130,16 @@ dg_node_t* toggle_part(dg_node_t* node, const char* name);
 bool toggle_filter_event(AppImpl& impl, std::size_t index);
 dg_node_t* create(dg_node_t* parent, std::int32_t kind, const char* name, const dg_prop_kv* init,
                   std::int32_t n);
+
+// ABI 0.24 controls: BUTTON/SLIDER/PROGRESS/SPLITTER/TITLEBAR (abi_controls.cpp).
+bool ctl_is_kind(std::int32_t kind);
+dg_node_t* ctl_create(dg_node_t* parent, std::int32_t kind);  // builds node + parts (TITLEBAR: its own node)
+void ctl_build(dg_node_t* node, std::int32_t kind);
+bool ctl_set_prop(dg_node_t* node, std::uint16_t prop, const dg_value* v, std::int32_t* rc);
+bool ctl_set_text(dg_node_t* node, const char* utf8, std::uint32_t len, std::int32_t* rc);
+std::int32_t ctl_call(dg_node_t* node, std::int32_t kind, std::int32_t method, dg_value* ret);
+dg_node_t* ctl_part(dg_node_t* node, const char* name);
+bool ctl_filter_event(AppImpl& impl, std::size_t index);
 
 // ABI 0.22 TABLE (abi_table.cpp).
 std::int32_t set_columns(dg_node_t* node, const char* spec);

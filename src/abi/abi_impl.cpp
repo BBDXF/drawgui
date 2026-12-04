@@ -719,7 +719,7 @@ void append_events(AppImpl& impl, const std::vector<dg::Event>& events) {
     }
     // ABI 0.22: TABLE parts (header drag/click, viewport resize, body selection) are handled here.
     for (std::size_t i = first; i < impl.pending_events.size();) {
-      if (table_filter_event(impl, i) || toggle_filter_event(impl, i)) {
+      if (table_filter_event(impl, i) || toggle_filter_event(impl, i) || ctl_filter_event(impl, i)) {
         impl.pending_events.erase(impl.pending_events.begin() + static_cast<std::ptrdiff_t>(i));
       } else {
         ++i;
@@ -1326,6 +1326,11 @@ std::int32_t node_set_prop(dg_node_t* node_h, std::uint16_t prop_id, const dg_va
     if (toggle_set_prop(node_h, prop_id, value, &trc)) return trc;
   }
 
+  if (live.slot->ctl) {  // ABI 0.24: splitter value/direction, button parts
+    std::int32_t crc = DG_ERR_OK;
+    if (ctl_set_prop(node_h, prop_id, value, &crc)) return crc;
+  }
+
   // 7-6: DG_VALUE_TOKEN is not a literal - it names a $token live reference
   // (design.md section 5.7.2) by token_id (carried in `bits`, the same
   // field an ordinary color value's ARGB already occupies). This reuses
@@ -1397,6 +1402,10 @@ std::int32_t node_set_text(dg_node_t* node_h, std::uint16_t prop_id, const char*
   if (live.slot->toggle && prop_id == DG_PROP_TEXT) {
     std::int32_t trc = DG_ERR_OK;
     if (toggle_set_text(node_h, utf8, len, &trc)) return trc;
+  }
+  if (live.slot->ctl && prop_id == DG_PROP_TEXT) {
+    std::int32_t crc = DG_ERR_OK;
+    if (ctl_set_text(node_h, utf8, len, &crc)) return crc;
   }
   const std::string_view text(utf8 == nullptr ? "" : utf8, len);
   return to_error_code(live.window->set_text(live.slot->node_id, prop_id, text));

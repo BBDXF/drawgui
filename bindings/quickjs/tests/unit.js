@@ -91,7 +91,7 @@ function throwsOrErr(fn, msg) { try { fn(); ok(false, msg + ": no throw"); } cat
 // --- surface ---------------------------------------------------------------------------------------
 test("surface: every ABI function is exported", () => {
   const fns = Object.keys(dg).filter((k) => k.startsWith("dg_"));
-  eq(fns.length, 212, "dg_* function count"); // = gen_qjs.py "(N in JS)": 215 ABI functions, three are C-callback-only
+  eq(fns.length, 213, "dg_* function count"); // = gen_qjs.py "(N in JS)": 216 ABI functions, three are C-callback-only
   eq(dg.dg_abi_version(), (K.DG_ABI_VERSION_MAJOR << 16) | K.DG_ABI_VERSION_MINOR, "abi version");
   eq(K.DG_EVENT_CLICK, 2, "DG_EVENT_CLICK");
   eq(K.DG_ERR_OK, 0, "DG_ERR_OK");
@@ -423,6 +423,40 @@ test("helpers: ui.radio / ui.switch / ui.progress", () => {
   ui.setProgress(p, 2);
   ok(true, "progress set");
 });
+
+test("M5 kinds: slider/splitter/button/titlebar wrappers, JS provider on a table + list", async () => {
+  const sl = ui.slider(root, { min: 0, max: 10, step: 1, value: 3 });
+  eq(ui.call(sl, "get_value"), 3, "slider value");
+  const sp = ui.splitter(root, { direction: "row", size: 90, width: 300, height: 80 });
+  const [p1, p2] = ui.splitterPanes(sp);
+  ok(p1 !== null && p2 !== null, "splitter panes");
+  eq(ui.call(sp, "get_value"), 90, "splitter size");
+  const b = ui.button(root, { text: "Go" });
+  ok(ui.listen(b, "activate", () => {}) !== undefined, "button listen activate");
+  const tb = ui.titlebar(root, { title: "T" });
+  ok(ui.titlebarSlot(tb) !== null, "titlebar slot");
+
+  const t = ui.create(root, "table", { width: 300, height: 120 });
+  check0(dg.dg_set_columns(t, "row_height=24 header_height=20\nA\t100\t20\t1000\t0\tl\t\nB\t100\t20\t1000\t0\tl\t"));
+  const seen = new Set();
+  let freed = 0;
+  ui.provider(t, {
+    count: () => 5,
+    key: (i) => i + 1,
+    cell: (i, col, cell) => { seen.add(`${i}:${col}`); const l = dg.dg_node_create(app, K.DG_NODE_TYPE_LABEL); dg.dg_node_insert_before(cell, l, null); ui.setText(l, `r${i}c${col}`); },
+  });
+  await ui.sleep(60);
+  ok(seen.size >= 2 && seen.has("0:0") && seen.has("0:1"), `table JS cells bound (${seen.size})`);
+  const lst = ui.create(root, "lazy", { width: 200, height: 100 });
+  let bound = 0;
+  ui.provider(lst, { count: () => 4, bind: (i, cell) => { bound++; }, type: () => 0 });
+  await ui.sleep(60);
+  ok(bound > 0, "list JS bind ran");
+  ui.provider(lst, null);
+  dg.dg_node_remove(t); // node destroy releases the function
+  await ui.sleep(30);
+});
+function check0(r) { ok(r === 0, `status ${r}`); }
 
 // --- runner -----------------------------------------------------------------------------------------------------------
 (async () => {

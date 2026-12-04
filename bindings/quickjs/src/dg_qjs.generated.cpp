@@ -2375,6 +2375,8 @@ JSValue js_dg_event_name(JSContext* ctx, JSValueConst, int argc, JSValueConst* a
   return dgq::str_or_null(ctx, r_);
 }
 
+// dg_set_provider_ex: hand-written (installs a JS function as the unified provider (COUNT/KEY/TYPE/BIND/CELL; returns count/key/type, ignored for BIND/CELL); the function is released with the provider or its node), see dgq_manual.cpp
+
 JSValue js_dg_set_items(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   dgq::Call c(ctx, argc, argv, "dg_set_items");
   dg_node_t* node = nullptr;
@@ -2952,6 +2954,7 @@ const FunctionEntry kFunctions[] = {
     {"dg_method_info", js_dg_method_info, 1},
     {"dg_event_by_name", js_dg_event_by_name, 1},
     {"dg_event_name", js_dg_event_name, 1},
+    {"dg_set_provider_ex", dgq::manual_dg_set_provider_ex, 2},
     {"dg_set_items", js_dg_set_items, 2},
     {"dg_set_columns", js_dg_set_columns, 2},
     {"dg_get_columns", js_dg_get_columns, 1},
@@ -2987,7 +2990,7 @@ const size_t kFunctionCount = sizeof(kFunctions) / sizeof(kFunctions[0]);
 
 const ConstEntry kConstants[] = {
     {"DG_ABI_VERSION_MAJOR", 0.0},
-    {"DG_ABI_VERSION_MINOR", 23.0},
+    {"DG_ABI_VERSION_MINOR", 24.0},
     {"DG_NODE_TYPE_BOX", 1.0},
     {"DG_NODE_TYPE_BUTTON", 2.0},
     {"DG_NODE_TYPE_LABEL", 3.0},
@@ -3133,6 +3136,11 @@ const ConstEntry kConstants[] = {
     {"DG_COMPONENT_RADIO", 11.0},
     {"DG_COMPONENT_RADIO_GROUP", 12.0},
     {"DG_COMPONENT_SWITCH", 13.0},
+    {"DG_COMPONENT_BUTTON", 14.0},
+    {"DG_COMPONENT_SLIDER", 15.0},
+    {"DG_COMPONENT_PROGRESS", 16.0},
+    {"DG_COMPONENT_SPLITTER", 17.0},
+    {"DG_COMPONENT_TITLEBAR", 18.0},
     {"DG_COMPONENT_USER_BASE", 1024.0},
     {"DG_METHOD_FOCUS", 1.0},
     {"DG_METHOD_SCROLL_TO", 2.0},

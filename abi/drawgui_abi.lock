@@ -175,6 +175,11 @@ component.CHECKBOX=10
 component.RADIO=11
 component.RADIO_GROUP=12
 component.SWITCH=13
+component.BUTTON=14
+component.SLIDER=15
+component.PROGRESS=16
+component.SPLITTER=17
+component.TITLEBAR=18
 component.USER_BASE=1024
 method.FOCUS=1
 method.SCROLL_TO=2
@@ -434,6 +439,7 @@ dg_method_info: int32_t(int32_t,dg_method_desc*)
 dg_event_by_name: int32_t(const char*)
 dg_event_name: const char*(int32_t)
 dg_set_provider: int32_t(dg_node_t*,dg_provider_fn,void*)
+dg_set_provider_ex: int32_t(dg_node_t*,dg_provider_fn,void*,dg_release_fn)
 dg_set_items: int32_t(dg_node_t*,const char*)
 dg_set_columns: int32_t(dg_node_t*,const char*)
 dg_get_columns: int32_t(dg_node_t*,char*,uint32_t,uint32_t*)

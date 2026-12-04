@@ -87,6 +87,14 @@ MANUAL["dg_lazy_set"] = (
     4,
 )
 
+MANUAL["dg_set_provider_ex"] = (
+    "(node: dg_node_t, provider: ((op: number, index: number, cell: dg_node_t | null, built: number, "
+    "node: dg_node_t) => number) | null): number",
+    "installs a JS function as the unified provider (COUNT/KEY/TYPE/BIND/CELL; returns count/key/type, "
+    "ignored for BIND/CELL); the function is released with the provider or its node",
+    2,
+)
+
 COUNT_NAMES = {"count", "filter_count", "menu_count", "entry_total"}
 SCALARS = {
     "int32_t": "i32",

@@ -169,4 +169,57 @@ JSValue manual_dg_lazy_set(JSContext* ctx, JSValueConst, int argc, JSValueConst*
   return JS_NewInt32(ctx, r);
 }
 
+// -- dg_set_provider_ex: a JS function as the unified provider (TABLE cells / LIST rows) -------
+
+namespace {
+
+struct JsProvider {
+  JSContext* ctx = nullptr;
+  JSValue fn = JS_UNDEFINED;
+};
+
+uint64_t js_provider_trampoline(dg_node_t* node, int32_t op, int32_t index, dg_node_t* cell, int32_t built,
+                                void* user) {
+  auto* p = static_cast<JsProvider*>(user);
+  JSValue args[5] = {JS_NewInt32(p->ctx, op), JS_NewInt32(p->ctx, index), handle_to_js(p->ctx, kNode, cell),
+                     JS_NewInt32(p->ctx, built), handle_to_js(p->ctx, kNode, node)};
+  JSValue r = JS_Call(p->ctx, p->fn, JS_UNDEFINED, 5, args);
+  uint64_t out = 0;
+  if (JS_IsException(r)) {
+    JSValue ex = JS_GetException(p->ctx);
+    const char* msg = JS_ToCString(p->ctx, ex);
+    std::fprintf(stderr, "dg_set_provider_ex provider threw: %s\n", msg != nullptr ? msg : "?");
+    if (msg != nullptr) JS_FreeCString(p->ctx, msg);
+    JS_FreeValue(p->ctx, ex);
+  } else {
+    double d = 0;
+    if (JS_ToFloat64(p->ctx, &d, r) == 0 && d > 0) out = static_cast<uint64_t>(d);
+  }
+  JS_FreeValue(p->ctx, r);
+  for (JSValue& a : args) JS_FreeValue(p->ctx, a);
+  return out;
+}
+
+void js_provider_release(void* user) {
+  auto* p = static_cast<JsProvider*>(user);
+  JS_FreeValue(p->ctx, p->fn);
+  delete p;
+}
+
+}  // namespace
+
+JSValue manual_dg_set_provider_ex(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  Call c(ctx, argc, argv, "dg_set_provider_ex");
+  void* node = nullptr;
+  if (!c.handle(0, "node", kNode, &node)) return JS_EXCEPTION;
+  const bool has_fn = argc > 1 && JS_IsFunction(ctx, argv[1]);
+  if (argc > 1 && !has_fn && !JS_IsNull(argv[1]) && !JS_IsUndefined(argv[1])) {
+    return JS_ThrowTypeError(ctx, "dg_set_provider_ex: provider must be a function or null");
+  }
+  if (!has_fn) return JS_NewInt32(ctx, dg_set_provider_ex(static_cast<dg_node_t*>(node), nullptr, nullptr, nullptr));
+  auto* p = new JsProvider{ctx, JS_DupValue(ctx, argv[1])};
+  return JS_NewInt32(ctx, dg_set_provider_ex(static_cast<dg_node_t*>(node), &js_provider_trampoline, p,
+                                             &js_provider_release));
+}
+
 }  // namespace dgq

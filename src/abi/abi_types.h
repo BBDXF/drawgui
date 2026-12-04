@@ -98,6 +98,9 @@ struct NodeSlot {
   // ABI 0.23: a CHECKBOX/SWITCH/RADIO/RADIO_GROUP node's state (abi_toggle.cpp); on its parts the owner.
   std::shared_ptr<void> toggle;
   dg_node_t* toggle_owner = nullptr;
+  // ABI 0.24: BUTTON/SPLITTER/TITLEBAR state (abi_controls.cpp); on a splitter handle the owner.
+  std::shared_ptr<void> ctl;
+  dg_node_t* ctl_owner = nullptr;
   std::uint32_t gen = 0;  // see dg_node_s::gen
 
   // Meaningful only when state == kLive.

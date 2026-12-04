@@ -166,6 +166,10 @@ export type dg_lazy_provider_fn = unknown;
 // outlive the provider.
 export type dg_provider_fn = unknown;
 
+// ABI 0.24: frees a provider's `user` once the provider is replaced, cleared or
+// its node is destroyed (dg_set_provider_ex()).
+export type dg_release_fn = unknown;
+
 // ABI 0.21: per-column custom cell binder of a dg_model_t. Runs inside the lazy
 // provider scope (touch only `cell` and nodes inside it). `cell` is an empty
 // BOX owned by the row; `built` is -1 the first time this cell is bound (create
@@ -390,6 +394,11 @@ export const component = {
   RADIO: 11,
   RADIO_GROUP: 12,
   SWITCH: 13,
+  BUTTON: 14,
+  SLIDER: 15,
+  PROGRESS: 16,
+  SPLITTER: 17,
+  TITLEBAR: 18,
   USER_BASE: 1024,
 } as const;
 
@@ -1867,6 +1876,10 @@ export declare namespace DrawguiAbi {
   // without collection support. dg_call(DG_METHOD_REFRESH) re-queries count/keys
   // and rebinds.
   function dg_set_provider(node: dg_node_t | null, fn: dg_provider_fn, user: unknown): number;
+  // ABI 0.24: dg_set_provider() plus `release`(user), called exactly once when
+  // this provider is replaced/cleared or its node is destroyed (also if
+  // installing fails). Lets a binding hold a script function per node.
+  function dg_set_provider_ex(node: dg_node_t | null, fn: dg_provider_fn, user: unknown, release: dg_release_fn): number;
   // ABI 0.20: the ITEMS static provider: `items` is newline-separated lines, each
   // `key<TAB>text` (key an unsigned integer) or just `text` (key = index + 1).
   // Replaces the previous items/provider. NULL/empty = no items. Same kinds as

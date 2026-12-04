@@ -186,52 +186,21 @@ export function setProp(node, name, v, state) {
   return check(r, `set ${name}`);
 }
 
-// --- behaviour-built controls (BOX + class + dg_node_set_behaviors) -------------------------
-// These use the default stylesheet's `.dg-button` / `.dg-checkbox` classes; the native
-// NODE.button / NODE.checkbox types are untouched. `opts.app` overrides the app of the
-// most recent createApp(); `opts.class` adds extra classes.
-
-function behaviourBox(parent, opts, cls, mask) {
-  const app = opts.app ?? lastApp;
-  if (!app) throw new Error("no app: call createApp() first or pass opts.app");
-  const node = dg.dg_node_create(app, K.DG_NODE_TYPE_BOX);
-  if (node === null) throw new Error(`dg_node_create(box) failed: ${dg.dg_last_error()}`);
-  check(dg.dg_node_insert_before(parent, node, null), "dg_node_insert_before"); // class/behaviours need a live node
-  check(dg.dg_node_set_class(node, opts.class ? `${cls} ${opts.class}` : cls), "dg_node_set_class");
-  if (mask) check(dg.dg_node_set_behaviors(node, mask), "dg_node_set_behaviors");
-  return node;
-}
+// --- component kinds as thin wrappers (C++ does the work: abi_controls.cpp, abi_toggle.cpp) -----------------
 
 /**
- * button(parent, {text, icon, class, toggle, checked, app}) - a pressable BOX styled as a
- * button; listen with on(node, "click"). `icon` is an image id (dg_image_load...). With
+ * button(parent, {text, icon, class, toggle, checked}) - thin wrapper over the BUTTON kind (pressable,
+ * parts .label .icon); listen with on(node, "click" | "activate"). `icon` is an image id. With
  * `toggle: true` (or `checked` given) it is a toggle button (.toggle) keeping :checked.
  */
 export function button(parent, opts = {}) {
   const toggle = !!opts.toggle || opts.checked !== undefined;
-  const cls = toggle ? "dg-button toggle" : "dg-button";
-  const node = behaviourBox(parent, opts, cls, toggle ? BEHAVIOR.toggle : BEHAVIOR.pressable);
-  const app = opts.app ?? lastApp;
-  setProp(node, "direction", "row");
-  setProp(node, "align", "center");
-  setProp(node, "justify", "center");
-  setProp(node, "gap", 6);
-  setProp(node, "padding_l", 14);
-  setProp(node, "padding_r", 14);
-  setProp(node, "padding_t", 6);
-  setProp(node, "padding_b", 6);
-  setProp(node, "width", "auto");
-  setProp(node, "height", "auto");
-  if (opts.icon !== undefined) {
-    const img = dg.dg_node_create(app, K.DG_NODE_TYPE_IMAGE);
-    check(dg.dg_node_set_image_id(img, opts.icon), "dg_node_set_image_id");
-    check(dg.dg_node_insert_before(node, img, null), "dg_node_insert_before");
-  }
-  if (opts.text !== undefined) {
-    const label = dg.dg_node_create(app, K.DG_NODE_TYPE_LABEL);
-    check(dg.dg_node_insert_before(node, label, null), "dg_node_insert_before");
-    setText(label, opts.text);
-  }
+  const node = create(parent, "button", {});
+  const cls = ["dg-button", toggle ? "toggle" : "", opts.class ?? ""].filter(Boolean).join(" ");
+  check(dg.dg_node_set_class(node, cls), "dg_node_set_class");
+  if (toggle) check(dg.dg_node_set_behaviors(node, BEHAVIOR.toggle), "dg_node_set_behaviors");
+  if (opts.icon !== undefined) check(dg.dg_node_set_image_id(dg.dg_component_part(node, "icon"), opts.icon), "dg_node_set_image_id");
+  if (opts.text !== undefined) setText(node, opts.text);
   if (toggle && opts.checked) setChecked(node, true);
   return node;
 }
@@ -251,13 +220,6 @@ function toggleKind(parent, kind, boxClass, opts) {
   if (opts.text !== undefined) setText(node, opts.text);
   if (opts.checked) setChecked(node, true);
   return node;
-}
-
-function partBox(parent, app, cls) {
-  const part = dg.dg_node_create(app, K.DG_NODE_TYPE_BOX);
-  check(dg.dg_node_insert_before(parent, part, null), "dg_node_insert_before");
-  check(dg.dg_node_set_class(part, cls), "dg_node_set_class");
-  return part;
 }
 
 const groupIds = new Map(); // group name -> integer id (DG_PROP_RADIO_GROUP)
@@ -324,28 +286,72 @@ export function switch_(parent, opts = {}) {
 }
 export { switch_ as switch };
 
-const progressFill = new Map();
-
-/** progress(parent, {value 0..1, class, app}) - `.dg-progress` track with a `.fill` part. */
+/** progress(parent, {value 0..1, indeterminate, width}) - PROGRESS kind (native bar; indeterminate = endless sweep). */
 export function progress(parent, opts = {}) {
-  const app = opts.app ?? lastApp;
-  const track = behaviourBox(parent, opts, "dg-progress", 0);
-  setProp(track, "direction", "row");
-  setProp(track, "width", 200);
-  setProp(track, "height", 4);
-  const fill = partBox(track, app, "fill");
-  setProp(fill, "height", "100%");
-  progressFill.set(track, fill);
-  setProgress(track, opts.value ?? 0);
-  return track;
+  const node = create(parent, "progress", {});
+  if (opts.width !== undefined) setProp(node, "width", opts.width);
+  if (opts.indeterminate) setProp(node, "indeterminate", true);
+  setProgress(node, opts.value ?? 0);
+  return node;
 }
 
 /** Sets a progress() value (clamped 0..1). */
 export function setProgress(node, v) {
-  const fill = progressFill.get(node);
-  if (!fill) throw new Error("not a progress");
-  const f = Math.min(1, Math.max(0, Number(v) || 0));
-  setProp(fill, "width", `${f * 100}%`);
+  setProp(node, "value", Math.min(1, Math.max(0, Number(v) || 0)));
+}
+
+/** slider(parent, {min, max, step, value, width}) - SLIDER kind (keys, drag native); on(node, "change") has e.value. */
+export function slider(parent, opts = {}) {
+  const node = create(parent, "slider", {});
+  for (const [k, p] of [["min", "min_value"], ["max", "max_value"], ["step", "step"], ["width", "width"], ["value", "value"]]) {
+    if (opts[k] !== undefined) setProp(node, p, opts[k]);
+  }
+  return node;
+}
+
+/**
+ * splitter(parent, {direction: "row"|"column", size, width, height, grow}) - SPLITTER kind; put content in
+ * splitterPanes(node) = [first, second]; on(node, "change") / "resize" report the first pane's size (e.value).
+ */
+export function splitter(parent, opts = {}) {
+  const node = create(parent, "splitter", {});
+  for (const [k, p] of [["direction", "direction"], ["width", "width"], ["height", "height"], ["grow", "grow"], ["size", "value"]]) {
+    if (opts[k] !== undefined) setProp(node, p, opts[k]);
+  }
+  return node;
+}
+export function splitterPanes(node) {
+  return [dg.dg_component_part(node, "first"), dg.dg_component_part(node, "second")];
+}
+
+/** titlebar(parent, {title}) - TITLEBAR kind (the window's built-in title bar); titlebarSlot(node) is its free slot. */
+export function titlebar(parent, opts = {}) {
+  const node = create(parent, "titlebar", {});
+  if (opts.title !== undefined) setText(node, opts.title);
+  return node;
+}
+export function titlebarSlot(node) {
+  return dg.dg_component_part(node, "slot");
+}
+
+/**
+ * provider(node, p | null) - a JS-supplied provider for a TABLE (cells) or LIST/lazy (rows):
+ * p = {count(), key?(i), type?(i), bind?(i, cell, built) (list), cell?(i, col, cell, rebind) (table)}.
+ * The function lives on the node and is released with it (dg_set_provider_ex). refresh with call(node, "refresh").
+ */
+export function provider(node, p) {
+  if (p === null || p === undefined) return check(dg.dg_set_provider_ex(node, null), "dg_set_provider_ex");
+  const fn = (op, index, cell, built) => {
+    switch (op) {
+      case K.DG_PROVIDER_COUNT: return p.count();
+      case K.DG_PROVIDER_KEY: return p.key ? p.key(index) : 0;
+      case K.DG_PROVIDER_TYPE: return p.type ? p.type(index) : 0;
+      case K.DG_PROVIDER_BIND: p.bind?.(index, cell, built); return 0;
+      case K.DG_PROVIDER_CELL: p.cell?.(index, built & 0xffff, cell, (built & 0x40000000) !== 0); return 0;
+      default: return 0;
+    }
+  };
+  return check(dg.dg_set_provider_ex(node, fn), "dg_set_provider_ex");
 }
 
 /** :checked of a behaviour-built toggle (button({toggle}) / checkbox()). */
