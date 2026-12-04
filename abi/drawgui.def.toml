@@ -311,6 +311,8 @@ schema_version = 1
 #        dg_component_supports, dg_method_*/dg_event_* name<->id + dg_method_desc signatures.
 #   0.20 Components M2: unified event payload (dg_event index/key/value; shared kinds CHANGE/ACTIVATE/SELECT/TOGGLE/OPEN/CLOSE/SORT/RESIZE/FOCUS),
 #        dg_prop_by_name, dg_set_provider (dg_provider_fn + DG_PROVIDER_*), dg_set_items. Lists queue SELECT/ACTIVATE next to LIST_SELECT.
+#   0.22 Components M3: DG_COMPONENT_TABLE (header, columns, divider resize, header sort, selection; fed by a model or a provider),
+#        dg_set_columns/dg_get_columns/dg_component_part, DG_PROVIDER_CELL, DG_METHOD_SORT_BY/SCROLL_TO on a table, RESIZE/SORT events.
 #   0.21 Components M2b: dg_model_t data model (typed columns text/number/image/check/user, uint64 keys, tree mode,
 #        batch, in-component sort/filter, attach to a LAZY list, per-column custom bind dg_model_bind_fn);
 #        a provider now lives on its node slot and DG_PROP_ROW_HEIGHT on a lazy list is the row estimate.
@@ -326,7 +328,7 @@ schema_version = 1
 #        hand-written dg_exp_* experimental header (no compatibility kept).
 [meta]
 abi_major = 0
-abi_minor = 21
+abi_minor = 22
 
 # --- Opaque handle types -----------------------------------------------------
 #
@@ -754,6 +756,7 @@ values = [
   { name = "LAZY", id = 6, summary = "Primitive: lazy container (DG_NODE_TYPE_LIST; arm it with dg_lazy_set())." },
   { name = "TEXT_FIELD", id = 7, summary = "Primitive: single-line editor." },
   { name = "TEXT_AREA", id = 8, summary = "Primitive: multi-line editor." },
+  { name = "TABLE", id = 9, summary = "ABI 0.22: scroll(h) + sticky header row + lazy body (a DG_NODE_TYPE_SCROLL_VIEW node composed by dg_create). Parts `.header .cell .row .resizer`. Columns: dg_set_columns(); rows: dg_model_attach() (default cells from the column types, header click sorts the model view), dg_set_provider() (DG_PROVIDER_CELL per cell), or the host drives the `body` part with dg_lazy_set(). Events (node = the table): SELECT/ACTIVATE (index, key), SORT (index = column, value = 1 ascending), RESIZE (index = column or -1 for the viewport refill, value = width). Methods SORT_BY(col [, ascending]), SCROLL_TO(key [, align]) (row index without a model), REFRESH." },
   { name = "USER_BASE", id = 1024, summary = "First kind reserved for dg_register_component() (not implemented yet)." },
 ]
 
@@ -771,11 +774,12 @@ values = [
   { name = "SELECT", id = 6, summary = "Reserved." },
   { name = "CLEAR", id = 7, summary = "Reserved." },
   { name = "REFRESH", id = 8, summary = "LAZY: rebind the visible rows (dg_lazy_rebind)." },
-  { name = "SORT_BY", id = 9, summary = "Reserved." },
+  { name = "SORT_BY", id = 9, summary = "TABLE: args (column [, ascending = true]); with ONE arg `bits` != 0 means descending; a model view sorts itself, a SORT event is queued." },
   { name = "EXPAND", id = 10, summary = "Reserved." },
   { name = "COLLAPSE", id = 11, summary = "Reserved." },
   { name = "ADD_ITEM", id = 12, summary = "Reserved." },
   { name = "REMOVE_ITEM", id = 13, summary = "Reserved." },
+  { name = "SET_COLUMN_WIDTH", id = 14, summary = "TABLE: args (column, width px); with ONE arg (the QuickJS dg_call passes one value) number = column and `bits` = width. Clamps to the column's min/max, queues RESIZE." },
 ]
 
 [[constant_group]]
@@ -822,6 +826,7 @@ values = [
   { name = "KEY", id = 2, summary = "Return the stable key (non-zero) of row `index`; 0 for all rows = unkeyed." },
   { name = "TYPE", id = 3, summary = "Return the row's type id >= 0 (rows of one type share a subtree shape)." },
   { name = "BIND", id = 4, summary = "Fill `cell` (the row root; `built` as dg_lazy_provider_fn built_type) for row `index`; return 0." },
+  { name = "CELL", id = 5, summary = "ABI 0.22, TABLE only (instead of BIND): fill `cell` (the column box of row `index`; keep it empty-or-yours) for column `built` & 0xFFFF; bit 0x40000000 is set when the cell was already built before (rebind). Return 0." },
 ]
 
 [[constant_group]]
@@ -2248,6 +2253,25 @@ ret = "int32_t"
 impl = "set_items"
 params = [{ name = "node", type = "dg_node_t*" }, { name = "items", type = "const char*" }]
 summary = "ABI 0.20: the ITEMS static provider: `items` is newline-separated lines, each `key<TAB>text` (key an unsigned integer) or just `text` (key = index + 1). Replaces the previous items/provider. NULL/empty = no items. Same kinds as dg_set_provider()."
+
+[[function]]
+name = "dg_set_columns"
+ret = "int32_t"
+impl = "set_columns"
+params = [{ name = "node", type = "dg_node_t*" }, { name = "spec", type = "const char*" }]
+summary = "ABI 0.22: configures a DG_COMPONENT_TABLE's columns. `spec`: an optional first line `row_height=40 header_height=32`, then one line per column, TAB separated: title, width, min, max, flex (empty = default 120/24/1000000/0), align (l|c|r), flags (s = sortable, f = not resizable). Rebuilds the header and re-arms the body. DG_ERR_UNSUPPORTED for other kinds."
+[[function]]
+name = "dg_get_columns"
+ret = "int32_t"
+impl = "get_columns"
+params = [{ name = "node", type = "dg_node_t*" }, { name = "buf", type = "char*" }, { name = "cap", type = "uint32_t" }, { name = "out_len", type = "uint32_t*" }]
+summary = "ABI 0.22: a table's live column state as TAB separated integers: viewport width, sort column (-1), ascending (1/0), then each column's current width. Two-trip like dg_node_get_text()."
+[[function]]
+name = "dg_component_part"
+ret = "dg_node_t*"
+impl = "component_part"
+params = [{ name = "node", type = "dg_node_t*" }, { name = "name", type = "const char*" }]
+summary = "ABI 0.22: the node handle of a composed component's part: table `header`, `body` (the lazy list: dg_lazy_set()/events), `inner`, `cell:N` (header cell), `resizer:N`. NULL when there is none."
 
 [[function]]
 name = "dg_prop_by_name"

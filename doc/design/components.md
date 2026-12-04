@@ -91,7 +91,7 @@ Generated from `dg_component_info` + a header table: `ui.<kind>(props)` = `creat
 | M1 | Registry + `dg_create/set_prop/get_prop/call/on/component_info`, prop/method/event id tables, event struct; wrap existing 8 primitives. |
 | M2 | Unified provider (`dg_set_provider`) over lazy pool; ITEMS static provider; unified event payload; `dg_prop_by_name`. |
 | M2b | Data model (`dg_model`, section 13): keyed rows/typed columns/tree/sort/filter in C++, auto-refresh by key. |
-| M3 | **TABLE** in C++ (header, resize, sort, selection, columns via provider); port ui.table. |
+| M3 | **TABLE** in C++ (header, resize, sort, selection, columns via provider); port ui.table. **Done (ABI 0.22, section 15).** |
 | M4 | **RADIO + RADIO_GROUP** (exclusivity, arrow keys), then CHECKBOX/SWITCH in C++ on same toggle behaviour. |
 | M5 | BUTTON, SLIDER, PROGRESS, SPLITTER, TITLEBAR C++ (+ keyNav behaviour). |
 | M6 | LIST + TREE + lazy GRID (P-A6) on provider. |
@@ -150,3 +150,13 @@ User-approved design. Three layers, pick the lowest-effort one that fits:
 | dropdown | one option per row | text column | M8 |
 | menu | tree-mode model; text label, check column = checkable | `DG_MODEL_TREE` + text column | M9 |
 Kinds without collection support (`box`, `text_field`, ...) return `DG_ERR_UNSUPPORTED` today. A required column/mode missing returns `DG_ERR_INVALID_ARGUMENT` with `dg_last_error()` naming it.
+
+## 15. TABLE (M3 as built, ABI 0.22)
+- **Kind `table`** (`DG_COMPONENT_TABLE`, node type SCROLL_VIEW, h-scroll): composed in C++ (`src/abi/abi_table.cpp`) of a sticky `.header` row (one `.cell` per column + a `.resizer` divider) and a lazy body list (`.row`, `:hover/:selected` from the default sheet). Parts reachable with `dg_component_part(table, "header"|"body"|"inner"|"cell:N"|"resizer:N")`.
+- **Columns:** `dg_set_columns(table, spec)` (optional first line `row_height=40 header_height=32`; per column a TAB line: title, width, min, max, flex, align l|c|r, flags `s` sortable / `f` fixed); `dg_get_columns` returns the live state (viewport width, sort col/asc, widths). Flex columns re-fill from the viewport width (the table handles its own RESIZED internally).
+- **Rows:** `dg_model_attach(table, model)` (default cells per column type, a USER column needs a custom bind; header click sorts the *view*, selection/scroll by key), or `dg_set_provider(table, fn)` with `DG_PROVIDER_CELL` per cell (`built` = column, bit 0x40000000 when rebinding), or the host drives the `body` part with `dg_lazy_set` (what the JS `ui.table` does for its JS cell builders; QJS cannot bind C callbacks).
+- **Events (node = the table):** `SELECT`/`ACTIVATE` (index, key), `SORT` (index = column, value 1 = ascending; queued after header click and `SORT_BY`), `RESIZE` (index = column, value = width; index -1 = flex refill). Header drag/click and viewport events are consumed internally (not queued for the host).
+- **Methods:** `SORT_BY(col [, asc])`, `SCROLL_TO(key [, align])` (row index without a model), `SET_COLUMN_WIDTH(col, w)`, `REFRESH`. QJS `dg_call` passes ONE value: `SORT_BY` uses `bits` = 1 for descending, `SET_COLUMN_WIDTH` uses `bits` = width.
+- **JS:** `ui.table(app, parent, opts)` keeps its options (`columns`, `onSort/onResize/onSelect`, `rowClass`, `setSort/widths/setColumnWidth/cellOf/stateOf`...) and is now a thin wrapper over `ui.create("table")`; new `opts.model` shows a `ui.model`. Example 42 adapted unchanged in behaviour.
+- **Bench (example 42, 100k rows, same machine/env, old JS table vs C++ table):** vscroll 1.27-1.9 vs 1.28-1.55 ms, hscroll 0.95-1.0 vs 0.79-0.82 ms, resize step ~1.95 vs ~1.9 ms - no regression (absolute numbers are higher than the earlier 0.37/0.22 on this host).
+- Note: example 42 `--verify` pointer drags need a real display (`DISPLAY=:0`); under the dummy driver the drag check fails with the old JS table as well, and is occasionally flaky (~1 in 5) on X.

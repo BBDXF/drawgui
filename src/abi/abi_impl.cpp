@@ -705,6 +705,7 @@ dg_event to_dg_event(AppImpl& impl, const dg::Event& event) {
 
 void append_events(AppImpl& impl, const std::vector<dg::Event>& events) {
   for (const dg::Event& event : events) {
+    const std::size_t first = impl.pending_events.size();
     impl.pending_events.push_back(to_dg_event(impl, event));
     if (std::holds_alternative<dg::events::ListSelectEvent>(event)) {
       // ABI 0.20: the shared component events next to the legacy LIST_SELECT.
@@ -714,6 +715,14 @@ void append_events(AppImpl& impl, const std::vector<dg::Event>& events) {
       if (shared.clicks >= 2) {
         shared.kind = DG_EVENT_ACTIVATE;
         impl.pending_events.push_back(shared);
+      }
+    }
+    // ABI 0.22: TABLE parts (header drag/click, viewport resize, body selection) are handled here.
+    for (std::size_t i = first; i < impl.pending_events.size();) {
+      if (table_filter_event(impl, i)) {
+        impl.pending_events.erase(impl.pending_events.begin() + static_cast<std::ptrdiff_t>(i));
+      } else {
+        ++i;
       }
     }
   }

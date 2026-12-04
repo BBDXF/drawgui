@@ -264,34 +264,53 @@ std::uint64_t model_provider(dg_node_t* list, std::int32_t op, std::int32_t inde
     case DG_PROVIDER_BIND: break;
     default: return 0;
   }
-  (void)list;
   if (index < 0 || static_cast<std::size_t>(index) >= vw->view.size()) return 0;
   const std::uint64_t key = vw->view[static_cast<std::size_t>(index)];
   const Row& row = m->rows.at(key);
   const std::size_t ncol = m->cols.size();
   std::vector<dg_node_t*>* set = nullptr;
+  if (built != -1) table_row_sync(list, cell);
   if (built == -1) {
     dg_value d{};
     d.size = sizeof(dg_value);
     d.type = DG_VALUE_ENUM;
     d.bits = DG_DIRECTION_ROW;
     node_set_prop(cell, DG_PROP_DIRECTION, &d);
+    std::vector<dg_node_t*> boxes;  // TABLE body: one box per column, cells go inside
+    const bool in_table = table_row_build(list, cell, boxes);
     m->cell_sets.emplace_back(ncol, nullptr);
     set = &m->cell_sets.back();
     node_set_user_data(cell, m->cell_sets.size());  // 1-based
     for (std::size_t c = 0; c < ncol; ++c) {
       const std::int32_t t = m->cols[c];
       dg_node_t* n = nullptr;
-      if (m->binds[c].fn != nullptr) {
-        n = make_child(cell, DG_NODE_TYPE_BOX);
-      } else if (t == DG_MODEL_COL_TEXT || t == DG_MODEL_COL_NUMBER) {
-        n = make_child(cell, DG_NODE_TYPE_LABEL);
-      } else if (t == DG_MODEL_COL_IMAGE) {
-        n = make_child(cell, DG_NODE_TYPE_IMAGE);
-      } else if (t == DG_MODEL_COL_CHECK) {
-        n = make_child(cell, DG_NODE_TYPE_CHECKBOX);
+      dg_node_t* host = cell;
+      if (in_table) {
+        if (c >= boxes.size()) continue;
+        host = boxes[c];
       }
-      if (n != nullptr && m->widths[c] > 0) set_width(n, m->widths[c]);
+      if (m->binds[c].fn != nullptr) {
+        n = in_table ? host : make_child(cell, DG_NODE_TYPE_BOX);
+      } else if (t == DG_MODEL_COL_TEXT || t == DG_MODEL_COL_NUMBER) {
+        n = make_child(host, DG_NODE_TYPE_LABEL);
+        if (in_table && n != nullptr) {
+          dg_value g{};
+          g.size = sizeof(dg_value);
+          g.type = DG_VALUE_FLOAT;
+          g.number = 1;
+          node_set_prop(n, DG_PROP_GROW, &g);
+          dg_value a{};
+          a.size = sizeof(dg_value);
+          a.type = DG_VALUE_ENUM;
+          a.bits = static_cast<std::uint32_t>(table_column_align(list, static_cast<std::int32_t>(c)));
+          node_set_prop(n, DG_PROP_TEXT_ALIGN, &a);
+        }
+      } else if (t == DG_MODEL_COL_IMAGE) {
+        n = make_child(host, DG_NODE_TYPE_IMAGE);
+      } else if (t == DG_MODEL_COL_CHECK) {
+        n = make_child(host, DG_NODE_TYPE_CHECKBOX);
+      }
+      if (!in_table && n != nullptr && m->widths[c] > 0) set_width(n, m->widths[c]);
       (*set)[c] = n;
     }
   } else {
@@ -551,6 +570,7 @@ std::int32_t model_clear(dg_model_t* m) {
 }
 
 std::int32_t model_set_sort(dg_model_t* m, dg_node_t* list, std::int32_t col, std::int32_t descending) {
+  list = table_body_of(list);
   if (m == nullptr) return DG_ERR_INVALID_ARGUMENT;
   dg_view_s* v = find_view(m, list);
   if (v == nullptr) return DG_ERR_NOT_APPLICABLE;
@@ -566,6 +586,7 @@ std::int32_t model_set_sort(dg_model_t* m, dg_node_t* list, std::int32_t col, st
 
 std::int32_t model_set_filter(dg_model_t* m, dg_node_t* list, const char* text,
                               const std::int32_t* cols, std::uint32_t count) {
+  list = table_body_of(list);
   if (m == nullptr || (cols == nullptr && count > 0)) return DG_ERR_INVALID_ARGUMENT;
   dg_view_s* v = find_view(m, list);
   if (v == nullptr) return DG_ERR_NOT_APPLICABLE;
@@ -605,6 +626,7 @@ std::int32_t model_set_bind(dg_model_t* m, std::int32_t col, dg_model_bind_fn fn
 
 std::int32_t model_attach(dg_node_t* list, dg_model_t* m) {
   if (list == nullptr) return DG_ERR_INVALID_ARGUMENT;
+  list = table_body_of(list);
   if (m == nullptr) return set_provider(list, nullptr, nullptr);
   // Validation (components.md section 13): a lazy list needs something drawable.
   bool drawable = false;
@@ -619,6 +641,7 @@ std::int32_t model_attach(dg_node_t* list, dg_model_t* m) {
   v->model = m;
   v->node = list;
   rebuild_view(*v);
+  provider_mark_model(list);
   const std::int32_t rc = set_provider(list, &model_provider, v.get());
   if (rc != DG_ERR_OK) return rc;
   m->views.push_back(std::move(v));
@@ -626,6 +649,7 @@ std::int32_t model_attach(dg_node_t* list, dg_model_t* m) {
 }
 
 std::int32_t model_count(dg_model_t* m, dg_node_t* list, std::int32_t total) {
+  list = table_body_of(list);
   if (m == nullptr) return DG_ERR_INVALID_ARGUMENT;
   if (total != 0) return static_cast<std::int32_t>(m->rows.size());
   const dg_view_s* v = find_view(m, list);
@@ -633,6 +657,7 @@ std::int32_t model_count(dg_model_t* m, dg_node_t* list, std::int32_t total) {
 }
 
 std::int32_t model_key_at(dg_model_t* m, dg_node_t* list, std::int32_t index, std::uint64_t* out_key) {
+  list = table_body_of(list);
   if (m == nullptr || out_key == nullptr) return DG_ERR_INVALID_ARGUMENT;
   *out_key = 0;
   const dg_view_s* v = find_view(m, list);
@@ -643,6 +668,7 @@ std::int32_t model_key_at(dg_model_t* m, dg_node_t* list, std::int32_t index, st
 }
 
 std::int32_t model_index_of(dg_model_t* m, dg_node_t* list, std::uint64_t key) {
+  list = table_body_of(list);
   dg_view_s* v = m != nullptr ? find_view(m, list) : nullptr;
   if (v == nullptr) return -1;
   ensure_index(*v);
@@ -651,12 +677,14 @@ std::int32_t model_index_of(dg_model_t* m, dg_node_t* list, std::uint64_t key) {
 }
 
 std::int32_t model_select_key(dg_model_t* m, dg_node_t* list, std::uint64_t key) {
+  list = table_body_of(list);
   const std::int32_t i = model_index_of(m, list, key);
   if (i < 0) return DG_ERR_NOT_FOUND;
   return list_set_selected(list, i);
 }
 
 std::int32_t model_selected_key(dg_model_t* m, dg_node_t* list, std::uint64_t* out_key) {
+  list = table_body_of(list);
   if (m == nullptr || out_key == nullptr) return DG_ERR_INVALID_ARGUMENT;
   *out_key = 0;
   if (find_view(m, list) == nullptr) return DG_ERR_NOT_APPLICABLE;
@@ -664,7 +692,22 @@ std::int32_t model_selected_key(dg_model_t* m, dg_node_t* list, std::uint64_t* o
   return sel < 0 ? DG_ERR_OK : model_key_at(m, list, sel, out_key);
 }
 
+std::int32_t model_sort_view(dg_node_t* list, std::int32_t col, std::int32_t descending) {
+  if (list == nullptr || !provider_is_model(list)) return DG_ERR_NOT_APPLICABLE;
+  auto* v = static_cast<dg_view_s*>(provider_user_of(list));
+  if (v == nullptr) return DG_ERR_NOT_APPLICABLE;
+  return model_set_sort(v->model, list, col, descending);
+}
+
+std::int32_t model_scroll_view_key(dg_node_t* list, std::uint64_t key, std::int32_t align) {
+  if (list == nullptr || !provider_is_model(list)) return DG_ERR_NOT_APPLICABLE;
+  auto* v = static_cast<dg_view_s*>(provider_user_of(list));
+  if (v == nullptr) return DG_ERR_NOT_APPLICABLE;
+  return model_scroll_to_key(v->model, list, key, align);
+}
+
 std::int32_t model_scroll_to_key(dg_model_t* m, dg_node_t* list, std::uint64_t key, std::int32_t align) {
+  list = table_body_of(list);
   const std::int32_t i = model_index_of(m, list, key);
   if (i < 0) return DG_ERR_NOT_FOUND;
   return lazy_scroll_to_row(list, i, align);

@@ -385,6 +385,7 @@ export const component = {
   LAZY: 6,
   TEXT_FIELD: 7,
   TEXT_AREA: 8,
+  TABLE: 9,
   USER_BASE: 1024,
 } as const;
 
@@ -404,6 +405,7 @@ export const method = {
   COLLAPSE: 11,
   ADD_ITEM: 12,
   REMOVE_ITEM: 13,
+  SET_COLUMN_WIDTH: 14,
 } as const;
 
 // ABI 0.19: `category` of dg_component_decl()/dg_component_supports().
@@ -434,6 +436,7 @@ export const provider_op = {
   KEY: 2,
   TYPE: 3,
   BIND: 4,
+  CELL: 5,
 } as const;
 
 // ABI 0.16: bits of dg_node_set_behaviors()' `mask`.
@@ -1864,6 +1867,20 @@ export declare namespace DrawguiAbi {
   // Replaces the previous items/provider. NULL/empty = no items. Same kinds as
   // dg_set_provider().
   function dg_set_items(node: dg_node_t | null, items: string | null): number;
+  // ABI 0.22: configures a DG_COMPONENT_TABLE's columns. `spec`: an optional
+  // first line `row_height=40 header_height=32`, then one line per column, TAB
+  // separated: title, width, min, max, flex (empty = default 120/24/1000000/0),
+  // align (l|c|r), flags (s = sortable, f = not resizable). Rebuilds the header
+  // and re-arms the body. DG_ERR_UNSUPPORTED for other kinds.
+  function dg_set_columns(node: dg_node_t | null, spec: string | null): number;
+  // ABI 0.22: a table's live column state as TAB separated integers: viewport
+  // width, sort column (-1), ascending (1/0), then each column's current width.
+  // Two-trip like dg_node_get_text().
+  function dg_get_columns(node: dg_node_t | null, buf: Uint8Array | null, cap: number, out_len: Uint32Array | null): number;
+  // ABI 0.22: the node handle of a composed component's part: table `header`,
+  // `body` (the lazy list: dg_lazy_set()/events), `inner`, `cell:N` (header
+  // cell), `resizer:N`. NULL when there is none.
+  function dg_component_part(node: dg_node_t | null, name: string | null): dg_node_t | null;
   // ABI 0.20: the DG_PROP_* id of a snake_case property name
   // ("background_color"), or DG_ERR_NOT_FOUND.
   function dg_prop_by_name(name: string | null): number;

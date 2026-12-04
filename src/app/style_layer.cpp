@@ -90,6 +90,17 @@ Slider .thumb:disabled { background: var(--color-on-disabled); }
 .scrollbar:disabled { background: var(--color-disabled); }
 .scrollbar .thumb:disabled { background: var(--color-on-disabled); border-color: var(--color-disabled); }
 
+/* ---- Table parts (.header .cell .row .resizer) ---- */
+.header { background-color: var(--color-surface-alt); }
+.header .cell { color: var(--color-on-surface); font-weight: 600; }
+.header .cell.sortable:hover { background-color: var(--color-hover); }
+.header .cell.sortable:active { background-color: var(--color-pressed); }
+.resizer { background-color: var(--color-border-strong); }
+.resizer:hover, .resizer:active { background-color: var(--color-primary); }
+.resizer.fixed { background-color: transparent; }
+.row:hover { background-color: var(--color-hover); }
+.row:selected { background-color: var(--color-selected); }
+
 /* ---- JS-composed rows / tabs: 100 ms hover fade ---- */
 .row, .tab { transition: background 100ms ease; }
 )CSS";

@@ -37,13 +37,13 @@
 extern "C" {
 #endif
 
-/* MAJOR<<16 | MINOR. Current build: 0.21
+/* MAJOR<<16 | MINOR. Current build: 0.22
  * (design.md section 5.8 decision 4). Compare dg_abi_version() against
  * this at link time if the two might disagree (a plugin scenario);
  * this project's own examples do not, because they always link the
  * library they were built against. */
 #define DG_ABI_VERSION_MAJOR 0u
-#define DG_ABI_VERSION_MINOR 21u
+#define DG_ABI_VERSION_MINOR 22u
 
 /* -- Opaque handle types --------------------------------------------------- */
 
@@ -952,6 +952,16 @@ typedef int32_t (*dg_model_bind_fn)(dg_model_t* model, uint64_t key, int32_t ind
 #define DG_COMPONENT_TEXT_FIELD 7
 /* Primitive: multi-line editor. */
 #define DG_COMPONENT_TEXT_AREA 8
+/* ABI 0.22: scroll(h) + sticky header row + lazy body (a */
+/* DG_NODE_TYPE_SCROLL_VIEW node composed by dg_create). Parts `.header .cell */
+/* .row .resizer`. Columns: dg_set_columns(); rows: dg_model_attach() (default */
+/* cells from the column types, header click sorts the model view), */
+/* dg_set_provider() (DG_PROVIDER_CELL per cell), or the host drives the `body` */
+/* part with dg_lazy_set(). Events (node = the table): SELECT/ACTIVATE (index, */
+/* key), SORT (index = column, value = 1 ascending), RESIZE (index = column or */
+/* -1 for the viewport refill, value = width). Methods SORT_BY(col [, */
+/* ascending]), SCROLL_TO(key [, align]) (row index without a model), REFRESH. */
+#define DG_COMPONENT_TABLE 9
 /* First kind reserved for dg_register_component() (not implemented yet). */
 #define DG_COMPONENT_USER_BASE 1024
 
@@ -974,7 +984,8 @@ typedef int32_t (*dg_model_bind_fn)(dg_model_t* model, uint64_t key, int32_t ind
 #define DG_METHOD_CLEAR 7
 /* LAZY: rebind the visible rows (dg_lazy_rebind). */
 #define DG_METHOD_REFRESH 8
-/* Reserved. */
+/* TABLE: args (column [, ascending = true]); with ONE arg `bits` != 0 means */
+/* descending; a model view sorts itself, a SORT event is queued. */
 #define DG_METHOD_SORT_BY 9
 /* Reserved. */
 #define DG_METHOD_EXPAND 10
@@ -984,6 +995,10 @@ typedef int32_t (*dg_model_bind_fn)(dg_model_t* model, uint64_t key, int32_t ind
 #define DG_METHOD_ADD_ITEM 12
 /* Reserved. */
 #define DG_METHOD_REMOVE_ITEM 13
+/* TABLE: args (column, width px); with ONE arg (the QuickJS dg_call passes one */
+/* value) number = column and `bits` = width. Clamps to the column's min/max, */
+/* queues RESIZE. */
+#define DG_METHOD_SET_COLUMN_WIDTH 14
 
 /* ABI 0.19: `category` of dg_component_decl()/dg_component_supports(). */
 /* Declared prop ids (out_id = DG_PROP_*); includes the inherited base list. */
@@ -1027,6 +1042,10 @@ typedef int32_t (*dg_model_bind_fn)(dg_model_t* model, uint64_t key, int32_t ind
 /* Fill `cell` (the row root; `built` as dg_lazy_provider_fn built_type) for row */
 /* `index`; return 0. */
 #define DG_PROVIDER_BIND 4
+/* ABI 0.22, TABLE only (instead of BIND): fill `cell` (the column box of row */
+/* `index`; keep it empty-or-yours) for column `built` & 0xFFFF; bit 0x40000000 */
+/* is set when the cell was already built before (rebind). Return 0. */
+#define DG_PROVIDER_CELL 5
 
 /* ABI 0.16: bits of dg_node_set_behaviors()' `mask`. */
 /* Hover/:active/click (DG_EVENT_CLICK); focusable; Space/Enter on the focused */
@@ -3007,6 +3026,23 @@ DG_EXPORT int32_t dg_set_provider(dg_node_t* node, dg_provider_fn fn, void* user
 /* Replaces the previous items/provider. NULL/empty = no items. Same kinds as */
 /* dg_set_provider(). */
 DG_EXPORT int32_t dg_set_items(dg_node_t* node, const char* items);
+
+/* ABI 0.22: configures a DG_COMPONENT_TABLE's columns. `spec`: an optional */
+/* first line `row_height=40 header_height=32`, then one line per column, TAB */
+/* separated: title, width, min, max, flex (empty = default 120/24/1000000/0), */
+/* align (l|c|r), flags (s = sortable, f = not resizable). Rebuilds the header */
+/* and re-arms the body. DG_ERR_UNSUPPORTED for other kinds. */
+DG_EXPORT int32_t dg_set_columns(dg_node_t* node, const char* spec);
+
+/* ABI 0.22: a table's live column state as TAB separated integers: viewport */
+/* width, sort column (-1), ascending (1/0), then each column's current width. */
+/* Two-trip like dg_node_get_text(). */
+DG_EXPORT int32_t dg_get_columns(dg_node_t* node, char* buf, uint32_t cap, uint32_t* out_len);
+
+/* ABI 0.22: the node handle of a composed component's part: table `header`, */
+/* `body` (the lazy list: dg_lazy_set()/events), `inner`, `cell:N` (header */
+/* cell), `resizer:N`. NULL when there is none. */
+DG_EXPORT dg_node_t* dg_component_part(dg_node_t* node, const char* name);
 
 /* ABI 0.20: the DG_PROP_* id of a snake_case property name */
 /* ("background_color"), or DG_ERR_NOT_FOUND. */

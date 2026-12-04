@@ -170,6 +170,7 @@ component.SCROLL=5
 component.LAZY=6
 component.TEXT_FIELD=7
 component.TEXT_AREA=8
+component.TABLE=9
 component.USER_BASE=1024
 method.FOCUS=1
 method.SCROLL_TO=2
@@ -184,6 +185,7 @@ method.EXPAND=10
 method.COLLAPSE=11
 method.ADD_ITEM=12
 method.REMOVE_ITEM=13
+method.SET_COLUMN_WIDTH=14
 component_member.PROP=1
 component_member.EVENT=2
 component_member.METHOD=3
@@ -198,6 +200,7 @@ provider_op.COUNT=1
 provider_op.KEY=2
 provider_op.TYPE=3
 provider_op.BIND=4
+provider_op.CELL=5
 behavior.PRESSABLE=1
 behavior.TOGGLE=2
 behavior.DRAGGABLE=4
@@ -427,6 +430,9 @@ dg_event_by_name: int32_t(const char*)
 dg_event_name: const char*(int32_t)
 dg_set_provider: int32_t(dg_node_t*,dg_provider_fn,void*)
 dg_set_items: int32_t(dg_node_t*,const char*)
+dg_set_columns: int32_t(dg_node_t*,const char*)
+dg_get_columns: int32_t(dg_node_t*,char*,uint32_t,uint32_t*)
+dg_component_part: dg_node_t*(dg_node_t*,const char*)
 dg_prop_by_name: int32_t(const char*)
 dg_model_create: dg_model_t*(const int32_t*,uint32_t,uint32_t)
 dg_model_destroy: int32_t(dg_model_t*)

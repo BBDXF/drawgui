@@ -572,31 +572,12 @@ export function lazyList(app, list, { rowHeight, count, rowType, types }) {
   };
 }
 
-// Default header look: theme tokens + :hover/:active on sortable header cells. An app
-// restyles it with its own stylesheet loaded later (.dg-th-row, .dg-th, .dg-sortable, .dg-th-div).
-const TABLE_CSS = `
-.dg-th-row { background-color: var(--color-surface-alt); }
-.dg-th { color: var(--color-on-surface); font-weight: 600; }
-.dg-th.dg-sortable:hover { background-color: var(--color-hover); }
-.dg-th.dg-sortable:active { background-color: var(--color-pressed); }
-.dg-th-div { background-color: var(--color-border-strong); }
-.dg-th-div:hover, .dg-th-div:active { background-color: var(--color-primary); }
-.dg-th-div.dg-fixed { background-color: transparent; }
-.row:hover { background-color: var(--color-hover); }
-.row:selected { background-color: var(--color-selected); }
-`;
-let tableStyled = false;
-function loadTableStyle(app) {
-  if (tableStyled) return;
-  tableStyled = true;
-  dg.dg_app_load_stylesheet(app, TABLE_CSS, K.DG_STYLE_LAYER_DEFAULT); // unknown tokens fall back; ignore partial-skip errors
-}
-
 /**
- * Table on the lazy container (doc/design/redesign.md, "Table"): a column model shared by a
- * header row and the lazy body, horizontal scrolling when the columns are wider than the
- * viewport (the header scrolls with the body, stays fixed vertically), resizable columns
- * (drag the header divider), sortable headers, arbitrary cell content.
+ * Table: a thin wrapper over the C++ TABLE component (ui.create("table"), doc/design/components.md
+ * section 15). The C++ side owns the header (.header .cell .resizer), the column model (px /
+ * min / max / flex fill), divider-drag resizing, header-click sorting, the horizontal scroll
+ * with a sticky header and the body list (.row:hover / .row:selected from the default sheet).
+ * This wrapper keeps the old option names and drives the body with JS row builders:
  *
  *   const t = table(app, parent, {
  *     count: 100000, rowHeight: 40, headerHeight: 32,
@@ -607,21 +588,14 @@ function loadTableStyle(app) {
  *                 text: (row, col) => "..." }],              // default cell: a Label showing text()
  *     onSort(col, ascending) {}, onResize(col, width) {}, onSelect(row, activated) {},
  *     rowClass: (row) => "playing",   // extra classes of the row root (".row.playing"); re-evaluated on rebind()
- *   });
+ *     model,                          // optional ui.model(): the C++ table shows it (default cells,
+ *   });                               //   header click sorts the view) instead of count/text/bind
  *   t.setCount(n) t.rebind() t.insert/remove/move/setKeys   (as lazyList)
  *   t.selected() t.select(row) t.range() t.scrollToRow(row, align) t.scrollOffset() t.setScrollOffset(y)
- *   Rows are `.row` (+ rowClass): style `.row:hover`, `.row:selected`, `.row.playing`; the state also
- *   reaches the cells (`.cell:selected` style: give cells a class via build()).
  *   t.setSort(col, asc)  (indicator)   t.widths()   t.cellOf(e) -> {row, col} | null
- *   t.stateOf(row) -> {cells: [state per column]}  t.setColumnWidth(col, px)
- *
- * With no state to build, a cell is a Label; with build() the cell box is yours (a row
- * container sized to the column: add an Image, a Button, ...). Events from controls in a cell
- * carry the row in e.item; t.cellOf(e) names the column. The whole body stays one focus item:
- * Up/Down/PageUp/PageDown/Home/End select a row, Enter activates it (onSelect(row, true)).
- * Sizing: the table is a layout item (width/height 100% of its parent; pass grow:1 for a flex
- * child, or width/height in px). Flex columns re-fill on DG_EVENT_RESIZED; there is no resize().
- * The body's vertical scrollbar is pinned to the viewport edge, also while h-scrolled.
+ *   t.stateOf(row) -> {cells: [state per column]}  t.setColumnWidth(col, px)  t.sortBy(col, asc)
+ *   t.root (the table node) t.header t.list (the body part)
+ * Sizing: 100% of the parent by default (pass grow:1, or width/height in px).
  */
 export function table(app, parent, opts) {
   const cols = opts.columns.map((c) => ({
@@ -635,199 +609,134 @@ export function table(app, parent, opts) {
     align: "left",
     ...c,
   }));
-  // Size: a normal layout item (100% of the parent by default; give `grow`/`width`/`height`
-  // to place it yourself). The viewport width arrives with DG_EVENT_RESIZED; flex columns
-  // re-fill from it. opts.width / opts.height (px) are optional fixed sizes.
-  let W = typeof opts.width === "number" ? opts.width : 0;
-  const hh = opts.headerHeight ?? 32;
   const rh = opts.rowHeight ?? 36;
-  const divW = 6;
-  loadTableStyle(app);
-  const clampW = (c, w) => Math.max(c.min, Math.min(c.max, Math.round(w)));
-  const eff = cols.map((c) => clampW(c, c.width));
-  const base = cols.map((c) => clampW(c, c.width)); // flex columns' unstretched width
+  const hh = opts.headerHeight ?? 32;
+  const sv = create(parent, "table", {
+    ...(typeof opts.width === "number" ? { width: opts.width } : {}),
+    ...(typeof opts.height === "number" ? { height: opts.height } : {}),
+    ...(opts.grow !== undefined ? { grow: opts.grow } : {}),
+  });
+  const spec =
+    `row_height=${rh} header_height=${hh}\n` +
+    cols
+      .map(
+        (c) =>
+          [c.title, c.width, c.min, c.max, c.flex, { left: "l", center: "c", right: "r" }[c.align] ?? "l",
+           (c.sortable ? "s" : "") + (c.resizable ? "" : "f")].join("\t"),
+      )
+      .join("\n");
+  check(dg.dg_set_columns(sv, spec), "dg_set_columns");
+  const part = (n) => dg.dg_component_part(sv, n);
+  const list = part("body");
+  const header = part("header");
+
+  // live column state mirrored from C++ (RESIZE events)
+  let eff = cols.map((c) => Math.max(c.min, Math.min(c.max, c.width)));
+  let W = 0;
   let version = 1;
-  const total = () => eff.reduce((a, b) => a + b, 0);
-  const layout = () => {
-    cols.forEach((c, i) => {
-      if (c.flex > 0) eff[i] = base[i];
-    });
-    const sum = total();
-    const flex = cols.reduce((a, c) => a + (c.flex > 0 ? c.flex : 0), 0);
-    if (sum < W && flex > 0) {
-      const extra = W - sum;
-      cols.forEach((c, i) => {
-        if (c.flex > 0) eff[i] = clampW(c, eff[i] + Math.floor((extra * c.flex) / flex));
-      });
-    }
+  const sync = () => {
+    const f = dg.dg_get_columns(sv).text.split("\t").map(Number);
+    W = f[0];
+    eff = f.slice(3);
     ++version;
   };
-  layout();
-  const span = () => Math.max(total(), W);
-
-  // ONE horizontal scroll viewport; the column inside holds the header row and the lazy body.
-  // The body's own vertical bar is pinned to the viewport's right edge by the engine, so it
-  // stays visible however wide the columns are.
-  const sv = append(app, parent, {
-    type: "scroll_view",
-    props: {
-      width: typeof opts.width === "number" ? opts.width : "100%",
-      height: typeof opts.height === "number" ? opts.height : "100%",
-      scroll_axis: "horizontal",
-      ...(opts.grow !== undefined ? { grow: opts.grow } : {}),
-    },
-  });
-  const inner = append(app, sv, { type: "box", props: { direction: "column", width: span(), height: "100%" } });
-  const header = append(app, inner, {
-    type: "box",
-    props: { direction: "row", width: span(), height: hh, ...(opts.headerBackground ? { background_color: opts.headerBackground } : {}) },
-  });
-  check(dg.dg_node_set_class(header, "dg-th-row"), "dg_node_set_class");
-  const hcells = [];
-  const hlabels = [];
-  const dividers = [];
-  cols.forEach((c, i) => {
-    const cell = append(app, header, { type: "box", props: { direction: "row", align: "center", width: eff[i], height: hh } });
-    const label = append(app, cell, {
-      type: "label",
-      props: { grow: 1, height: hh, text_align: c.align, padding_l: 8, padding_r: 8 },
-      text: c.title,
-    });
-    const div = append(app, cell, {
-      type: "box",
-      props: { width: divW, height: hh - 12, cursor: c.resizable ? "resize_ew" : "default" },
-    });
-    check(dg.dg_node_set_class(div, c.resizable ? "dg-th-div" : "dg-th-div dg-fixed"), "dg_node_set_class");
-    check(dg.dg_node_set_class(cell, c.sortable ? "dg-th dg-sortable" : "dg-th"), "dg_node_set_class");
-    if (c.resizable) check(dg.dg_node_set_drag_events(div, 1), "dg_node_set_drag_events");
-    hcells.push(cell);
-    hlabels.push(label);
-    dividers.push(div);
-  });
-  const list = append(app, inner, { type: "list", props: { width: span(), grow: 1 } });
-
+  sync();
+  let silent = null;
   let sortCol = -1;
   let sortAsc = true;
-  const paintTitles = () =>
-    cols.forEach((c, i) => setText(hlabels[i], c.title + (i === sortCol ? (sortAsc ? "  \u25B2" : "  \u25BC") : "")));
-  const applyWidths = () => {
-    const t = span();
-    setProp(inner, "width", t);
-    setProp(header, "width", t);
-    setProp(list, "width", t);
-    cols.forEach((_, i) => setProp(hcells[i], "width", eff[i]));
-  };
 
-  const rows = lazyList(app, list, {
-    rowHeight: rh,
-    count: opts.count,
-    types: {
-      row: {
-        build(root) {
-          setProp(root, "direction", "row");
-          setProp(root, "height", rh);
-          const st = { v: 0, boxes: [], cells: [] };
-          cols.forEach((c, i) => {
-            const box = append(app, root, {
-              type: "box",
-              props: { direction: "row", align: "center", width: eff[i], height: rh, padding_l: 8, padding_r: 8 },
-            });
-            st.boxes.push(box);
-            st.cells.push(
-              c.build
-                ? c.build(box, i)
-                : append(app, box, { type: "label", props: { grow: 1, text_align: c.align, height: rh - 8 } }),
-            );
-          });
-          return st;
+  const rows = opts.model
+    ? null
+    : lazyList(app, list, {
+        rowHeight: rh,
+        count: opts.count,
+        types: {
+          row: {
+            build(root) {
+              setProp(root, "direction", "row");
+              setProp(root, "height", rh);
+              const st = { v: 0, boxes: [], cells: [] };
+              cols.forEach((c, i) => {
+                const box = append(app, root, {
+                  type: "box",
+                  props: { direction: "row", align: "center", width: eff[i], height: rh, padding_l: 8, padding_r: 8 },
+                });
+                st.boxes.push(box);
+                st.cells.push(
+                  c.build
+                    ? c.build(box, i)
+                    : append(app, box, { type: "label", props: { grow: 1, text_align: c.align, height: rh - 8 } }),
+                );
+              });
+              return st;
+            },
+            bind(st, row, root) {
+              const cls = opts.rowClass ? `row ${opts.rowClass(row) ?? ""}`.trim() : "row";
+              if (st.cls !== cls) {
+                st.cls = cls;
+                check(dg.dg_node_set_class(root, cls), "dg_node_set_class");
+              }
+              if (st.v !== version) {
+                st.v = version;
+                st.boxes.forEach((b, i) => setProp(b, "width", eff[i]));
+              }
+              cols.forEach((c, i) => {
+                if (c.bind) c.bind(st.cells[i], row, i, st.boxes[i]);
+                else setText(st.cells[i], c.text ? c.text(row, i) : "");
+              });
+            },
+          },
         },
-        bind(st, row, root) {
-          const cls = opts.rowClass ? `row ${opts.rowClass(row) ?? ""}`.trim() : "row";
-          if (st.cls !== cls) {
-            st.cls = cls;
-            check(dg.dg_node_set_class(root, cls), "dg_node_set_class");
-          }
-          if (st.v !== version) {
-            st.v = version;
-            st.boxes.forEach((b, i) => setProp(b, "width", eff[i]));
-          }
-          cols.forEach((c, i) => {
-            if (c.bind) c.bind(st.cells[i], row, i, st.boxes[i]);
-            else setText(st.cells[i], c.text ? c.text(row, i) : "");
-          });
-        },
-      },
-    },
-  });
+      });
+  if (opts.model) check(dg.dg_model_attach(sv, opts.model.handle), "model attach");
 
-  // header: sort on click, resize on divider drag
-  // (a Label is not a widget, so it gets no CLICK: a press + release on it via DRAG events is the click)
-  hlabels.forEach((lab, i) => {
-    if (!cols[i].sortable) return;
-    check(dg.dg_node_set_drag_events(hcells[i], 1), "dg_node_set_drag_events");
-    let down = null;
-    on(hcells[i], "drag", (e) => {
-      if (e.clicks === 0) down = e.x;
-      else if (e.clicks === 2 && down !== null) {
-        const moved = Math.abs(e.x - down) > 4;
-        down = null;
-        if (moved) return;
-        const asc = sortCol === i ? !sortAsc : true;
-        sortCol = i;
-        sortAsc = asc;
-        paintTitles();
-        if (opts.onSort) opts.onSort(i, asc);
-      }
-    });
+  on(sv, "resize", (e) => {
+    sync();
+    if (rows) rows.rebind();
+    if (e.index >= 0 && opts.onResize) opts.onResize(e.index, eff[e.index]);
   });
-  let drag = null;
-  const setWidth = (i, w) => {
-    const nw = clampW(cols[i], w);
-    if (nw === eff[i]) return false;
-    eff[i] = nw;
-    cols[i].flex = 0;
-    base[i] = nw;
-    ++version;
-    applyWidths();
-    rows.rebind();
-    return true;
-  };
-  dividers.forEach((div, i) => {
-    on(div, "drag", (e) => {
-      if (e.clicks === 0) drag = { col: i, x: e.x, w: eff[i] };
-      else if (drag && e.clicks === 1) setWidth(drag.col, drag.w + (e.x - drag.x));
-      else if (drag && e.clicks === 2) {
-        if (opts.onResize) opts.onResize(i, eff[i]);
-        drag = null;
-      }
-    });
+  on(sv, "sort", (e) => {
+    const asc = e.value !== 0;
+    sortCol = e.index;
+    sortAsc = asc;
+    if (silent && silent.col === e.index && silent.asc === asc) {
+      silent = null;
+      return;
+    }
+    if (opts.onSort) opts.onSort(e.index, asc);
   });
-  const fit = (w) => {
-    if (w === W) return;
-    W = w;
-    layout();
-    applyWidths();
-    rows.rebind();
-  };
-  check(dg.dg_node_set_resize_events(sv, 1), "dg_node_set_resize_events");
-  on(sv, "resized", (e) => fit(e.x));
   if (opts.onSelect) on(list, "list_select", (e) => opts.onSelect(e.x, e.clicks === 2));
+  const callOn = (method, number, bits) => {
+    const r = dg.dg_call(sv, dg.dg_method_by_name(method), { type: K.DG_VALUE_FLOAT, number, bits }, 1, null);
+    return check(typeof r === "object" && r !== null ? r.status : r, `call ${method}`);
+  };
 
   return {
     root: sv,
     list,
     header,
-    ...rows,
+    ...(rows ?? {
+      focus: () => dg.dg_node_focus(list),
+      selected: () => dg.dg_list_get_selected(list),
+      select: (row) => check(dg.dg_list_set_selected(list, row), "dg_list_set_selected"),
+      scrollOffset: () => dg.dg_node_get_scroll_offset(list).y,
+      setScrollOffset: (y) => check(dg.dg_node_scroll_to(list, 0, y, 0), "dg_node_scroll_to"),
+      rebind: () => check(dg.dg_call(sv, K.DG_METHOD_REFRESH, null, 0, null).status, "refresh"),
+      stats: () => dg.dg_lazy_get_stats(list),
+    }),
     viewportWidth: () => W,
     widths: () => [...eff],
-    setColumnWidth: (i, w) => setWidth(i, w),
+    setColumnWidth: (i, w) => callOn("set_column_width", i, Math.round(w)),
+    sortBy: (col, asc = true) => callOn("sort_by", col, asc ? 0 : 1),
     setSort(col, asc = true) {
+      // indicator only: no onSort callback
+      silent = { col, asc };
+      callOn("sort_by", col, asc ? 0 : 1);
       sortCol = col;
       sortAsc = asc;
-      paintTitles();
     },
     cellOf(e) {
-      if (e.item < 0) return null;
+      if (!rows || e.item < 0) return null;
       const st = rows.stateOf(e.item);
       if (!st) return null;
       for (let i = 0; i < cols.length; ++i) {

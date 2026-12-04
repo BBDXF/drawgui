@@ -91,6 +91,10 @@ struct NodeSlot {
   // slot) and the DG_PROP_ROW_HEIGHT estimate last written to it (0 = none).
   std::shared_ptr<void> provider;
   std::int32_t row_height = 0;
+  // ABI 0.22: a TABLE node's state (abi_table.cpp), and on its header cells / dividers / body
+  // the owning table node (events of those parts are handled by the table).
+  std::shared_ptr<void> table;
+  dg_node_t* table_owner = nullptr;
   std::uint32_t gen = 0;  // see dg_node_s::gen
 
   // Meaningful only when state == kLive.

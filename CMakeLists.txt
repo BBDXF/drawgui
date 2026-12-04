@@ -346,6 +346,7 @@ if(DRAWGUI_HAVE_SDL3)
     src/abi/abi_components.cpp
     src/abi/abi_registry.cpp
     src/abi/abi_model.cpp
+    src/abi/abi_table.cpp
     src/abi/abi_enterprise.cpp
     src/abi/abi_lazy.cpp
     src/abi/abi_impl.cpp

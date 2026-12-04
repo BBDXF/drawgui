@@ -49,6 +49,11 @@ const std::vector<Component>& registry() {
        {DG_EVENT_SCROLL, DG_EVENT_ROW_BIND, DG_EVENT_ROW_RELEASED, DG_EVENT_SELECT,
         DG_EVENT_ACTIVATE},
        {DG_METHOD_SCROLL_TO, DG_METHOD_REFRESH}, {"row"}},
+      {DG_COMPONENT_TABLE, "table", DG_NODE_TYPE_SCROLL_VIEW, &node_base(),
+       {DG_PROP_ROW_HEIGHT},
+       {DG_EVENT_SELECT, DG_EVENT_ACTIVATE, DG_EVENT_SORT, DG_EVENT_RESIZE, DG_EVENT_SCROLL},
+       {DG_METHOD_SORT_BY, DG_METHOD_SCROLL_TO, DG_METHOD_REFRESH, DG_METHOD_SET_COLUMN_WIDTH},
+       {"header", "cell", "row", "resizer"}},
       {DG_COMPONENT_TEXT_FIELD, "text_field", DG_NODE_TYPE_TEXT_FIELD, &node_base(),
        {DG_PROP_TEXT, DG_PROP_PLACEHOLDER, DG_PROP_MAX_LENGTH},
        {DG_EVENT_TEXT_CHANGED, DG_EVENT_SUBMIT, DG_EVENT_COMPOSITION}, {},
@@ -128,6 +133,7 @@ const MethodSig kMethods[] = {
     {DG_METHOD_COLLAPSE, "collapse", 0, 1, {DG_VALUE_FLOAT, 0, 0, 0}, 0},
     {DG_METHOD_ADD_ITEM, "add_item", 0, 1, {DG_VALUE_FLOAT, 0, 0, 0}, 0},
     {DG_METHOD_REMOVE_ITEM, "remove_item", 0, 1, {DG_VALUE_FLOAT, 0, 0, 0}, 0},
+    {DG_METHOD_SET_COLUMN_WIDTH, "set_column_width", 1, 2, {DG_VALUE_FLOAT, DG_VALUE_FLOAT, 0, 0}, 0},
 };
 
 const MethodSig* find_method(std::int32_t id) {
@@ -213,6 +219,7 @@ const PropName kPropNames[] = {
 struct Provider {
   dg_provider_fn fn = nullptr;
   void* user = nullptr;
+  bool model = false;  // installed by dg_model_attach
   std::shared_ptr<void> owner;  // keeps an ITEMS model alive
 };
 // The provider lives on the node slot (destroyed with it), not in a global map.
@@ -246,6 +253,22 @@ std::int32_t provider_sync(dg_node_t* node, const Provider& p) {
 std::int32_t lazy_trampoline(dg_node_t* list, std::int32_t row, dg_node_t* root,
                              std::int32_t built, void* user) {
   Provider* p = static_cast<Provider*>(user);
+  if (root != nullptr && !p->model && table_column_count(list) >= 0) {
+    // raw provider on a TABLE: the table builds the row (one box per column), the provider
+    // fills each column box with DG_PROVIDER_CELL (built = column | 0x40000000 once built).
+    std::vector<dg_node_t*> boxes;
+    if (built == -1) {
+      table_row_build(list, root, boxes);
+    } else {
+      table_row_sync(list, root);
+      boxes = table_row_boxes(list, root);
+    }
+    for (std::size_t c = 0; c < boxes.size(); ++c) {
+      const std::int32_t b = static_cast<std::int32_t>(c) | (built == -1 ? 0 : 0x40000000);
+      p->fn(list, DG_PROVIDER_CELL, row, boxes[c], b, p->user);
+    }
+    return 0;
+  }
   const std::uint64_t r = p->fn(list, root == nullptr ? DG_PROVIDER_TYPE : DG_PROVIDER_BIND, row,
                                 root, built, p->user);
   return root == nullptr ? static_cast<std::int32_t>(r) : 0;
@@ -256,6 +279,12 @@ std::int32_t install_provider(dg_node_t* node, std::unique_ptr<Provider> p) {
   NodeSlot* slot = slot_of(node);
   if (slot == nullptr) return DG_ERR_INVALID_HANDLE;
   const Component* c = component_of(*slot);
+  if (c != nullptr && c->kind == DG_COMPONENT_TABLE) {  // a table shows its collection in its body
+    node = table_body_of(node);
+    slot = slot_of_unrestricted(node);
+    if (slot == nullptr) return DG_ERR_INVALID_HANDLE;
+    c = component_of(*slot);
+  }
   if (c == nullptr || c->kind != DG_COMPONENT_LAZY) return DG_ERR_UNSUPPORTED;
   const std::int32_t rh = slot->row_height > 0 ? slot->row_height : 24;  // DG_PROP_ROW_HEIGHT
   if (p == nullptr) {
@@ -273,6 +302,32 @@ std::int32_t install_provider(dg_node_t* node, std::unique_ptr<Provider> p) {
 }
 
 }  // namespace
+
+bool provider_installed(dg_node_t* node) { return provider_of(node) != nullptr; }
+bool provider_is_model(dg_node_t* node) {
+  const Provider* p = provider_of(node);
+  return p != nullptr && p->model;
+}
+namespace {
+bool g_next_is_model = false;
+}
+void provider_mark_model(dg_node_t*) { g_next_is_model = true; }  // the next set_provider is a model's
+std::int32_t provider_reinstall(dg_node_t* node) {
+  Provider* p = provider_of(node);
+  if (p == nullptr) return DG_ERR_OK;
+  NodeSlot* slot = slot_of(node);
+  const std::int32_t rh = slot != nullptr && slot->row_height > 0 ? slot->row_height : 24;
+  const std::int32_t rc = lazy_set(node, rh, provider_count(node, *p), &lazy_trampoline, p);
+  return rc != DG_ERR_OK ? rc : provider_sync(node, *p);
+}
+std::int32_t provider_refresh(dg_node_t* node) {
+  if (const Provider* p = provider_of(node)) {
+    const std::int32_t rc = provider_sync(node, *p);
+    if (rc != DG_ERR_OK) return rc;
+    return lazy_rebind(node);
+  }
+  return DG_ERR_OK;  // no provider: the host drives the body
+}
 
 dg_node_t* create(dg_node_t* parent, std::int32_t kind, const char* name, const dg_prop_kv* init,
                   std::int32_t n) {
@@ -292,6 +347,7 @@ dg_node_t* create(dg_node_t* parent, std::int32_t kind, const char* name, const 
     set_last_error("dg_create: parent is not a live node");
     return nullptr;
   }
+  if (c->kind == DG_COMPONENT_TABLE) table_build(node);
   for (std::int32_t i = 0; i < n; ++i) {
     dg_value v{};
     v.size = sizeof(dg_value);
@@ -332,6 +388,10 @@ std::int32_t call(dg_node_t* node, std::int32_t method, const dg_value* args, st
   if (ret != nullptr) {
     *ret = dg_value{};
     ret->size = sizeof(dg_value);
+  }
+  if (c->kind == DG_COMPONENT_TABLE) {
+    if (method == DG_METHOD_FOCUS) return node_focus(table_body_of(node));
+    return table_call(node, method, args, n);
   }
   const bool lazy = c->kind == DG_COMPONENT_LAZY;
   switch (method) {
@@ -464,6 +524,8 @@ std::int32_t set_provider(dg_node_t* node, dg_provider_fn fn, void* user) {
   auto p = std::make_unique<Provider>();
   p->fn = fn;
   p->user = user;
+  p->model = g_next_is_model;
+  g_next_is_model = false;
   return install_provider(node, std::move(p));
 }
 
@@ -482,6 +544,7 @@ std::int32_t set_items(dg_node_t* node, const char* items) {
   if (node == nullptr) return DG_ERR_INVALID_ARGUMENT;
   if (slot == nullptr) return DG_ERR_INVALID_HANDLE;
   const Component* c = component_of(*slot);
+  if (c != nullptr && c->kind == DG_COMPONENT_TABLE) return DG_ERR_UNSUPPORTED;  // columns come from a model
   if (c == nullptr || c->kind != DG_COMPONENT_LAZY) return DG_ERR_UNSUPPORTED;
   const std::int32_t col = DG_MODEL_COL_TEXT;
   std::shared_ptr<dg_model_t> model(model_create(&col, 1, 0), [](dg_model_t* m) { model_destroy(m); });

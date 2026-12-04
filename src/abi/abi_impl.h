@@ -16,10 +16,13 @@
 #include <string>
 
 #include <memory>
+#include <vector>
 
 #include "drawgui/abi/drawgui.h"
 
 namespace dg::abi {
+
+class AppImpl;
 
 // Shared by every trampoline's catch clauses (src/abi/drawgui_abi.generated.cpp)
 // and by last_error() below. Thread-local, matching design.md section 5.8's
@@ -113,6 +116,29 @@ std::int32_t model_index_of(dg_model_t* m, dg_node_t* list, std::uint64_t key);
 std::int32_t model_select_key(dg_model_t* m, dg_node_t* list, std::uint64_t key);
 std::int32_t model_selected_key(dg_model_t* m, dg_node_t* list, std::uint64_t* out_key);
 std::int32_t model_scroll_to_key(dg_model_t* m, dg_node_t* list, std::uint64_t key, std::int32_t align);
+
+// ABI 0.22 TABLE (abi_table.cpp).
+std::int32_t set_columns(dg_node_t* node, const char* spec);
+std::int32_t get_columns(dg_node_t* node, char* buf, std::uint32_t cap, std::uint32_t* out_len);
+dg_node_t* component_part(dg_node_t* node, const char* name);
+void table_build(dg_node_t* sv);
+dg_node_t* table_body_of(dg_node_t* node);  // a table's body list; any other node: itself
+std::int32_t table_column_count(dg_node_t* body);  // -1: not a table body
+std::int32_t table_column_align(dg_node_t* body, std::int32_t col);
+std::int32_t table_row_height(dg_node_t* body);
+bool table_row_build(dg_node_t* body, dg_node_t* root, std::vector<dg_node_t*>& boxes);
+void table_row_sync(dg_node_t* body, dg_node_t* root);
+std::vector<dg_node_t*> table_row_boxes(dg_node_t* body, dg_node_t* root);
+std::int32_t table_call(dg_node_t* node, std::int32_t method, const dg_value* args, std::int32_t n);
+bool table_filter_event(AppImpl& impl, std::size_t index);
+// abi_registry.cpp / abi_model.cpp helpers used by the table.
+bool provider_installed(dg_node_t* node);
+std::int32_t provider_reinstall(dg_node_t* node);  // re-arm the lazy pool (rows rebuilt)
+std::int32_t provider_refresh(dg_node_t* node);    // re-query count/keys, rebind
+bool provider_is_model(dg_node_t* node);
+void provider_mark_model(dg_node_t* node);
+std::int32_t model_sort_view(dg_node_t* list, std::int32_t col, std::int32_t descending);
+std::int32_t model_scroll_view_key(dg_node_t* list, std::uint64_t key, std::int32_t align);
 
 std::int32_t prop_by_name(const char* name);
 std::int32_t node_get_checked(dg_node_t* node);
