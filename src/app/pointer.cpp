@@ -244,6 +244,9 @@ int viewport_extent(const WinState& window, dg::NodeId owner) {
 }
 
 void process_pointer_event(WinState& window, const dg::PointerEvent& event) {
+  if (window.pointer_tap != nullptr && window.pointer_tap(window.pointer_tap_user, event)) {
+    return;
+  }
   // ABI 0.2 phase B: an open dialog/menu, dropdowns, tabs, trees and tables
   // see the event first.
   if (components::route_pointer(window, event)) {

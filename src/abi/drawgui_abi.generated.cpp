@@ -3037,6 +3037,21 @@ extern "C" DG_EXPORT int32_t dg_prop_type(int32_t prop_id) {
   }
 }
 
+extern "C" DG_EXPORT int32_t dg_popup_set_anchor(dg_node_t* popup, dg_node_t* anchor) {
+  try {
+    return dg::abi::popup_set_anchor(popup, anchor);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_popup_set_anchor: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_popup_set_anchor: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_popup_set_anchor: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
 extern "C" DG_EXPORT dg_node_t* dg_component_part(dg_node_t* node, const char* name) {
   try {
     return dg::abi::component_part(node, name);

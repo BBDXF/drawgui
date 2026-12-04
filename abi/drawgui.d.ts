@@ -403,6 +403,7 @@ export const component = {
   LIST: 19,
   TREE: 20,
   GRID: 21,
+  POPUP: 22,
   USER_BASE: 1024,
 } as const;
 
@@ -448,6 +449,35 @@ export const component_prop = {
   MAX: 1034,
   COUNT: 1035,
   SELECTED: 1036,
+  PLACEMENT: 1037,
+  MODAL: 1038,
+  OFFSET: 1039,
+  DISMISS: 1040,
+  OPEN: 1041,
+  CLOSE_REASON: 1042,
+} as const;
+
+// ABI 0.27: DG_PROP_PLACEMENT of a POPUP (where it sits relative to its anchor;
+// flipped / shifted to stay inside the window).
+export const placement = {
+  BOTTOM_START: 0,
+  BOTTOM: 1,
+  BOTTOM_END: 2,
+  TOP_START: 3,
+  TOP: 4,
+  TOP_END: 5,
+  LEFT: 6,
+  RIGHT: 7,
+  AUTO: 8,
+} as const;
+
+// ABI 0.27: why a POPUP closed (DG_EVENT_CLOSE index/value,
+// DG_PROP_CLOSE_REASON).
+export const close_reason = {
+  API: 0,
+  OUTSIDE: 1,
+  ESCAPE: 2,
+  PARENT: 3,
 } as const;
 
 // ABI 0.19: `category` of dg_component_decl()/dg_component_supports().
@@ -1940,6 +1970,10 @@ export declare namespace DrawguiAbi {
   // set/get text); render props are described by the property table
   // (dg.prop_info) and answer DG_ERR_UNSUPPORTED, unknown ids DG_ERR_NOT_FOUND.
   function dg_prop_type(prop_id: number): number;
+  // ABI 0.27: the node a DG_COMPONENT_POPUP is placed against (NULL clears it;
+  // DG_METHOD_OPEN(x, y) uses a point instead). DG_ERR_UNSUPPORTED for a node
+  // that is not a popup, DG_ERR_INVALID_HANDLE for a bad anchor.
+  function dg_popup_set_anchor(popup: dg_node_t | null, anchor: dg_node_t | null): number;
   // ABI 0.22: the node handle of a composed component's part: table `header`,
   // `body` (the lazy list: dg_lazy_set()/events), `inner`, `cell:N` (header
   // cell), `resizer:N`. NULL when there is none.

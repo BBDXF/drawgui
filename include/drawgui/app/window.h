@@ -80,6 +80,9 @@ class Window {
   // Removes `node` and its subtree; on_removed() then fires once per created
   // node that went with it.
   Status remove(NodeId node);
+  // M8: moves a created node to be the LAST child of the layout root (above the window's content),
+  // where a BoxStyle::out_of_flow node is placed against the whole window.
+  Status raise_overlay(NodeId node);
   void set_on_removed(std::function<void(NodeId)> hook);
   // Where children inserted under `node` actually live (a scroll view's
   // content node; `node` itself otherwise).
@@ -194,6 +197,18 @@ class Window {
   // -- Focus -------------------------------------------------------------
   Status focus(NodeId node);
   void clear_focus();
+  // M8 popup layer support. A key tap sees every key event of this window before the runtime
+  // handles it; returning true consumes it. enter_focus_scope() confines Tab (and, `modal`, every
+  // focus change) to `root`'s subtree until exit_focus_scope() (which blurs a focus left inside);
+  // focus_first_in() focuses the first Tab stop under `root`.
+  using KeyTap = bool (*)(void* user, const KeyEvent& event);
+  void set_key_tap(KeyTap tap, void* user);
+  // Likewise for pointer events (the runtime sees an event only when the tap returned false).
+  using PointerTap = bool (*)(void* user, const PointerEvent& event);
+  void set_pointer_tap(PointerTap tap, void* user);
+  Status enter_focus_scope(NodeId root, bool modal);
+  void exit_focus_scope();
+  Status focus_first_in(NodeId root);
   // The focused create() node: a component's composed part (a table's
   // frame, a tab) reports the component, matching FocusChangedEvent::node.
   // nullopt when nothing, or only popup-internal UI (a menu row), is focused.

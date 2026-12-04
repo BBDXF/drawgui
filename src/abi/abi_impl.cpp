@@ -1498,6 +1498,7 @@ std::int32_t node_remove(dg_node_t* node_h) {
   // A PENDING node was never attached to any window's tree at all, so
   // tombstoning the ABI handle below is the whole of what removing one
   // requires.
+  if (slot->popup) popup_before_remove(node_h);
   if (slot->state == NodeSlot::State::kLive) {
     AppImpl* impl = resolve_app(node_h->app);
     // Events already queued keep naming the handles they were queued for.
@@ -1612,6 +1613,9 @@ std::int32_t wait_events(dg_app_t* app, std::int32_t timeout_ms) {
     // A completion arrived while blocked: paint it now rather than at the
     // host's next wait.
     append_events(*impl, impl->app.pump(0));
+  }
+  for (int i = 0; i < 3 && popup_tick(*impl); ++i) {
+    append_events(*impl, impl->app.pump(0));  // repaint the placed / closed popup now
   }
   return static_cast<std::int32_t>(impl->pending_events.size());
 }

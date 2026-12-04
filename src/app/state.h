@@ -469,6 +469,10 @@ struct WinState {
   // dialog, tooltips) all share this host; at most one open_menu() menu
   // and one dialog are open at a time.
   std::optional<dg::PopupHost> popups;
+  bool (*key_tap)(void*, const dg::KeyEvent&) = nullptr;  // Window::set_key_tap
+  void* key_tap_user = nullptr;
+  bool (*pointer_tap)(void*, const dg::PointerEvent&) = nullptr;
+  void* pointer_tap_user = nullptr;
   dg::Menu menu;
   std::int32_t menu_id = 0;
   std::optional<dg::NodeId> menu_anchor;

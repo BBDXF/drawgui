@@ -184,6 +184,7 @@ component.TITLEBAR=18
 component.LIST=19
 component.TREE=20
 component.GRID=21
+component.POPUP=22
 component.USER_BASE=1024
 method.FOCUS=1
 method.SCROLL_TO=2
@@ -213,6 +214,25 @@ component_prop.MIN=1033
 component_prop.MAX=1034
 component_prop.COUNT=1035
 component_prop.SELECTED=1036
+component_prop.PLACEMENT=1037
+component_prop.MODAL=1038
+component_prop.OFFSET=1039
+component_prop.DISMISS=1040
+component_prop.OPEN=1041
+component_prop.CLOSE_REASON=1042
+placement.BOTTOM_START=0
+placement.BOTTOM=1
+placement.BOTTOM_END=2
+placement.TOP_START=3
+placement.TOP=4
+placement.TOP_END=5
+placement.LEFT=6
+placement.RIGHT=7
+placement.AUTO=8
+close_reason.API=0
+close_reason.OUTSIDE=1
+close_reason.ESCAPE=2
+close_reason.PARENT=3
 component_member.PROP=1
 component_member.EVENT=2
 component_member.METHOD=3
@@ -464,6 +484,7 @@ dg_node_get_prop: int32_t(dg_node_t*,int32_t,dg_value*)
 dg_node_get_prop_text: int32_t(dg_node_t*,int32_t,char*,uint32_t,uint32_t*)
 dg_prop_name: const char*(int32_t)
 dg_prop_type: int32_t(int32_t)
+dg_popup_set_anchor: int32_t(dg_node_t*,dg_node_t*)
 dg_component_part: dg_node_t*(dg_node_t*,const char*)
 dg_prop_by_name: int32_t(const char*)
 dg_model_create: dg_model_t*(const int32_t*,uint32_t,uint32_t)

@@ -145,6 +145,15 @@ bool ctl_set_text(dg_node_t* node, const char* utf8, std::uint32_t len, std::int
 std::int32_t ctl_call(dg_node_t* node, std::int32_t kind, std::int32_t method, dg_value* ret);
 dg_node_t* ctl_part(dg_node_t* node, const char* name);
 bool ctl_filter_event(AppImpl& impl, std::size_t index);
+// ABI 0.27 popup layer (abi_popup.cpp).
+void popup_build(dg_node_t* node);
+void popup_before_remove(dg_node_t* node);
+bool popup_prop_set(dg_node_t* node, std::int32_t id, double num);
+bool popup_prop_get(dg_node_t* node, std::int32_t id, double* num);
+std::int32_t popup_call(dg_node_t* node, std::int32_t method, const dg_value* args, std::int32_t n);
+std::int32_t popup_set_anchor(dg_node_t* popup, dg_node_t* anchor);
+dg_node_t* popup_part(dg_node_t* node, const char* name);
+bool popup_tick(AppImpl& impl);  // true when it changed the tree (pump again)
 
 // ABI 0.22 TABLE (abi_table.cpp).
 std::int32_t set_columns(dg_node_t* node, const char* spec);

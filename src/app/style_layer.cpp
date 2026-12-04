@@ -13,6 +13,11 @@ namespace {
 // tokens (var(--color-primary) == token "color.primary"). Layout sizes stay in
 // the components' defaults; this is only the visuals.
 constexpr std::string_view kDefaultSheet = R"CSS(
+/* ---- Popup layer (POPUP kind) ---- */
+.dg-popup { background: var(--color-surface); color: var(--color-on-surface);
+            border: var(--size-border-width) solid var(--color-border-strong);
+            border-radius: var(--radius-md); box-shadow: 0 4px 16px var(--color-scrim); }
+.dg-popup-backdrop { background: var(--color-scrim); }
 /* ---- Button ---- */
 Button, .dg-button { background: var(--color-primary); color: var(--color-on-primary);
          font-size: var(--size-font);

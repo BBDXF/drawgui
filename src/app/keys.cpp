@@ -363,6 +363,9 @@ std::optional<dg::ResolvedAction> route_shortcut(WinState& window, const dg::Key
 void process_key_event(WinState& window, const dg::KeyEvent& event) {
   AppState& app = window.app;
   emit_node_key(window, event);
+  if (window.key_tap != nullptr && window.key_tap(window.key_tap_user, event)) {
+    return;
+  }
   if (components::route_key(window, event)) {
     return;
   }

@@ -88,6 +88,9 @@ const std::vector<Component>& registry() {
       {DG_COMPONENT_SPLITTER, "splitter", DG_NODE_TYPE_BOX, &node_base(), {DG_PROP_VALUE, DG_PROP_DIRECTION, DG_PROP_ORIENTATION},
        {DG_EVENT_CHANGE, DG_EVENT_RESIZE}, {DG_METHOD_GET_VALUE}, {"first", "handle", "second"}},
       {DG_COMPONENT_TITLEBAR, "titlebar", DG_NODE_TYPE_BOX, &node_base(), {DG_PROP_TEXT}, {}, {}, {"slot"}},
+      {DG_COMPONENT_POPUP, "popup", DG_NODE_TYPE_BOX, &node_base(),
+       {DG_PROP_PLACEMENT, DG_PROP_MODAL, DG_PROP_OFFSET, DG_PROP_DISMISS, DG_PROP_OPEN, DG_PROP_CLOSE_REASON},
+       {DG_EVENT_OPEN, DG_EVENT_CLOSE}, {DG_METHOD_OPEN, DG_METHOD_CLOSE}, {"backdrop"}},
       {DG_COMPONENT_TEXT_FIELD, "text_field", DG_NODE_TYPE_TEXT_FIELD, &node_base(),
        {DG_PROP_TEXT, DG_PROP_PLACEHOLDER, DG_PROP_MAX_LENGTH},
        {DG_EVENT_TEXT_CHANGED, DG_EVENT_SUBMIT, DG_EVENT_COMPOSITION}, {},
@@ -156,7 +159,7 @@ struct MethodSig {
 const MethodSig kMethods[] = {
     {DG_METHOD_FOCUS, "focus", 0, 0, {0, 0, 0, 0}, 0},
     {DG_METHOD_SCROLL_TO, "scroll_to", 1, 3, {DG_VALUE_FLOAT, DG_VALUE_FLOAT, DG_VALUE_FLOAT, 0}, 0},
-    {DG_METHOD_OPEN, "open", 0, 0, {0, 0, 0, 0}, 0},
+    {DG_METHOD_OPEN, "open", 0, 2, {DG_VALUE_FLOAT, DG_VALUE_FLOAT, 0, 0}, 0},
     {DG_METHOD_CLOSE, "close", 0, 0, {0, 0, 0, 0}, 0},
     {DG_METHOD_TOGGLE, "toggle", 0, 0, {0, 0, 0, 0}, 0},
     {DG_METHOD_SELECT, "select", 0, 1, {DG_VALUE_FLOAT, 0, 0, 0}, 0},
@@ -270,6 +273,12 @@ const CompProp kCompProps[] = {
     {"max", DG_PROP_MAX, DG_VALUE_FLOAT, false},
     {"count", DG_PROP_COUNT, DG_VALUE_FLOAT, true},
     {"selected", DG_PROP_SELECTED, DG_VALUE_FLOAT, true},
+    {"placement", DG_PROP_PLACEMENT, DG_VALUE_ENUM, false},
+    {"modal", DG_PROP_MODAL, DG_VALUE_BOOL, false},
+    {"offset", DG_PROP_OFFSET, DG_VALUE_FLOAT, false},
+    {"dismiss", DG_PROP_DISMISS, DG_VALUE_BOOL, false},
+    {"open", DG_PROP_OPEN, DG_VALUE_BOOL, false},
+    {"close_reason", DG_PROP_CLOSE_REASON, DG_VALUE_FLOAT, true},
 };
 const CompProp* comp_prop(std::int32_t id) {
   for (const CompProp& p : kCompProps) {
@@ -460,6 +469,7 @@ dg_node_t* create(dg_node_t* parent, std::int32_t kind, const char* name, const 
     toggle_build(node, parent, c->kind);
   }
   if (ctl_is_kind(c->kind)) ctl_build(node, c->kind);
+  if (c->kind == DG_COMPONENT_POPUP) popup_build(node);
   for (std::int32_t i = 0; i < n; ++i) {
     dg_value v{};
     v.size = sizeof(dg_value);
@@ -500,6 +510,9 @@ std::int32_t call(dg_node_t* node, std::int32_t method, const dg_value* args, st
   if (ret != nullptr) {
     *ret = dg_value{};
     ret->size = sizeof(dg_value);
+  }
+  if (c->kind == DG_COMPONENT_POPUP && (method == DG_METHOD_OPEN || method == DG_METHOD_CLOSE)) {
+    return popup_call(node, method, args, n);
   }
   if (slot->toggle) return toggle_call(node, method, args, n, ret);
   if (ctl_is_kind(c->kind) && method == DG_METHOD_GET_VALUE) return ctl_call(node, c->kind, method, ret);
@@ -728,6 +741,7 @@ static const Component* declared_comp(dg_node_t* node, std::int32_t id, std::int
 static std::int32_t dispatch_set(const Component& c, dg_node_t* node, std::int32_t id, double num,
                                  const std::string& text) {
   if (collection_kind(&c)) return coll_prop_set(node, id, num, text);
+  if (c.kind == DG_COMPONENT_POPUP) return popup_prop_set(node, id, num) ? DG_ERR_OK : DG_ERR_UNSUPPORTED;
   return ctl_prop_set(node, id, num);
 }
 
@@ -758,7 +772,8 @@ std::int32_t node_get_prop(dg_node_t* node, std::int32_t id, dg_value* out) {
   if (p->vtype == DG_VALUE_TEXT) return DG_ERR_TYPE_MISMATCH;
   double num = 0;
   std::string unused;
-  rc = collection_kind(c) ? coll_prop_get(node, id, &num, &unused) : ctl_prop_get(node, id, &num);
+  if (c->kind == DG_COMPONENT_POPUP) rc = popup_prop_get(node, id, &num) ? DG_ERR_OK : DG_ERR_UNSUPPORTED;
+  else rc = collection_kind(c) ? coll_prop_get(node, id, &num, &unused) : ctl_prop_get(node, id, &num);
   if (rc != DG_ERR_OK) return rc;
   *out = dg_value{};
   out->size = sizeof(dg_value);

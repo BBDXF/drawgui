@@ -71,7 +71,7 @@ const char* kind_name(LayoutKind kind) {
          before.align_self != after.align_self || before.left != after.left ||
          before.top != after.top || before.right != after.right ||
          before.bottom != after.bottom || before.percent != after.percent ||
-         before.visible != after.visible;
+         before.visible != after.visible || before.out_of_flow != after.out_of_flow;
 }
 
 }  // namespace
@@ -263,11 +263,21 @@ std::vector<std::uint32_t> LayoutTree::Impl::shown_children(std::uint32_t index)
   std::vector<std::uint32_t> shown;
   shown.reserve(nodes[index].children.size());
   for (const std::uint32_t child : nodes[index].children) {
-    if (nodes[child].box.visible) {
+    if (nodes[child].box.visible && !nodes[child].box.out_of_flow) {
       shown.push_back(child);
     }
   }
   return shown;
+}
+
+std::vector<std::uint32_t> LayoutTree::Impl::out_of_flow_children(std::uint32_t index) const {
+  std::vector<std::uint32_t> out;
+  for (const std::uint32_t child : nodes[index].children) {
+    if (nodes[child].box.visible && nodes[child].box.out_of_flow) {
+      out.push_back(child);
+    }
+  }
+  return out;
 }
 
 void LayoutTree::Impl::set_percent_base(std::uint32_t index, PixelSize base,

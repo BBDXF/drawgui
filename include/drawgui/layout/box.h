@@ -505,6 +505,12 @@ struct BoxStyle {
   // the same bit for paint and hit testing.
   bool visible = true;
 
+  // M8 overlay layer: a child that is taken out of its flex/wrap parent's flow
+  // entirely (no space, no gap) and placed like a kAbsolute child of that parent
+  // - against its whole content box - using left/top/right/bottom. Meant for the
+  // window's popup layer, a kAbsolute box covering the window (100% x 100%).
+  bool out_of_flow = false;
+
   friend bool operator==(const BoxStyle&, const BoxStyle&) = default;
 };
 

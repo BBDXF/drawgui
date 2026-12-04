@@ -278,6 +278,7 @@ export function dg_node_get_prop(node: dg_node_t | null, prop_id: number): { sta
 export function dg_node_get_prop_text(node: dg_node_t | null, prop_id: number): { status: number; text: string };
 export function dg_prop_name(prop_id: number): string | null;
 export function dg_prop_type(prop_id: number): number;
+export function dg_popup_set_anchor(popup: dg_node_t | null, anchor: dg_node_t | null): number;
 export function dg_component_part(node: dg_node_t | null, name: string | null): dg_node_t | null;
 export function dg_prop_by_name(name: string | null): number;
 export function dg_model_create(col_types: ArrayLike<number | bigint> | null, flags: number): dg_model_t | null;

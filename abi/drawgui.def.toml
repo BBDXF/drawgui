@@ -319,6 +319,8 @@ schema_version = 1
 #        slider/splitter; QuickJS dg_set_provider (JS function per node, TABLE/LIST cell bind).
 #   0.25 Components M6: DG_COMPONENT_LIST/TREE/GRID (lazy list, tree on a tree-mode model with .indent/.chevron parts + TOGGLE, virtual grid with
 #        auto columns, 2D keys and SELECT/ACTIVATE), component-level props (DG_PROP_COMPONENT_BASE+n); ui.table cells go through ui.provider.
+#   0.27 Components M8: DG_COMPONENT_POPUP + the per-window popup layer (placement/flip/shift, modal backdrop, outside-click/Esc dismiss with
+#        CLOSE reason, focus trap + restore, nested stack), dg_popup_set_anchor, DG_PROP_PLACEMENT/MODAL/OFFSET/DISMISS/OPEN/CLOSE_REASON.
 #   0.21 Components M2b: dg_model_t data model (typed columns text/number/image/check/user, uint64 keys, tree mode,
 #        batch, in-component sort/filter, attach to a LAZY list, per-column custom bind dg_model_bind_fn);
 #        a provider now lives on its node slot and DG_PROP_ROW_HEIGHT on a lazy list is the row estimate.
@@ -334,7 +336,7 @@ schema_version = 1
 #        hand-written dg_exp_* experimental header (no compatibility kept).
 [meta]
 abi_major = 0
-abi_minor = 26
+abi_minor = 27
 
 # --- Opaque handle types -----------------------------------------------------
 #
@@ -776,6 +778,7 @@ values = [
   { name = "LIST", id = 19, summary = "ABI 0.25: the lazy list as a component (DG_NODE_TYPE_LIST). Rows from dg_model_attach (default cells), dg_set_provider/_ex or dg_set_items. Events SELECT/ACTIVATE (index, key), methods SCROLL_TO(key [, align]) (row index without a model), SELECT(key), REFRESH. Part `.row`. Props: ROW_HEIGHT, COUNT, SELECTED." },
   { name = "TREE", id = 20, summary = "ABI 0.25: LIST over a DG_MODEL_TREE model (dg_model_attach rejects other models). Default rows get `.indent` (16 px per level) and `.chevron` parts before the label. Pressing a chevron or Left/Right on the focused tree expands/collapses the selected row (Left on a collapsed row selects its parent, Right on an expanded one its first child) and queues TOGGLE (index, key, value 1 = expanded); methods EXPAND/COLLAPSE([key], default the selection) queue it too. With DG_PROP_LAZY rows without children show a chevron until first expanded: the TOGGLE then tells the host to add children (dg_model_add with the row as parent). Selection survives expand/collapse (by key). DG_PROP_EXPANDED_KEYS (dg_node_set_text/get_text) sets / returns the expanded keys." },
   { name = "GRID", id = 21, summary = "ABI 0.25: virtual grid (a lazy list whose rows each hold N cells `.cell`, fixed size, the provider/model is indexed by cell). Props: CELL_WIDTH/CELL_HEIGHT (columns follow the viewport width), MIN_CELL_WIDTH (cells stretch to fill), COLUMNS (fixed), GAP_CELLS. Selection is by key (class `selected` on the cell, :hover works); Left/Right/Up/Down/Home/End/PageUp/PageDown move 2D, Enter queues ACTIVATE, pressing a cell selects it (a second press within 500 ms activates). Events SELECT/ACTIVATE (index = cell index, key). Methods SCROLL_TO(key [, align]), SELECT(key), REFRESH. dg_node_get_prop reports live COLUMNS, COUNT, SELECTED." },
+  { name = "POPUP", id = 22, summary = "ABI 0.27: a popup on the window's overlay layer: a column BOX (class dg-popup) whose children are the content; it takes no space where it was created (it hangs on the window root, out of flow) and is shown only while open. DG_METHOD_OPEN() opens at the anchor (dg_popup_set_anchor) - centred in the window when there is none; OPEN(x, y) opens at a window point. DG_METHOD_CLOSE closes. DG_PROP_PLACEMENT/OFFSET place it (flip to the opposite side when it does not fit, then shift into the window; re-evaluated on every dg_wait_events, so a moved anchor or resized window repositions it), DG_PROP_MODAL adds a dimmed full-window backdrop (part `backdrop`, class dg-popup-backdrop) that blocks input below and traps Tab focus, DG_PROP_DISMISS (default 1) closes it on a press outside or Escape. A press outside a popup is consumed when it dismisses one. Focus moves to the first focusable inside and is restored on close. Popups opened from inside another popup (their anchor lies in it) are its children and close with it (reason DG_CLOSE_PARENT); later popups are above earlier ones. Events OPEN and CLOSE (index = value = DG_CLOSE_*)." },
   { name = "USER_BASE", id = 1024, summary = "First kind reserved for dg_register_component() (not implemented yet)." },
 ]
 
@@ -821,6 +824,41 @@ values = [
   { name = "MAX", id = 1034, summary = "PROGRESS, DG_VALUE_FLOAT: value of a full bar (default 1)." },
   { name = "COUNT", id = 1035, summary = "LIST/TREE/GRID, DG_VALUE_FLOAT, read only: rows (grid: cells) now shown." },
   { name = "SELECTED", id = 1036, summary = "LIST/TREE/GRID, DG_VALUE_FLOAT, read only: key of the selected row/cell (0 = none)." },
+  { name = "PLACEMENT", id = 1037, summary = "POPUP, DG_VALUE_ENUM: a DG_PLACEMENT_* (default BOTTOM_START)." },
+  { name = "MODAL", id = 1038, summary = "POPUP, DG_VALUE_BOOL: dimmed backdrop that blocks input below + focus trap (default 0)." },
+  { name = "OFFSET", id = 1039, summary = "POPUP, DG_VALUE_FLOAT px: gap between anchor and popup (default 4)." },
+  { name = "DISMISS", id = 1040, summary = "POPUP, DG_VALUE_BOOL: close on a press outside / Escape (default 1)." },
+  { name = "OPEN", id = 1041, summary = "POPUP, DG_VALUE_BOOL: whether it is open; writing 1/0 opens (at the anchor)/closes." },
+  { name = "CLOSE_REASON", id = 1042, summary = "POPUP, DG_VALUE_FLOAT, read only: the DG_CLOSE_* of the last close." },
+]
+
+[[constant_group]]
+name = "placement"
+prefix = "DG_PLACEMENT_"
+c_type = "int32_t"
+summary = "ABI 0.27: DG_PROP_PLACEMENT of a POPUP (where it sits relative to its anchor; flipped / shifted to stay inside the window)."
+values = [
+  { name = "BOTTOM_START", id = 0, summary = "Below the anchor, left edges aligned (default)." },
+  { name = "BOTTOM", id = 1, summary = "Below, centred on the anchor." },
+  { name = "BOTTOM_END", id = 2, summary = "Below, right edges aligned." },
+  { name = "TOP_START", id = 3, summary = "Above, left edges aligned." },
+  { name = "TOP", id = 4, summary = "Above, centred." },
+  { name = "TOP_END", id = 5, summary = "Above, right edges aligned." },
+  { name = "LEFT", id = 6, summary = "Left of the anchor, tops aligned." },
+  { name = "RIGHT", id = 7, summary = "Right of the anchor, tops aligned." },
+  { name = "AUTO", id = 8, summary = "Below, else above, else right, else left; the side with most room when none fits." },
+]
+
+[[constant_group]]
+name = "close_reason"
+prefix = "DG_CLOSE_"
+c_type = "int32_t"
+summary = "ABI 0.27: why a POPUP closed (DG_EVENT_CLOSE index/value, DG_PROP_CLOSE_REASON)."
+values = [
+  { name = "API", id = 0, summary = "DG_METHOD_CLOSE / DG_PROP_OPEN = 0 / the node was removed." },
+  { name = "OUTSIDE", id = 1, summary = "A press outside it." },
+  { name = "ESCAPE", id = 2, summary = "The Escape key." },
+  { name = "PARENT", id = 3, summary = "The popup it was opened from closed." },
 ]
 
 [[constant_group]]
@@ -2348,6 +2386,12 @@ impl = "prop_type"
 params = [{ name = "prop_id", type = "int32_t" }]
 summary = "ABI 0.26: the DG_VALUE_* a component-level prop travels as (DG_VALUE_TEXT = set/get text); render props are described by the property table (dg.prop_info) and answer DG_ERR_UNSUPPORTED, unknown ids DG_ERR_NOT_FOUND."
 
+[[function]]
+name = "dg_popup_set_anchor"
+ret = "int32_t"
+impl = "popup_set_anchor"
+params = [{ name = "popup", type = "dg_node_t*" }, { name = "anchor", type = "dg_node_t*" }]
+summary = "ABI 0.27: the node a DG_COMPONENT_POPUP is placed against (NULL clears it; DG_METHOD_OPEN(x, y) uses a point instead). DG_ERR_UNSUPPORTED for a node that is not a popup, DG_ERR_INVALID_HANDLE for a bad anchor."
 [[function]]
 name = "dg_component_part"
 ret = "dg_node_t*"

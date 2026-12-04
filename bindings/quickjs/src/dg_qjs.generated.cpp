@@ -2480,6 +2480,16 @@ JSValue js_dg_prop_type(JSContext* ctx, JSValueConst, int argc, JSValueConst* ar
   return JS_NewInt32(ctx, r_);
 }
 
+JSValue js_dg_popup_set_anchor(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_popup_set_anchor");
+  dg_node_t* popup = nullptr;
+  if (!c.handle(0, "popup", dgq::kNode, reinterpret_cast<void**>(&popup))) return JS_EXCEPTION;
+  dg_node_t* anchor = nullptr;
+  if (!c.handle(1, "anchor", dgq::kNode, reinterpret_cast<void**>(&anchor))) return JS_EXCEPTION;
+  const auto r_ = dg_popup_set_anchor(popup, anchor);
+  return JS_NewInt32(ctx, r_);
+}
+
 JSValue js_dg_component_part(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   dgq::Call c(ctx, argc, argv, "dg_component_part");
   dg_node_t* node = nullptr;
@@ -3024,6 +3034,7 @@ const FunctionEntry kFunctions[] = {
     {"dg_node_get_prop_text", js_dg_node_get_prop_text, 2},
     {"dg_prop_name", js_dg_prop_name, 1},
     {"dg_prop_type", js_dg_prop_type, 1},
+    {"dg_popup_set_anchor", js_dg_popup_set_anchor, 2},
     {"dg_component_part", js_dg_component_part, 2},
     {"dg_prop_by_name", js_dg_prop_by_name, 1},
     {"dg_model_create", js_dg_model_create, 2},
@@ -3056,7 +3067,7 @@ const size_t kFunctionCount = sizeof(kFunctions) / sizeof(kFunctions[0]);
 
 const ConstEntry kConstants[] = {
     {"DG_ABI_VERSION_MAJOR", 0.0},
-    {"DG_ABI_VERSION_MINOR", 26.0},
+    {"DG_ABI_VERSION_MINOR", 27.0},
     {"DG_NODE_TYPE_BOX", 1.0},
     {"DG_NODE_TYPE_BUTTON", 2.0},
     {"DG_NODE_TYPE_LABEL", 3.0},
@@ -3211,6 +3222,7 @@ const ConstEntry kConstants[] = {
     {"DG_COMPONENT_LIST", 19.0},
     {"DG_COMPONENT_TREE", 20.0},
     {"DG_COMPONENT_GRID", 21.0},
+    {"DG_COMPONENT_POPUP", 22.0},
     {"DG_COMPONENT_USER_BASE", 1024.0},
     {"DG_METHOD_FOCUS", 1.0},
     {"DG_METHOD_SCROLL_TO", 2.0},
@@ -3240,6 +3252,25 @@ const ConstEntry kConstants[] = {
     {"DG_PROP_MAX", 1034.0},
     {"DG_PROP_COUNT", 1035.0},
     {"DG_PROP_SELECTED", 1036.0},
+    {"DG_PROP_PLACEMENT", 1037.0},
+    {"DG_PROP_MODAL", 1038.0},
+    {"DG_PROP_OFFSET", 1039.0},
+    {"DG_PROP_DISMISS", 1040.0},
+    {"DG_PROP_OPEN", 1041.0},
+    {"DG_PROP_CLOSE_REASON", 1042.0},
+    {"DG_PLACEMENT_BOTTOM_START", 0.0},
+    {"DG_PLACEMENT_BOTTOM", 1.0},
+    {"DG_PLACEMENT_BOTTOM_END", 2.0},
+    {"DG_PLACEMENT_TOP_START", 3.0},
+    {"DG_PLACEMENT_TOP", 4.0},
+    {"DG_PLACEMENT_TOP_END", 5.0},
+    {"DG_PLACEMENT_LEFT", 6.0},
+    {"DG_PLACEMENT_RIGHT", 7.0},
+    {"DG_PLACEMENT_AUTO", 8.0},
+    {"DG_CLOSE_API", 0.0},
+    {"DG_CLOSE_OUTSIDE", 1.0},
+    {"DG_CLOSE_ESCAPE", 2.0},
+    {"DG_CLOSE_PARENT", 3.0},
     {"DG_MEMBER_PROP", 1.0},
     {"DG_MEMBER_EVENT", 2.0},
     {"DG_MEMBER_METHOD", 3.0},

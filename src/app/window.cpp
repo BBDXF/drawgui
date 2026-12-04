@@ -397,6 +397,18 @@ Status Window::move(NodeId child, NodeId parent, std::optional<NodeId> before) {
   return Status::kOk;
 }
 
+Status Window::raise_overlay(NodeId node) {
+  WinState& window = *state_;
+  if (!window.records.contains(node)) {
+    return Status::kInvalidNode;
+  }
+  if (window.root == node) {
+    return Status::kInvalidArgument;
+  }
+  return window.tree.move_child(node, LayoutTree::root(), std::nullopt) ? Status::kOk
+                                                                        : Status::kInvalidArgument;
+}
+
 Status Window::remove(NodeId node) {
   WinState& window = *state_;
   if (!window.records.contains(node)) {

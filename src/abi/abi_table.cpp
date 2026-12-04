@@ -325,6 +325,7 @@ dg_node_t* component_part(dg_node_t* node, const char* name) {
   if (node != nullptr && name != nullptr) {
     NodeSlot* s = slot_of_unrestricted(node);
     if (s != nullptr && s->toggle) return toggle_part(node, name);
+    if (s != nullptr && s->popup) return popup_part(node, name);
     if (s != nullptr && s->ctl) return ctl_part(node, name);
     if (s != nullptr && (s->component_kind == DG_COMPONENT_SLIDER || s->component_kind == DG_COMPONENT_PROGRESS)) return ctl_part(node, name);
   }

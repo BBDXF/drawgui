@@ -137,6 +137,41 @@ Status Window::focus(NodeId node) {
   return Status::kOk;
 }
 
+void Window::set_key_tap(KeyTap tap, void* user) {
+  state_->key_tap = tap;
+  state_->key_tap_user = user;
+}
+
+void Window::set_pointer_tap(PointerTap tap, void* user) {
+  state_->pointer_tap = tap;
+  state_->pointer_tap_user = user;
+}
+
+Status Window::enter_focus_scope(NodeId root, bool modal) {
+  if (!state_->tree.render().is_valid(root)) {
+    return Status::kInvalidNode;
+  }
+  state_->focus.enter_scope(root, modal);
+  return Status::kOk;
+}
+
+void Window::exit_focus_scope() {
+  app_detail::apply_focus_change(*state_, state_->focus.exit_scope(state_->tree.render()));
+}
+
+Status Window::focus_first_in(NodeId root) {
+  app_detail::WinState& window = *state_;
+  if (!window.tree.render().is_valid(root)) {
+    return Status::kInvalidNode;
+  }
+  const std::vector<NodeId> order = dg::focus_order(window.tree.render(), window.widgets, root);
+  if (order.empty()) {
+    return Status::kUnsupported;
+  }
+  app_detail::apply_focus_change(window, window.focus.set(order.front()));
+  return Status::kOk;
+}
+
 void Window::clear_focus() {
   app_detail::apply_focus_change(*state_, state_->focus.set(std::nullopt));
 }

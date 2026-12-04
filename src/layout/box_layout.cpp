@@ -566,22 +566,29 @@ PixelSize LayoutTree::Impl::measure(std::uint32_t index, const BoxConstraints& c
       limits.tight_height() ? std::max(0, limits.low_height - insets.vertical()) : 0,
       shrink_bound(limits.high_height, insets.vertical())};
 
+  const PixelSize measured = [&]() -> PixelSize {
   switch (box.kind) {
-    case LayoutKind::kLeaf:
-    case LayoutKind::kVirtual:
-      return measure_leaf(index, limits, inner);
-    case LayoutKind::kRow:
-      return measure_flex(index, limits, inner, Axis{true});
-    case LayoutKind::kColumn:
-      return measure_flex(index, limits, inner, Axis{false});
-    case LayoutKind::kWrapRow:
-      return measure_wrap(index, limits, inner, Axis{true});
-    case LayoutKind::kWrapColumn:
-      return measure_wrap(index, limits, inner, Axis{false});
-    case LayoutKind::kAbsolute:
-      return measure_absolute(index, limits, inner);
+      case LayoutKind::kLeaf:
+      case LayoutKind::kVirtual:
+        return measure_leaf(index, limits, inner);
+      case LayoutKind::kRow:
+        return measure_flex(index, limits, inner, Axis{true});
+      case LayoutKind::kColumn:
+        return measure_flex(index, limits, inner, Axis{false});
+      case LayoutKind::kWrapRow:
+        return measure_wrap(index, limits, inner, Axis{true});
+      case LayoutKind::kWrapColumn:
+        return measure_wrap(index, limits, inner, Axis{false});
+      case LayoutKind::kAbsolute:
+        return measure_absolute(index, limits, inner);
+    }
+    return resolved_size(box, limits, insets, PixelSize{});
+  }();
+  const std::vector<std::uint32_t> floating = out_of_flow_children(index);
+  if (!floating.empty()) {
+    place_absolute(index, floating, insets, measured);
   }
-  return resolved_size(box, limits, insets, PixelSize{});
+  return measured;
 }
 
 PixelSize LayoutTree::Impl::measure_leaf(std::uint32_t index, const SizeLimits& limits,
@@ -1111,6 +1118,12 @@ PixelSize LayoutTree::Impl::measure_absolute(std::uint32_t index, const SizeLimi
                           is_bounded(inner.max_height) ? inner.max_height : inner.min_height};
   const PixelSize size = resolved_size(nodes[index].used, limits, insets, content);
 
+  place_absolute(index, children, insets, size);
+  return size;
+}
+
+void LayoutTree::Impl::place_absolute(std::uint32_t, const std::vector<std::uint32_t>& children,
+                                      const EdgeInsets& insets, PixelSize size) {
   const int inner_width = std::max(0, size.width - insets.horizontal());
   const int inner_height = std::max(0, size.height - insets.vertical());
 
@@ -1137,7 +1150,6 @@ PixelSize LayoutTree::Impl::measure_absolute(std::uint32_t index, const SizeLimi
                                    child_size.width, child_size.height};
   }
 
-  return size;
 }
 
 }  // namespace dg

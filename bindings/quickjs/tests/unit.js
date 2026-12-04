@@ -91,7 +91,7 @@ function throwsOrErr(fn, msg) { try { fn(); ok(false, msg + ": no throw"); } cat
 // --- surface ---------------------------------------------------------------------------------------
 test("surface: every ABI function is exported", () => {
   const fns = Object.keys(dg).filter((k) => k.startsWith("dg_"));
-  eq(fns.length, 217, "dg_* function count"); // = gen_qjs.py "(N in JS)": 220 ABI functions, three are C-callback-only
+  eq(fns.length, 218, "dg_* function count"); // = gen_qjs.py "(N in JS)": 221 ABI functions, three are C-callback-only
   eq(dg.dg_abi_version(), (K.DG_ABI_VERSION_MAJOR << 16) | K.DG_ABI_VERSION_MINOR, "abi version");
   eq(K.DG_EVENT_CLICK, 2, "DG_EVENT_CLICK");
   eq(K.DG_ERR_OK, 0, "DG_ERR_OK");
@@ -477,6 +477,23 @@ test("M6 kinds: list/tree/grid wrappers (items, tree model, grid provider)", asy
   eq(ui.get(g, "columns"), 2, "grid COLUMNS");
   ui.call(g, "scroll_to", 40);
   dg.dg_node_remove(g);
+});
+test("M8: ui.popup wrapper opens, closes with a reason, placement enum", async () => {
+  const anchorBtn = ui.button(root, { text: "A" });
+  const closes = [];
+  const p = ui.popup(root, { anchor: anchorBtn, placement: "top", offset: 6, onClose: (e) => closes.push(e.index) });
+  ui.button(p, { text: "inside" });
+  eq(ui.get(p, "placement"), "top", "placement round-trips as a name");
+  eq(ui.get(p, "offset"), 6, "offset");
+  ui.popupOpen(p);
+  await ui.sleep(60);
+  eq(ui.get(p, "open"), true, "open");
+  ui.popupClose(p);
+  await ui.sleep(60);
+  eq(ui.get(p, "open"), false, "closed");
+  eq(closes.length, 1, "close event");
+  eq(closes[0], 0, "reason api");
+  dg.dg_node_remove(p);
 });
 function check0(r) { ok(r === 0, `status ${r}`); }
 

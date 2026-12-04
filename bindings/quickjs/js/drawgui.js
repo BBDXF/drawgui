@@ -328,6 +328,25 @@ export function splitterPanes(node) {
   return [dg.dg_component_part(node, "first"), dg.dg_component_part(node, "second")];
 }
 
+/**
+ * popup(parent, {anchor, placement: "bottom-start"|"bottom"|"bottom-end"|"top-start"|"top"|"top-end"|"left"|"right"|"auto",
+ * offset, modal, dismiss, onOpen, onClose(e): e.index = "api"(0)|"outside"(1)|"escape"(2)|"parent"(3)}) - POPUP kind on the
+ * window's overlay layer; put content with ui.create(popupNode, ...). popupOpen(node [, x, y]) / popupClose(node);
+ * ui.get(node, "open").
+ */
+export function popup(parent, opts = {}) {
+  const node = create(parent, "popup", {});
+  if (opts.placement !== undefined) set(node, "placement", opts.placement);
+  for (const k of ["offset", "modal", "dismiss"]) if (opts[k] !== undefined) set(node, k, opts[k]);
+  if (opts.anchor) popupAnchor(node, opts.anchor);
+  if (opts.onOpen) on(node, "open", opts.onOpen);
+  if (opts.onClose) on(node, "close", opts.onClose);
+  return node;
+}
+export function popupAnchor(node, anchor) { check(dg.dg_popup_set_anchor(node, anchor), "popupAnchor"); }
+export function popupOpen(node, x, y) { return x === undefined ? call(node, "open") : call(node, "open", x, y); }
+export function popupClose(node) { return call(node, "close"); }
+
 /** titlebar(parent, {title}) - TITLEBAR kind (the window's built-in title bar); titlebarSlot(node) is its free slot. */
 export function titlebar(parent, opts = {}) {
   const node = create(parent, "titlebar", {});
@@ -367,7 +386,10 @@ function compProp(name) {
   const id = dg.dg_prop_by_name(name);
   return id >= K.DG_PROP_COMPONENT_BASE ? id : -1;
 }
-const COMP_ENUMS = { orientation: ["horizontal", "vertical"] };
+const COMP_ENUMS = {
+  orientation: ["horizontal", "vertical"],
+  placement: ["bottom-start", "bottom", "bottom-end", "top-start", "top", "top-end", "left", "right", "auto"],
+};
 export function set(node, name, v) {
   const id = compProp(name);
   if (id < 0) return setProp(node, name, v);

@@ -37,13 +37,13 @@
 extern "C" {
 #endif
 
-/* MAJOR<<16 | MINOR. Current build: 0.26
+/* MAJOR<<16 | MINOR. Current build: 0.27
  * (design.md section 5.8 decision 4). Compare dg_abi_version() against
  * this at link time if the two might disagree (a plugin scenario);
  * this project's own examples do not, because they always link the
  * library they were built against. */
 #define DG_ABI_VERSION_MAJOR 0u
-#define DG_ABI_VERSION_MINOR 26u
+#define DG_ABI_VERSION_MINOR 27u
 
 /* -- Opaque handle types --------------------------------------------------- */
 
@@ -1039,6 +1039,23 @@ typedef int32_t (*dg_model_bind_fn)(dg_model_t* model, uint64_t key, int32_t ind
 /* SELECT/ACTIVATE (index = cell index, key). Methods SCROLL_TO(key [, align]), */
 /* SELECT(key), REFRESH. dg_node_get_prop reports live COLUMNS, COUNT, SELECTED. */
 #define DG_COMPONENT_GRID 21
+/* ABI 0.27: a popup on the window's overlay layer: a column BOX (class */
+/* dg-popup) whose children are the content; it takes no space where it was */
+/* created (it hangs on the window root, out of flow) and is shown only while */
+/* open. DG_METHOD_OPEN() opens at the anchor (dg_popup_set_anchor) - centred in */
+/* the window when there is none; OPEN(x, y) opens at a window point. */
+/* DG_METHOD_CLOSE closes. DG_PROP_PLACEMENT/OFFSET place it (flip to the */
+/* opposite side when it does not fit, then shift into the window; re-evaluated */
+/* on every dg_wait_events, so a moved anchor or resized window repositions it), */
+/* DG_PROP_MODAL adds a dimmed full-window backdrop (part `backdrop`, class */
+/* dg-popup-backdrop) that blocks input below and traps Tab focus, */
+/* DG_PROP_DISMISS (default 1) closes it on a press outside or Escape. A press */
+/* outside a popup is consumed when it dismisses one. Focus moves to the first */
+/* focusable inside and is restored on close. Popups opened from inside another */
+/* popup (their anchor lies in it) are its children and close with it (reason */
+/* DG_CLOSE_PARENT); later popups are above earlier ones. Events OPEN and CLOSE */
+/* (index = value = DG_CLOSE_*). */
+#define DG_COMPONENT_POPUP 22
 /* First kind reserved for dg_register_component() (not implemented yet). */
 #define DG_COMPONENT_USER_BASE 1024
 
@@ -1121,6 +1138,53 @@ typedef int32_t (*dg_model_bind_fn)(dg_model_t* model, uint64_t key, int32_t ind
 /* LIST/TREE/GRID, DG_VALUE_FLOAT, read only: key of the selected row/cell (0 = */
 /* none). */
 #define DG_PROP_SELECTED 1036
+/* POPUP, DG_VALUE_ENUM: a DG_PLACEMENT_* (default BOTTOM_START). */
+#define DG_PROP_PLACEMENT 1037
+/* POPUP, DG_VALUE_BOOL: dimmed backdrop that blocks input below + focus trap */
+/* (default 0). */
+#define DG_PROP_MODAL 1038
+/* POPUP, DG_VALUE_FLOAT px: gap between anchor and popup (default 4). */
+#define DG_PROP_OFFSET 1039
+/* POPUP, DG_VALUE_BOOL: close on a press outside / Escape (default 1). */
+#define DG_PROP_DISMISS 1040
+/* POPUP, DG_VALUE_BOOL: whether it is open; writing 1/0 opens (at the */
+/* anchor)/closes. */
+#define DG_PROP_OPEN 1041
+/* POPUP, DG_VALUE_FLOAT, read only: the DG_CLOSE_* of the last close. */
+#define DG_PROP_CLOSE_REASON 1042
+
+/* ABI 0.27: DG_PROP_PLACEMENT of a POPUP (where it sits relative to its anchor; */
+/* flipped / shifted to stay inside the window). */
+/* Below the anchor, left edges aligned (default). */
+#define DG_PLACEMENT_BOTTOM_START 0
+/* Below, centred on the anchor. */
+#define DG_PLACEMENT_BOTTOM 1
+/* Below, right edges aligned. */
+#define DG_PLACEMENT_BOTTOM_END 2
+/* Above, left edges aligned. */
+#define DG_PLACEMENT_TOP_START 3
+/* Above, centred. */
+#define DG_PLACEMENT_TOP 4
+/* Above, right edges aligned. */
+#define DG_PLACEMENT_TOP_END 5
+/* Left of the anchor, tops aligned. */
+#define DG_PLACEMENT_LEFT 6
+/* Right of the anchor, tops aligned. */
+#define DG_PLACEMENT_RIGHT 7
+/* Below, else above, else right, else left; the side with most room when none */
+/* fits. */
+#define DG_PLACEMENT_AUTO 8
+
+/* ABI 0.27: why a POPUP closed (DG_EVENT_CLOSE index/value, */
+/* DG_PROP_CLOSE_REASON). */
+/* DG_METHOD_CLOSE / DG_PROP_OPEN = 0 / the node was removed. */
+#define DG_CLOSE_API 0
+/* A press outside it. */
+#define DG_CLOSE_OUTSIDE 1
+/* The Escape key. */
+#define DG_CLOSE_ESCAPE 2
+/* The popup it was opened from closed. */
+#define DG_CLOSE_PARENT 3
 
 /* ABI 0.19: `category` of dg_component_decl()/dg_component_supports(). */
 /* Declared prop ids (out_id = DG_PROP_*); includes the inherited base list. */
@@ -3191,6 +3255,11 @@ DG_EXPORT const char* dg_prop_name(int32_t prop_id);
 /* set/get text); render props are described by the property table */
 /* (dg.prop_info) and answer DG_ERR_UNSUPPORTED, unknown ids DG_ERR_NOT_FOUND. */
 DG_EXPORT int32_t dg_prop_type(int32_t prop_id);
+
+/* ABI 0.27: the node a DG_COMPONENT_POPUP is placed against (NULL clears it; */
+/* DG_METHOD_OPEN(x, y) uses a point instead). DG_ERR_UNSUPPORTED for a node */
+/* that is not a popup, DG_ERR_INVALID_HANDLE for a bad anchor. */
+DG_EXPORT int32_t dg_popup_set_anchor(dg_node_t* popup, dg_node_t* anchor);
 
 /* ABI 0.22: the node handle of a composed component's part: table `header`, */
 /* `body` (the lazy list: dg_lazy_set()/events), `inner`, `cell:N` (header */

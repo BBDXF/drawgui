@@ -299,6 +299,9 @@ struct LayoutTree::Impl {
 
   PixelSize measure_leaf(std::uint32_t index, const SizeLimits& limits,
                          const BoxConstraints& inner);
+  std::vector<std::uint32_t> out_of_flow_children(std::uint32_t index) const;
+  void place_absolute(std::uint32_t index, const std::vector<std::uint32_t>& children,
+                      const EdgeInsets& insets, PixelSize size);
   PixelSize measure_absolute(std::uint32_t index, const SizeLimits& limits,
                              const BoxConstraints& inner);
 
