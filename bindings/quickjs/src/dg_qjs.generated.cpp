@@ -2405,6 +2405,24 @@ JSValue js_dg_event_name(JSContext* ctx, JSValueConst, int argc, JSValueConst* a
   return dgq::str_or_null(ctx, r_);
 }
 
+JSValue js_dg_set_items(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_set_items");
+  dg_node_t* node = nullptr;
+  if (!c.handle(0, "node", dgq::kNode, reinterpret_cast<void**>(&node))) return JS_EXCEPTION;
+  const char* items = nullptr;
+  if (!c.str(1, "items", &items, nullptr)) return JS_EXCEPTION;
+  const auto r_ = dg_set_items(node, items);
+  return JS_NewInt32(ctx, r_);
+}
+
+JSValue js_dg_prop_by_name(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_prop_by_name");
+  const char* name = nullptr;
+  if (!c.str(0, "name", &name, nullptr)) return JS_EXCEPTION;
+  const auto r_ = dg_prop_by_name(name);
+  return JS_NewInt32(ctx, r_);
+}
+
 }  // namespace
 
 namespace dgq {
@@ -2592,12 +2610,14 @@ const FunctionEntry kFunctions[] = {
     {"dg_method_info", js_dg_method_info, 1},
     {"dg_event_by_name", js_dg_event_by_name, 1},
     {"dg_event_name", js_dg_event_name, 1},
+    {"dg_set_items", js_dg_set_items, 2},
+    {"dg_prop_by_name", js_dg_prop_by_name, 1},
 };
 const size_t kFunctionCount = sizeof(kFunctions) / sizeof(kFunctions[0]);
 
 const ConstEntry kConstants[] = {
     {"DG_ABI_VERSION_MAJOR", 0.0},
-    {"DG_ABI_VERSION_MINOR", 19.0},
+    {"DG_ABI_VERSION_MINOR", 20.0},
     {"DG_NODE_TYPE_BOX", 1.0},
     {"DG_NODE_TYPE_BUTTON", 2.0},
     {"DG_NODE_TYPE_LABEL", 3.0},
@@ -2669,6 +2689,15 @@ const ConstEntry kConstants[] = {
     {"DG_EVENT_KEY", 47.0},
     {"DG_EVENT_COMPOSITION", 48.0},
     {"DG_EVENT_SCROLL", 42.0},
+    {"DG_EVENT_CHANGE", 49.0},
+    {"DG_EVENT_ACTIVATE", 50.0},
+    {"DG_EVENT_SELECT", 51.0},
+    {"DG_EVENT_TOGGLE", 52.0},
+    {"DG_EVENT_OPEN", 53.0},
+    {"DG_EVENT_CLOSE", 54.0},
+    {"DG_EVENT_SORT", 55.0},
+    {"DG_EVENT_RESIZE", 56.0},
+    {"DG_EVENT_FOCUS", 57.0},
     {"DG_FILE_DIALOG_OK", 0.0},
     {"DG_FILE_DIALOG_CANCELED", 1.0},
     {"DG_FILE_DIALOG_ERROR", 2.0},
@@ -2747,6 +2776,10 @@ const ConstEntry kConstants[] = {
     {"DG_MEMBER_EVENT", 2.0},
     {"DG_MEMBER_METHOD", 3.0},
     {"DG_MEMBER_PART", 4.0},
+    {"DG_PROVIDER_COUNT", 1.0},
+    {"DG_PROVIDER_KEY", 2.0},
+    {"DG_PROVIDER_TYPE", 3.0},
+    {"DG_PROVIDER_BIND", 4.0},
     {"DG_BEHAVIOR_PRESSABLE", 1.0},
     {"DG_BEHAVIOR_TOGGLE", 2.0},
     {"DG_BEHAVIOR_DRAGGABLE", 4.0},

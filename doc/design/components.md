@@ -89,7 +89,8 @@ Generated from `dg_component_info` + a header table: `ui.<kind>(props)` = `creat
 | # | Task |
 |---|---|
 | M1 | Registry + `dg_create/set_prop/get_prop/call/on/component_info`, prop/method/event id tables, event struct; wrap existing 8 primitives. |
-| M2 | Unified provider (`dg_set_provider`) over lazy pool; ITEMS static provider. |
+| M2 | Unified provider (`dg_set_provider`) over lazy pool; ITEMS static provider; unified event payload; `dg_prop_by_name`. |
+| M2b | Data model (`dg_model`, section 13): keyed rows/typed columns/tree/sort/filter in C++, auto-refresh by key. |
 | M3 | **TABLE** in C++ (header, resize, sort, selection, columns via provider); port ui.table. |
 | M4 | **RADIO + RADIO_GROUP** (exclusivity, arrow keys), then CHECKBOX/SWITCH in C++ on same toggle behaviour. |
 | M5 | BUTTON, SLIDER, PROGRESS, SPLITTER, TITLEBAR C++ (+ keyNav behaviour). |
@@ -114,3 +115,15 @@ mmplayer uses ui.table/lazyList/dropdown/dialog/menu via JS. Steps: keep old cal
 - **Stable ids + names.** Methods (`DG_METHOD_*`), events (`DG_EVENT_*`), kinds (`DG_COMPONENT_*`) have append-only numeric ids in the ABI lock and snake_case names (`dg_method_by_name/name`, `dg_event_by_name/name`, `dg_kind_by_name/name`; name = lower-cased id suffix: "scroll_to", "text_changed", "text_field"). `dg_method_info(id, &dg_method_desc)` returns min/max args, arg types (`DG_VALUE_*`) and return type so bindings convert/validate generically. Prop names stay in the props table (`dg.prop_info`); `dg_prop_by_name` is not yet added.
 - **JS.** `ui.create(parent, nameOrKind, props)`, `ui.call(node, "scroll_to", …)`, `ui.listen(node, "select", fn)` (validated), `ui.componentInfo`, `ui.component(...)` (wrapper whose sugar methods are only the declared ones), `ui.COMPONENT`. Note `dg_create` needs a live parent (the app comes from it); root nodes still use `dg_node_create`.
 - Not in M1: `dg_event` struct unification, new event kinds (CHANGE/ACTIVATE…), `dg_register_component`, `dg_provider`. `dg_create` did not collide with an existing function.
+
+## 13. Data model (M2b)
+User-approved design. Three layers, pick the lowest-effort one that fits:
+1. **ITEMS** - simple keyed `{key,text}` items for list/tabs/dropdown (`dg_set_items`, no callbacks; keys default to the index).
+2. **Data model (`dg_model`)** - the component owns the data. Keyed rows, typed columns (`text`/`number`/`image`/`check`). Mutation by key: `add`/`addMany`/`update`/`remove`/`move`, `batch` (one refresh for many edits), `setRows(rows, keyFn)`. Tree mode: rows carry a parent key; an `expand` event lets the app supply lazy children. **Sort and filter are done in C++ by the component** through props `sort {field,dir}` and `filter` text (no app callback per compare). The component refreshes only the affected rows; selection, expanded set and scroll are tracked **by key** (survive sort/filter/updates). A per-column custom `bind` is still allowed for cells the typed columns do not cover.
+3. **Raw provider** - low level pull `dg_set_provider` (count/key/type/bind over the lazy pool) for anything else; the model is built on it.
+
+## 14. M2 as built (ABI 0.20)
+- **Event payload.** `dg_event` gained `index` (int32), `key` (int64), `value` (double) (sizeof 56 -> 80). New shared kinds `CHANGE, ACTIVATE, SELECT, TOGGLE, OPEN, CLOSE, SORT, RESIZE, FOCUS` (existing `SCROLL`, `BLUR` are shared too). Queue-based (the QJS generator cannot bind C callbacks). Lists emit `SELECT` (and `ACTIVATE` on double-click/Enter) alongside the old `LIST_SELECT`, with index/key.
+- **`dg_prop_by_name`** from a generated name table (gen_props).
+- **`dg_set_provider(node, fn, user)`**: one pull callback `dg_provider_fn(node, op, index, cell, built, user)` with ops COUNT/KEY/TYPE/BIND (`DG_PROVIDER_*`), on LAZY kind (row estimate 24). `dg_call REFRESH` re-queries count+keys then rebinds. Table/tree kinds come later. Not available from JS (callback); JS uses ITEMS.
+- **`dg_set_items(node, text)`** static provider: newline-separated lines, `key<TAB>text` or `text` (key = index).

@@ -37,13 +37,13 @@
 extern "C" {
 #endif
 
-/* MAJOR<<16 | MINOR. Current build: 0.19
+/* MAJOR<<16 | MINOR. Current build: 0.20
  * (design.md section 5.8 decision 4). Compare dg_abi_version() against
  * this at link time if the two might disagree (a plugin scenario);
  * this project's own examples do not, because they always link the
  * library they were built against. */
 #define DG_ABI_VERSION_MAJOR 0u
-#define DG_ABI_VERSION_MINOR 19u
+#define DG_ABI_VERSION_MINOR 20u
 
 /* -- Opaque handle types --------------------------------------------------- */
 
@@ -248,6 +248,16 @@ typedef struct dg_event {
   /* never dereferenced). 0 = none / every other kind. Appended: sizeof(dg_event) */
   /* grows from 48 to 56 on a 64-bit target. */
   uint64_t item_key;
+  /* ABI 0.20: shared component events (SELECT/ACTIVATE/TOGGLE/SORT/...): the */
+  /* row/item index (-1 none). -1 for every other kind except LIST_SELECT (also */
+  /* the row). Appended: sizeof(dg_event) grows from 56 to 80. */
+  int32_t index;
+  /* ABI 0.20: shared component events: the app's row key for `index` (0 = */
+  /* none/unkeyed). */
+  int64_t key;
+  /* ABI 0.20: shared component events: the new value (CHANGE number, TOGGLE 0/1, */
+  /* SORT 1 = ascending). */
+  double value;
 } dg_event;
 
 /* 7-6: out-param naming why dg_theme_load_dir()/dg_theme_load_memory() failed. */
@@ -297,6 +307,15 @@ typedef struct dg_theme_err {
 /* dg_event.item). `user` is the pointer given to dg_lazy_set() and must stay */
 /* valid until replaced or the list is removed. */
 typedef int32_t (*dg_lazy_provider_fn)(dg_node_t* list, int32_t row, dg_node_t* root, int32_t built_type, void* user);
+
+/* ABI 0.20: the unified pull provider of a collection component */
+/* (dg_set_provider()). One callback, `op` = DG_PROVIDER_*: COUNT, KEY(index), */
+/* TYPE(index), BIND(index, cell, built). The result is the count/key/type */
+/* (cast), 0 for BIND. BIND/TYPE run inside the lazy provider scope (same */
+/* REENTRANCY rules as dg_lazy_provider_fn: touch only `cell` and nodes inside */
+/* it); COUNT/KEY run from dg_set_provider()/dg_call(REFRESH). `user` must */
+/* outlive the provider. */
+typedef uint64_t (*dg_provider_fn)(dg_node_t* node, int32_t op, int32_t index, dg_node_t* cell, int32_t built, void* user);
 
 /* -- Constants ------------------------------------------------------------- */
 
@@ -722,6 +741,33 @@ typedef int32_t (*dg_lazy_provider_fn)(dg_node_t* list, int32_t row, dg_node_t* 
 /* and dg_node_scroll_to() queue nothing. The wheel also cancels a running */
 /* dg_node_scroll_to() animation of that node. */
 #define DG_EVENT_SCROLL 42u
+/* ABI 0.20 shared component event (components.md section 4): a component's */
+/* value was edited (`value`; text via the component's own getter). */
+#define DG_EVENT_CHANGE 49u
+/* ABI 0.20 shared component event (components.md section 4): a row/item/control */
+/* was activated (click twice, Enter): `index`, `key`. */
+#define DG_EVENT_ACTIVATE 50u
+/* ABI 0.20 shared component event (components.md section 4): the selection */
+/* changed: `index` (-1 none), `key` (0 none). */
+#define DG_EVENT_SELECT 51u
+/* ABI 0.20 shared component event (components.md section 4): a checked/expanded */
+/* state flipped: `index`/`key`, `value` 0/1. */
+#define DG_EVENT_TOGGLE 52u
+/* ABI 0.20 shared component event (components.md section 4): a popup/overlay */
+/* component opened. */
+#define DG_EVENT_OPEN 53u
+/* ABI 0.20 shared component event (components.md section 4): a popup/overlay */
+/* component closed. */
+#define DG_EVENT_CLOSE 54u
+/* ABI 0.20 shared component event (components.md section 4): the sort changed: */
+/* `index` = column, `value` 1 = ascending. */
+#define DG_EVENT_SORT 55u
+/* ABI 0.20 shared component event (components.md section 4): a component was */
+/* resized (shared kind; see also RESIZED). */
+#define DG_EVENT_RESIZE 56u
+/* ABI 0.20 shared component event (components.md section 4): a component gained */
+/* focus (shared kind; see also FOCUS_CHANGED). */
+#define DG_EVENT_FOCUS 57u
 
 /* ABI 0.2: DG_EVENT_FILE_DIALOG's `y`. */
 /* The user chose one or more paths. */
@@ -934,6 +980,17 @@ typedef int32_t (*dg_lazy_provider_fn)(dg_node_t* list, int32_t row, dg_node_t* 
 #define DG_MEMBER_METHOD 3
 /* Styling parts: name in buf (two-trip), out_id = index. */
 #define DG_MEMBER_PART 4
+
+/* ABI 0.20: `op` of dg_provider_fn. */
+/* Return the number of rows. */
+#define DG_PROVIDER_COUNT 1
+/* Return the stable key (non-zero) of row `index`; 0 for all rows = unkeyed. */
+#define DG_PROVIDER_KEY 2
+/* Return the row's type id >= 0 (rows of one type share a subtree shape). */
+#define DG_PROVIDER_TYPE 3
+/* Fill `cell` (the row root; `built` as dg_lazy_provider_fn built_type) for row */
+/* `index`; return 0. */
+#define DG_PROVIDER_BIND 4
 
 /* ABI 0.16: bits of dg_node_set_behaviors()' `mask`. */
 /* Hover/:active/click (DG_EVENT_CLICK); focusable; Space/Enter on the focused */
@@ -2901,6 +2958,23 @@ DG_EXPORT int32_t dg_event_by_name(const char* name);
 /* ABI 0.19: the stable snake_case name of an event id (static string), NULL */
 /* when unknown. */
 DG_EXPORT const char* dg_event_name(int32_t event);
+
+/* ABI 0.20: installs the unified pull provider on a collection component (today */
+/* DG_COMPONENT_LAZY; table/tree later): queries COUNT and KEY, arms the lazy */
+/* pool (row estimate 24 px). fn NULL clears. DG_ERR_UNSUPPORTED for a kind */
+/* without collection support. dg_call(DG_METHOD_REFRESH) re-queries count/keys */
+/* and rebinds. */
+DG_EXPORT int32_t dg_set_provider(dg_node_t* node, dg_provider_fn fn, void* user);
+
+/* ABI 0.20: the ITEMS static provider: `items` is newline-separated lines, each */
+/* `key<TAB>text` (key an unsigned integer) or just `text` (key = index + 1). */
+/* Replaces the previous items/provider. NULL/empty = no items. Same kinds as */
+/* dg_set_provider(). */
+DG_EXPORT int32_t dg_set_items(dg_node_t* node, const char* items);
+
+/* ABI 0.20: the DG_PROP_* id of a snake_case property name */
+/* ("background_color"), or DG_ERR_NOT_FOUND. */
+DG_EXPORT int32_t dg_prop_by_name(const char* name);
 
 #ifdef __cplusplus
 } /* extern "C" */

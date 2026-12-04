@@ -2898,3 +2898,48 @@ extern "C" DG_EXPORT const char* dg_event_name(int32_t event) {
     return nullptr;
   }
 }
+
+extern "C" DG_EXPORT int32_t dg_set_provider(dg_node_t* node, dg_provider_fn fn, void* user) {
+  try {
+    return dg::abi::set_provider(node, fn, user);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_set_provider: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_set_provider: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_set_provider: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_set_items(dg_node_t* node, const char* items) {
+  try {
+    return dg::abi::set_items(node, items);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_set_items: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_set_items: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_set_items: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_prop_by_name(const char* name) {
+  try {
+    return dg::abi::prop_by_name(name);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_prop_by_name: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_prop_by_name: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_prop_by_name: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}

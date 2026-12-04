@@ -116,7 +116,7 @@ TEST_SUITE("abi rows") {
   TEST_CASE("dg_event carries item_key after command") {
     CHECK(offsetof(dg_event, item_key) > offsetof(dg_event, command));
     if (sizeof(void*) == 8) {
-      CHECK(sizeof(dg_event) == 56);
+      CHECK(sizeof(dg_event) == 80);
     }
   }
 

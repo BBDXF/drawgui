@@ -111,4 +111,44 @@ TEST_SUITE("abi component registry") {
     CHECK(dg_on(scroll, DG_EVENT_SCROLL) == DG_ERR_OK);
     CHECK(dg_on(scroll, 99999) == DG_ERR_UNSUPPORTED);
   }
+
+  TEST_CASE("dg_prop_by_name and shared event names") {
+    CHECK(dg_prop_by_name("width") == DG_PROP_WIDTH);
+    CHECK(dg_prop_by_name("no_such_prop") == DG_ERR_NOT_FOUND);
+    CHECK(dg_event_by_name("activate") == DG_EVENT_ACTIVATE);
+    CHECK(dg_event_by_name("sort") == DG_EVENT_SORT);
+    dg_event e{};
+    CHECK(sizeof(e) == 80);
+  }
+
+  TEST_CASE("dg_set_provider over the lazy pool and ITEMS") {
+    const Reg r;
+    struct Ctx {
+      int count = 3;
+      int binds = 0;
+    } ctx;
+    const auto fn = [](dg_node_t*, int32_t op, int32_t index, dg_node_t* cell, int32_t,
+                       void* user) -> uint64_t {
+      Ctx* c = static_cast<Ctx*>(user);
+      switch (op) {
+        case DG_PROVIDER_COUNT: return static_cast<uint64_t>(c->count);
+        case DG_PROVIDER_KEY: return static_cast<uint64_t>(100 + index);
+        case DG_PROVIDER_TYPE: return 0;
+        case DG_PROVIDER_BIND: (void)cell; ++c->binds; return 0;
+        default: return 0;
+      }
+    };
+    dg_node_t* box = dg_create(r.root, DG_COMPONENT_BOX, nullptr, nullptr, 0);
+    CHECK(dg_set_provider(box, fn, &ctx) == DG_ERR_UNSUPPORTED);
+    dg_node_t* list = dg_create(r.root, DG_COMPONENT_LAZY, nullptr, nullptr, 0);
+    REQUIRE(list != nullptr);
+    CHECK(dg_set_provider(list, fn, &ctx) == DG_ERR_OK);
+    ctx.count = 5;
+    CHECK(dg_call(list, DG_METHOD_REFRESH, nullptr, 0, nullptr) == DG_ERR_OK);
+    CHECK(dg_set_items(list, "alpha\n7\tbeta\ngamma") == DG_ERR_OK);
+    CHECK(dg_set_items(box, "x") == DG_ERR_UNSUPPORTED);
+    CHECK(dg_set_provider(list, nullptr, nullptr) == DG_ERR_OK);
+    CHECK(dg_on(list, DG_EVENT_SELECT) == DG_ERR_OK);
+    CHECK(dg_on(list, DG_EVENT_ACTIVATE) == DG_ERR_OK);
+  }
 }

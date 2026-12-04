@@ -103,6 +103,9 @@ export interface dg_event {
   column: number;
   command: number;
   item_key: bigint;
+  index: number;
+  key: bigint;
+  value: number;
 }
 
 // 7-6: out-param naming why dg_theme_load_dir()/dg_theme_load_memory() failed.
@@ -148,6 +151,15 @@ export interface dg_theme_err {
 // dg_event.item). `user` is the pointer given to dg_lazy_set() and must stay
 // valid until replaced or the list is removed.
 export type dg_lazy_provider_fn = unknown;
+
+// ABI 0.20: the unified pull provider of a collection component
+// (dg_set_provider()). One callback, `op` = DG_PROVIDER_*: COUNT, KEY(index),
+// TYPE(index), BIND(index, cell, built). The result is the count/key/type
+// (cast), 0 for BIND. BIND/TYPE run inside the lazy provider scope (same
+// REENTRANCY rules as dg_lazy_provider_fn: touch only `cell` and nodes inside
+// it); COUNT/KEY run from dg_set_provider()/dg_call(REFRESH). `user` must
+// outlive the provider.
+export type dg_provider_fn = unknown;
 
 // dg_node_create()'s type_id - the minimum vocabulary the acceptance criterion
 // needs.
@@ -231,6 +243,15 @@ export const event_kind = {
   KEY: 47,
   COMPOSITION: 48,
   SCROLL: 42,
+  CHANGE: 49,
+  ACTIVATE: 50,
+  SELECT: 51,
+  TOGGLE: 52,
+  OPEN: 53,
+  CLOSE: 54,
+  SORT: 55,
+  RESIZE: 56,
+  FOCUS: 57,
 } as const;
 
 // ABI 0.2: DG_EVENT_FILE_DIALOG's `y`.
@@ -377,6 +398,14 @@ export const component_member = {
   EVENT: 2,
   METHOD: 3,
   PART: 4,
+} as const;
+
+// ABI 0.20: `op` of dg_provider_fn.
+export const provider_op = {
+  COUNT: 1,
+  KEY: 2,
+  TYPE: 3,
+  BIND: 4,
 } as const;
 
 // ABI 0.16: bits of dg_node_set_behaviors()' `mask`.
@@ -1796,4 +1825,18 @@ export declare namespace DrawguiAbi {
   // ABI 0.19: the stable snake_case name of an event id (static string), NULL
   // when unknown.
   function dg_event_name(event: number): string | null;
+  // ABI 0.20: installs the unified pull provider on a collection component (today
+  // DG_COMPONENT_LAZY; table/tree later): queries COUNT and KEY, arms the lazy
+  // pool (row estimate 24 px). fn NULL clears. DG_ERR_UNSUPPORTED for a kind
+  // without collection support. dg_call(DG_METHOD_REFRESH) re-queries count/keys
+  // and rebinds.
+  function dg_set_provider(node: dg_node_t | null, fn: dg_provider_fn, user: unknown): number;
+  // ABI 0.20: the ITEMS static provider: `items` is newline-separated lines, each
+  // `key<TAB>text` (key an unsigned integer) or just `text` (key = index + 1).
+  // Replaces the previous items/provider. NULL/empty = no items. Same kinds as
+  // dg_set_provider().
+  function dg_set_items(node: dg_node_t | null, items: string | null): number;
+  // ABI 0.20: the DG_PROP_* id of a snake_case property name
+  // ("background_color"), or DG_ERR_NOT_FOUND.
+  function dg_prop_by_name(name: string | null): number;
 }

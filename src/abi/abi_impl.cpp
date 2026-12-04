@@ -478,6 +478,7 @@ dg_event to_dg_event(AppImpl& impl, const dg::Event& event) {
   out.kind = dg_event_kind(event);
   out.item = -1;
   out.column = -1;
+  out.index = -1;
   std::size_t window_index = 0;
   const auto on_window = [&](dg::WindowId id) {
     if (const WindowImpl* window = window_named(impl, id)) {
@@ -593,6 +594,14 @@ dg_event to_dg_event(AppImpl& impl, const dg::Event& event) {
             out.node = node(e.node);
             out.x = e.index;
             out.clicks = clicks_of(e.clicks, 0);
+            out.index = e.index;
+            if (out.window != nullptr) {
+              auto list = impl.windows[window_index]->window->list(e.node);
+              if (list.has_value()) {
+                auto key = list.value().key_of(e.index);
+                if (key.has_value()) out.key = static_cast<std::int64_t>(key.value());
+              }
+            }
           },
           [&](const dg::events::ValueChangedEvent& e) {
             on_window(e.window);
@@ -697,6 +706,16 @@ dg_event to_dg_event(AppImpl& impl, const dg::Event& event) {
 void append_events(AppImpl& impl, const std::vector<dg::Event>& events) {
   for (const dg::Event& event : events) {
     impl.pending_events.push_back(to_dg_event(impl, event));
+    if (std::holds_alternative<dg::events::ListSelectEvent>(event)) {
+      // ABI 0.20: the shared component events next to the legacy LIST_SELECT.
+      dg_event shared = impl.pending_events.back();
+      shared.kind = DG_EVENT_SELECT;
+      impl.pending_events.push_back(shared);
+      if (shared.clicks >= 2) {
+        shared.kind = DG_EVENT_ACTIVATE;
+        impl.pending_events.push_back(shared);
+      }
+    }
   }
 }
 

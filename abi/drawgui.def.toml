@@ -309,6 +309,8 @@ schema_version = 1
 #        dg_call + DG_METHOD_*, dg_component_info/dg_component_decl, dg_prop_kv, DG_COMPONENT_* (8 primitives;
 #        DG_COMPONENT_USER_BASE reserved). dg_on = validate/subscribe (events still arrive on the existing queue), per-kind declared methods/events with inheritance,
 #        dg_component_supports, dg_method_*/dg_event_* name<->id + dg_method_desc signatures.
+#   0.20 Components M2: unified event payload (dg_event index/key/value; shared kinds CHANGE/ACTIVATE/SELECT/TOGGLE/OPEN/CLOSE/SORT/RESIZE/FOCUS),
+#        dg_prop_by_name, dg_set_provider (dg_provider_fn + DG_PROVIDER_*), dg_set_items. Lists queue SELECT/ACTIVATE next to LIST_SELECT.
 #   0.18 DG_EVENT_COMPOSITION (IME preedit changed on the focused editor) + dg_node_get_composition().
 #   0.12 DG_EVENT_ROW_RELEASED, dg_lazy_get_range(), dg_lazy_scroll_to_row(); lazy row roots
 #        and descendants carry :hover/:selected/:focus; recycled node slots get a
@@ -321,7 +323,7 @@ schema_version = 1
 #        hand-written dg_exp_* experimental header (no compatibility kept).
 [meta]
 abi_major = 0
-abi_minor = 19
+abi_minor = 20
 
 # --- Opaque handle types -----------------------------------------------------
 #
@@ -447,6 +449,9 @@ fields = [
   { name = "column", type = "int32_t", summary = "ABI 0.2: DG_EVENT_CLICK/DG_EVENT_CONTEXT_CLICK/DG_EVENT_ROW_PART on a TABLE: the column. DG_EVENT_MENU_ACTIVATE/_DISMISS of a DG_NODE_TYPE_MENUBAR menu: the bar menu index. -1 otherwise." },
   { name = "command", type = "int32_t", summary = "ABI 0.2: DG_EVENT_MENU_ACTIVATE: the chosen entry's command (dg_menu_open_ex()/dg_menubar_*; 0 = none). 0 for every other kind." },
   { name = "item_key", type = "uint64_t", summary = "ABI 0.2: DG_EVENT_CLICK/DG_EVENT_CONTEXT_CLICK/DG_EVENT_ROW_PART on a LIST/TREE/TABLE row: the app's key for that row (dg_list_set_row_keys()/dg_tree_set_item_keys()/dg_table_set_row_keys(); never dereferenced). 0 = none / every other kind. Appended: sizeof(dg_event) grows from 48 to 56 on a 64-bit target." },
+  { name = "index", type = "int32_t", summary = "ABI 0.20: shared component events (SELECT/ACTIVATE/TOGGLE/SORT/...): the row/item index (-1 none). -1 for every other kind except LIST_SELECT (also the row). Appended: sizeof(dg_event) grows from 56 to 80." },
+  { name = "key", type = "int64_t", summary = "ABI 0.20: shared component events: the app's row key for `index` (0 = none/unkeyed)." },
+  { name = "value", type = "double", summary = "ABI 0.20: shared component events: the new value (CHANGE number, TOGGLE 0/1, SORT 1 = ascending)." },
 ]
 
 [[struct]]
@@ -561,6 +566,15 @@ values = [
   { name = "KEY", id = 47, summary = "ABI 0.17: a key went down/up while the node marked with dg_node_set_key_events() had keyboard focus. `node` is it, `x` a DG_KEY_*, `y` the modifier bits (1 Mod, 2 Shift, 4 Alt), `clicks` 1 = down (incl. auto-repeat), 0 = up. Observation only: the key is still handled (Tab, Space/Enter, text input, shortcuts) as before." },
   { name = "COMPOSITION", id = 48, summary = "ABI 0.18: the IME preedit of the focused DG_NODE_TYPE_TEXT_FIELD/TEXT_AREA changed (the editor itself draws it inline, underlined). `node` is the editor, `x`/`y` the preedit cursor start and length in UTF-8 characters (SDL_TextEditingEvent), `clicks` 1 = composing, 0 = preedit ended. Read the preedit with dg_node_get_composition(); the committed text arrives as DG_EVENT_TEXT_CHANGED. The IME candidate window follows the caret rect automatically." },
   { name = "SCROLL", id = 42, summary = "ABI 0.7: the user's mouse wheel was applied to a scroll view, list or text area (also when it was already at its end): `node` is that container, `x`/`y` its scroll offset afterwards (device pixels). Lets an app pause auto-scrolling while the user scrolls. Scrollbar drags, keyboard scrolling and dg_node_scroll_to() queue nothing. The wheel also cancels a running dg_node_scroll_to() animation of that node." },
+  { name = "CHANGE", id = 49, summary = "ABI 0.20 shared component event (components.md section 4): a component's value was edited (`value`; text via the component's own getter)." },
+  { name = "ACTIVATE", id = 50, summary = "ABI 0.20 shared component event (components.md section 4): a row/item/control was activated (click twice, Enter): `index`, `key`." },
+  { name = "SELECT", id = 51, summary = "ABI 0.20 shared component event (components.md section 4): the selection changed: `index` (-1 none), `key` (0 none)." },
+  { name = "TOGGLE", id = 52, summary = "ABI 0.20 shared component event (components.md section 4): a checked/expanded state flipped: `index`/`key`, `value` 0/1." },
+  { name = "OPEN", id = 53, summary = "ABI 0.20 shared component event (components.md section 4): a popup/overlay component opened." },
+  { name = "CLOSE", id = 54, summary = "ABI 0.20 shared component event (components.md section 4): a popup/overlay component closed." },
+  { name = "SORT", id = 55, summary = "ABI 0.20 shared component event (components.md section 4): the sort changed: `index` = column, `value` 1 = ascending." },
+  { name = "RESIZE", id = 56, summary = "ABI 0.20 shared component event (components.md section 4): a component was resized (shared kind; see also RESIZED)." },
+  { name = "FOCUS", id = 57, summary = "ABI 0.20 shared component event (components.md section 4): a component gained focus (shared kind; see also FOCUS_CHANGED)." },
 ]
 
 [[constant_group]]
@@ -767,6 +781,18 @@ values = [
   { name = "EVENT", id = 2, summary = "Declared event kinds (out_id = DG_EVENT_*); includes inherited." },
   { name = "METHOD", id = 3, summary = "Declared methods (out_id = DG_METHOD_*); includes inherited." },
   { name = "PART", id = 4, summary = "Styling parts: name in buf (two-trip), out_id = index." },
+]
+
+[[constant_group]]
+name = "provider_op"
+prefix = "DG_PROVIDER_"
+c_type = "int32_t"
+summary = "ABI 0.20: `op` of dg_provider_fn."
+values = [
+  { name = "COUNT", id = 1, summary = "Return the number of rows." },
+  { name = "KEY", id = 2, summary = "Return the stable key (non-zero) of row `index`; 0 for all rows = unkeyed." },
+  { name = "TYPE", id = 3, summary = "Return the row's type id >= 0 (rows of one type share a subtree shape)." },
+  { name = "BIND", id = 4, summary = "Fill `cell` (the row root; `built` as dg_lazy_provider_fn built_type) for row `index`; return 0." },
 ]
 
 [[constant_group]]
@@ -2173,3 +2199,30 @@ ret = "const char*"
 impl = "event_name"
 params = [{ name = "event", type = "int32_t" }]
 summary = "ABI 0.19: the stable snake_case name of an event id (static string), NULL when unknown."
+
+[[callback]]
+name = "dg_provider_fn"
+ret = "uint64_t"
+params = [{ name = "node", type = "dg_node_t*" }, { name = "op", type = "int32_t" }, { name = "index", type = "int32_t" }, { name = "cell", type = "dg_node_t*" }, { name = "built", type = "int32_t" }, { name = "user", type = "void*" }]
+summary = "ABI 0.20: the unified pull provider of a collection component (dg_set_provider()). One callback, `op` = DG_PROVIDER_*: COUNT, KEY(index), TYPE(index), BIND(index, cell, built). The result is the count/key/type (cast), 0 for BIND. BIND/TYPE run inside the lazy provider scope (same REENTRANCY rules as dg_lazy_provider_fn: touch only `cell` and nodes inside it); COUNT/KEY run from dg_set_provider()/dg_call(REFRESH). `user` must outlive the provider."
+
+[[function]]
+name = "dg_set_provider"
+ret = "int32_t"
+impl = "set_provider"
+params = [{ name = "node", type = "dg_node_t*" }, { name = "fn", type = "dg_provider_fn" }, { name = "user", type = "void*" }]
+summary = "ABI 0.20: installs the unified pull provider on a collection component (today DG_COMPONENT_LAZY; table/tree later): queries COUNT and KEY, arms the lazy pool (row estimate 24 px). fn NULL clears. DG_ERR_UNSUPPORTED for a kind without collection support. dg_call(DG_METHOD_REFRESH) re-queries count/keys and rebinds."
+
+[[function]]
+name = "dg_set_items"
+ret = "int32_t"
+impl = "set_items"
+params = [{ name = "node", type = "dg_node_t*" }, { name = "items", type = "const char*" }]
+summary = "ABI 0.20: the ITEMS static provider: `items` is newline-separated lines, each `key<TAB>text` (key an unsigned integer) or just `text` (key = index + 1). Replaces the previous items/provider. NULL/empty = no items. Same kinds as dg_set_provider()."
+
+[[function]]
+name = "dg_prop_by_name"
+ret = "int32_t"
+impl = "prop_by_name"
+params = [{ name = "name", type = "const char*" }]
+summary = "ABI 0.20: the DG_PROP_* id of a snake_case property name (\"background_color\"), or DG_ERR_NOT_FOUND."

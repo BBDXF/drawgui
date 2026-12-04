@@ -77,6 +77,10 @@ const char* method_name(std::int32_t method);
 std::int32_t method_info(std::int32_t method, dg_method_desc* out);
 std::int32_t event_by_name(const char* name);
 const char* event_name(std::int32_t event);
+// ABI 0.20 (abi_registry.cpp)
+std::int32_t set_provider(dg_node_t* node, dg_provider_fn fn, void* user);
+std::int32_t set_items(dg_node_t* node, const char* items);
+std::int32_t prop_by_name(const char* name);
 std::int32_t node_get_checked(dg_node_t* node);
 std::int32_t node_get_composition(dg_node_t* node, char* buf, std::uint32_t cap,
                                   std::uint32_t* out_len);

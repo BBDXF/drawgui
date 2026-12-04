@@ -32,6 +32,7 @@ SOURCE_NAME = "props/drawgui.props.toml"
 TOML_RELPATH = Path("props") / "drawgui.props.toml"
 HEADER_RELPATH = Path("include") / "drawgui" / "render" / "prop_ids.generated.h"
 DISPATCH_RELPATH = Path("src") / "render" / "prop_dispatch.generated.inc"
+NAMES_RELPATH = Path("src") / "render" / "prop_names.generated.inc"
 
 SUPPORTED_SCHEMA_VERSION = 1
 
@@ -556,10 +557,20 @@ def render_dispatch(defs: Definitions) -> str:
 # --------------------------------------------------------------------------
 
 
+def render_names(defs: Definitions) -> str:
+    """ABI 0.20: name -> id table behind dg_prop_by_name."""
+    lines = list(_banner())
+    lines.append("")
+    for prop in defs.properties:
+        lines.append(f'{{"{prop.name}", {prop.id}}},')
+    return "\n".join(lines) + "\n"
+
+
 def build_outputs(defs: Definitions, root: Path) -> list[tuple[Path, str]]:
     return [
         (root / HEADER_RELPATH, render_header(defs)),
         (root / DISPATCH_RELPATH, render_dispatch(defs)),
+        (root / NAMES_RELPATH, render_names(defs)),
     ]
 
 

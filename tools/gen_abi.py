@@ -170,6 +170,8 @@ C_PRIMITIVE_TYPES = frozenset(
         # dg_list_set_items()'s borrowed array of borrowed UTF-8 strings
         # (every one copied before the call returns).
         "uint64_t",
+        "int64_t",
+        "double",
         "const char* const*",
         # ABI 0.2 phase B: borrowed per-item arrays parallel to a
         # `const char* const*` (menu item flags, tree depths, table column
@@ -817,6 +819,8 @@ _C_TO_TS = {
     "int32_t*": "Int32Array | null",
     "const void*": "ArrayBufferView | null",
     "uint64_t": "bigint",
+    "int64_t": "bigint",
+    "double": "number",
     "const char* const*": "BigUint64Array | null",
     "const uint32_t*": "Uint32Array | null",
     "const uint64_t*": "BigUint64Array | null",

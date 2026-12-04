@@ -25,7 +25,7 @@ dg_component_desc: size:uint32_t,kind:int32_t,node_type:int32_t,n_props:uint32_t
 dg_method_desc: size:uint32_t,id:int32_t,min_args:uint32_t,max_args:uint32_t,arg0_type:uint32_t,arg1_type:uint32_t,arg2_type:uint32_t,arg3_type:uint32_t,ret_type:uint32_t
 dg_app_opts: size:uint32_t
 dg_window_opts: size:uint32_t,title:const char*,width:int32_t,height:int32_t,background_argb:uint32_t,resizable:int32_t,min_width:int32_t,min_height:int32_t,max_width:int32_t,max_height:int32_t,flags:uint32_t
-dg_event: size:uint32_t,kind:uint32_t,window:dg_window_t*,node:dg_node_t*,x:int32_t,y:int32_t,action_id:uint16_t,clicks:uint16_t,item:int32_t,column:int32_t,command:int32_t,item_key:uint64_t
+dg_event: size:uint32_t,kind:uint32_t,window:dg_window_t*,node:dg_node_t*,x:int32_t,y:int32_t,action_id:uint16_t,clicks:uint16_t,item:int32_t,column:int32_t,command:int32_t,item_key:uint64_t,index:int32_t,key:int64_t,value:double
 dg_theme_err: size:uint32_t,status:uint32_t
 
 [constant_group]
@@ -100,6 +100,15 @@ event_kind.RESIZED=46
 event_kind.KEY=47
 event_kind.COMPOSITION=48
 event_kind.SCROLL=42
+event_kind.CHANGE=49
+event_kind.ACTIVATE=50
+event_kind.SELECT=51
+event_kind.TOGGLE=52
+event_kind.OPEN=53
+event_kind.CLOSE=54
+event_kind.SORT=55
+event_kind.RESIZE=56
+event_kind.FOCUS=57
 file_dialog_status.OK=0
 file_dialog_status.CANCELED=1
 file_dialog_status.ERROR=2
@@ -178,6 +187,10 @@ component_member.PROP=1
 component_member.EVENT=2
 component_member.METHOD=3
 component_member.PART=4
+provider_op.COUNT=1
+provider_op.KEY=2
+provider_op.TYPE=3
+provider_op.BIND=4
 behavior.PRESSABLE=1
 behavior.TOGGLE=2
 behavior.DRAGGABLE=4
@@ -405,4 +418,7 @@ dg_method_name: const char*(int32_t)
 dg_method_info: int32_t(int32_t,dg_method_desc*)
 dg_event_by_name: int32_t(const char*)
 dg_event_name: const char*(int32_t)
+dg_set_provider: int32_t(dg_node_t*,dg_provider_fn,void*)
+dg_set_items: int32_t(dg_node_t*,const char*)
+dg_prop_by_name: int32_t(const char*)
 

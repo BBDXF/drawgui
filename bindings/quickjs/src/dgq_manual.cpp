@@ -27,6 +27,9 @@ JSValue poll_events_to_array(JSContext* ctx, dg_app_t* app, int32_t max) {
     JS_SetPropertyStr(ctx, o, "column", JS_NewInt32(ctx, e.column));
     JS_SetPropertyStr(ctx, o, "command", JS_NewInt32(ctx, e.command));
     JS_SetPropertyStr(ctx, o, "item_key", num_u64(ctx, e.item_key));
+    JS_SetPropertyStr(ctx, o, "index", JS_NewInt32(ctx, e.index));
+    JS_SetPropertyStr(ctx, o, "key", JS_NewInt64(ctx, e.key));
+    JS_SetPropertyStr(ctx, o, "value", JS_NewFloat64(ctx, e.value));
     JS_SetPropertyUint32(ctx, arr, static_cast<uint32_t>(i), o);
   }
   return arr;

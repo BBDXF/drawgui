@@ -4,6 +4,8 @@
 
 #include <cstdint>
 #include <cstring>
+#include <map>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -44,7 +46,8 @@ const std::vector<Component>& registry() {
        {DG_PROP_SCROLL_AXIS, DG_PROP_OVERFLOW_X, DG_PROP_OVERFLOW_Y, DG_PROP_SCROLLBAR},
        {DG_EVENT_SCROLL}, {DG_METHOD_SCROLL_TO}, {"scrollbar", "thumb"}},
       {DG_COMPONENT_LAZY, "lazy", DG_NODE_TYPE_LIST, &node_base(), {},
-       {DG_EVENT_SCROLL, DG_EVENT_ROW_BIND, DG_EVENT_ROW_RELEASED},
+       {DG_EVENT_SCROLL, DG_EVENT_ROW_BIND, DG_EVENT_ROW_RELEASED, DG_EVENT_SELECT,
+        DG_EVENT_ACTIVATE},
        {DG_METHOD_SCROLL_TO, DG_METHOD_REFRESH}, {"row"}},
       {DG_COMPONENT_TEXT_FIELD, "text_field", DG_NODE_TYPE_TEXT_FIELD, &node_base(),
        {DG_PROP_TEXT, DG_PROP_PLACEHOLDER, DG_PROP_MAX_LENGTH},
@@ -186,8 +189,112 @@ const EventName kEvents[] = {
     {DG_EVENT_RESIZED, "resized"},
     {DG_EVENT_KEY, "key"},
     {DG_EVENT_COMPOSITION, "composition"},
-    {DG_EVENT_SCROLL, "scroll"}
+    {DG_EVENT_SCROLL, "scroll"},
+    {DG_EVENT_CHANGE, "change"},
+    {DG_EVENT_ACTIVATE, "activate"},
+    {DG_EVENT_SELECT, "select"},
+    {DG_EVENT_TOGGLE, "toggle"},
+    {DG_EVENT_OPEN, "open"},
+    {DG_EVENT_CLOSE, "close"},
+    {DG_EVENT_SORT, "sort"},
+    {DG_EVENT_RESIZE, "resize"},
+    {DG_EVENT_FOCUS, "focus"},
 };
+
+struct PropName {
+  const char* name;
+  std::int32_t id;
+};
+const PropName kPropNames[] = {
+#include "render/prop_names.generated.inc"
+};
+
+// Pull provider / ITEMS state of a collection node (UI thread only).
+struct Item {
+  std::uint64_t key;
+  std::string text;
+};
+struct Provider {
+  dg_provider_fn fn = nullptr;
+  void* user = nullptr;
+  bool items = false;
+  std::vector<Item> list;
+};
+std::map<dg_node_t*, std::unique_ptr<Provider>>& providers() {
+  static std::map<dg_node_t*, std::unique_ptr<Provider>> m;
+  return m;
+}
+
+std::int32_t provider_count(dg_node_t* node, const Provider& p) {
+  if (p.items) return static_cast<std::int32_t>(p.list.size());
+  return static_cast<std::int32_t>(p.fn(node, DG_PROVIDER_COUNT, 0, nullptr, -1, p.user));
+}
+
+std::uint64_t provider_key(dg_node_t* node, const Provider& p, std::int32_t i) {
+  if (p.items) return p.list[static_cast<std::size_t>(i)].key;
+  return p.fn(node, DG_PROVIDER_KEY, i, nullptr, -1, p.user);
+}
+
+// Pushes the provider's count and keys into the lazy pool (all-zero keys = unkeyed).
+std::int32_t provider_sync(dg_node_t* node, const Provider& p) {
+  const std::int32_t count = provider_count(node, p);
+  std::int32_t rc = lazy_set_count(node, count);
+  if (rc != DG_ERR_OK) return rc;
+  std::vector<std::uint64_t> keys(static_cast<std::size_t>(count));
+  bool any = false;
+  for (std::int32_t i = 0; i < count; ++i) {
+    keys[static_cast<std::size_t>(i)] = provider_key(node, p, i);
+    any = any || keys[static_cast<std::size_t>(i)] != 0;
+  }
+  return lazy_set_keys(node, any ? keys.data() : nullptr, any ? count : 0);
+}
+
+std::int32_t lazy_trampoline(dg_node_t* list, std::int32_t row, dg_node_t* root,
+                             std::int32_t built, void* user) {
+  Provider* p = static_cast<Provider*>(user);
+  if (!p->items) {
+    const std::uint64_t r = p->fn(list, root == nullptr ? DG_PROVIDER_TYPE : DG_PROVIDER_BIND, row,
+                                  root, built, p->user);
+    return root == nullptr ? static_cast<std::int32_t>(r) : 0;
+  }
+  if (root == nullptr) return 0;
+  dg_node_t* label = nullptr;
+  if (built == -1) {
+    label = node_create(root->app, DG_NODE_TYPE_LABEL);
+    if (label == nullptr || node_insert_before(root, label, nullptr) != DG_ERR_OK) return 0;
+    node_set_user_data(root, static_cast<std::uint64_t>(reinterpret_cast<std::uintptr_t>(label)));
+  } else {
+    std::uint64_t v = 0;
+    node_get_user_data(root, &v);
+    label = reinterpret_cast<dg_node_t*>(static_cast<std::uintptr_t>(v));
+  }
+  if (label != nullptr && row >= 0 && static_cast<std::size_t>(row) < p->list.size()) {
+    const std::string& t = p->list[static_cast<std::size_t>(row)].text;
+    node_set_text(label, DG_PROP_TEXT, t.data(), static_cast<std::uint32_t>(t.size()));
+  }
+  return 0;
+}
+
+std::int32_t install_provider(dg_node_t* node, std::unique_ptr<Provider> p) {
+  if (node == nullptr) return DG_ERR_INVALID_ARGUMENT;
+  NodeSlot* slot = slot_of(node);
+  if (slot == nullptr) return DG_ERR_INVALID_HANDLE;
+  const Component* c = component_of(*slot);
+  if (c == nullptr || c->kind != DG_COMPONENT_LAZY) return DG_ERR_UNSUPPORTED;
+  auto& map = providers();
+  if (p == nullptr) {
+    const std::int32_t rc = lazy_set(node, 24, 0, nullptr, nullptr);
+    map.erase(node);
+    return rc;
+  }
+  const std::int32_t count = provider_count(node, *p);
+  if (count < 0) return DG_ERR_INVALID_ARGUMENT;
+  Provider* raw = p.get();
+  const std::int32_t rc = lazy_set(node, 24, count, &lazy_trampoline, raw);
+  if (rc != DG_ERR_OK) return rc;
+  map[node] = std::move(p);
+  return provider_sync(node, *raw);
+}
 
 }  // namespace
 
@@ -262,8 +369,14 @@ std::int32_t call(dg_node_t* node, std::int32_t method, const dg_value* args, st
       return node_scroll_to(node, static_cast<std::int32_t>(args[0].number),
                             n > 1 ? static_cast<std::int32_t>(args[1].number) : 0,
                             n > 2 ? static_cast<std::int32_t>(args[2].number) : 0);
-    case DG_METHOD_REFRESH:
+    case DG_METHOD_REFRESH: {
+      const auto it = providers().find(node);
+      if (it != providers().end()) {
+        const std::int32_t rc = provider_sync(node, *it->second);
+        if (rc != DG_ERR_OK) return rc;
+      }
       return lazy_rebind(node);
+    }
     default:
       return DG_ERR_UNSUPPORTED;
   }
@@ -369,6 +482,47 @@ const char* event_name(std::int32_t event) {
     if (e.id == event) return e.name;
   }
   return nullptr;
+}
+
+std::int32_t set_provider(dg_node_t* node, dg_provider_fn fn, void* user) {
+  if (fn == nullptr) return install_provider(node, nullptr);
+  auto p = std::make_unique<Provider>();
+  p->fn = fn;
+  p->user = user;
+  return install_provider(node, std::move(p));
+}
+
+std::int32_t set_items(dg_node_t* node, const char* items) {
+  auto p = std::make_unique<Provider>();
+  p->items = true;
+  const std::string all = items != nullptr ? items : "";
+  std::size_t pos = 0;
+  while (pos < all.size()) {
+    std::size_t end = all.find('\n', pos);
+    if (end == std::string::npos) end = all.size();
+    std::string line = all.substr(pos, end - pos);
+    pos = end + 1;
+    Item it{p->list.size() + 1, line};
+    const std::size_t tab = line.find('\t');
+    if (tab != std::string::npos) {
+      const std::string k = line.substr(0, tab);
+      if (!k.empty() && k.find_first_not_of("0123456789") == std::string::npos) {
+        it.key = std::strtoull(k.c_str(), nullptr, 10);
+        it.text = line.substr(tab + 1);
+      }
+    }
+    p->list.push_back(std::move(it));
+  }
+  return install_provider(node, std::move(p));
+}
+
+std::int32_t prop_by_name(const char* name) {
+  if (name != nullptr) {
+    for (const PropName& e : kPropNames) {
+      if (std::strcmp(e.name, name) == 0) return e.id;
+    }
+  }
+  return DG_ERR_NOT_FOUND;
 }
 
 }  // namespace dg::abi

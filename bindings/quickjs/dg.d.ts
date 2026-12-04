@@ -71,6 +71,9 @@ export interface dg_event {
   column: number;
   command: number;
   item_key: number | bigint;
+  index: number;
+  key: number;
+  value: number;
 }
 
 export interface dg_theme_err {
@@ -266,3 +269,5 @@ export function dg_method_name(method: number): string | null;
 export function dg_method_info(method: number): { status: number; out: { id: number; min_args: number; max_args: number; arg0_type: number; arg1_type: number; arg2_type: number; arg3_type: number; ret_type: number } };
 export function dg_event_by_name(name: string | null): number;
 export function dg_event_name(event: number): string | null;
+export function dg_set_items(node: dg_node_t | null, items: string | null): number;
+export function dg_prop_by_name(name: string | null): number;
