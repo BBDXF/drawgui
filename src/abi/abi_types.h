@@ -87,6 +87,10 @@ struct NodeSlot {
   State state = State::kPending;
   std::uint16_t type_id = 0;
   std::int32_t component_kind = 0;  // ABI 0.19: set by dg_create(); 0 = derive from type_id
+  // ABI 0.21: the collection provider/model state of this node (type-erased; destroyed with the
+  // slot) and the DG_PROP_ROW_HEIGHT estimate last written to it (0 = none).
+  std::shared_ptr<void> provider;
+  std::int32_t row_height = 0;
   std::uint32_t gen = 0;  // see dg_node_s::gen
 
   // Meaningful only when state == kLive.

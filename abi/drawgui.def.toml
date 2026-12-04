@@ -311,6 +311,9 @@ schema_version = 1
 #        dg_component_supports, dg_method_*/dg_event_* name<->id + dg_method_desc signatures.
 #   0.20 Components M2: unified event payload (dg_event index/key/value; shared kinds CHANGE/ACTIVATE/SELECT/TOGGLE/OPEN/CLOSE/SORT/RESIZE/FOCUS),
 #        dg_prop_by_name, dg_set_provider (dg_provider_fn + DG_PROVIDER_*), dg_set_items. Lists queue SELECT/ACTIVATE next to LIST_SELECT.
+#   0.21 Components M2b: dg_model_t data model (typed columns text/number/image/check/user, uint64 keys, tree mode,
+#        batch, in-component sort/filter, attach to a LAZY list, per-column custom bind dg_model_bind_fn);
+#        a provider now lives on its node slot and DG_PROP_ROW_HEIGHT on a lazy list is the row estimate.
 #   0.18 DG_EVENT_COMPOSITION (IME preedit changed on the focused editor) + dg_node_get_composition().
 #   0.12 DG_EVENT_ROW_RELEASED, dg_lazy_get_range(), dg_lazy_scroll_to_row(); lazy row roots
 #        and descendants carry :hover/:selected/:focus; recycled node slots get a
@@ -323,7 +326,7 @@ schema_version = 1
 #        hand-written dg_exp_* experimental header (no compatibility kept).
 [meta]
 abi_major = 0
-abi_minor = 20
+abi_minor = 21
 
 # --- Opaque handle types -----------------------------------------------------
 #
@@ -348,6 +351,10 @@ summary = "One OS window and the layout/render/widget state painted into it."
 [[opaque_type]]
 name = "dg_node_t"
 summary = "One layout/render node - pending (not yet in a tree) or live (attached under a window)."
+
+[[opaque_type]]
+name = "dg_model_t"
+summary = "ABI 0.21: a data model (keyed rows, typed columns, optional tree, in-component sort/filter) a collection component can show (dg_model_attach())."
 
 [[opaque_type]]
 name = "dg_theme_t"
@@ -781,6 +788,28 @@ values = [
   { name = "EVENT", id = 2, summary = "Declared event kinds (out_id = DG_EVENT_*); includes inherited." },
   { name = "METHOD", id = 3, summary = "Declared methods (out_id = DG_METHOD_*); includes inherited." },
   { name = "PART", id = 4, summary = "Styling parts: name in buf (two-trip), out_id = index." },
+]
+
+[[constant_group]]
+name = "model_col"
+prefix = "DG_MODEL_COL_"
+c_type = "int32_t"
+summary = "ABI 0.21: column types of dg_model_create()."
+values = [
+  { name = "TEXT", id = 1, summary = "UTF-8 text; default cell is a label; sortable (case-insensitive) and filterable." },
+  { name = "NUMBER", id = 2, summary = "A number (float); default cell is a label; sortable; filterable by its text form." },
+  { name = "IMAGE", id = 3, summary = "A dg_app_load_image() id; default cell is an image; not filtered; sorts by id." },
+  { name = "CHECK", id = 4, summary = "0/1; default cell is a check box; sorts by value." },
+  { name = "USER", id = 5, summary = "An opaque uint64 (app handle/index). Not drawn by default (no cell without dg_model_set_bind()), not sortable, not filterable; passed through to the column's custom bind." },
+]
+
+[[constant_group]]
+name = "model_flag"
+prefix = "DG_MODEL_"
+c_type = "uint32_t"
+summary = "ABI 0.21: flags of dg_model_create()."
+values = [
+  { name = "TREE", id = 1, summary = "Rows carry a parent key; the view is the expanded tree (children sorted among siblings)." },
 ]
 
 [[constant_group]]
@@ -2226,3 +2255,191 @@ ret = "int32_t"
 impl = "prop_by_name"
 params = [{ name = "name", type = "const char*" }]
 summary = "ABI 0.20: the DG_PROP_* id of a snake_case property name (\"background_color\"), or DG_ERR_NOT_FOUND."
+
+[[callback]]
+name = "dg_model_bind_fn"
+ret = "int32_t"
+params = [{ name = "model", type = "dg_model_t*" }, { name = "key", type = "uint64_t" }, { name = "index", type = "int32_t" }, { name = "col", type = "int32_t" }, { name = "cell", type = "dg_node_t*" }, { name = "built", type = "int32_t" }, { name = "user", type = "void*" }]
+summary = "ABI 0.21: per-column custom cell binder of a dg_model_t. Runs inside the lazy provider scope (touch only `cell` and nodes inside it). `cell` is an empty BOX owned by the row; `built` is -1 the first time this cell is bound (create children, e.g. keep handles in dg_node_set_user_data()), 0 when it is being rebound. `key`/`index` name the row; read its values with dg_model_get_text()/get_number()/get_id() (do not mutate the model here). Returns 0."
+
+[[function]]
+name = "dg_model_create"
+ret = "dg_model_t*"
+impl = "model_create"
+params = [{ name = "col_types", type = "const int32_t*" }, { name = "count", type = "uint32_t" }, { name = "flags", type = "uint32_t" }]
+summary = "ABI 0.21: creates a data model with `count` typed columns (DG_MODEL_COL_*) and DG_MODEL_* flags. Rows are keyed by non-zero uint64 keys (the same key space as dg_event.key / dg_provider_fn KEY). NULL on bad arguments."
+
+[[function]]
+name = "dg_model_destroy"
+ret = "int32_t"
+impl = "model_destroy"
+params = [{ name = "model", type = "dg_model_t*" }]
+summary = "ABI 0.21: destroys the model; a list it was attached to is detached (emptied)."
+
+[[function]]
+name = "dg_model_batch"
+ret = "int32_t"
+impl = "model_batch"
+params = [{ name = "model", type = "dg_model_t*" }, { name = "begin", type = "int32_t" }]
+summary = "ABI 0.21: begin (1) / end (0) a batch (nestable): the view is rebuilt and the list refreshed once, at the outermost end."
+
+[[function]]
+name = "dg_model_add"
+ret = "int32_t"
+impl = "model_add"
+params = [{ name = "model", type = "dg_model_t*" }, { name = "key", type = "uint64_t" }, { name = "parent", type = "uint64_t" }]
+summary = "ABI 0.21: appends an empty row `key` (non-zero, unique) under `parent` (0 = top level; non-zero only in tree mode, must exist). Cells are 0 / empty until dg_model_set_*()."
+
+[[function]]
+name = "dg_model_add_many"
+ret = "int32_t"
+impl = "model_add_many"
+params = [{ name = "model", type = "dg_model_t*" }, { name = "keys", type = "const uint64_t*" }, { name = "count", type = "uint32_t" }, { name = "parent", type = "uint64_t" }]
+summary = "ABI 0.21: dg_model_add() for `count` keys in one refresh (all or nothing)."
+
+[[function]]
+name = "dg_model_set_text"
+ret = "int32_t"
+impl = "model_set_text"
+params = [{ name = "model", type = "dg_model_t*" }, { name = "key", type = "uint64_t" }, { name = "col", type = "int32_t" }, { name = "text", type = "const char*" }]
+summary = "ABI 0.21: update(key, field): sets a TEXT cell. Only the affected row is refreshed (and the view re-sorted/re-filtered when `col` is the sort/filter column)."
+
+[[function]]
+name = "dg_model_set_number"
+ret = "int32_t"
+impl = "model_set_number"
+params = [{ name = "model", type = "dg_model_t*" }, { name = "key", type = "uint64_t" }, { name = "col", type = "int32_t" }, { name = "value", type = "float" }]
+summary = "ABI 0.21: sets a NUMBER cell (float precision)."
+
+[[function]]
+name = "dg_model_set_id"
+ret = "int32_t"
+impl = "model_set_id"
+params = [{ name = "model", type = "dg_model_t*" }, { name = "key", type = "uint64_t" }, { name = "col", type = "int32_t" }, { name = "value", type = "uint64_t" }]
+summary = "ABI 0.21: sets an IMAGE (image id), CHECK (0/1) or USER (opaque) cell."
+
+[[function]]
+name = "dg_model_get_text"
+ret = "int32_t"
+impl = "model_get_text"
+params = [{ name = "model", type = "dg_model_t*" }, { name = "key", type = "uint64_t" }, { name = "col", type = "int32_t" }, { name = "buf", type = "char*" }, { name = "cap", type = "uint32_t" }, { name = "out_len", type = "uint32_t*" }]
+summary = "ABI 0.21: reads a TEXT cell (two-call sizing like dg_node_get_text())."
+
+[[function]]
+name = "dg_model_get_number"
+ret = "int32_t"
+impl = "model_get_number"
+params = [{ name = "model", type = "dg_model_t*" }, { name = "key", type = "uint64_t" }, { name = "col", type = "int32_t" }, { name = "out_value", type = "float*" }]
+summary = "ABI 0.21: reads a NUMBER cell."
+
+[[function]]
+name = "dg_model_get_id"
+ret = "int32_t"
+impl = "model_get_id"
+params = [{ name = "model", type = "dg_model_t*" }, { name = "key", type = "uint64_t" }, { name = "col", type = "int32_t" }, { name = "out_value", type = "uint64_t*" }]
+summary = "ABI 0.21: reads an IMAGE/CHECK/USER cell."
+
+[[function]]
+name = "dg_model_remove"
+ret = "int32_t"
+impl = "model_remove"
+params = [{ name = "model", type = "dg_model_t*" }, { name = "key", type = "uint64_t" }]
+summary = "ABI 0.21: removes row `key` and (tree mode) its whole subtree."
+
+[[function]]
+name = "dg_model_move"
+ret = "int32_t"
+impl = "model_move"
+params = [{ name = "model", type = "dg_model_t*" }, { name = "key", type = "uint64_t" }, { name = "parent", type = "uint64_t" }, { name = "index", type = "int32_t" }]
+summary = "ABI 0.21: moves row `key` (with its subtree) to position `index` (-1 = end) among `parent`'s children (0 = top level; non-zero only in tree mode). Moving under itself/its subtree is DG_ERR_INVALID_ARGUMENT. The natural order shows when no sort is set."
+
+[[function]]
+name = "dg_model_clear"
+ret = "int32_t"
+impl = "model_clear"
+params = [{ name = "model", type = "dg_model_t*" }]
+summary = "ABI 0.21: removes every row (setRows = clear + batched add)."
+
+[[function]]
+name = "dg_model_set_sort"
+ret = "int32_t"
+impl = "model_set_sort"
+params = [{ name = "model", type = "dg_model_t*" }, { name = "list", type = "dg_node_t*" }, { name = "col", type = "int32_t" }, { name = "descending", type = "int32_t" }]
+summary = "ABI 0.21: sorts the VIEW of `list` (one view per attached component; sort/filter/selection are per view) by column `col` (-1 = natural order); the model rows are not mutated. Stable. DG_MODEL_COL_USER is not sortable."
+
+[[function]]
+name = "dg_model_set_filter"
+ret = "int32_t"
+impl = "model_set_filter"
+params = [{ name = "model", type = "dg_model_t*" }, { name = "list", type = "dg_node_t*" }, { name = "text", type = "const char*" }, { name = "cols", type = "const int32_t*" }, { name = "count", type = "uint32_t" }]
+summary = "ABI 0.21: shows only rows where the case-insensitive `text` occurs in one of the TEXT/NUMBER columns `cols` (count 0 = all such columns). NULL/empty text = no filter. Tree mode keeps ancestors of matches and expands them."
+
+[[function]]
+name = "dg_model_set_expanded"
+ret = "int32_t"
+impl = "model_set_expanded"
+params = [{ name = "model", type = "dg_model_t*" }, { name = "key", type = "uint64_t" }, { name = "expanded", type = "int32_t" }]
+summary = "ABI 0.21: tree mode: expands/collapses row `key` (the default cells prefix the first text column with indentation and a +/- marker)."
+
+[[function]]
+name = "dg_model_set_column_width"
+ret = "int32_t"
+impl = "model_set_column_width"
+params = [{ name = "model", type = "dg_model_t*" }, { name = "col", type = "int32_t" }, { name = "width", type = "float" }]
+summary = "ABI 0.21: logical pixel width of the column's cell (default 120; 24 for IMAGE/CHECK)."
+
+[[function]]
+name = "dg_model_set_bind"
+ret = "int32_t"
+impl = "model_set_bind"
+params = [{ name = "model", type = "dg_model_t*" }, { name = "col", type = "int32_t" }, { name = "fn", type = "dg_model_bind_fn" }, { name = "user", type = "void*" }]
+summary = "ABI 0.21: per-column custom cell binder replacing the default cell (required for a USER column to show anything). fn NULL restores the default. May combine columns: a custom cell can read any column of the row from the model, e.g. cover + title + artist in one cell, while other columns keep default cells and the model's sort/filter."
+
+[[function]]
+name = "dg_model_attach"
+ret = "int32_t"
+impl = "model_attach"
+params = [{ name = "list", type = "dg_node_t*" }, { name = "model", type = "dg_model_t*" }]
+summary = "ABI 0.21: shows `model` in a DG_COMPONENT_LAZY list (replaces any provider/items; model NULL detaches). A model can be attached to several components at once, each with its own view (sort/filter/selection); every model change refreshes all attached views. Validated: DG_ERR_INVALID_ARGUMENT when the model has no drawable column (needs a non-USER column or a custom bind); other kinds follow in M4-M9 (components.md section 13). The row estimate is the list's DG_PROP_ROW_HEIGHT (default 24). A model changes refresh the list by key: selection and scroll position follow rows through sort/filter/edits."
+
+[[function]]
+name = "dg_model_count"
+ret = "int32_t"
+impl = "model_count"
+params = [{ name = "model", type = "dg_model_t*" }, { name = "list", type = "dg_node_t*" }, { name = "total", type = "int32_t" }]
+summary = "ABI 0.21: the number of rows in the view (total 0) or in the model (total 1); negative on a bad handle."
+
+[[function]]
+name = "dg_model_key_at"
+ret = "int32_t"
+impl = "model_key_at"
+params = [{ name = "model", type = "dg_model_t*" }, { name = "list", type = "dg_node_t*" }, { name = "index", type = "int32_t" }, { name = "out_key", type = "uint64_t*" }]
+summary = "ABI 0.21: reads the key of view row `index` into out_key (0 and DG_ERR_VALUE_OUT_OF_RANGE when out of range)."
+
+[[function]]
+name = "dg_model_index_of"
+ret = "int32_t"
+impl = "model_index_of"
+params = [{ name = "model", type = "dg_model_t*" }, { name = "list", type = "dg_node_t*" }, { name = "key", type = "uint64_t" }]
+summary = "ABI 0.21: the view index of `key`, -1 when filtered out / collapsed / unknown."
+
+[[function]]
+name = "dg_model_select_key"
+ret = "int32_t"
+impl = "model_select_key"
+params = [{ name = "model", type = "dg_model_t*" }, { name = "list", type = "dg_node_t*" }, { name = "key", type = "uint64_t" }]
+summary = "ABI 0.21: selects the row `key` in the attached list (DG_ERR_NOT_FOUND when not in the view)."
+
+[[function]]
+name = "dg_model_selected_key"
+ret = "int32_t"
+impl = "model_selected_key"
+params = [{ name = "model", type = "dg_model_t*" }, { name = "list", type = "dg_node_t*" }, { name = "out_key", type = "uint64_t*" }]
+summary = "ABI 0.21: reads the key of `list`'s selected row into out_key (0 = none)."
+
+[[function]]
+name = "dg_model_scroll_to_key"
+ret = "int32_t"
+impl = "model_scroll_to_key"
+params = [{ name = "model", type = "dg_model_t*" }, { name = "list", type = "dg_node_t*" }, { name = "key", type = "uint64_t" }, { name = "align", type = "int32_t" }]
+summary = "ABI 0.21: scrolls the attached list to row `key` (align as dg_lazy_scroll_to_row())."

@@ -37,13 +37,13 @@
 extern "C" {
 #endif
 
-/* MAJOR<<16 | MINOR. Current build: 0.20
+/* MAJOR<<16 | MINOR. Current build: 0.21
  * (design.md section 5.8 decision 4). Compare dg_abi_version() against
  * this at link time if the two might disagree (a plugin scenario);
  * this project's own examples do not, because they always link the
  * library they were built against. */
 #define DG_ABI_VERSION_MAJOR 0u
-#define DG_ABI_VERSION_MINOR 20u
+#define DG_ABI_VERSION_MINOR 21u
 
 /* -- Opaque handle types --------------------------------------------------- */
 
@@ -57,6 +57,11 @@ typedef struct dg_window_s dg_window_t;
 /* One layout/render node - pending (not yet in a tree) or live (attached under */
 /* a window). */
 typedef struct dg_node_s dg_node_t;
+
+/* ABI 0.21: a data model (keyed rows, typed columns, optional tree, */
+/* in-component sort/filter) a collection component can show */
+/* (dg_model_attach()). */
+typedef struct dg_model_s dg_model_t;
 
 /* 7-6: one loaded theme (a token->value table plus, optionally, the untrusted */
 /* package directory it came from), owned by the app that loaded it. */
@@ -316,6 +321,15 @@ typedef int32_t (*dg_lazy_provider_fn)(dg_node_t* list, int32_t row, dg_node_t* 
 /* it); COUNT/KEY run from dg_set_provider()/dg_call(REFRESH). `user` must */
 /* outlive the provider. */
 typedef uint64_t (*dg_provider_fn)(dg_node_t* node, int32_t op, int32_t index, dg_node_t* cell, int32_t built, void* user);
+
+/* ABI 0.21: per-column custom cell binder of a dg_model_t. Runs inside the lazy */
+/* provider scope (touch only `cell` and nodes inside it). `cell` is an empty */
+/* BOX owned by the row; `built` is -1 the first time this cell is bound (create */
+/* children, e.g. keep handles in dg_node_set_user_data()), 0 when it is being */
+/* rebound. `key`/`index` name the row; read its values with */
+/* dg_model_get_text()/get_number()/get_id() (do not mutate the model here). */
+/* Returns 0. */
+typedef int32_t (*dg_model_bind_fn)(dg_model_t* model, uint64_t key, int32_t index, int32_t col, dg_node_t* cell, int32_t built, void* user);
 
 /* -- Constants ------------------------------------------------------------- */
 
@@ -980,6 +994,28 @@ typedef uint64_t (*dg_provider_fn)(dg_node_t* node, int32_t op, int32_t index, d
 #define DG_MEMBER_METHOD 3
 /* Styling parts: name in buf (two-trip), out_id = index. */
 #define DG_MEMBER_PART 4
+
+/* ABI 0.21: column types of dg_model_create(). */
+/* UTF-8 text; default cell is a label; sortable (case-insensitive) and */
+/* filterable. */
+#define DG_MODEL_COL_TEXT 1
+/* A number (float); default cell is a label; sortable; filterable by its text */
+/* form. */
+#define DG_MODEL_COL_NUMBER 2
+/* A dg_app_load_image() id; default cell is an image; not filtered; sorts by */
+/* id. */
+#define DG_MODEL_COL_IMAGE 3
+/* 0/1; default cell is a check box; sorts by value. */
+#define DG_MODEL_COL_CHECK 4
+/* An opaque uint64 (app handle/index). Not drawn by default (no cell without */
+/* dg_model_set_bind()), not sortable, not filterable; passed through to the */
+/* column's custom bind. */
+#define DG_MODEL_COL_USER 5
+
+/* ABI 0.21: flags of dg_model_create(). */
+/* Rows carry a parent key; the view is the expanded tree (children sorted among */
+/* siblings). */
+#define DG_MODEL_TREE 1u
 
 /* ABI 0.20: `op` of dg_provider_fn. */
 /* Return the number of rows. */
@@ -2975,6 +3011,130 @@ DG_EXPORT int32_t dg_set_items(dg_node_t* node, const char* items);
 /* ABI 0.20: the DG_PROP_* id of a snake_case property name */
 /* ("background_color"), or DG_ERR_NOT_FOUND. */
 DG_EXPORT int32_t dg_prop_by_name(const char* name);
+
+/* ABI 0.21: creates a data model with `count` typed columns (DG_MODEL_COL_*) */
+/* and DG_MODEL_* flags. Rows are keyed by non-zero uint64 keys (the same key */
+/* space as dg_event.key / dg_provider_fn KEY). NULL on bad arguments. */
+DG_EXPORT dg_model_t* dg_model_create(const int32_t* col_types, uint32_t count, uint32_t flags);
+
+/* ABI 0.21: destroys the model; a list it was attached to is detached */
+/* (emptied). */
+DG_EXPORT int32_t dg_model_destroy(dg_model_t* model);
+
+/* ABI 0.21: begin (1) / end (0) a batch (nestable): the view is rebuilt and the */
+/* list refreshed once, at the outermost end. */
+DG_EXPORT int32_t dg_model_batch(dg_model_t* model, int32_t begin);
+
+/* ABI 0.21: appends an empty row `key` (non-zero, unique) under `parent` (0 = */
+/* top level; non-zero only in tree mode, must exist). Cells are 0 / empty until */
+/* dg_model_set_*(). */
+DG_EXPORT int32_t dg_model_add(dg_model_t* model, uint64_t key, uint64_t parent);
+
+/* ABI 0.21: dg_model_add() for `count` keys in one refresh (all or nothing). */
+DG_EXPORT int32_t dg_model_add_many(dg_model_t* model, const uint64_t* keys, uint32_t count,
+                                    uint64_t parent);
+
+/* ABI 0.21: update(key, field): sets a TEXT cell. Only the affected row is */
+/* refreshed (and the view re-sorted/re-filtered when `col` is the sort/filter */
+/* column). */
+DG_EXPORT int32_t dg_model_set_text(dg_model_t* model, uint64_t key, int32_t col,
+                                    const char* text);
+
+/* ABI 0.21: sets a NUMBER cell (float precision). */
+DG_EXPORT int32_t dg_model_set_number(dg_model_t* model, uint64_t key, int32_t col,
+                                      float value);
+
+/* ABI 0.21: sets an IMAGE (image id), CHECK (0/1) or USER (opaque) cell. */
+DG_EXPORT int32_t dg_model_set_id(dg_model_t* model, uint64_t key, int32_t col, uint64_t value);
+
+/* ABI 0.21: reads a TEXT cell (two-call sizing like dg_node_get_text()). */
+DG_EXPORT int32_t dg_model_get_text(dg_model_t* model, uint64_t key, int32_t col, char* buf,
+                                    uint32_t cap, uint32_t* out_len);
+
+/* ABI 0.21: reads a NUMBER cell. */
+DG_EXPORT int32_t dg_model_get_number(dg_model_t* model, uint64_t key, int32_t col,
+                                      float* out_value);
+
+/* ABI 0.21: reads an IMAGE/CHECK/USER cell. */
+DG_EXPORT int32_t dg_model_get_id(dg_model_t* model, uint64_t key, int32_t col,
+                                  uint64_t* out_value);
+
+/* ABI 0.21: removes row `key` and (tree mode) its whole subtree. */
+DG_EXPORT int32_t dg_model_remove(dg_model_t* model, uint64_t key);
+
+/* ABI 0.21: moves row `key` (with its subtree) to position `index` (-1 = end) */
+/* among `parent`'s children (0 = top level; non-zero only in tree mode). Moving */
+/* under itself/its subtree is DG_ERR_INVALID_ARGUMENT. The natural order shows */
+/* when no sort is set. */
+DG_EXPORT int32_t dg_model_move(dg_model_t* model, uint64_t key, uint64_t parent,
+                                int32_t index);
+
+/* ABI 0.21: removes every row (setRows = clear + batched add). */
+DG_EXPORT int32_t dg_model_clear(dg_model_t* model);
+
+/* ABI 0.21: sorts the VIEW of `list` (one view per attached component; */
+/* sort/filter/selection are per view) by column `col` (-1 = natural order); the */
+/* model rows are not mutated. Stable. DG_MODEL_COL_USER is not sortable. */
+DG_EXPORT int32_t dg_model_set_sort(dg_model_t* model, dg_node_t* list, int32_t col,
+                                    int32_t descending);
+
+/* ABI 0.21: shows only rows where the case-insensitive `text` occurs in one of */
+/* the TEXT/NUMBER columns `cols` (count 0 = all such columns). NULL/empty text */
+/* = no filter. Tree mode keeps ancestors of matches and expands them. */
+DG_EXPORT int32_t dg_model_set_filter(dg_model_t* model, dg_node_t* list, const char* text,
+                                      const int32_t* cols, uint32_t count);
+
+/* ABI 0.21: tree mode: expands/collapses row `key` (the default cells prefix */
+/* the first text column with indentation and a +/- marker). */
+DG_EXPORT int32_t dg_model_set_expanded(dg_model_t* model, uint64_t key, int32_t expanded);
+
+/* ABI 0.21: logical pixel width of the column's cell (default 120; 24 for */
+/* IMAGE/CHECK). */
+DG_EXPORT int32_t dg_model_set_column_width(dg_model_t* model, int32_t col, float width);
+
+/* ABI 0.21: per-column custom cell binder replacing the default cell (required */
+/* for a USER column to show anything). fn NULL restores the default. May */
+/* combine columns: a custom cell can read any column of the row from the model, */
+/* e.g. cover + title + artist in one cell, while other columns keep default */
+/* cells and the model's sort/filter. */
+DG_EXPORT int32_t dg_model_set_bind(dg_model_t* model, int32_t col, dg_model_bind_fn fn,
+                                    void* user);
+
+/* ABI 0.21: shows `model` in a DG_COMPONENT_LAZY list (replaces any */
+/* provider/items; model NULL detaches). A model can be attached to several */
+/* components at once, each with its own view (sort/filter/selection); every */
+/* model change refreshes all attached views. Validated: DG_ERR_INVALID_ARGUMENT */
+/* when the model has no drawable column (needs a non-USER column or a custom */
+/* bind); other kinds follow in M4-M9 (components.md section 13). The row */
+/* estimate is the list's DG_PROP_ROW_HEIGHT (default 24). A model changes */
+/* refresh the list by key: selection and scroll position follow rows through */
+/* sort/filter/edits. */
+DG_EXPORT int32_t dg_model_attach(dg_node_t* list, dg_model_t* model);
+
+/* ABI 0.21: the number of rows in the view (total 0) or in the model (total 1); */
+/* negative on a bad handle. */
+DG_EXPORT int32_t dg_model_count(dg_model_t* model, dg_node_t* list, int32_t total);
+
+/* ABI 0.21: reads the key of view row `index` into out_key (0 and */
+/* DG_ERR_VALUE_OUT_OF_RANGE when out of range). */
+DG_EXPORT int32_t dg_model_key_at(dg_model_t* model, dg_node_t* list, int32_t index,
+                                  uint64_t* out_key);
+
+/* ABI 0.21: the view index of `key`, -1 when filtered out / collapsed / */
+/* unknown. */
+DG_EXPORT int32_t dg_model_index_of(dg_model_t* model, dg_node_t* list, uint64_t key);
+
+/* ABI 0.21: selects the row `key` in the attached list (DG_ERR_NOT_FOUND when */
+/* not in the view). */
+DG_EXPORT int32_t dg_model_select_key(dg_model_t* model, dg_node_t* list, uint64_t key);
+
+/* ABI 0.21: reads the key of `list`'s selected row into out_key (0 = none). */
+DG_EXPORT int32_t dg_model_selected_key(dg_model_t* model, dg_node_t* list, uint64_t* out_key);
+
+/* ABI 0.21: scrolls the attached list to row `key` (align as */
+/* dg_lazy_scroll_to_row()). */
+DG_EXPORT int32_t dg_model_scroll_to_key(dg_model_t* model, dg_node_t* list, uint64_t key,
+                                         int32_t align);
 
 #ifdef __cplusplus
 } /* extern "C" */

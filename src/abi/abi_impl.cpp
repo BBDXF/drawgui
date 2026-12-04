@@ -1221,6 +1221,7 @@ dg_window_t* window_create(dg_app_t* app, const dg_window_opts* opts) {
   window->window->set_on_removed([impl, index = window->self_index](dg::NodeId id) {
     if (NodeSlot* slot = impl->find_live(index, id)) {
       slot->state = NodeSlot::State::kRemoved;
+      slot->provider.reset();
       release_owned_image(*impl, *slot);
       impl->unindex_live(index, id);
       if (impl->windows[index]->window->in_row_teardown()) {
@@ -1345,7 +1346,12 @@ std::int32_t node_set_prop(dg_node_t* node_h, std::uint16_t prop_id, const dg_va
     }
     return DG_ERR_INVALID_ARGUMENT;
   }
-  return to_error_code(live.window->set_prop(live.slot->node_id, prop_id, *prop_value));
+  const std::int32_t rc =
+      to_error_code(live.window->set_prop(live.slot->node_id, prop_id, *prop_value));
+  if (rc == DG_ERR_OK && prop_id == DG_PROP_ROW_HEIGHT && value->type == DG_VALUE_FLOAT) {
+    live.slot->row_height = value->number >= 1.0F ? static_cast<std::int32_t>(value->number) : 0;
+  }
+  return rc;
 }
 
 std::int32_t node_set_prop_state(dg_node_t* node_h, std::uint16_t prop_id, std::uint32_t state,

@@ -1059,3 +1059,92 @@ export function component(parent, nameOrKind, props = {}) {
   for (const m of info.methods) w[m] = (...a) => call(handle, m, ...a);
   return w;
 }
+
+const MODEL_COL = { text: "DG_MODEL_COL_TEXT", number: "DG_MODEL_COL_NUMBER", image: "DG_MODEL_COL_IMAGE", check: "DG_MODEL_COL_CHECK", user: "DG_MODEL_COL_USER" };
+
+/**
+ * model({columns: [{name, type}], tree}) - a dg_model (components.md section 13).
+ * type: "text" | "number" | "image" | "check" | "user" (opaque id, not drawn/sorted/filtered).
+ * Keys: positive integers, or strings (interned to integers here; keyFn(row, i) picks them, default
+ * row.key ?? i + 1). Rows are objects {[column.name]: value, parent?: key}. Sort/filter are per
+ * attached component (view): sort(list, "title", desc), filter(list, "text", ["title"]).
+ */
+export function model({ columns, tree = false }) {
+  const types = columns.map((c) => K[MODEL_COL[c.type ?? "text"]]);
+  const m = dg.dg_model_create(types, types.length, tree ? K.DG_MODEL_TREE : 0);
+  if (m === null) throw new Error(`dg_model_create failed: ${dg.dg_last_error()}`);
+  const names = columns.map((c) => c.name);
+  const col = (f) => {
+    const i = typeof f === "number" ? f : names.indexOf(f);
+    if (i < 0 || i >= names.length) throw new Error(`unknown column '${f}'`);
+    return i;
+  };
+  const known = new Set();
+  const ids = new Map();
+  const strs = new Map();
+  let next = 2 ** 40;
+  const k = (key) => {
+    if (typeof key === "number") return key;
+    if (!ids.has(key)) { ids.set(key, ++next); strs.set(next, key); }
+    return ids.get(key);
+  };
+  const setField = (key, i, v) => {
+    const t = columns[i].type ?? "text";
+    if (t === "text") return dg.dg_model_set_text(m, key, i, String(v ?? ""));
+    if (t === "number") return dg.dg_model_set_number(m, key, i, Number(v ?? 0));
+    return dg.dg_model_set_id(m, key, i, typeof v === "boolean" ? (v ? 1 : 0) : (v ?? 0));
+  };
+  const setValues = (key, row) => {
+    for (const f of Object.keys(row)) {
+      const i = names.indexOf(f);
+      if (i >= 0) check(setField(key, i, row[f]), `model set ${f}`);
+    }
+  };
+  const addRow = (row, key) => {
+    check(dg.dg_model_add(m, key, row.parent == null ? 0 : k(row.parent)), "model add");
+    known.add(key);
+    setValues(key, row);
+  };
+  const batch = (fn) => { dg.dg_model_batch(m, 1); try { fn(); } finally { dg.dg_model_batch(m, 0); } };
+  const keyOf = (r, i, keyFn) => k(keyFn ? keyFn(r, i) : (r.key ?? i + 1));
+  const w = {
+    handle: m,
+    key: k,
+    keyName: (n) => strs.get(n) ?? n,
+    batch,
+    add: (row, keyFn) => addRow(row, keyOf(row, 0, keyFn)),
+    addMany(rows, keyFn) {
+      batch(() => {
+        let pending = rows.map((r, i) => [r, keyOf(r, i, keyFn)]);
+        while (pending.length) { // tree: parents may come later in the input
+          const rest = [];
+          for (const [r, key] of pending) {
+            if (r.parent != null && !known.has(k(r.parent))) rest.push([r, key]);
+            else addRow(r, key);
+          }
+          if (rest.length === pending.length) throw new Error("model: row parent not found");
+          pending = rest;
+        }
+      });
+    },
+    setRows(rows, keyFn) { batch(() => { w.clear(); w.addMany(rows, keyFn); }); },
+    update(key, values) { setValues(k(key), values); },
+    remove: (key) => { check(dg.dg_model_remove(m, k(key)), "model remove"); known.delete(k(key)); },
+    move: (key, parent = null, index = -1) => check(dg.dg_model_move(m, k(key), parent == null ? 0 : k(parent), index), "model move"),
+    clear: () => { check(dg.dg_model_clear(m), "model clear"); known.clear(); },
+    expand: (key, on = true) => check(dg.dg_model_set_expanded(m, k(key), on ? 1 : 0), "model expand"),
+    columnWidth: (c, px) => check(dg.dg_model_set_column_width(m, col(c), px), "model width"),
+    attach: (list) => check(dg.dg_model_attach(list, m), "model attach"),
+    detach: (list) => check(dg.dg_model_attach(list, null), "model detach"),
+    sort: (list, c, desc = false) => check(dg.dg_model_set_sort(m, list, c == null ? -1 : col(c), desc ? 1 : 0), "model sort"),
+    filter: (list, text, cols = []) => check(dg.dg_model_set_filter(m, list, text, cols.map(col)), "model filter"),
+    count: (list, total = false) => dg.dg_model_count(m, list, total ? 1 : 0),
+    keyAt: (list, i) => { const r = dg.dg_model_key_at(m, list, i); return r.status === 0 ? w.keyName(r.out_key) : null; },
+    indexOf: (list, key) => dg.dg_model_index_of(m, list, k(key)),
+    select: (list, key) => check(dg.dg_model_select_key(m, list, k(key)), "model select"),
+    selected: (list) => { const r = dg.dg_model_selected_key(m, list); return r.status === 0 && r.out_key !== 0 ? w.keyName(r.out_key) : null; },
+    scrollTo: (list, key, align = 0) => check(dg.dg_model_scroll_to_key(m, list, k(key), align), "model scroll"),
+    destroy: () => check(dg.dg_model_destroy(m), "model destroy"),
+  };
+  return w;
+}

@@ -14,7 +14,7 @@
 
 namespace dgq {
 
-enum HandleKind { kApp = 0, kWindow = 1, kNode = 2, kTheme = 3, kHandleKinds = 4 };
+enum HandleKind { kApp = 0, kWindow = 1, kNode = 2, kTheme = 3, kModel = 4, kHandleKinds = 5 };
 
 // Handle registry: a handle number is only accepted back if the library handed
 // it out (wrappers are never freed - drawgui.def.toml - so the set only grows).

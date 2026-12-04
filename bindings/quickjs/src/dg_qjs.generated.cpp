@@ -2423,6 +2423,337 @@ JSValue js_dg_prop_by_name(JSContext* ctx, JSValueConst, int argc, JSValueConst*
   return JS_NewInt32(ctx, r_);
 }
 
+JSValue js_dg_model_create(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_model_create");
+  std::vector<int32_t> col_types__v;
+  bool col_types__p = false;
+  if (!c.num_array_i32(0, "col_types", &col_types__v, &col_types__p)) return JS_EXCEPTION;
+  const uint32_t count = static_cast<uint32_t>(col_types__v.size());
+  uint32_t flags = 0;
+  if (!c.u32(1, "flags", &flags)) return JS_EXCEPTION;
+  const auto r_ = dg_model_create((col_types__p ? col_types__v.data() : nullptr), count, flags);
+  return dgq::handle_to_js(ctx, dgq::kModel, r_);
+}
+
+JSValue js_dg_model_destroy(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_model_destroy");
+  dg_model_t* model = nullptr;
+  if (!c.handle(0, "model", dgq::kModel, reinterpret_cast<void**>(&model))) return JS_EXCEPTION;
+  const auto r_ = dg_model_destroy(model);
+  return JS_NewInt32(ctx, r_);
+}
+
+JSValue js_dg_model_batch(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_model_batch");
+  dg_model_t* model = nullptr;
+  if (!c.handle(0, "model", dgq::kModel, reinterpret_cast<void**>(&model))) return JS_EXCEPTION;
+  int32_t begin = 0;
+  if (!c.i32(1, "begin", &begin)) return JS_EXCEPTION;
+  const auto r_ = dg_model_batch(model, begin);
+  return JS_NewInt32(ctx, r_);
+}
+
+JSValue js_dg_model_add(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_model_add");
+  dg_model_t* model = nullptr;
+  if (!c.handle(0, "model", dgq::kModel, reinterpret_cast<void**>(&model))) return JS_EXCEPTION;
+  uint64_t key = 0;
+  if (!c.u64(1, "key", &key)) return JS_EXCEPTION;
+  uint64_t parent = 0;
+  if (!c.u64(2, "parent", &parent)) return JS_EXCEPTION;
+  const auto r_ = dg_model_add(model, key, parent);
+  return JS_NewInt32(ctx, r_);
+}
+
+JSValue js_dg_model_add_many(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_model_add_many");
+  dg_model_t* model = nullptr;
+  if (!c.handle(0, "model", dgq::kModel, reinterpret_cast<void**>(&model))) return JS_EXCEPTION;
+  std::vector<uint64_t> keys__v;
+  bool keys__p = false;
+  if (!c.num_array_u64(1, "keys", &keys__v, &keys__p)) return JS_EXCEPTION;
+  const uint32_t count = static_cast<uint32_t>(keys__v.size());
+  uint64_t parent = 0;
+  if (!c.u64(2, "parent", &parent)) return JS_EXCEPTION;
+  const auto r_ = dg_model_add_many(model, (keys__p ? keys__v.data() : nullptr), count, parent);
+  return JS_NewInt32(ctx, r_);
+}
+
+JSValue js_dg_model_set_text(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_model_set_text");
+  dg_model_t* model = nullptr;
+  if (!c.handle(0, "model", dgq::kModel, reinterpret_cast<void**>(&model))) return JS_EXCEPTION;
+  uint64_t key = 0;
+  if (!c.u64(1, "key", &key)) return JS_EXCEPTION;
+  int32_t col = 0;
+  if (!c.i32(2, "col", &col)) return JS_EXCEPTION;
+  const char* text = nullptr;
+  if (!c.str(3, "text", &text, nullptr)) return JS_EXCEPTION;
+  const auto r_ = dg_model_set_text(model, key, col, text);
+  return JS_NewInt32(ctx, r_);
+}
+
+JSValue js_dg_model_set_number(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_model_set_number");
+  dg_model_t* model = nullptr;
+  if (!c.handle(0, "model", dgq::kModel, reinterpret_cast<void**>(&model))) return JS_EXCEPTION;
+  uint64_t key = 0;
+  if (!c.u64(1, "key", &key)) return JS_EXCEPTION;
+  int32_t col = 0;
+  if (!c.i32(2, "col", &col)) return JS_EXCEPTION;
+  float value = 0;
+  if (!c.f32(3, "value", &value)) return JS_EXCEPTION;
+  const auto r_ = dg_model_set_number(model, key, col, value);
+  return JS_NewInt32(ctx, r_);
+}
+
+JSValue js_dg_model_set_id(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_model_set_id");
+  dg_model_t* model = nullptr;
+  if (!c.handle(0, "model", dgq::kModel, reinterpret_cast<void**>(&model))) return JS_EXCEPTION;
+  uint64_t key = 0;
+  if (!c.u64(1, "key", &key)) return JS_EXCEPTION;
+  int32_t col = 0;
+  if (!c.i32(2, "col", &col)) return JS_EXCEPTION;
+  uint64_t value = 0;
+  if (!c.u64(3, "value", &value)) return JS_EXCEPTION;
+  const auto r_ = dg_model_set_id(model, key, col, value);
+  return JS_NewInt32(ctx, r_);
+}
+
+JSValue js_dg_model_get_text(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_model_get_text");
+  dg_model_t* model = nullptr;
+  if (!c.handle(0, "model", dgq::kModel, reinterpret_cast<void**>(&model))) return JS_EXCEPTION;
+  uint64_t key = 0;
+  if (!c.u64(1, "key", &key)) return JS_EXCEPTION;
+  int32_t col = 0;
+  if (!c.i32(2, "col", &col)) return JS_EXCEPTION;
+  std::vector<char> buf;
+  uint32_t out_len = 0;
+  int32_t r_ = dg_model_get_text(model, key, col, nullptr, 0, &out_len);
+  if (r_ == 0 && out_len > 0) {
+    buf.resize(static_cast<size_t>(out_len) + 1);
+    const uint32_t cap_ = static_cast<uint32_t>(buf.size());
+    r_ = dg_model_get_text(model, key, col, buf.data(), cap_, &out_len);
+    if (out_len >= cap_) out_len = cap_ - 1;
+  } else {
+    out_len = 0;
+  }
+  JSValue o_ = JS_NewObject(ctx);
+  JS_SetPropertyStr(ctx, o_, "status", JS_NewInt32(ctx, r_));
+  JS_SetPropertyStr(ctx, o_, "text", JS_NewStringLen(ctx, buf.empty() ? "" : buf.data(), out_len));
+  return o_;
+}
+
+JSValue js_dg_model_get_number(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_model_get_number");
+  dg_model_t* model = nullptr;
+  if (!c.handle(0, "model", dgq::kModel, reinterpret_cast<void**>(&model))) return JS_EXCEPTION;
+  uint64_t key = 0;
+  if (!c.u64(1, "key", &key)) return JS_EXCEPTION;
+  int32_t col = 0;
+  if (!c.i32(2, "col", &col)) return JS_EXCEPTION;
+  float out_value = 0;
+  const auto r_ = dg_model_get_number(model, key, col, &out_value);
+  JSValue o_ = JS_NewObject(ctx);
+  JS_SetPropertyStr(ctx, o_, "status", JS_NewInt32(ctx, r_));
+  JS_SetPropertyStr(ctx, o_, "out_value", dgq::num_f32(ctx, out_value));
+  return o_;
+}
+
+JSValue js_dg_model_get_id(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_model_get_id");
+  dg_model_t* model = nullptr;
+  if (!c.handle(0, "model", dgq::kModel, reinterpret_cast<void**>(&model))) return JS_EXCEPTION;
+  uint64_t key = 0;
+  if (!c.u64(1, "key", &key)) return JS_EXCEPTION;
+  int32_t col = 0;
+  if (!c.i32(2, "col", &col)) return JS_EXCEPTION;
+  uint64_t out_value = 0;
+  const auto r_ = dg_model_get_id(model, key, col, &out_value);
+  JSValue o_ = JS_NewObject(ctx);
+  JS_SetPropertyStr(ctx, o_, "status", JS_NewInt32(ctx, r_));
+  JS_SetPropertyStr(ctx, o_, "out_value", dgq::num_u64(ctx, out_value));
+  return o_;
+}
+
+JSValue js_dg_model_remove(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_model_remove");
+  dg_model_t* model = nullptr;
+  if (!c.handle(0, "model", dgq::kModel, reinterpret_cast<void**>(&model))) return JS_EXCEPTION;
+  uint64_t key = 0;
+  if (!c.u64(1, "key", &key)) return JS_EXCEPTION;
+  const auto r_ = dg_model_remove(model, key);
+  return JS_NewInt32(ctx, r_);
+}
+
+JSValue js_dg_model_move(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_model_move");
+  dg_model_t* model = nullptr;
+  if (!c.handle(0, "model", dgq::kModel, reinterpret_cast<void**>(&model))) return JS_EXCEPTION;
+  uint64_t key = 0;
+  if (!c.u64(1, "key", &key)) return JS_EXCEPTION;
+  uint64_t parent = 0;
+  if (!c.u64(2, "parent", &parent)) return JS_EXCEPTION;
+  int32_t index = 0;
+  if (!c.i32(3, "index", &index)) return JS_EXCEPTION;
+  const auto r_ = dg_model_move(model, key, parent, index);
+  return JS_NewInt32(ctx, r_);
+}
+
+JSValue js_dg_model_clear(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_model_clear");
+  dg_model_t* model = nullptr;
+  if (!c.handle(0, "model", dgq::kModel, reinterpret_cast<void**>(&model))) return JS_EXCEPTION;
+  const auto r_ = dg_model_clear(model);
+  return JS_NewInt32(ctx, r_);
+}
+
+JSValue js_dg_model_set_sort(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_model_set_sort");
+  dg_model_t* model = nullptr;
+  if (!c.handle(0, "model", dgq::kModel, reinterpret_cast<void**>(&model))) return JS_EXCEPTION;
+  dg_node_t* list = nullptr;
+  if (!c.handle(1, "list", dgq::kNode, reinterpret_cast<void**>(&list))) return JS_EXCEPTION;
+  int32_t col = 0;
+  if (!c.i32(2, "col", &col)) return JS_EXCEPTION;
+  int32_t descending = 0;
+  if (!c.i32(3, "descending", &descending)) return JS_EXCEPTION;
+  const auto r_ = dg_model_set_sort(model, list, col, descending);
+  return JS_NewInt32(ctx, r_);
+}
+
+JSValue js_dg_model_set_filter(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_model_set_filter");
+  dg_model_t* model = nullptr;
+  if (!c.handle(0, "model", dgq::kModel, reinterpret_cast<void**>(&model))) return JS_EXCEPTION;
+  dg_node_t* list = nullptr;
+  if (!c.handle(1, "list", dgq::kNode, reinterpret_cast<void**>(&list))) return JS_EXCEPTION;
+  const char* text = nullptr;
+  if (!c.str(2, "text", &text, nullptr)) return JS_EXCEPTION;
+  std::vector<int32_t> cols__v;
+  bool cols__p = false;
+  if (!c.num_array_i32(3, "cols", &cols__v, &cols__p)) return JS_EXCEPTION;
+  const uint32_t count = static_cast<uint32_t>(cols__v.size());
+  const auto r_ = dg_model_set_filter(model, list, text, (cols__p ? cols__v.data() : nullptr), count);
+  return JS_NewInt32(ctx, r_);
+}
+
+JSValue js_dg_model_set_expanded(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_model_set_expanded");
+  dg_model_t* model = nullptr;
+  if (!c.handle(0, "model", dgq::kModel, reinterpret_cast<void**>(&model))) return JS_EXCEPTION;
+  uint64_t key = 0;
+  if (!c.u64(1, "key", &key)) return JS_EXCEPTION;
+  int32_t expanded = 0;
+  if (!c.i32(2, "expanded", &expanded)) return JS_EXCEPTION;
+  const auto r_ = dg_model_set_expanded(model, key, expanded);
+  return JS_NewInt32(ctx, r_);
+}
+
+JSValue js_dg_model_set_column_width(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_model_set_column_width");
+  dg_model_t* model = nullptr;
+  if (!c.handle(0, "model", dgq::kModel, reinterpret_cast<void**>(&model))) return JS_EXCEPTION;
+  int32_t col = 0;
+  if (!c.i32(1, "col", &col)) return JS_EXCEPTION;
+  float width = 0;
+  if (!c.f32(2, "width", &width)) return JS_EXCEPTION;
+  const auto r_ = dg_model_set_column_width(model, col, width);
+  return JS_NewInt32(ctx, r_);
+}
+
+JSValue js_dg_model_attach(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_model_attach");
+  dg_node_t* list = nullptr;
+  if (!c.handle(0, "list", dgq::kNode, reinterpret_cast<void**>(&list))) return JS_EXCEPTION;
+  dg_model_t* model = nullptr;
+  if (!c.handle(1, "model", dgq::kModel, reinterpret_cast<void**>(&model))) return JS_EXCEPTION;
+  const auto r_ = dg_model_attach(list, model);
+  return JS_NewInt32(ctx, r_);
+}
+
+JSValue js_dg_model_count(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_model_count");
+  dg_model_t* model = nullptr;
+  if (!c.handle(0, "model", dgq::kModel, reinterpret_cast<void**>(&model))) return JS_EXCEPTION;
+  dg_node_t* list = nullptr;
+  if (!c.handle(1, "list", dgq::kNode, reinterpret_cast<void**>(&list))) return JS_EXCEPTION;
+  int32_t total = 0;
+  if (!c.i32(2, "total", &total)) return JS_EXCEPTION;
+  const auto r_ = dg_model_count(model, list, total);
+  return JS_NewInt32(ctx, r_);
+}
+
+JSValue js_dg_model_key_at(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_model_key_at");
+  dg_model_t* model = nullptr;
+  if (!c.handle(0, "model", dgq::kModel, reinterpret_cast<void**>(&model))) return JS_EXCEPTION;
+  dg_node_t* list = nullptr;
+  if (!c.handle(1, "list", dgq::kNode, reinterpret_cast<void**>(&list))) return JS_EXCEPTION;
+  int32_t index = 0;
+  if (!c.i32(2, "index", &index)) return JS_EXCEPTION;
+  uint64_t out_key = 0;
+  const auto r_ = dg_model_key_at(model, list, index, &out_key);
+  JSValue o_ = JS_NewObject(ctx);
+  JS_SetPropertyStr(ctx, o_, "status", JS_NewInt32(ctx, r_));
+  JS_SetPropertyStr(ctx, o_, "out_key", dgq::num_u64(ctx, out_key));
+  return o_;
+}
+
+JSValue js_dg_model_index_of(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_model_index_of");
+  dg_model_t* model = nullptr;
+  if (!c.handle(0, "model", dgq::kModel, reinterpret_cast<void**>(&model))) return JS_EXCEPTION;
+  dg_node_t* list = nullptr;
+  if (!c.handle(1, "list", dgq::kNode, reinterpret_cast<void**>(&list))) return JS_EXCEPTION;
+  uint64_t key = 0;
+  if (!c.u64(2, "key", &key)) return JS_EXCEPTION;
+  const auto r_ = dg_model_index_of(model, list, key);
+  return JS_NewInt32(ctx, r_);
+}
+
+JSValue js_dg_model_select_key(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_model_select_key");
+  dg_model_t* model = nullptr;
+  if (!c.handle(0, "model", dgq::kModel, reinterpret_cast<void**>(&model))) return JS_EXCEPTION;
+  dg_node_t* list = nullptr;
+  if (!c.handle(1, "list", dgq::kNode, reinterpret_cast<void**>(&list))) return JS_EXCEPTION;
+  uint64_t key = 0;
+  if (!c.u64(2, "key", &key)) return JS_EXCEPTION;
+  const auto r_ = dg_model_select_key(model, list, key);
+  return JS_NewInt32(ctx, r_);
+}
+
+JSValue js_dg_model_selected_key(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_model_selected_key");
+  dg_model_t* model = nullptr;
+  if (!c.handle(0, "model", dgq::kModel, reinterpret_cast<void**>(&model))) return JS_EXCEPTION;
+  dg_node_t* list = nullptr;
+  if (!c.handle(1, "list", dgq::kNode, reinterpret_cast<void**>(&list))) return JS_EXCEPTION;
+  uint64_t out_key = 0;
+  const auto r_ = dg_model_selected_key(model, list, &out_key);
+  JSValue o_ = JS_NewObject(ctx);
+  JS_SetPropertyStr(ctx, o_, "status", JS_NewInt32(ctx, r_));
+  JS_SetPropertyStr(ctx, o_, "out_key", dgq::num_u64(ctx, out_key));
+  return o_;
+}
+
+JSValue js_dg_model_scroll_to_key(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_model_scroll_to_key");
+  dg_model_t* model = nullptr;
+  if (!c.handle(0, "model", dgq::kModel, reinterpret_cast<void**>(&model))) return JS_EXCEPTION;
+  dg_node_t* list = nullptr;
+  if (!c.handle(1, "list", dgq::kNode, reinterpret_cast<void**>(&list))) return JS_EXCEPTION;
+  uint64_t key = 0;
+  if (!c.u64(2, "key", &key)) return JS_EXCEPTION;
+  int32_t align = 0;
+  if (!c.i32(3, "align", &align)) return JS_EXCEPTION;
+  const auto r_ = dg_model_scroll_to_key(model, list, key, align);
+  return JS_NewInt32(ctx, r_);
+}
+
 }  // namespace
 
 namespace dgq {
@@ -2612,12 +2943,37 @@ const FunctionEntry kFunctions[] = {
     {"dg_event_name", js_dg_event_name, 1},
     {"dg_set_items", js_dg_set_items, 2},
     {"dg_prop_by_name", js_dg_prop_by_name, 1},
+    {"dg_model_create", js_dg_model_create, 2},
+    {"dg_model_destroy", js_dg_model_destroy, 1},
+    {"dg_model_batch", js_dg_model_batch, 2},
+    {"dg_model_add", js_dg_model_add, 3},
+    {"dg_model_add_many", js_dg_model_add_many, 3},
+    {"dg_model_set_text", js_dg_model_set_text, 4},
+    {"dg_model_set_number", js_dg_model_set_number, 4},
+    {"dg_model_set_id", js_dg_model_set_id, 4},
+    {"dg_model_get_text", js_dg_model_get_text, 3},
+    {"dg_model_get_number", js_dg_model_get_number, 3},
+    {"dg_model_get_id", js_dg_model_get_id, 3},
+    {"dg_model_remove", js_dg_model_remove, 2},
+    {"dg_model_move", js_dg_model_move, 4},
+    {"dg_model_clear", js_dg_model_clear, 1},
+    {"dg_model_set_sort", js_dg_model_set_sort, 4},
+    {"dg_model_set_filter", js_dg_model_set_filter, 4},
+    {"dg_model_set_expanded", js_dg_model_set_expanded, 3},
+    {"dg_model_set_column_width", js_dg_model_set_column_width, 3},
+    {"dg_model_attach", js_dg_model_attach, 2},
+    {"dg_model_count", js_dg_model_count, 3},
+    {"dg_model_key_at", js_dg_model_key_at, 3},
+    {"dg_model_index_of", js_dg_model_index_of, 3},
+    {"dg_model_select_key", js_dg_model_select_key, 3},
+    {"dg_model_selected_key", js_dg_model_selected_key, 2},
+    {"dg_model_scroll_to_key", js_dg_model_scroll_to_key, 4},
 };
 const size_t kFunctionCount = sizeof(kFunctions) / sizeof(kFunctions[0]);
 
 const ConstEntry kConstants[] = {
     {"DG_ABI_VERSION_MAJOR", 0.0},
-    {"DG_ABI_VERSION_MINOR", 20.0},
+    {"DG_ABI_VERSION_MINOR", 21.0},
     {"DG_NODE_TYPE_BOX", 1.0},
     {"DG_NODE_TYPE_BUTTON", 2.0},
     {"DG_NODE_TYPE_LABEL", 3.0},
@@ -2776,6 +3132,12 @@ const ConstEntry kConstants[] = {
     {"DG_MEMBER_EVENT", 2.0},
     {"DG_MEMBER_METHOD", 3.0},
     {"DG_MEMBER_PART", 4.0},
+    {"DG_MODEL_COL_TEXT", 1.0},
+    {"DG_MODEL_COL_NUMBER", 2.0},
+    {"DG_MODEL_COL_IMAGE", 3.0},
+    {"DG_MODEL_COL_CHECK", 4.0},
+    {"DG_MODEL_COL_USER", 5.0},
+    {"DG_MODEL_TREE", 1.0},
     {"DG_PROVIDER_COUNT", 1.0},
     {"DG_PROVIDER_KEY", 2.0},
     {"DG_PROVIDER_TYPE", 3.0},

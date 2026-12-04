@@ -2943,3 +2943,413 @@ extern "C" DG_EXPORT int32_t dg_prop_by_name(const char* name) {
     return DG_ERR_INTERNAL;
   }
 }
+
+extern "C" DG_EXPORT dg_model_t* dg_model_create(const int32_t* col_types, uint32_t count,
+                                                 uint32_t flags) {
+  try {
+    return dg::abi::model_create(col_types, count, flags);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_model_create: out of memory");
+    return nullptr;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_model_create: ") + e.what());
+    return nullptr;
+  } catch (...) {
+    dg::abi::set_last_error("dg_model_create: unknown exception");
+    return nullptr;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_model_destroy(dg_model_t* model) {
+  try {
+    return dg::abi::model_destroy(model);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_model_destroy: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_model_destroy: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_model_destroy: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_model_batch(dg_model_t* model, int32_t begin) {
+  try {
+    return dg::abi::model_batch(model, begin);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_model_batch: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_model_batch: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_model_batch: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_model_add(dg_model_t* model, uint64_t key, uint64_t parent) {
+  try {
+    return dg::abi::model_add(model, key, parent);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_model_add: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_model_add: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_model_add: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_model_add_many(dg_model_t* model, const uint64_t* keys,
+                                               uint32_t count, uint64_t parent) {
+  try {
+    return dg::abi::model_add_many(model, keys, count, parent);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_model_add_many: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_model_add_many: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_model_add_many: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_model_set_text(dg_model_t* model, uint64_t key, int32_t col,
+                                               const char* text) {
+  try {
+    return dg::abi::model_set_text(model, key, col, text);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_model_set_text: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_model_set_text: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_model_set_text: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_model_set_number(dg_model_t* model, uint64_t key, int32_t col,
+                                                 float value) {
+  try {
+    return dg::abi::model_set_number(model, key, col, value);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_model_set_number: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_model_set_number: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_model_set_number: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_model_set_id(dg_model_t* model, uint64_t key, int32_t col,
+                                             uint64_t value) {
+  try {
+    return dg::abi::model_set_id(model, key, col, value);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_model_set_id: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_model_set_id: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_model_set_id: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_model_get_text(dg_model_t* model, uint64_t key, int32_t col,
+                                               char* buf, uint32_t cap, uint32_t* out_len) {
+  try {
+    return dg::abi::model_get_text(model, key, col, buf, cap, out_len);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_model_get_text: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_model_get_text: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_model_get_text: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_model_get_number(dg_model_t* model, uint64_t key, int32_t col,
+                                                 float* out_value) {
+  try {
+    return dg::abi::model_get_number(model, key, col, out_value);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_model_get_number: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_model_get_number: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_model_get_number: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_model_get_id(dg_model_t* model, uint64_t key, int32_t col,
+                                             uint64_t* out_value) {
+  try {
+    return dg::abi::model_get_id(model, key, col, out_value);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_model_get_id: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_model_get_id: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_model_get_id: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_model_remove(dg_model_t* model, uint64_t key) {
+  try {
+    return dg::abi::model_remove(model, key);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_model_remove: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_model_remove: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_model_remove: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_model_move(dg_model_t* model, uint64_t key, uint64_t parent,
+                                           int32_t index) {
+  try {
+    return dg::abi::model_move(model, key, parent, index);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_model_move: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_model_move: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_model_move: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_model_clear(dg_model_t* model) {
+  try {
+    return dg::abi::model_clear(model);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_model_clear: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_model_clear: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_model_clear: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_model_set_sort(dg_model_t* model, dg_node_t* list, int32_t col,
+                                               int32_t descending) {
+  try {
+    return dg::abi::model_set_sort(model, list, col, descending);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_model_set_sort: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_model_set_sort: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_model_set_sort: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_model_set_filter(dg_model_t* model, dg_node_t* list,
+                                                 const char* text, const int32_t* cols,
+                                                 uint32_t count) {
+  try {
+    return dg::abi::model_set_filter(model, list, text, cols, count);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_model_set_filter: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_model_set_filter: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_model_set_filter: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_model_set_expanded(dg_model_t* model, uint64_t key,
+                                                   int32_t expanded) {
+  try {
+    return dg::abi::model_set_expanded(model, key, expanded);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_model_set_expanded: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_model_set_expanded: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_model_set_expanded: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_model_set_column_width(dg_model_t* model, int32_t col,
+                                                       float width) {
+  try {
+    return dg::abi::model_set_column_width(model, col, width);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_model_set_column_width: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_model_set_column_width: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_model_set_column_width: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_model_set_bind(dg_model_t* model, int32_t col,
+                                               dg_model_bind_fn fn, void* user) {
+  try {
+    return dg::abi::model_set_bind(model, col, fn, user);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_model_set_bind: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_model_set_bind: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_model_set_bind: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_model_attach(dg_node_t* list, dg_model_t* model) {
+  try {
+    return dg::abi::model_attach(list, model);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_model_attach: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_model_attach: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_model_attach: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_model_count(dg_model_t* model, dg_node_t* list, int32_t total) {
+  try {
+    return dg::abi::model_count(model, list, total);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_model_count: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_model_count: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_model_count: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_model_key_at(dg_model_t* model, dg_node_t* list, int32_t index,
+                                             uint64_t* out_key) {
+  try {
+    return dg::abi::model_key_at(model, list, index, out_key);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_model_key_at: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_model_key_at: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_model_key_at: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_model_index_of(dg_model_t* model, dg_node_t* list,
+                                               uint64_t key) {
+  try {
+    return dg::abi::model_index_of(model, list, key);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_model_index_of: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_model_index_of: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_model_index_of: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_model_select_key(dg_model_t* model, dg_node_t* list,
+                                                 uint64_t key) {
+  try {
+    return dg::abi::model_select_key(model, list, key);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_model_select_key: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_model_select_key: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_model_select_key: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_model_selected_key(dg_model_t* model, dg_node_t* list,
+                                                   uint64_t* out_key) {
+  try {
+    return dg::abi::model_selected_key(model, list, out_key);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_model_selected_key: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_model_selected_key: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_model_selected_key: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_model_scroll_to_key(dg_model_t* model, dg_node_t* list,
+                                                    uint64_t key, int32_t align) {
+  try {
+    return dg::abi::model_scroll_to_key(model, list, key, align);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_model_scroll_to_key: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_model_scroll_to_key: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_model_scroll_to_key: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}

@@ -16,6 +16,7 @@
 dg_app_t
 dg_window_t
 dg_node_t
+dg_model_t
 dg_theme_t
 
 [struct]
@@ -187,6 +188,12 @@ component_member.PROP=1
 component_member.EVENT=2
 component_member.METHOD=3
 component_member.PART=4
+model_col.TEXT=1
+model_col.NUMBER=2
+model_col.IMAGE=3
+model_col.CHECK=4
+model_col.USER=5
+model_flag.TREE=1
 provider_op.COUNT=1
 provider_op.KEY=2
 provider_op.TYPE=3
@@ -421,4 +428,30 @@ dg_event_name: const char*(int32_t)
 dg_set_provider: int32_t(dg_node_t*,dg_provider_fn,void*)
 dg_set_items: int32_t(dg_node_t*,const char*)
 dg_prop_by_name: int32_t(const char*)
+dg_model_create: dg_model_t*(const int32_t*,uint32_t,uint32_t)
+dg_model_destroy: int32_t(dg_model_t*)
+dg_model_batch: int32_t(dg_model_t*,int32_t)
+dg_model_add: int32_t(dg_model_t*,uint64_t,uint64_t)
+dg_model_add_many: int32_t(dg_model_t*,const uint64_t*,uint32_t,uint64_t)
+dg_model_set_text: int32_t(dg_model_t*,uint64_t,int32_t,const char*)
+dg_model_set_number: int32_t(dg_model_t*,uint64_t,int32_t,float)
+dg_model_set_id: int32_t(dg_model_t*,uint64_t,int32_t,uint64_t)
+dg_model_get_text: int32_t(dg_model_t*,uint64_t,int32_t,char*,uint32_t,uint32_t*)
+dg_model_get_number: int32_t(dg_model_t*,uint64_t,int32_t,float*)
+dg_model_get_id: int32_t(dg_model_t*,uint64_t,int32_t,uint64_t*)
+dg_model_remove: int32_t(dg_model_t*,uint64_t)
+dg_model_move: int32_t(dg_model_t*,uint64_t,uint64_t,int32_t)
+dg_model_clear: int32_t(dg_model_t*)
+dg_model_set_sort: int32_t(dg_model_t*,dg_node_t*,int32_t,int32_t)
+dg_model_set_filter: int32_t(dg_model_t*,dg_node_t*,const char*,const int32_t*,uint32_t)
+dg_model_set_expanded: int32_t(dg_model_t*,uint64_t,int32_t)
+dg_model_set_column_width: int32_t(dg_model_t*,int32_t,float)
+dg_model_set_bind: int32_t(dg_model_t*,int32_t,dg_model_bind_fn,void*)
+dg_model_attach: int32_t(dg_node_t*,dg_model_t*)
+dg_model_count: int32_t(dg_model_t*,dg_node_t*,int32_t)
+dg_model_key_at: int32_t(dg_model_t*,dg_node_t*,int32_t,uint64_t*)
+dg_model_index_of: int32_t(dg_model_t*,dg_node_t*,uint64_t)
+dg_model_select_key: int32_t(dg_model_t*,dg_node_t*,uint64_t)
+dg_model_selected_key: int32_t(dg_model_t*,dg_node_t*,uint64_t*)
+dg_model_scroll_to_key: int32_t(dg_model_t*,dg_node_t*,uint64_t,int32_t)
 

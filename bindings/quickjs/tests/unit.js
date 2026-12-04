@@ -64,12 +64,34 @@ test("components: create/call/listen/info", () => {
   const w = ui.component(root, "scroll");
   ok(typeof w.scroll_to === "function" && typeof ui.component(root, "box").scroll_to === "undefined", "sugar only declared");
 });
+test("model: ui.model rows, sort/filter per list, string keys, tree", () => {
+  const list = ui.create(root, "lazy");
+  const m = ui.model({ columns: [{ name: "title", type: "text" }, { name: "n", type: "number" }, { name: "h", type: "user" }] });
+  m.attach(list);
+  m.setRows([{ title: "b", n: 2, h: 7 }, { title: "A", n: 1 }, { title: "c", n: 3 }], (r) => "k_" + r.title);
+  eq(m.count(list), 3, "model count");
+  m.sort(list, "title");
+  eq(m.keyAt(list, 0), "k_A", "sorted first");
+  m.filter(list, "c", ["title"]);
+  eq(m.count(list), 1, "filtered");
+  m.update("k_c", { title: "zz" });
+  eq(m.count(list), 0, "update leaves filter");
+  m.filter(list, "");
+  m.select(list, "k_b");
+  eq(m.selected(list), "k_b", "selected by key");
+  m.remove("k_b");
+  eq(m.count(list, true), 2, "total after remove");
+  const t = ui.model({ columns: [{ name: "t" }], tree: true });
+  t.setRows([{ key: 2, parent: 1, t: "child" }, { key: 1, t: "root" }]);
+  eq(t.count(null, true), 2, "tree rows (parent listed after child)");
+  m.destroy(); t.destroy();
+});
 function throwsOrErr(fn, msg) { try { fn(); ok(false, msg + ": no throw"); } catch (e) { ok(true, msg); } }
 
 // --- surface ---------------------------------------------------------------------------------------
 test("surface: every ABI function is exported", () => {
   const fns = Object.keys(dg).filter((k) => k.startsWith("dg_"));
-  eq(fns.length, 184, "dg_* function count"); // = gen_qjs.py "(N in JS)": 186 ABI functions, two are C-callback-only
+  eq(fns.length, 209, "dg_* function count"); // = gen_qjs.py "(N in JS)": 212 ABI functions, three are C-callback-only
   eq(dg.dg_abi_version(), (K.DG_ABI_VERSION_MAJOR << 16) | K.DG_ABI_VERSION_MINOR, "abi version");
   eq(K.DG_EVENT_CLICK, 2, "DG_EVENT_CLICK");
   eq(K.DG_ERR_OK, 0, "DG_ERR_OK");

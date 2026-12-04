@@ -8,6 +8,7 @@
 export type dg_app_t = number & { readonly __dg: 'dg_app_t' };
 export type dg_window_t = number & { readonly __dg: 'dg_window_t' };
 export type dg_node_t = number & { readonly __dg: 'dg_node_t' };
+export type dg_model_t = number & { readonly __dg: 'dg_model_t' };
 export type dg_theme_t = number & { readonly __dg: 'dg_theme_t' };
 
 export interface dg_value {
@@ -271,3 +272,28 @@ export function dg_event_by_name(name: string | null): number;
 export function dg_event_name(event: number): string | null;
 export function dg_set_items(node: dg_node_t | null, items: string | null): number;
 export function dg_prop_by_name(name: string | null): number;
+export function dg_model_create(col_types: ArrayLike<number | bigint> | null, flags: number): dg_model_t | null;
+export function dg_model_destroy(model: dg_model_t | null): number;
+export function dg_model_batch(model: dg_model_t | null, begin: number): number;
+export function dg_model_add(model: dg_model_t | null, key: number | bigint, parent: number | bigint): number;
+export function dg_model_add_many(model: dg_model_t | null, keys: ArrayLike<number | bigint> | null, parent: number | bigint): number;
+export function dg_model_set_text(model: dg_model_t | null, key: number | bigint, col: number, text: string | null): number;
+export function dg_model_set_number(model: dg_model_t | null, key: number | bigint, col: number, value: number): number;
+export function dg_model_set_id(model: dg_model_t | null, key: number | bigint, col: number, value: number | bigint): number;
+export function dg_model_get_text(model: dg_model_t | null, key: number | bigint, col: number): { status: number; text: string };
+export function dg_model_get_number(model: dg_model_t | null, key: number | bigint, col: number): { status: number; out_value: number };
+export function dg_model_get_id(model: dg_model_t | null, key: number | bigint, col: number): { status: number; out_value: number | bigint };
+export function dg_model_remove(model: dg_model_t | null, key: number | bigint): number;
+export function dg_model_move(model: dg_model_t | null, key: number | bigint, parent: number | bigint, index: number): number;
+export function dg_model_clear(model: dg_model_t | null): number;
+export function dg_model_set_sort(model: dg_model_t | null, list: dg_node_t | null, col: number, descending: number): number;
+export function dg_model_set_filter(model: dg_model_t | null, list: dg_node_t | null, text: string | null, cols: ArrayLike<number | bigint> | null): number;
+export function dg_model_set_expanded(model: dg_model_t | null, key: number | bigint, expanded: number): number;
+export function dg_model_set_column_width(model: dg_model_t | null, col: number, width: number): number;
+export function dg_model_attach(list: dg_node_t | null, model: dg_model_t | null): number;
+export function dg_model_count(model: dg_model_t | null, list: dg_node_t | null, total: number): number;
+export function dg_model_key_at(model: dg_model_t | null, list: dg_node_t | null, index: number): { status: number; out_key: number | bigint };
+export function dg_model_index_of(model: dg_model_t | null, list: dg_node_t | null, key: number | bigint): number;
+export function dg_model_select_key(model: dg_model_t | null, list: dg_node_t | null, key: number | bigint): number;
+export function dg_model_selected_key(model: dg_model_t | null, list: dg_node_t | null): { status: number; out_key: number | bigint };
+export function dg_model_scroll_to_key(model: dg_model_t | null, list: dg_node_t | null, key: number | bigint, align: number): number;

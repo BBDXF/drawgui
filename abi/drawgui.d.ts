@@ -18,6 +18,11 @@ export type dg_window_t = unknown;
 // a window).
 export type dg_node_t = unknown;
 
+// ABI 0.21: a data model (keyed rows, typed columns, optional tree,
+// in-component sort/filter) a collection component can show
+// (dg_model_attach()).
+export type dg_model_t = unknown;
+
 // 7-6: one loaded theme (a token->value table plus, optionally, the untrusted
 // package directory it came from), owned by the app that loaded it.
 export type dg_theme_t = unknown;
@@ -160,6 +165,15 @@ export type dg_lazy_provider_fn = unknown;
 // it); COUNT/KEY run from dg_set_provider()/dg_call(REFRESH). `user` must
 // outlive the provider.
 export type dg_provider_fn = unknown;
+
+// ABI 0.21: per-column custom cell binder of a dg_model_t. Runs inside the lazy
+// provider scope (touch only `cell` and nodes inside it). `cell` is an empty
+// BOX owned by the row; `built` is -1 the first time this cell is bound (create
+// children, e.g. keep handles in dg_node_set_user_data()), 0 when it is being
+// rebound. `key`/`index` name the row; read its values with
+// dg_model_get_text()/get_number()/get_id() (do not mutate the model here).
+// Returns 0.
+export type dg_model_bind_fn = unknown;
 
 // dg_node_create()'s type_id - the minimum vocabulary the acceptance criterion
 // needs.
@@ -398,6 +412,20 @@ export const component_member = {
   EVENT: 2,
   METHOD: 3,
   PART: 4,
+} as const;
+
+// ABI 0.21: column types of dg_model_create().
+export const model_col = {
+  TEXT: 1,
+  NUMBER: 2,
+  IMAGE: 3,
+  CHECK: 4,
+  USER: 5,
+} as const;
+
+// ABI 0.21: flags of dg_model_create().
+export const model_flag = {
+  TREE: 1,
 } as const;
 
 // ABI 0.20: `op` of dg_provider_fn.
@@ -1839,4 +1867,90 @@ export declare namespace DrawguiAbi {
   // ABI 0.20: the DG_PROP_* id of a snake_case property name
   // ("background_color"), or DG_ERR_NOT_FOUND.
   function dg_prop_by_name(name: string | null): number;
+  // ABI 0.21: creates a data model with `count` typed columns (DG_MODEL_COL_*)
+  // and DG_MODEL_* flags. Rows are keyed by non-zero uint64 keys (the same key
+  // space as dg_event.key / dg_provider_fn KEY). NULL on bad arguments.
+  function dg_model_create(col_types: Int32Array | null, count: number, flags: number): dg_model_t | null;
+  // ABI 0.21: destroys the model; a list it was attached to is detached
+  // (emptied).
+  function dg_model_destroy(model: dg_model_t | null): number;
+  // ABI 0.21: begin (1) / end (0) a batch (nestable): the view is rebuilt and the
+  // list refreshed once, at the outermost end.
+  function dg_model_batch(model: dg_model_t | null, begin: number): number;
+  // ABI 0.21: appends an empty row `key` (non-zero, unique) under `parent` (0 =
+  // top level; non-zero only in tree mode, must exist). Cells are 0 / empty until
+  // dg_model_set_*().
+  function dg_model_add(model: dg_model_t | null, key: bigint, parent: bigint): number;
+  // ABI 0.21: dg_model_add() for `count` keys in one refresh (all or nothing).
+  function dg_model_add_many(model: dg_model_t | null, keys: BigUint64Array | null, count: number, parent: bigint): number;
+  // ABI 0.21: update(key, field): sets a TEXT cell. Only the affected row is
+  // refreshed (and the view re-sorted/re-filtered when `col` is the sort/filter
+  // column).
+  function dg_model_set_text(model: dg_model_t | null, key: bigint, col: number, text: string | null): number;
+  // ABI 0.21: sets a NUMBER cell (float precision).
+  function dg_model_set_number(model: dg_model_t | null, key: bigint, col: number, value: number): number;
+  // ABI 0.21: sets an IMAGE (image id), CHECK (0/1) or USER (opaque) cell.
+  function dg_model_set_id(model: dg_model_t | null, key: bigint, col: number, value: bigint): number;
+  // ABI 0.21: reads a TEXT cell (two-call sizing like dg_node_get_text()).
+  function dg_model_get_text(model: dg_model_t | null, key: bigint, col: number, buf: Uint8Array | null, cap: number, out_len: Uint32Array | null): number;
+  // ABI 0.21: reads a NUMBER cell.
+  function dg_model_get_number(model: dg_model_t | null, key: bigint, col: number, out_value: Float32Array | null): number;
+  // ABI 0.21: reads an IMAGE/CHECK/USER cell.
+  function dg_model_get_id(model: dg_model_t | null, key: bigint, col: number, out_value: BigUint64Array | null): number;
+  // ABI 0.21: removes row `key` and (tree mode) its whole subtree.
+  function dg_model_remove(model: dg_model_t | null, key: bigint): number;
+  // ABI 0.21: moves row `key` (with its subtree) to position `index` (-1 = end)
+  // among `parent`'s children (0 = top level; non-zero only in tree mode). Moving
+  // under itself/its subtree is DG_ERR_INVALID_ARGUMENT. The natural order shows
+  // when no sort is set.
+  function dg_model_move(model: dg_model_t | null, key: bigint, parent: bigint, index: number): number;
+  // ABI 0.21: removes every row (setRows = clear + batched add).
+  function dg_model_clear(model: dg_model_t | null): number;
+  // ABI 0.21: sorts the VIEW of `list` (one view per attached component;
+  // sort/filter/selection are per view) by column `col` (-1 = natural order); the
+  // model rows are not mutated. Stable. DG_MODEL_COL_USER is not sortable.
+  function dg_model_set_sort(model: dg_model_t | null, list: dg_node_t | null, col: number, descending: number): number;
+  // ABI 0.21: shows only rows where the case-insensitive `text` occurs in one of
+  // the TEXT/NUMBER columns `cols` (count 0 = all such columns). NULL/empty text
+  // = no filter. Tree mode keeps ancestors of matches and expands them.
+  function dg_model_set_filter(model: dg_model_t | null, list: dg_node_t | null, text: string | null, cols: Int32Array | null, count: number): number;
+  // ABI 0.21: tree mode: expands/collapses row `key` (the default cells prefix
+  // the first text column with indentation and a +/- marker).
+  function dg_model_set_expanded(model: dg_model_t | null, key: bigint, expanded: number): number;
+  // ABI 0.21: logical pixel width of the column's cell (default 120; 24 for
+  // IMAGE/CHECK).
+  function dg_model_set_column_width(model: dg_model_t | null, col: number, width: number): number;
+  // ABI 0.21: per-column custom cell binder replacing the default cell (required
+  // for a USER column to show anything). fn NULL restores the default. May
+  // combine columns: a custom cell can read any column of the row from the model,
+  // e.g. cover + title + artist in one cell, while other columns keep default
+  // cells and the model's sort/filter.
+  function dg_model_set_bind(model: dg_model_t | null, col: number, fn: dg_model_bind_fn, user: unknown): number;
+  // ABI 0.21: shows `model` in a DG_COMPONENT_LAZY list (replaces any
+  // provider/items; model NULL detaches). A model can be attached to several
+  // components at once, each with its own view (sort/filter/selection); every
+  // model change refreshes all attached views. Validated: DG_ERR_INVALID_ARGUMENT
+  // when the model has no drawable column (needs a non-USER column or a custom
+  // bind); other kinds follow in M4-M9 (components.md section 13). The row
+  // estimate is the list's DG_PROP_ROW_HEIGHT (default 24). A model changes
+  // refresh the list by key: selection and scroll position follow rows through
+  // sort/filter/edits.
+  function dg_model_attach(list: dg_node_t | null, model: dg_model_t | null): number;
+  // ABI 0.21: the number of rows in the view (total 0) or in the model (total 1);
+  // negative on a bad handle.
+  function dg_model_count(model: dg_model_t | null, list: dg_node_t | null, total: number): number;
+  // ABI 0.21: reads the key of view row `index` into out_key (0 and
+  // DG_ERR_VALUE_OUT_OF_RANGE when out of range).
+  function dg_model_key_at(model: dg_model_t | null, list: dg_node_t | null, index: number, out_key: BigUint64Array | null): number;
+  // ABI 0.21: the view index of `key`, -1 when filtered out / collapsed /
+  // unknown.
+  function dg_model_index_of(model: dg_model_t | null, list: dg_node_t | null, key: bigint): number;
+  // ABI 0.21: selects the row `key` in the attached list (DG_ERR_NOT_FOUND when
+  // not in the view).
+  function dg_model_select_key(model: dg_model_t | null, list: dg_node_t | null, key: bigint): number;
+  // ABI 0.21: reads the key of `list`'s selected row into out_key (0 = none).
+  function dg_model_selected_key(model: dg_model_t | null, list: dg_node_t | null, out_key: BigUint64Array | null): number;
+  // ABI 0.21: scrolls the attached list to row `key` (align as
+  // dg_lazy_scroll_to_row()).
+  function dg_model_scroll_to_key(model: dg_model_t | null, list: dg_node_t | null, key: bigint, align: number): number;
 }

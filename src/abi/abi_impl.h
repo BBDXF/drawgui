@@ -15,6 +15,8 @@
 #include <cstdint>
 #include <string>
 
+#include <memory>
+
 #include "drawgui/abi/drawgui.h"
 
 namespace dg::abi {
@@ -80,6 +82,38 @@ const char* event_name(std::int32_t event);
 // ABI 0.20 (abi_registry.cpp)
 std::int32_t set_provider(dg_node_t* node, dg_provider_fn fn, void* user);
 std::int32_t set_items(dg_node_t* node, const char* items);
+// The `user` of the node's installed pull provider (nullptr: none / ITEMS). abi_model.cpp.
+void* provider_user_of(dg_node_t* node);
+// Keeps `owner` alive as long as the node's provider (ITEMS owns its one-column model).
+void provider_set_owner(dg_node_t* node, std::shared_ptr<void> owner);
+// ABI 0.21 data model (abi_model.cpp).
+dg_model_t* model_create(const std::int32_t* col_types, std::uint32_t count, std::uint32_t flags);
+std::int32_t model_destroy(dg_model_t* m);
+std::int32_t model_batch(dg_model_t* m, std::int32_t begin);
+std::int32_t model_add(dg_model_t* m, std::uint64_t key, std::uint64_t parent);
+std::int32_t model_add_many(dg_model_t* m, const std::uint64_t* keys, std::uint32_t count, std::uint64_t parent);
+std::int32_t model_set_text(dg_model_t* m, std::uint64_t key, std::int32_t col, const char* text);
+std::int32_t model_set_number(dg_model_t* m, std::uint64_t key, std::int32_t col, float value);
+std::int32_t model_set_id(dg_model_t* m, std::uint64_t key, std::int32_t col, std::uint64_t value);
+std::int32_t model_get_text(dg_model_t* m, std::uint64_t key, std::int32_t col, char* buf, std::uint32_t cap, std::uint32_t* out_len);
+std::int32_t model_get_number(dg_model_t* m, std::uint64_t key, std::int32_t col, float* out_value);
+std::int32_t model_get_id(dg_model_t* m, std::uint64_t key, std::int32_t col, std::uint64_t* out_value);
+std::int32_t model_remove(dg_model_t* m, std::uint64_t key);
+std::int32_t model_move(dg_model_t* m, std::uint64_t key, std::uint64_t parent, std::int32_t index);
+std::int32_t model_clear(dg_model_t* m);
+std::int32_t model_set_sort(dg_model_t* m, dg_node_t* list, std::int32_t col, std::int32_t descending);
+std::int32_t model_set_filter(dg_model_t* m, dg_node_t* list, const char* text, const std::int32_t* cols, std::uint32_t count);
+std::int32_t model_set_expanded(dg_model_t* m, std::uint64_t key, std::int32_t expanded);
+std::int32_t model_set_column_width(dg_model_t* m, std::int32_t col, float width);
+std::int32_t model_set_bind(dg_model_t* m, std::int32_t col, dg_model_bind_fn fn, void* user);
+std::int32_t model_attach(dg_node_t* list, dg_model_t* m);
+std::int32_t model_count(dg_model_t* m, dg_node_t* list, std::int32_t total);
+std::int32_t model_key_at(dg_model_t* m, dg_node_t* list, std::int32_t index, std::uint64_t* out_key);
+std::int32_t model_index_of(dg_model_t* m, dg_node_t* list, std::uint64_t key);
+std::int32_t model_select_key(dg_model_t* m, dg_node_t* list, std::uint64_t key);
+std::int32_t model_selected_key(dg_model_t* m, dg_node_t* list, std::uint64_t* out_key);
+std::int32_t model_scroll_to_key(dg_model_t* m, dg_node_t* list, std::uint64_t key, std::int32_t align);
+
 std::int32_t prop_by_name(const char* name);
 std::int32_t node_get_checked(dg_node_t* node);
 std::int32_t node_get_composition(dg_node_t* node, char* buf, std::uint32_t cap,

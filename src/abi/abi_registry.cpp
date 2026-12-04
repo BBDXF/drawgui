@@ -210,28 +210,22 @@ const PropName kPropNames[] = {
 };
 
 // Pull provider / ITEMS state of a collection node (UI thread only).
-struct Item {
-  std::uint64_t key;
-  std::string text;
-};
 struct Provider {
   dg_provider_fn fn = nullptr;
   void* user = nullptr;
-  bool items = false;
-  std::vector<Item> list;
+  std::shared_ptr<void> owner;  // keeps an ITEMS model alive
 };
-std::map<dg_node_t*, std::unique_ptr<Provider>>& providers() {
-  static std::map<dg_node_t*, std::unique_ptr<Provider>> m;
-  return m;
+// The provider lives on the node slot (destroyed with it), not in a global map.
+Provider* provider_of(dg_node_t* node) {
+  NodeSlot* slot = slot_of(node);
+  return slot != nullptr ? static_cast<Provider*>(slot->provider.get()) : nullptr;
 }
 
 std::int32_t provider_count(dg_node_t* node, const Provider& p) {
-  if (p.items) return static_cast<std::int32_t>(p.list.size());
   return static_cast<std::int32_t>(p.fn(node, DG_PROVIDER_COUNT, 0, nullptr, -1, p.user));
 }
 
 std::uint64_t provider_key(dg_node_t* node, const Provider& p, std::int32_t i) {
-  if (p.items) return p.list[static_cast<std::size_t>(i)].key;
   return p.fn(node, DG_PROVIDER_KEY, i, nullptr, -1, p.user);
 }
 
@@ -252,27 +246,9 @@ std::int32_t provider_sync(dg_node_t* node, const Provider& p) {
 std::int32_t lazy_trampoline(dg_node_t* list, std::int32_t row, dg_node_t* root,
                              std::int32_t built, void* user) {
   Provider* p = static_cast<Provider*>(user);
-  if (!p->items) {
-    const std::uint64_t r = p->fn(list, root == nullptr ? DG_PROVIDER_TYPE : DG_PROVIDER_BIND, row,
-                                  root, built, p->user);
-    return root == nullptr ? static_cast<std::int32_t>(r) : 0;
-  }
-  if (root == nullptr) return 0;
-  dg_node_t* label = nullptr;
-  if (built == -1) {
-    label = node_create(root->app, DG_NODE_TYPE_LABEL);
-    if (label == nullptr || node_insert_before(root, label, nullptr) != DG_ERR_OK) return 0;
-    node_set_user_data(root, static_cast<std::uint64_t>(reinterpret_cast<std::uintptr_t>(label)));
-  } else {
-    std::uint64_t v = 0;
-    node_get_user_data(root, &v);
-    label = reinterpret_cast<dg_node_t*>(static_cast<std::uintptr_t>(v));
-  }
-  if (label != nullptr && row >= 0 && static_cast<std::size_t>(row) < p->list.size()) {
-    const std::string& t = p->list[static_cast<std::size_t>(row)].text;
-    node_set_text(label, DG_PROP_TEXT, t.data(), static_cast<std::uint32_t>(t.size()));
-  }
-  return 0;
+  const std::uint64_t r = p->fn(list, root == nullptr ? DG_PROVIDER_TYPE : DG_PROVIDER_BIND, row,
+                                root, built, p->user);
+  return root == nullptr ? static_cast<std::int32_t>(r) : 0;
 }
 
 std::int32_t install_provider(dg_node_t* node, std::unique_ptr<Provider> p) {
@@ -281,18 +257,18 @@ std::int32_t install_provider(dg_node_t* node, std::unique_ptr<Provider> p) {
   if (slot == nullptr) return DG_ERR_INVALID_HANDLE;
   const Component* c = component_of(*slot);
   if (c == nullptr || c->kind != DG_COMPONENT_LAZY) return DG_ERR_UNSUPPORTED;
-  auto& map = providers();
+  const std::int32_t rh = slot->row_height > 0 ? slot->row_height : 24;  // DG_PROP_ROW_HEIGHT
   if (p == nullptr) {
-    const std::int32_t rc = lazy_set(node, 24, 0, nullptr, nullptr);
-    map.erase(node);
+    const std::int32_t rc = lazy_set(node, rh, 0, nullptr, nullptr);
+    slot->provider.reset();
     return rc;
   }
   const std::int32_t count = provider_count(node, *p);
   if (count < 0) return DG_ERR_INVALID_ARGUMENT;
   Provider* raw = p.get();
-  const std::int32_t rc = lazy_set(node, 24, count, &lazy_trampoline, raw);
+  const std::int32_t rc = lazy_set(node, rh, count, &lazy_trampoline, raw);
   if (rc != DG_ERR_OK) return rc;
-  map[node] = std::move(p);
+  slot->provider = std::shared_ptr<void>(p.release(), [](void* q) { delete static_cast<Provider*>(q); });
   return provider_sync(node, *raw);
 }
 
@@ -370,9 +346,8 @@ std::int32_t call(dg_node_t* node, std::int32_t method, const dg_value* args, st
                             n > 1 ? static_cast<std::int32_t>(args[1].number) : 0,
                             n > 2 ? static_cast<std::int32_t>(args[2].number) : 0);
     case DG_METHOD_REFRESH: {
-      const auto it = providers().find(node);
-      if (it != providers().end()) {
-        const std::int32_t rc = provider_sync(node, *it->second);
+      if (const Provider* p = provider_of(node)) {
+        const std::int32_t rc = provider_sync(node, *p);
         if (rc != DG_ERR_OK) return rc;
       }
       return lazy_rebind(node);
@@ -492,28 +467,49 @@ std::int32_t set_provider(dg_node_t* node, dg_provider_fn fn, void* user) {
   return install_provider(node, std::move(p));
 }
 
+void* provider_user_of(dg_node_t* node) {
+  const Provider* p = provider_of(node);
+  return p != nullptr ? p->user : nullptr;
+}
+
+void provider_set_owner(dg_node_t* node, std::shared_ptr<void> owner) {
+  if (Provider* p = provider_of(node)) p->owner = std::move(owner);
+}
+
+// ITEMS is shorthand for a one-column model (key<TAB>text lines; key defaults to index + 1).
 std::int32_t set_items(dg_node_t* node, const char* items) {
-  auto p = std::make_unique<Provider>();
-  p->items = true;
+  NodeSlot* slot = node != nullptr ? slot_of(node) : nullptr;
+  if (node == nullptr) return DG_ERR_INVALID_ARGUMENT;
+  if (slot == nullptr) return DG_ERR_INVALID_HANDLE;
+  const Component* c = component_of(*slot);
+  if (c == nullptr || c->kind != DG_COMPONENT_LAZY) return DG_ERR_UNSUPPORTED;
+  const std::int32_t col = DG_MODEL_COL_TEXT;
+  std::shared_ptr<dg_model_t> model(model_create(&col, 1, 0), [](dg_model_t* m) { model_destroy(m); });
+  if (!model) return DG_ERR_INTERNAL;
+  model_batch(model.get(), 1);
   const std::string all = items != nullptr ? items : "";
   std::size_t pos = 0;
+  std::uint64_t n = 0;
   while (pos < all.size()) {
     std::size_t end = all.find('\n', pos);
     if (end == std::string::npos) end = all.size();
     std::string line = all.substr(pos, end - pos);
     pos = end + 1;
-    Item it{p->list.size() + 1, line};
+    std::uint64_t key = ++n;
     const std::size_t tab = line.find('\t');
     if (tab != std::string::npos) {
       const std::string k = line.substr(0, tab);
       if (!k.empty() && k.find_first_not_of("0123456789") == std::string::npos) {
-        it.key = std::strtoull(k.c_str(), nullptr, 10);
-        it.text = line.substr(tab + 1);
+        key = std::strtoull(k.c_str(), nullptr, 10);
+        line = line.substr(tab + 1);
       }
     }
-    p->list.push_back(std::move(it));
+    if (model_add(model.get(), key, 0) == DG_ERR_OK) model_set_text(model.get(), key, 0, line.c_str());
   }
-  return install_provider(node, std::move(p));
+  model_batch(model.get(), 0);
+  const std::int32_t rc = model_attach(node, model.get());
+  if (rc == DG_ERR_OK) provider_set_owner(node, model);
+  return rc;
 }
 
 std::int32_t prop_by_name(const char* name) {

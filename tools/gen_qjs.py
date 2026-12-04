@@ -99,7 +99,7 @@ ARRAY_ELEMS = {
     "const uint64_t*": ("uint64_t", "u64"),
     "const float*": ("float", "f32"),
 }
-HANDLE_KIND = {"dg_app_t": "kApp", "dg_window_t": "kWindow", "dg_node_t": "kNode", "dg_theme_t": "kTheme"}
+HANDLE_KIND = {"dg_app_t": "kApp", "dg_window_t": "kWindow", "dg_node_t": "kNode", "dg_theme_t": "kTheme", "dg_model_t": "kModel"}
 
 
 @dataclass

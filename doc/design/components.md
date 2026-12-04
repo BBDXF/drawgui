@@ -127,3 +127,26 @@ User-approved design. Three layers, pick the lowest-effort one that fits:
 - **`dg_prop_by_name`** from a generated name table (gen_props).
 - **`dg_set_provider(node, fn, user)`**: one pull callback `dg_provider_fn(node, op, index, cell, built, user)` with ops COUNT/KEY/TYPE/BIND (`DG_PROVIDER_*`), on LAZY kind (row estimate 24). `dg_call REFRESH` re-queries count+keys then rebinds. Table/tree kinds come later. Not available from JS (callback); JS uses ITEMS.
 - **`dg_set_items(node, text)`** static provider: newline-separated lines, `key<TAB>text` or `text` (key = index).
+
+### 13.1 Unified data layer (decision) and M2b as built (ABI 0.21)
+`dg_model` is the data layer for **all** collection components; the layers in 13 collapse to: **ITEMS = shorthand that builds a one-column model** (done: `dg_set_items` creates a text model owned by the provider), model = the data, raw provider = low level escape.
+- **Keys:** `uint64` non-zero (not strings): same key space as `dg_event.key` and `dg_provider_fn` KEY, cheap to hash/compare, QJS marshals them without BigInt below 2^53. The JS wrapper interns string keys (`keyFn` may return a string; `keyName()` maps back).
+- **Columns:** `text`, `number` (float), `image` (image id), `check`, and **`user`** (opaque uint64/app handle: not drawn by default, not sortable, not filterable, exact bits kept; shown only through the column's custom bind).
+- **Custom bind** `dg_model_set_bind(col, dg_model_bind_fn)`: called as `fn(model, key, index, col, cell, built, user)` on a BOX cell; read any column of the row with `dg_model_get_text/number/id(model, key, col)`. So a cover+title+artist cell is built from model data (e.g. from the `user` column) while other columns keep default cells and the model's sort/filter.
+- **Multi-attach, per-view state:** a model attaches to several components at once (`dg_model_attach(list, model)` per component). Each attachment is a *view*: its own sort `{col, dir}`, filter (case-insensitive substring over chosen text/number columns), view index and selection/scroll (kept by key in the list). `dg_model_set_sort/set_filter/count/key_at/index_of/select_key/selected_key/scroll_to_key` take the `list`. Any model change refreshes all attached views; a cell update only rebuilds views whose sort/filter uses that column, otherwise it rebinds only if the row is in the materialised range. Batch (`dg_model_batch`) refreshes once at the end.
+- **Tree:** `DG_MODEL_TREE`; `add(key, parent)`, `remove` drops the subtree, `move(key, parent, index)` (cycle = INVALID_ARGUMENT), `set_expanded`; children sort among siblings; a filter keeps ancestors of matches and expands them. Default cells indent the first text column and show `+`/`-`.
+- **Leftovers fixed:** provider state lives on the node slot (freed with it; no pointer-keyed global map); `DG_PROP_ROW_HEIGHT` on a lazy list is its row estimate (default 24).
+- **Not in C ABI:** `set_rows` (= clear + batched `add_many`/`set_*`, `ui.model().setRows`). Numbers are float (precision 2^24); sort is stable. Bench (20k rows, 3 cols, Release-ish unit build): load 7.7 ms, sort by text 5.5 ms, filter 1.2 ms, one-cell update ~1 ms (mmplayer JS sort ~150-200 ms).
+
+### 13.2 Component -> model usage (validated on attach: error, never silent)
+| Component | Model usage | Required on attach | Status |
+|---|---|---|---|
+| lazy list | one default cell per column, or custom bind | >= 1 drawable column (non-`user` or with bind), else INVALID_ARGUMENT | **done (M2b)** |
+| list | first text column = row label; image column = icon | >= 1 text column | M4 |
+| table | one column per model column; header click = view sort | >= 1 non-`user` column | M5 |
+| tree | tree-mode model; text column = label | `DG_MODEL_TREE` + text column | M6 |
+| grid | cells from image/text columns (+ custom bind) | image or text column or bind | M7 |
+| tabs | one tab per row | text column (label) | M8 |
+| dropdown | one option per row | text column | M8 |
+| menu | tree-mode model; text label, check column = checkable | `DG_MODEL_TREE` + text column | M9 |
+Kinds without collection support (`box`, `text_field`, ...) return `DG_ERR_UNSUPPORTED` today. A required column/mode missing returns `DG_ERR_INVALID_ARGUMENT` with `dg_last_error()` naming it.
