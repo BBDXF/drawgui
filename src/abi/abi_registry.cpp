@@ -54,6 +54,16 @@ const std::vector<Component>& registry() {
        {DG_EVENT_SELECT, DG_EVENT_ACTIVATE, DG_EVENT_SORT, DG_EVENT_RESIZE, DG_EVENT_SCROLL},
        {DG_METHOD_SORT_BY, DG_METHOD_SCROLL_TO, DG_METHOD_REFRESH, DG_METHOD_SET_COLUMN_WIDTH},
        {"header", "cell", "row", "resizer"}},
+      {DG_COMPONENT_LIST, "list", DG_NODE_TYPE_LIST, &node_base(), {DG_PROP_ROW_HEIGHT},
+       {DG_EVENT_SELECT, DG_EVENT_ACTIVATE, DG_EVENT_SCROLL},
+       {DG_METHOD_SCROLL_TO, DG_METHOD_REFRESH, DG_METHOD_SELECT}, {"row"}},
+      {DG_COMPONENT_TREE, "tree", DG_NODE_TYPE_LIST, &node_base(), {DG_PROP_ROW_HEIGHT},
+       {DG_EVENT_SELECT, DG_EVENT_ACTIVATE, DG_EVENT_TOGGLE, DG_EVENT_SCROLL},
+       {DG_METHOD_SCROLL_TO, DG_METHOD_REFRESH, DG_METHOD_SELECT, DG_METHOD_EXPAND, DG_METHOD_COLLAPSE},
+       {"row", "chevron", "indent"}},
+      {DG_COMPONENT_GRID, "grid", DG_NODE_TYPE_LIST, &node_base(), {DG_PROP_ROW_HEIGHT},
+       {DG_EVENT_SELECT, DG_EVENT_ACTIVATE, DG_EVENT_SCROLL},
+       {DG_METHOD_SCROLL_TO, DG_METHOD_REFRESH, DG_METHOD_SELECT}, {"cell"}},
       {DG_COMPONENT_CHECKBOX, "checkbox", DG_NODE_TYPE_BOX, &node_base(), {DG_PROP_CHECKED, DG_PROP_TEXT},
        {DG_EVENT_TOGGLE, DG_EVENT_CHANGE}, {DG_METHOD_TOGGLE, DG_METHOD_GET_VALUE}, {"box", "mark", "label"}},
       {DG_COMPONENT_RADIO, "radio", DG_NODE_TYPE_BOX, &node_base(),
@@ -259,6 +269,11 @@ std::int32_t provider_count(dg_node_t* node, const Provider& p) {
   return static_cast<std::int32_t>(p.fn(node, DG_PROVIDER_COUNT, 0, nullptr, -1, p.user));
 }
 
+bool collection_kind(const Component* c) {
+  return c != nullptr && (c->kind == DG_COMPONENT_LAZY || c->kind == DG_COMPONENT_LIST ||
+                          c->kind == DG_COMPONENT_TREE || c->kind == DG_COMPONENT_GRID);
+}
+
 std::uint64_t provider_key(dg_node_t* node, const Provider& p, std::int32_t i) {
   return p.fn(node, DG_PROVIDER_KEY, i, nullptr, -1, p.user);
 }
@@ -266,8 +281,9 @@ std::uint64_t provider_key(dg_node_t* node, const Provider& p, std::int32_t i) {
 // Pushes the provider's count and keys into the lazy pool (all-zero keys = unkeyed).
 std::int32_t provider_sync(dg_node_t* node, const Provider& p) {
   const std::int32_t count = provider_count(node, p);
-  std::int32_t rc = lazy_set_count(node, count);
+  std::int32_t rc = lazy_set_count(node, coll_rows(node, count));
   if (rc != DG_ERR_OK) return rc;
+  if (coll_is_grid(node)) return DG_ERR_OK;
   std::vector<std::uint64_t> keys(static_cast<std::size_t>(count));
   bool any = false;
   for (std::int32_t i = 0; i < count; ++i) {
@@ -280,6 +296,13 @@ std::int32_t provider_sync(dg_node_t* node, const Provider& p) {
 std::int32_t lazy_trampoline(dg_node_t* list, std::int32_t row, dg_node_t* root,
                              std::int32_t built, void* user) {
   Provider* p = static_cast<Provider*>(user);
+  if (coll_is_grid(list)) {
+    if (root == nullptr) return 0;
+    return grid_trampoline(list, row, root, built,
+                           [&](std::int32_t op, std::int32_t idx, dg_node_t* cell, std::int32_t b) {
+                             return p->fn(list, op, idx, cell, b, p->user);
+                           });
+  }
   if (root != nullptr && !p->model && table_column_count(list) >= 0) {
     // raw provider on a TABLE: the table builds the row (one box per column), the provider
     // fills each column box with DG_PROVIDER_CELL (built = column | 0x40000000 once built).
@@ -312,8 +335,8 @@ std::int32_t install_provider(dg_node_t* node, std::unique_ptr<Provider> p) {
     if (slot == nullptr) return DG_ERR_INVALID_HANDLE;
     c = component_of(*slot);
   }
-  if (c == nullptr || c->kind != DG_COMPONENT_LAZY) return DG_ERR_UNSUPPORTED;
-  const std::int32_t rh = slot->row_height > 0 ? slot->row_height : 24;  // DG_PROP_ROW_HEIGHT
+  if (!collection_kind(c)) return DG_ERR_UNSUPPORTED;
+  const std::int32_t rh = coll_row_height(node, slot->row_height > 0 ? slot->row_height : 24);  // DG_PROP_ROW_HEIGHT
   if (p == nullptr) {
     const std::int32_t rc = lazy_set(node, rh, 0, nullptr, nullptr);
     slot->provider.reset();
@@ -322,8 +345,10 @@ std::int32_t install_provider(dg_node_t* node, std::unique_ptr<Provider> p) {
   const std::int32_t count = provider_count(node, *p);
   if (count < 0) return DG_ERR_INVALID_ARGUMENT;
   Provider* raw = p.get();
-  const std::int32_t rc = lazy_set(node, rh, count, &lazy_trampoline, raw);
+  const std::int32_t rc = lazy_set(node, rh, coll_rows(node, count), &lazy_trampoline, raw);
   if (rc != DG_ERR_OK) return rc;
+  slot = slot_of(node);  // building rows inside lazy_set may have moved the slot storage
+  if (slot == nullptr) return DG_ERR_INVALID_HANDLE;
   slot->provider = std::shared_ptr<void>(p.release(), [](void* q) { delete static_cast<Provider*>(q); });
   return provider_sync(node, *raw);
 }
@@ -343,9 +368,13 @@ std::int32_t provider_reinstall(dg_node_t* node) {
   Provider* p = provider_of(node);
   if (p == nullptr) return DG_ERR_OK;
   NodeSlot* slot = slot_of(node);
-  const std::int32_t rh = slot != nullptr && slot->row_height > 0 ? slot->row_height : 24;
-  const std::int32_t rc = lazy_set(node, rh, provider_count(node, *p), &lazy_trampoline, p);
+  const std::int32_t rh = coll_row_height(node, slot != nullptr && slot->row_height > 0 ? slot->row_height : 24);
+  const std::int32_t rc = lazy_set(node, rh, coll_rows(node, provider_count(node, *p)), &lazy_trampoline, p);
   return rc != DG_ERR_OK ? rc : provider_sync(node, *p);
+}
+std::uint64_t provider_query(dg_node_t* node, std::int32_t op, std::int32_t index) {
+  const Provider* p = provider_of(node);
+  return p != nullptr ? p->fn(node, op, index, nullptr, -1, p->user) : 0;
 }
 std::int32_t provider_refresh(dg_node_t* node) {
   if (const Provider* p = provider_of(node)) {
@@ -392,6 +421,7 @@ dg_node_t* create(dg_node_t* parent, std::int32_t kind, const char* name, const 
     return nullptr;
   }
   if (c->kind == DG_COMPONENT_TABLE) table_build(node);
+  if (c->kind == DG_COMPONENT_LIST || c->kind == DG_COMPONENT_TREE || c->kind == DG_COMPONENT_GRID) coll_build(node, c->kind);
   if (c->kind == DG_COMPONENT_CHECKBOX || c->kind == DG_COMPONENT_RADIO ||
       c->kind == DG_COMPONENT_RADIO_GROUP || c->kind == DG_COMPONENT_SWITCH) {
     toggle_build(node, parent, c->kind);
@@ -443,6 +473,10 @@ std::int32_t call(dg_node_t* node, std::int32_t method, const dg_value* args, st
   if (c->kind == DG_COMPONENT_TABLE) {
     if (method == DG_METHOD_FOCUS) return node_focus(table_body_of(node));
     return table_call(node, method, args, n);
+  }
+  if (c->kind == DG_COMPONENT_LIST || c->kind == DG_COMPONENT_TREE || c->kind == DG_COMPONENT_GRID) {
+    if (method == DG_METHOD_FOCUS) return node_focus(node);
+    return coll_call(node, c->kind, method, args, n);
   }
   const bool lazy = c->kind == DG_COMPONENT_LAZY;
   switch (method) {
@@ -610,7 +644,7 @@ std::int32_t set_items(dg_node_t* node, const char* items) {
   const Component* c = component_of(*slot);
   if (slot->toggle) return toggle_set_items(node, items);
   if (c != nullptr && c->kind == DG_COMPONENT_TABLE) return DG_ERR_UNSUPPORTED;  // columns come from a model
-  if (c == nullptr || c->kind != DG_COMPONENT_LAZY) return DG_ERR_UNSUPPORTED;
+  if (!collection_kind(c) || c->kind == DG_COMPONENT_TREE) return DG_ERR_UNSUPPORTED;
   const std::int32_t col = DG_MODEL_COL_TEXT;
   std::shared_ptr<dg_model_t> model(model_create(&col, 1, 0), [](dg_model_t* m) { model_destroy(m); });
   if (!model) return DG_ERR_INTERNAL;

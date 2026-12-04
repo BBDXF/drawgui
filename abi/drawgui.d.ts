@@ -399,6 +399,9 @@ export const component = {
   PROGRESS: 16,
   SPLITTER: 17,
   TITLEBAR: 18,
+  LIST: 19,
+  TREE: 20,
+  GRID: 21,
   USER_BASE: 1024,
 } as const;
 
@@ -1895,6 +1898,17 @@ export declare namespace DrawguiAbi {
   // width, sort column (-1), ascending (1/0), then each column's current width.
   // Two-trip like dg_node_get_text().
   function dg_get_columns(node: dg_node_t | null, buf: Uint8Array | null, cap: number, out_len: Uint32Array | null): number;
+  // ABI 0.25: configures a DG_COMPONENT_LIST/TREE/GRID with space separated
+  // `name=value` tokens (see the kinds): row_height; grid cell_width cell_height
+  // min_width columns gap; tree lazy expanded=k1,k2. The generic 'props' of these
+  // components that are not in the property table (EXPANDED_KEYS, COLUMNS).
+  // DG_ERR_UNSUPPORTED for other kinds, DG_ERR_INVALID_ARGUMENT for an unknown
+  // name.
+  function dg_set_options(node: dg_node_t | null, spec: string | null): number;
+  // ABI 0.25: the live options of a LIST/TREE/GRID as `name=value` tokens (grid:
+  // columns cell_width cell_height gap width count selected; tree: lazy
+  // expanded=k1,k2; list: row_height). Two-trip like dg_node_get_text().
+  function dg_get_options(node: dg_node_t | null, buf: Uint8Array | null, cap: number, out_len: Uint32Array | null): number;
   // ABI 0.22: the node handle of a composed component's part: table `header`,
   // `body` (the lazy list: dg_lazy_set()/events), `inner`, `cell:N` (header
   // cell), `resizer:N`. NULL when there is none.

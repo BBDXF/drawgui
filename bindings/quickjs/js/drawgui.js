@@ -354,6 +354,60 @@ export function provider(node, p) {
   return check(dg.dg_set_provider_ex(node, fn), "dg_set_provider_ex");
 }
 
+/** options(node, {cell_width: 96, ...}) / options(node) - dg_set_options / dg_get_options of a list/tree/grid ("name=value" tokens). */
+export function options(node, o) {
+  if (o === undefined) {
+    const out = {};
+    for (const t of dg.dg_get_options(node).text.split(" ")) {
+      const i = t.indexOf("=");
+      if (i > 0) out[t.slice(0, i)] = t.slice(i + 1);
+    }
+    return out;
+  }
+  const spec = Object.entries(o).map(([k, v]) => `${k}=${Array.isArray(v) ? v.join(",") : v}`).join(" ");
+  return check(dg.dg_set_options(node, spec), "dg_set_options");
+}
+
+function collection(parent, kind, opts, o = {}) {
+  const node = create(parent, kind, {});
+  for (const k of ["width", "height", "grow"]) if (opts[k] !== undefined) setProp(node, k, opts[k]);
+  const set = Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
+  if (Object.keys(set).length) options(node, set);
+  if (opts.model) opts.model.attach(node);
+  else if (opts.provider) provider(node, opts.provider);
+  else if (opts.items) {
+    const lines = opts.items.map((it) => (Array.isArray(it) ? `${it[0]}\t${it[1]}` : String(it)));
+    check(dg.dg_set_items(node, lines.join("\n")), "dg_set_items");
+  }
+  if (opts.onSelect) on(node, "select", opts.onSelect);
+  if (opts.onActivate) on(node, "activate", opts.onActivate);
+  return node;
+}
+
+/** list(parent, {items | model | provider, rowHeight, width, height, grow, onSelect, onActivate}) - LIST kind. */
+export function list(parent, opts = {}) {
+  return collection(parent, "list", opts, { row_height: opts.rowHeight });
+}
+
+/**
+ * tree(parent, {model (a tree ui.model), lazy, expanded: [keys], onSelect, onToggle(e): e.key, e.value 1 = expanded})
+ * - TREE kind. Expand/collapse programmatically with call(node, "expand"|"collapse", key).
+ */
+export function tree(parent, opts = {}) {
+  const node = collection(parent, "tree", { ...opts, model: undefined }, { row_height: opts.rowHeight, lazy: opts.lazy === undefined ? undefined : opts.lazy ? 1 : 0 });
+  if (opts.model) opts.model.attach(node);
+  if (opts.expanded) options(node, { expanded: opts.expanded.map((k) => (opts.model ? opts.model.key(k) : k)) });
+  if (opts.onToggle) on(node, "toggle", opts.onToggle);
+  return node;
+}
+
+/** grid(parent, {model | provider | items, cellWidth, cellHeight, minWidth, columns, gap, ...}) - GRID kind (virtual, auto columns). */
+export function grid(parent, opts = {}) {
+  return collection(parent, "grid", opts, {
+    cell_width: opts.cellWidth, cell_height: opts.cellHeight, min_width: opts.minWidth, columns: opts.columns, gap: opts.gap,
+  });
+}
+
 /** :checked of a behaviour-built toggle (button({toggle}) / checkbox()). */
 export function getChecked(node) {
   const r = dg.dg_node_get_checked(node);
@@ -600,54 +654,70 @@ export function table(app, parent, opts) {
   let sortCol = -1;
   let sortAsc = true;
 
+  // JS cells go through ui.provider on the C++ table (DG_PROVIDER_CELL): the table builds one box per
+  // column in each row, cell(i, col, box, rebind) fills it.
+  let count = opts.count ?? 0;
+  const boxState = new Map(); // cell box -> build() state
+  const rowSt = new Map(); // row -> {boxes, cells} (last bind; visible rows are current)
+  if (!opts.model) {
+    provider(sv, {
+      count: () => count,
+      cell(row, c, box, rebind) {
+        const col = cols[c];
+        let st = boxState.get(box);
+        if (!rebind || st === undefined) {
+          st = col.build ? col.build(box, c) : append(app, box, { type: "label", props: { grow: 1, text_align: col.align, height: rh - 8 } });
+          boxState.set(box, st);
+        }
+        let rs = rowSt.get(row);
+        if (!rs) rowSt.set(row, (rs = { boxes: [], cells: [] }));
+        rs.boxes[c] = box;
+        rs.cells[c] = st;
+        if (col.bind) col.bind(st, row, c, box);
+        else setText(st, col.text ? col.text(row, c) : "");
+      },
+    });
+  }
+  const applyRowClasses = () => {
+    if (!opts.rowClass) return;
+    const r = dg.dg_lazy_get_range(list);
+    for (let row = r.out_first; row >= 0 && row <= r.out_last; ++row) {
+      const root = dg.dg_lazy_row_root(list, row).value;
+      if (root === null) continue;
+      const cls = `row ${opts.rowClass(row) ?? ""}`.trim();
+      check(dg.dg_node_set_class(root, cls), "dg_node_set_class");
+    }
+  };
   const rows = opts.model
     ? null
-    : lazyList(app, list, {
-        rowHeight: rh,
-        count: opts.count,
-        types: {
-          row: {
-            build(root) {
-              setProp(root, "direction", "row");
-              setProp(root, "height", rh);
-              const st = { v: 0, boxes: [], cells: [] };
-              cols.forEach((c, i) => {
-                const box = append(app, root, {
-                  type: "box",
-                  props: { direction: "row", align: "center", width: eff[i], height: rh, padding_l: 8, padding_r: 8 },
-                });
-                st.boxes.push(box);
-                st.cells.push(
-                  c.build
-                    ? c.build(box, i)
-                    : append(app, box, { type: "label", props: { grow: 1, text_align: c.align, height: rh - 8 } }),
-                );
-              });
-              return st;
-            },
-            bind(st, row, root) {
-              const cls = opts.rowClass ? `row ${opts.rowClass(row) ?? ""}`.trim() : "row";
-              if (st.cls !== cls) {
-                st.cls = cls;
-                check(dg.dg_node_set_class(root, cls), "dg_node_set_class");
-              }
-              if (st.v !== version) {
-                st.v = version;
-                st.boxes.forEach((b, i) => setProp(b, "width", eff[i]));
-              }
-              cols.forEach((c, i) => {
-                if (c.bind) c.bind(st.cells[i], row, i, st.boxes[i]);
-                else setText(st.cells[i], c.text ? c.text(row, i) : "");
-              });
-            },
-          },
+    : {
+        focus: () => dg.dg_node_focus(list),
+        selected: () => dg.dg_list_get_selected(list),
+        select: (row) => check(dg.dg_list_set_selected(list, row), "dg_list_set_selected"),
+        scrollOffset: () => dg.dg_node_get_scroll_offset(list).y,
+        setScrollOffset: (y) => check(dg.dg_node_scroll_to(list, 0, y, 0), "dg_node_scroll_to"),
+        range: () => {
+          const r = dg.dg_lazy_get_range(list);
+          return { first: r.out_first, last: r.out_last };
         },
-      });
+        scrollToRow: (row, align = "nearest") => callOn("scroll_to", row, { nearest: 0, start: 1, center: 2, end: 3 }[align] ?? align),
+        setCount: (n) => { count = n; check(dg.dg_call(sv, K.DG_METHOD_REFRESH, null).status, "refresh"); applyRowClasses(); },
+        rebind: () => { check(dg.dg_call(sv, K.DG_METHOD_REFRESH, null).status, "refresh"); applyRowClasses(); },
+        stateOf: (row) => {
+          const r = dg.dg_lazy_get_range(list);
+          return row >= r.out_first && row <= r.out_last ? rowSt.get(row) : undefined;
+        },
+        stats: () => dg.dg_lazy_get_stats(list),
+        insert: (at, n) => { count += n; check(dg.dg_lazy_insert(list, at, n), "dg_lazy_insert"); },
+        remove: (at, n) => { count -= n; check(dg.dg_lazy_remove(list, at, n), "dg_lazy_remove"); },
+        move: (from, n, to) => check(dg.dg_lazy_move(list, from, n, to), "dg_lazy_move"),
+        setKeys: (keys) => check(dg.dg_lazy_set_keys(list, keys, keys ? keys.length : 0), "dg_lazy_set_keys"),
+      };
   if (opts.model) check(dg.dg_model_attach(sv, opts.model.handle), "model attach");
 
   on(sv, "resize", (e) => {
     sync();
-    if (rows) rows.rebind();
+    if (rows) rows.rebind();  // (the table re-binds its own cells on a width change; this re-applies row classes)
     if (e.index >= 0 && opts.onResize) opts.onResize(e.index, eff[e.index]);
   });
   on(sv, "sort", (e) => {

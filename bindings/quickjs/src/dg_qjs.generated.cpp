@@ -2418,6 +2418,37 @@ JSValue js_dg_get_columns(JSContext* ctx, JSValueConst, int argc, JSValueConst* 
   return o_;
 }
 
+JSValue js_dg_set_options(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_set_options");
+  dg_node_t* node = nullptr;
+  if (!c.handle(0, "node", dgq::kNode, reinterpret_cast<void**>(&node))) return JS_EXCEPTION;
+  const char* spec = nullptr;
+  if (!c.str(1, "spec", &spec, nullptr)) return JS_EXCEPTION;
+  const auto r_ = dg_set_options(node, spec);
+  return JS_NewInt32(ctx, r_);
+}
+
+JSValue js_dg_get_options(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_get_options");
+  dg_node_t* node = nullptr;
+  if (!c.handle(0, "node", dgq::kNode, reinterpret_cast<void**>(&node))) return JS_EXCEPTION;
+  std::vector<char> buf;
+  uint32_t out_len = 0;
+  int32_t r_ = dg_get_options(node, nullptr, 0, &out_len);
+  if (r_ == 0 && out_len > 0) {
+    buf.resize(static_cast<size_t>(out_len) + 1);
+    const uint32_t cap_ = static_cast<uint32_t>(buf.size());
+    r_ = dg_get_options(node, buf.data(), cap_, &out_len);
+    if (out_len >= cap_) out_len = cap_ - 1;
+  } else {
+    out_len = 0;
+  }
+  JSValue o_ = JS_NewObject(ctx);
+  JS_SetPropertyStr(ctx, o_, "status", JS_NewInt32(ctx, r_));
+  JS_SetPropertyStr(ctx, o_, "text", JS_NewStringLen(ctx, buf.empty() ? "" : buf.data(), out_len));
+  return o_;
+}
+
 JSValue js_dg_component_part(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   dgq::Call c(ctx, argc, argv, "dg_component_part");
   dg_node_t* node = nullptr;
@@ -2958,6 +2989,8 @@ const FunctionEntry kFunctions[] = {
     {"dg_set_items", js_dg_set_items, 2},
     {"dg_set_columns", js_dg_set_columns, 2},
     {"dg_get_columns", js_dg_get_columns, 1},
+    {"dg_set_options", js_dg_set_options, 2},
+    {"dg_get_options", js_dg_get_options, 1},
     {"dg_component_part", js_dg_component_part, 2},
     {"dg_prop_by_name", js_dg_prop_by_name, 1},
     {"dg_model_create", js_dg_model_create, 2},
@@ -2990,7 +3023,7 @@ const size_t kFunctionCount = sizeof(kFunctions) / sizeof(kFunctions[0]);
 
 const ConstEntry kConstants[] = {
     {"DG_ABI_VERSION_MAJOR", 0.0},
-    {"DG_ABI_VERSION_MINOR", 24.0},
+    {"DG_ABI_VERSION_MINOR", 25.0},
     {"DG_NODE_TYPE_BOX", 1.0},
     {"DG_NODE_TYPE_BUTTON", 2.0},
     {"DG_NODE_TYPE_LABEL", 3.0},
@@ -3141,6 +3174,9 @@ const ConstEntry kConstants[] = {
     {"DG_COMPONENT_PROGRESS", 16.0},
     {"DG_COMPONENT_SPLITTER", 17.0},
     {"DG_COMPONENT_TITLEBAR", 18.0},
+    {"DG_COMPONENT_LIST", 19.0},
+    {"DG_COMPONENT_TREE", 20.0},
+    {"DG_COMPONENT_GRID", 21.0},
     {"DG_COMPONENT_USER_BASE", 1024.0},
     {"DG_METHOD_FOCUS", 1.0},
     {"DG_METHOD_SCROLL_TO", 2.0},

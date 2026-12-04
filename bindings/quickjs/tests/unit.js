@@ -91,7 +91,7 @@ function throwsOrErr(fn, msg) { try { fn(); ok(false, msg + ": no throw"); } cat
 // --- surface ---------------------------------------------------------------------------------------
 test("surface: every ABI function is exported", () => {
   const fns = Object.keys(dg).filter((k) => k.startsWith("dg_"));
-  eq(fns.length, 213, "dg_* function count"); // = gen_qjs.py "(N in JS)": 216 ABI functions, three are C-callback-only
+  eq(fns.length, 215, "dg_* function count"); // = gen_qjs.py "(N in JS)": 218 ABI functions, three are C-callback-only
   eq(dg.dg_abi_version(), (K.DG_ABI_VERSION_MAJOR << 16) | K.DG_ABI_VERSION_MINOR, "abi version");
   eq(K.DG_EVENT_CLICK, 2, "DG_EVENT_CLICK");
   eq(K.DG_ERR_OK, 0, "DG_ERR_OK");
@@ -455,6 +455,26 @@ test("M5 kinds: slider/splitter/button/titlebar wrappers, JS provider on a table
   ui.provider(lst, null);
   dg.dg_node_remove(t); // node destroy releases the function
   await ui.sleep(30);
+});
+test("M6 kinds: list/tree/grid wrappers (items, tree model, grid provider)", async () => {
+  const l = ui.list(root, { items: [[10, "one"], [20, "two"]], width: 200, height: 100, onSelect: () => {} });
+  await ui.sleep(30);
+  ui.call(l, "select", 20);
+  const m = ui.model({ columns: [{ name: "name" }], tree: true });
+  m.addMany([{ key: 1, name: "a" }, { key: 2, name: "b", parent: 1 }]);
+  const t = ui.tree(root, { model: m, width: 200, height: 100, expanded: [1] });
+  await ui.sleep(30);
+  eq(m.count(t), 2, "tree: expanded row shows its child");
+  eq(ui.options(t).expanded, "1", "tree: EXPANDED_KEYS");
+  ui.call(t, "collapse", 1);
+  eq(m.count(t), 1, "tree: collapse");
+  let bound = 0;
+  const g = ui.grid(root, { cellWidth: 40, cellHeight: 30, width: 200, height: 90, provider: { count: () => 50, key: (i) => i + 1, bind: () => { bound++; } } });
+  await ui.sleep(60);
+  ok(bound > 0, "grid JS bind ran");
+  eq(ui.options(g).count, "50", "grid count");
+  ui.call(g, "scroll_to", 40);
+  dg.dg_node_remove(g);
 });
 function check0(r) { ok(r === 0, `status ${r}`); }
 

@@ -37,13 +37,13 @@
 extern "C" {
 #endif
 
-/* MAJOR<<16 | MINOR. Current build: 0.24
+/* MAJOR<<16 | MINOR. Current build: 0.25
  * (design.md section 5.8 decision 4). Compare dg_abi_version() against
  * this at link time if the two might disagree (a plugin scenario);
  * this project's own examples do not, because they always link the
  * library they were built against. */
 #define DG_ABI_VERSION_MAJOR 0u
-#define DG_ABI_VERSION_MINOR 24u
+#define DG_ABI_VERSION_MINOR 25u
 
 /* -- Opaque handle types --------------------------------------------------- */
 
@@ -1007,6 +1007,35 @@ typedef int32_t (*dg_model_bind_fn)(dg_model_t* model, uint64_t key, int32_t ind
 /* (dg_titlebar_create) under the parent; DG_PROP_TEXT = title; part `slot`. */
 /* Window-control buttons act by themselves. */
 #define DG_COMPONENT_TITLEBAR 18
+/* ABI 0.25: the lazy list as a component (DG_NODE_TYPE_LIST). Rows from */
+/* dg_model_attach (default cells), dg_set_provider/_ex or dg_set_items. Events */
+/* SELECT/ACTIVATE (index, key), methods SCROLL_TO(key [, align]) (row index */
+/* without a model), SELECT(key), REFRESH. Part `.row`. dg_set_options: */
+/* row_height=N. */
+#define DG_COMPONENT_LIST 19
+/* ABI 0.25: LIST over a DG_MODEL_TREE model (dg_model_attach rejects other */
+/* models). Default rows get `.indent` (16 px per level) and `.chevron` parts */
+/* before the label. Pressing a chevron or Left/Right on the focused tree */
+/* expands/collapses the selected row (Left on a collapsed row selects its */
+/* parent, Right on an expanded one its first child) and queues TOGGLE (index, */
+/* key, value 1 = expanded); methods EXPAND/COLLAPSE([key], default the */
+/* selection) queue it too. With `lazy=1` (dg_set_options) rows without children */
+/* show a chevron until first expanded: the TOGGLE then tells the host to add */
+/* children (dg_model_add with the row as parent). Selection survives */
+/* expand/collapse (by key). dg_set_options `expanded=k1,k2` sets / */
+/* dg_get_options returns the EXPANDED_KEYS. */
+#define DG_COMPONENT_TREE 20
+/* ABI 0.25: virtual grid (a lazy list whose rows each hold N cells `.cell`, */
+/* fixed size, the provider/model is indexed by cell). dg_set_options: */
+/* cell_width/cell_height (columns follow the viewport width), min_width (cells */
+/* stretch to fill; columns = width / min_width), columns=N (fixed), gap. */
+/* Selection is by key (class `selected` on the cell, :hover works); */
+/* Left/Right/Up/Down/Home/End/PageUp/PageDown move 2D, Enter queues ACTIVATE, */
+/* pressing a cell selects it (a second press within 500 ms activates). Events */
+/* SELECT/ACTIVATE (index = cell index, key). Methods SCROLL_TO(key [, align]), */
+/* SELECT(key), REFRESH. dg_get_options reports live `columns`, `cell_width`, */
+/* `count`, `selected`. */
+#define DG_COMPONENT_GRID 21
 /* First kind reserved for dg_register_component() (not implemented yet). */
 #define DG_COMPONENT_USER_BASE 1024
 
@@ -3091,6 +3120,19 @@ DG_EXPORT int32_t dg_set_columns(dg_node_t* node, const char* spec);
 /* width, sort column (-1), ascending (1/0), then each column's current width. */
 /* Two-trip like dg_node_get_text(). */
 DG_EXPORT int32_t dg_get_columns(dg_node_t* node, char* buf, uint32_t cap, uint32_t* out_len);
+
+/* ABI 0.25: configures a DG_COMPONENT_LIST/TREE/GRID with space separated */
+/* `name=value` tokens (see the kinds): row_height; grid cell_width cell_height */
+/* min_width columns gap; tree lazy expanded=k1,k2. The generic 'props' of these */
+/* components that are not in the property table (EXPANDED_KEYS, COLUMNS). */
+/* DG_ERR_UNSUPPORTED for other kinds, DG_ERR_INVALID_ARGUMENT for an unknown */
+/* name. */
+DG_EXPORT int32_t dg_set_options(dg_node_t* node, const char* spec);
+
+/* ABI 0.25: the live options of a LIST/TREE/GRID as `name=value` tokens (grid: */
+/* columns cell_width cell_height gap width count selected; tree: lazy */
+/* expanded=k1,k2; list: row_height). Two-trip like dg_node_get_text(). */
+DG_EXPORT int32_t dg_get_options(dg_node_t* node, char* buf, uint32_t cap, uint32_t* out_len);
 
 /* ABI 0.22: the node handle of a composed component's part: table `header`, */
 /* `body` (the lazy list: dg_lazy_set()/events), `inner`, `cell:N` (header */

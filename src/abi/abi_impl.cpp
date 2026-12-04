@@ -719,7 +719,8 @@ void append_events(AppImpl& impl, const std::vector<dg::Event>& events) {
     }
     // ABI 0.22: TABLE parts (header drag/click, viewport resize, body selection) are handled here.
     for (std::size_t i = first; i < impl.pending_events.size();) {
-      if (table_filter_event(impl, i) || toggle_filter_event(impl, i) || ctl_filter_event(impl, i)) {
+      if (table_filter_event(impl, i) || toggle_filter_event(impl, i) || ctl_filter_event(impl, i) ||
+          coll_filter_event(impl, i)) {
         impl.pending_events.erase(impl.pending_events.begin() + static_cast<std::ptrdiff_t>(i));
       } else {
         ++i;

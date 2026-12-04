@@ -45,6 +45,7 @@ struct Row {
   std::uint64_t key = 0;
   std::uint64_t parent = 0;
   bool expanded = false;
+  bool loaded = false;  // ABI 0.25: expanded at least once (lazy tree children)
   std::vector<Cell> cells;
   std::vector<std::uint64_t> children;  // natural order (tree mode)
 };
@@ -67,6 +68,7 @@ struct dg_model_s {
   bool pending = false;     // something changed during a batch
   std::vector<std::unique_ptr<dg_view_s>> views;
   std::vector<std::vector<dg_node_t*>> cell_sets;  // per row root: its column cells
+  std::vector<std::pair<dg_node_t*, dg_node_t*>> tree_parts;  // parallel: (indent, chevron) of tree rows
 };
 
 namespace dg::abi {
@@ -184,6 +186,11 @@ bool attached(const dg_view_s& v) { return v.node != nullptr && provider_user_of
 // Pushes the view into the list (count + keys keep selection/scroll by key), then rebinds.
 void sync_list(dg_view_s& v) {
   const auto count = static_cast<std::int32_t>(v.view.size());
+  if (coll_is_grid(v.node)) {  // grid: lazy rows hold several cells, selection is the grid's own
+    lazy_set_count(v.node, coll_rows(v.node, count));
+    lazy_rebind(v.node);
+    return;
+  }
   lazy_set_count(v.node, count);
   lazy_set_keys(v.node, v.view.empty() ? nullptr : v.view.data(), count);
   lazy_rebind(v.node);
@@ -220,7 +227,8 @@ void changed(dg_model_s& m, std::int32_t col, std::uint64_t row_key = 0) {
     if (it == v.index.end()) continue;
     std::int32_t first = -1, last = -1;
     if (lazy_get_range(v.node, &first, &last) != DG_ERR_OK) continue;
-    if (it->second >= first && it->second <= last) lazy_rebind(v.node);
+    const std::int32_t at = coll_row_of_index(v.node, it->second);
+    if (at >= first && at <= last) lazy_rebind(v.node);
   }
 }
 
@@ -269,6 +277,7 @@ std::uint64_t model_provider(dg_node_t* list, std::int32_t op, std::int32_t inde
   const Row& row = m->rows.at(key);
   const std::size_t ncol = m->cols.size();
   std::vector<dg_node_t*>* set = nullptr;
+  std::size_t set_idx = 0;
   if (built != -1) table_row_sync(list, cell);
   if (built == -1) {
     dg_value d{};
@@ -279,7 +288,11 @@ std::uint64_t model_provider(dg_node_t* list, std::int32_t op, std::int32_t inde
     std::vector<dg_node_t*> boxes;  // TABLE body: one box per column, cells go inside
     const bool in_table = table_row_build(list, cell, boxes);
     m->cell_sets.emplace_back(ncol, nullptr);
+    m->tree_parts.emplace_back(nullptr, nullptr);
+    const bool tree_kind = m->tree && coll_is_tree(list);
+    bool tree_first = true;
     set = &m->cell_sets.back();
+    set_idx = m->cell_sets.size() - 1;
     node_set_user_data(cell, m->cell_sets.size());  // 1-based
     for (std::size_t c = 0; c < ncol; ++c) {
       const std::int32_t t = m->cols[c];
@@ -292,6 +305,18 @@ std::uint64_t model_provider(dg_node_t* list, std::int32_t op, std::int32_t inde
       if (m->binds[c].fn != nullptr) {
         n = in_table ? host : make_child(cell, DG_NODE_TYPE_BOX);
       } else if (t == DG_MODEL_COL_TEXT || t == DG_MODEL_COL_NUMBER) {
+        if (tree_kind && tree_first) {  // ABI 0.25: .indent + .chevron parts before the label
+          tree_first = false;
+          dg_node_t* ind = make_child(host, DG_NODE_TYPE_BOX);
+          dg_node_t* chev = make_child(host, DG_NODE_TYPE_LABEL);
+          if (ind != nullptr) node_set_class(ind, "indent");
+          if (chev != nullptr) {
+            node_set_class(chev, "chevron");
+            set_width(chev, 18);
+            node_set_drag_events(chev, 1);
+          }
+          m->tree_parts.back() = {ind, chev};
+        }
         n = make_child(host, DG_NODE_TYPE_LABEL);
         if (in_table && n != nullptr) {
           dg_value g{};
@@ -317,8 +342,10 @@ std::uint64_t model_provider(dg_node_t* list, std::int32_t op, std::int32_t inde
     std::uint64_t v = 0;
     node_get_user_data(cell, &v);
     if (v == 0 || v > m->cell_sets.size()) return 0;
-    set = &m->cell_sets[static_cast<std::size_t>(v - 1)];
+    set_idx = static_cast<std::size_t>(v - 1);
+    set = &m->cell_sets[set_idx];
   }
+  const std::pair<dg_node_t*, dg_node_t*> tparts = m->tree_parts[set_idx];
   bool first_text = true;
   for (std::size_t c = 0; c < ncol; ++c) {
     dg_node_t* n = (*set)[c];
@@ -331,7 +358,14 @@ std::uint64_t model_provider(dg_node_t* list, std::int32_t op, std::int32_t inde
     const Cell& cl = row.cells[c];
     if (t == DG_MODEL_COL_TEXT || t == DG_MODEL_COL_NUMBER) {
       std::string text = cl.text;
-      if (m->tree && first_text) {
+      if (m->tree && first_text && tparts.second != nullptr) {
+        std::size_t depth = 0;
+        for (std::uint64_t p = row.parent; p != 0; p = m->rows.at(p).parent) ++depth;
+        set_width(tparts.first, static_cast<float>(depth * 16));
+        const bool expandable = !row.children.empty() || (coll_tree_lazy(list) && !row.loaded);
+        const char* glyph = !expandable ? "" : (row.expanded ? "\xE2\x96\xBE" : "\xE2\x96\xB8");
+        set_text(tparts.second, glyph);
+      } else if (m->tree && first_text) {
         std::size_t depth = 0;
         for (std::uint64_t p = row.parent; p != 0; p = m->rows.at(p).parent) ++depth;
         const char* mark = row.children.empty() ? "  " : (row.expanded ? "- " : "+ ");
@@ -608,6 +642,7 @@ std::int32_t model_set_expanded(dg_model_t* m, std::uint64_t key, std::int32_t e
   if (r == nullptr) return DG_ERR_NOT_FOUND;
   if (!m->tree) return DG_ERR_NOT_APPLICABLE;
   r->expanded = expanded != 0;
+  if (expanded != 0) r->loaded = true;
   changed(*m, -1);
   return DG_ERR_OK;
 }
@@ -628,6 +663,10 @@ std::int32_t model_attach(dg_node_t* list, dg_model_t* m) {
   if (list == nullptr) return DG_ERR_INVALID_ARGUMENT;
   list = table_body_of(list);
   if (m == nullptr) return set_provider(list, nullptr, nullptr);
+  if (coll_is_tree(list) && !m->tree) {
+    set_last_error("dg_model_attach: a tree needs a DG_MODEL_TREE model");
+    return DG_ERR_INVALID_ARGUMENT;
+  }
   // Validation (components.md section 13): a lazy list needs something drawable.
   bool drawable = false;
   for (std::size_t c = 0; c < m->cols.size(); ++c) {
@@ -680,6 +719,7 @@ std::int32_t model_select_key(dg_model_t* m, dg_node_t* list, std::uint64_t key)
   list = table_body_of(list);
   const std::int32_t i = model_index_of(m, list, key);
   if (i < 0) return DG_ERR_NOT_FOUND;
+  if (coll_is_grid(list)) return grid_select_index(list, i, false);
   return list_set_selected(list, i);
 }
 
@@ -688,6 +728,10 @@ std::int32_t model_selected_key(dg_model_t* m, dg_node_t* list, std::uint64_t* o
   if (m == nullptr || out_key == nullptr) return DG_ERR_INVALID_ARGUMENT;
   *out_key = 0;
   if (find_view(m, list) == nullptr) return DG_ERR_NOT_APPLICABLE;
+  if (coll_is_grid(list)) {
+    *out_key = grid_selected_key(list);
+    return DG_ERR_OK;
+  }
   const std::int32_t sel = list_get_selected(list);
   return sel < 0 ? DG_ERR_OK : model_key_at(m, list, sel, out_key);
 }
@@ -710,7 +754,79 @@ std::int32_t model_scroll_to_key(dg_model_t* m, dg_node_t* list, std::uint64_t k
   list = table_body_of(list);
   const std::int32_t i = model_index_of(m, list, key);
   if (i < 0) return DG_ERR_NOT_FOUND;
+  if (coll_is_grid(list)) return grid_scroll_index(list, i, align);
   return lazy_scroll_to_row(list, i, align);
+}
+
+
+// ---- ABI 0.25: view helpers for LIST / TREE / GRID --------------------------------------
+
+namespace {
+dg_view_s* view_of(dg_node_t* list) {
+  if (list == nullptr || !provider_is_model(list)) return nullptr;
+  return static_cast<dg_view_s*>(provider_user_of(list));
+}
+}  // namespace
+
+std::int32_t model_view_index_of(dg_node_t* list, std::uint64_t key) {
+  dg_view_s* v = view_of(list);
+  return v != nullptr ? model_index_of(v->model, list, key) : -1;
+}
+
+std::uint64_t model_view_key_at(dg_node_t* list, std::int32_t index) {
+  const dg_view_s* v = view_of(list);
+  return v != nullptr && index >= 0 && static_cast<std::size_t>(index) < v->view.size()
+             ? v->view[static_cast<std::size_t>(index)] : 0;
+}
+
+std::int32_t model_view_count(dg_node_t* list) {
+  const dg_view_s* v = view_of(list);
+  return v != nullptr ? static_cast<std::int32_t>(v->view.size()) : -1;
+}
+
+std::int32_t model_view_expand(dg_node_t* list, std::uint64_t key, std::int32_t mode, bool lazy,
+                               bool* out_expanded, bool* out_fresh) {
+  dg_view_s* v = view_of(list);
+  if (v == nullptr) return DG_ERR_NOT_APPLICABLE;
+  Row* r = find_row(v->model, key);
+  if (r == nullptr) return DG_ERR_NOT_FOUND;
+  const bool expandable = !r->children.empty() || (lazy && !r->loaded);
+  bool want = mode == 2 ? !r->expanded : mode == 1;
+  if (want && !expandable) want = false;
+  const bool fresh = want && !r->expanded && r->children.empty() && !r->loaded;
+  if (want == r->expanded && !fresh) {
+    if (out_expanded != nullptr) *out_expanded = r->expanded;
+    if (out_fresh != nullptr) *out_fresh = false;
+    return DG_ERR_NOT_APPLICABLE;  // nothing changed
+  }
+  r->expanded = want;
+  if (want) r->loaded = true;
+  changed(*v->model, -1);
+  if (out_expanded != nullptr) *out_expanded = want;
+  if (out_fresh != nullptr) *out_fresh = fresh;
+  return DG_ERR_OK;
+}
+
+std::int32_t model_view_tree_info(dg_node_t* list, std::uint64_t key, std::uint64_t* parent,
+                                  bool* has_children, bool* expanded) {
+  dg_view_s* v = view_of(list);
+  if (v == nullptr) return DG_ERR_NOT_APPLICABLE;
+  const Row* r = find_row(v->model, key);
+  if (r == nullptr) return DG_ERR_NOT_FOUND;
+  if (parent != nullptr) *parent = r->parent;
+  if (has_children != nullptr) *has_children = !r->children.empty();
+  if (expanded != nullptr) *expanded = r->expanded;
+  return DG_ERR_OK;
+}
+
+std::int32_t model_view_expanded_keys(dg_node_t* list, std::vector<std::uint64_t>& out) {
+  dg_view_s* v = view_of(list);
+  if (v == nullptr) return DG_ERR_NOT_APPLICABLE;
+  for (const auto& kv : v->model->rows) {
+    if (kv.second.expanded) out.push_back(kv.first);
+  }
+  std::sort(out.begin(), out.end());
+  return DG_ERR_OK;
 }
 
 }  // namespace dg::abi

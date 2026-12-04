@@ -180,6 +180,9 @@ component.SLIDER=15
 component.PROGRESS=16
 component.SPLITTER=17
 component.TITLEBAR=18
+component.LIST=19
+component.TREE=20
+component.GRID=21
 component.USER_BASE=1024
 method.FOCUS=1
 method.SCROLL_TO=2
@@ -443,6 +446,8 @@ dg_set_provider_ex: int32_t(dg_node_t*,dg_provider_fn,void*,dg_release_fn)
 dg_set_items: int32_t(dg_node_t*,const char*)
 dg_set_columns: int32_t(dg_node_t*,const char*)
 dg_get_columns: int32_t(dg_node_t*,char*,uint32_t,uint32_t*)
+dg_set_options: int32_t(dg_node_t*,const char*)
+dg_get_options: int32_t(dg_node_t*,char*,uint32_t,uint32_t*)
 dg_component_part: dg_node_t*(dg_node_t*,const char*)
 dg_prop_by_name: int32_t(const char*)
 dg_model_create: dg_model_t*(const int32_t*,uint32_t,uint32_t)

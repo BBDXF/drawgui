@@ -2976,6 +2976,37 @@ extern "C" DG_EXPORT int32_t dg_get_columns(dg_node_t* node, char* buf, uint32_t
   }
 }
 
+extern "C" DG_EXPORT int32_t dg_set_options(dg_node_t* node, const char* spec) {
+  try {
+    return dg::abi::coll_set_options(node, spec);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_set_options: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_set_options: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_set_options: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_get_options(dg_node_t* node, char* buf, uint32_t cap,
+                                            uint32_t* out_len) {
+  try {
+    return dg::abi::coll_get_options(node, buf, cap, out_len);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_get_options: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_get_options: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_get_options: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
 extern "C" DG_EXPORT dg_node_t* dg_component_part(dg_node_t* node, const char* name) {
   try {
     return dg::abi::component_part(node, name);

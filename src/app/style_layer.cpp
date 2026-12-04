@@ -100,6 +100,9 @@ Slider .thumb:disabled { background: var(--color-on-disabled); }
 .resizer.fixed { background-color: transparent; }
 .row:hover { background-color: var(--color-hover); }
 .row:selected { background-color: var(--color-selected); }
+.grid-cell:hover { background-color: var(--color-hover); }
+.grid-cell.selected { background-color: var(--color-selected); }
+.chevron { color: var(--color-on-surface); font-size: 12px; text-align: center; }
 
 /* ---- JS-composed rows / tabs: 100 ms hover fade ---- */
 .row, .tab { transition: background 100ms ease; }

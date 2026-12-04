@@ -13,6 +13,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <string>
 
 #include <memory>
@@ -155,6 +156,32 @@ void table_row_sync(dg_node_t* body, dg_node_t* root);
 std::vector<dg_node_t*> table_row_boxes(dg_node_t* body, dg_node_t* root);
 std::int32_t table_call(dg_node_t* node, std::int32_t method, const dg_value* args, std::int32_t n);
 bool table_filter_event(AppImpl& impl, std::size_t index);
+// ABI 0.25 LIST / TREE / GRID (abi_collections.cpp)
+void coll_build(dg_node_t* node, std::int32_t kind);
+bool coll_filter_event(AppImpl& impl, std::size_t index);
+std::int32_t coll_call(dg_node_t* node, std::int32_t kind, std::int32_t method, const dg_value* args, std::int32_t n);
+std::int32_t coll_set_options(dg_node_t* node, const char* spec);
+std::int32_t coll_get_options(dg_node_t* node, char* buf, std::uint32_t cap, std::uint32_t* out_len);
+bool coll_is_grid(dg_node_t* node);
+bool coll_is_tree(dg_node_t* node);
+bool coll_tree_lazy(dg_node_t* node);
+std::int32_t coll_rows(dg_node_t* node, std::int32_t count);       // lazy rows for `count` items
+std::int32_t coll_row_height(dg_node_t* node, std::int32_t dflt);
+std::int32_t coll_row_of_index(dg_node_t* node, std::int32_t index);
+std::int32_t grid_select_index(dg_node_t* node, std::int32_t index, bool emit);
+std::int32_t grid_scroll_index(dg_node_t* node, std::int32_t index, std::int32_t align);
+std::uint64_t grid_selected_key(dg_node_t* node);
+std::int32_t grid_trampoline(dg_node_t* list, std::int32_t row, dg_node_t* root, std::int32_t built,
+                             const std::function<std::uint64_t(std::int32_t, std::int32_t, dg_node_t*, std::int32_t)>& src);
+std::uint64_t provider_query(dg_node_t* node, std::int32_t op, std::int32_t index);
+// model views (abi_model.cpp)
+std::int32_t model_view_index_of(dg_node_t* list, std::uint64_t key);
+std::uint64_t model_view_key_at(dg_node_t* list, std::int32_t index);
+std::int32_t model_view_count(dg_node_t* list);
+// mode 0 collapse, 1 expand, 2 toggle. out_expanded/out_fresh (expanded with no children yet, lazy) optional.
+std::int32_t model_view_expand(dg_node_t* list, std::uint64_t key, std::int32_t mode, bool lazy, bool* out_expanded, bool* out_fresh);
+std::int32_t model_view_tree_info(dg_node_t* list, std::uint64_t key, std::uint64_t* parent, bool* has_children, bool* expanded);
+std::int32_t model_view_expanded_keys(dg_node_t* list, std::vector<std::uint64_t>& out);
 // abi_registry.cpp / abi_model.cpp helpers used by the table.
 bool provider_installed(dg_node_t* node);
 std::int32_t provider_reinstall(dg_node_t* node);  // re-arm the lazy pool (rows rebuilt)

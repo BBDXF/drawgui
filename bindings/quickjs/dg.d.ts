@@ -274,6 +274,8 @@ export function dg_set_provider_ex(node: dg_node_t, provider: ((op: number, inde
 export function dg_set_items(node: dg_node_t | null, items: string | null): number;
 export function dg_set_columns(node: dg_node_t | null, spec: string | null): number;
 export function dg_get_columns(node: dg_node_t | null): { status: number; text: string };
+export function dg_set_options(node: dg_node_t | null, spec: string | null): number;
+export function dg_get_options(node: dg_node_t | null): { status: number; text: string };
 export function dg_component_part(node: dg_node_t | null, name: string | null): dg_node_t | null;
 export function dg_prop_by_name(name: string | null): number;
 export function dg_model_create(col_types: ArrayLike<number | bigint> | null, flags: number): dg_model_t | null;
