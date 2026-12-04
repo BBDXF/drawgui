@@ -477,6 +477,23 @@ export function create(parent, nameOrKind, props = {}) {
   return node;
 }
 
+/**
+ * register(name, spec) - dg_register_component(): an app-defined kind. spec = {props:[{name,type}], events:[names],
+ * methods:[{name,min,max,ret}], create(node), set_prop(node, prop, value), call(node, method, args)}. Returns a
+ * factory (parent, props) => Node, the same as ui.button; ui.create(parent, name) works too.
+ */
+export function register(name, spec = {}) {
+  const kind = dg.dg_register_component(name, spec);
+  if (kind < 0) throw new DrawguiError(`dg_register_component(${name}) failed: ${dg.dg_last_error()}`, kind);
+  return (parent, props = {}) => create(parent, name, props);
+}
+
+/** emit(node, event, index, key, value) - dg_component_emit() from a registered component's callbacks. */
+export function emit(node, event, index = 0, key = 0, value = 0) {
+  const id = typeof event === "number" ? event : dg.dg_event_by_name(snake(event));
+  check(dg.dg_component_emit(unwrap(node), id, index, key, value), `emit ${event}`);
+}
+
 // ui.<kind>(parent, props): generated from the registry (every built-in kind that is registered).
 function kindFn(name) {
   return (parent, props = {}) => create(parent, name, props);

@@ -7,7 +7,7 @@
 #   04_data      JS     table/tree/grid/list on dg_model, 100k rows
 #   05_text      JS     text field/area, IME, CJK + fallback
 #   06_popups    JS     dropdown, menu/menubar, dialog, tooltip, tabs
-#   07_custom    JS     app stylesheet (dg_register_component: M12, not yet)
+#   07_custom    JS     app stylesheet (ui.register: a custom component)
 #   08_platform  C      multi-window, custom titlebar, HiDPI, clipboard, drop
 #
 # Every example has a self-check (C: --verify; JS: DG_VERIFY=1, which

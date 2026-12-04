@@ -65,6 +65,30 @@ test("components: generated layer (create/call/listen/info, sugar only for decla
   ui.call(sv, "scroll_to", 0, 5); // raw helpers accept Nodes
 });
 
+test("ui.register: JS-defined kind (props, call, create by name, undeclared -> UNSUPPORTED)", () => {
+  let created = 0, lastStars = -1;
+  const rating = ui.register("js_rating", {
+    props: [{ name: "stars", type: K.DG_VALUE_FLOAT }],
+    events: ["rated"],
+    methods: [{ name: "tally", min: 0, max: 0, ret: K.DG_VALUE_FLOAT }],
+    create: () => { created++; },
+    set_prop: (n, id, v) => { lastStars = v; },
+    call: () => 7,
+  });
+  const a = rating(root, { stars: 3 });
+  const b = ui.create(root, "js_rating");
+  ok(a instanceof ui.Node && b instanceof ui.Node && created === 2, "factory and ui.create build nodes");
+  eq(lastStars, 3, "set_prop callback saw the initial prop");
+  eq(ui.get(a, "stars"), 3, "get returns the stored value");
+  eq(ui.call(a, "tally"), 7, "declared method result");
+  let thrown = false;
+  try { ui.call(a, "scroll_to", 0, 0); } catch (e) { thrown = e.status === K.DG_ERR_UNSUPPORTED; }
+  ok(thrown, "undeclared method -> UNSUPPORTED");
+  let dup = false;
+  try { ui.register("js_rating", {}); } catch (e) { dup = true; }
+  ok(dup, "duplicate name throws");
+});
+
 test("model: ui.model rows, sort/filter per list, string keys, tree", () => {
   const list = ui.create(root, "lazy");
   const m = ui.model({ columns: [{ name: "title", type: "text" }, { name: "n", type: "number" }, { name: "h", type: "user" }] });
@@ -92,7 +116,7 @@ function throwsOrErr(fn, msg) { try { fn(); ok(false, msg + ": no throw"); } cat
 // --- surface ---------------------------------------------------------------------------------------
 test("surface: every ABI function is exported", () => {
   const fns = Object.keys(dg).filter((k) => k.startsWith("dg_"));
-  eq(fns.length, 167, "dg_* function count"); // = gen_qjs.py "(N in JS)": 172 ABI functions, three are C-callback-only
+  eq(fns.length, 169, "dg_* function count"); // = gen_qjs.py "(N in JS)": 172 ABI functions, three are C-callback-only
   eq(dg.dg_abi_version(), (K.DG_ABI_VERSION_MAJOR << 16) | K.DG_ABI_VERSION_MINOR, "abi version");
   eq(K.DG_EVENT_CLICK, 2, "DG_EVENT_CLICK");
   eq(K.DG_ERR_OK, 0, "DG_ERR_OK");

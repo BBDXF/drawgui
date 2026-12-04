@@ -589,12 +589,25 @@ def render_header(defs: Definitions) -> str:
         lines.append(f"typedef struct {opaque.name[:-2]}_s {opaque.name};")
         lines.append("")
 
+    if defs.callbacks:
+        lines.append("/* -- Callback types " + "-" * 54 + " */")
+        lines.append("")
+        for struct in defs.structs:
+            lines.append(f"typedef struct {struct.name} {struct.name};")
+        lines.append("")
+        for cb in defs.callbacks:
+            for wrapped in _wrap(cb.summary):
+                lines.append(f"/* {wrapped} */")
+            plist = ", ".join(f"{p.type} {p.name}" for p in cb.params) or "void"
+            lines.append(f"typedef {cb.ret} (*{cb.name})({plist});")
+            lines.append("")
+
     lines.append("/* -- Structs " + "-" * 63 + " */")
     lines.append("")
     for struct in defs.structs:
         for wrapped in _wrap(struct.summary):
             lines.append(f"/* {wrapped} */")
-        lines.append(f"typedef struct {struct.name} {{")
+        lines.append(f"struct {struct.name} {{")
         for f in struct.fields:
             # A comment ABOVE each field, not a same-line trailing one: a
             # trailing comment is only clang-format-stable when every field
@@ -608,18 +621,8 @@ def render_header(defs: Definitions) -> str:
                 for wrapped in _wrap(f.summary):
                     lines.append(f"  /* {wrapped} */")
             lines.append(f"  {f.type} {f.name};")
-        lines.append(f"}} {struct.name};")
+        lines.append("};")
         lines.append("")
-
-    if defs.callbacks:
-        lines.append("/* -- Callback types " + "-" * 54 + " */")
-        lines.append("")
-        for cb in defs.callbacks:
-            for wrapped in _wrap(cb.summary):
-                lines.append(f"/* {wrapped} */")
-            plist = ", ".join(f"{p.type} {p.name}" for p in cb.params) or "void"
-            lines.append(f"typedef {cb.ret} (*{cb.name})({plist});")
-            lines.append("")
 
     lines.append("/* -- Constants " + "-" * 61 + " */")
     lines.append("")

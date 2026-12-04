@@ -67,10 +67,93 @@ typedef struct dg_model_s dg_model_t;
 /* package directory it came from), owned by the app that loaded it. */
 typedef struct dg_theme_s dg_theme_t;
 
+/* -- Callback types ------------------------------------------------------ */
+
+typedef struct dg_value dg_value;
+typedef struct dg_prop_kv dg_prop_kv;
+typedef struct dg_prop_decl dg_prop_decl;
+typedef struct dg_method_decl dg_method_decl;
+typedef struct dg_component_def dg_component_def;
+typedef struct dg_component_desc dg_component_desc;
+typedef struct dg_method_desc dg_method_desc;
+typedef struct dg_app_opts dg_app_opts;
+typedef struct dg_window_opts dg_window_opts;
+typedef struct dg_event dg_event;
+typedef struct dg_theme_err dg_theme_err;
+
+/* ABI 0.9: synchronous row provider of a lazy container (dg_lazy_set()). Called */
+/* on the UI thread from the layout / scroll step, BEFORE the frame is painted, */
+/* whenever `row` becomes part of the materialised window (visible rows + a */
+/* small margin), and again for the visible rows on */
+/* dg_lazy_set_count()/dg_lazy_rebind(). Two calls per materialisation. CALL 1 */
+/* (type query): `root` is NULL, built_type -1: touch nothing, return the row's */
+/* TYPE (an app-chosen id >= 0; rows of the same type have the same subtree */
+/* shape). CALL 2 (bind): `root` is an empty-or-recycled BOX that is the row */
+/* (width = the list's content width, positioned by the engine; its height is */
+/* yours: unset = the content height, or set DG_PROP_HEIGHT - the engine */
+/* measures it after layout). `built_type` is the type the subtree under `root` */
+/* was built for: == the type returned by call 1 means a recycled subtree of */
+/* that type - only rebind (set text/checked/...) its existing descendants (keep */
+/* their handles in a struct you hang on the root with dg_node_set_user_data() */
+/* when building and read back with dg_node_get_user_data()); -1 means a fresh */
+/* empty root - build the subtree: dg_node_create(), set props, */
+/* dg_node_insert_before(root, child, NULL). The return value of call 2 is */
+/* ignored (return 0). Rows may differ arbitrarily; recycling is per type, so */
+/* the pool holds at most a viewport's worth of subtrees. REENTRANCY (uniform */
+/* rule): the callback may only touch `root` and nodes inside it, and nodes it */
+/* created itself and has not yet inserted: property/text/checked/image setters, */
+/* dg_node_create(), dg_node_insert_before() / dg_node_remove() with a parent / */
+/* node inside the row. Everything else - any other node handle, the event pump */
+/* (dg_wait_events()/dg_poll_events()), dg_window_close(), dg_window_set_root(), */
+/* dg_app_destroy(), dg_lazy_*() - fails: functions returning int32_t return */
+/* DG_ERR_REENTRANT; functions that cannot carry an error (returning a */
+/* pointer/handle: NULL; returning a value) return NULL/their failure value and */
+/* ALWAYS set dg_last_error() to a message starting with "DG_ERR_REENTRANT:". It */
+/* must not block and must not longjmp or throw out. In-row controls are */
+/* mouse-only (not Tab stops); events from them name the row (dg_node_get_row(), */
+/* dg_event.item). `user` is the pointer given to dg_lazy_set() and must stay */
+/* valid until replaced or the list is removed. */
+typedef int32_t (*dg_lazy_provider_fn)(dg_node_t* list, int32_t row, dg_node_t* root, int32_t built_type, void* user);
+
+/* ABI 0.20: the unified pull provider of a collection component */
+/* (dg_set_provider()). One callback, `op` = DG_PROVIDER_*: COUNT, KEY(index), */
+/* TYPE(index), BIND(index, cell, built). The result is the count/key/type */
+/* (cast), 0 for BIND. BIND/TYPE run inside the lazy provider scope (same */
+/* REENTRANCY rules as dg_lazy_provider_fn: touch only `cell` and nodes inside */
+/* it); COUNT/KEY run from dg_set_provider()/dg_call(REFRESH). `user` must */
+/* outlive the provider. */
+typedef uint64_t (*dg_provider_fn)(dg_node_t* node, int32_t op, int32_t index, dg_node_t* cell, int32_t built, void* user);
+
+/* ABI 0.31: dg_component_def::create. Build the node's content here (dg_create */
+/* children of `node`). A non-zero result fails dg_create (the node is removed). */
+typedef int32_t (*dg_component_create_fn)(dg_node_t* node, void* user);
+
+/* ABI 0.31: dg_component_def::set_prop. `value` is set for float/bool props */
+/* (type checked), `text`/`len` for text props. Return DG_ERR_OK to accept, any */
+/* other status to reject (returned by dg_node_set_prop). */
+typedef int32_t (*dg_component_set_prop_fn)(dg_node_t* node, int32_t prop, const dg_value* value, const char* text, uint32_t len, void* user);
+
+/* ABI 0.31: dg_component_def::call. `ret` is zeroed (size set) and may be */
+/* written for methods that declare a ret_type. */
+typedef int32_t (*dg_component_call_fn)(dg_node_t* node, int32_t method, const dg_value* args, int32_t n, dg_value* ret, void* user);
+
+/* ABI 0.24: frees a provider's `user` once the provider is replaced, cleared or */
+/* its node is destroyed (dg_set_provider_ex()). */
+typedef void (*dg_release_fn)(void* user);
+
+/* ABI 0.21: per-column custom cell binder of a dg_model_t. Runs inside the lazy */
+/* provider scope (touch only `cell` and nodes inside it). `cell` is an empty */
+/* BOX owned by the row; `built` is -1 the first time this cell is bound (create */
+/* children, e.g. keep handles in dg_node_set_user_data()), 0 when it is being */
+/* rebound. `key`/`index` name the row; read its values with */
+/* dg_model_get_text()/get_number()/get_id() (do not mutate the model here). */
+/* Returns 0. */
+typedef int32_t (*dg_model_bind_fn)(dg_model_t* model, uint64_t key, int32_t index, int32_t col, dg_node_t* cell, int32_t built, void* user);
+
 /* -- Structs --------------------------------------------------------------- */
 
 /* One property value, tagged - the ABI's dg::PropValue (node_props.h). */
-typedef struct dg_value {
+struct dg_value {
   /* sizeof(dg_value). */
   uint32_t size;
   /* DG_VALUE_* - which field below is meaningful. */
@@ -81,12 +164,12 @@ typedef struct dg_value {
   /* token_id for DG_VALUE_TOKEN, DG_LENGTH_UNIT_* for DG_VALUE_LENGTH (ABI 0.2; 0 */
   /* = pixels, what it always meant). */
   uint32_t bits;
-} dg_value;
+};
 
 /* ABI 0.19: one initial property of dg_create(): prop_id plus a flattened */
 /* dg_value (type/number/bits, same meaning as dg_value). Text props are set */
 /* afterwards with dg_node_set_text(). */
-typedef struct dg_prop_kv {
+struct dg_prop_kv {
   /* sizeof(dg_prop_kv). */
   uint32_t size;
   /* DG_PROP_*. */
@@ -97,22 +180,22 @@ typedef struct dg_prop_kv {
   float number;
   /* as dg_value::bits. */
   uint32_t bits;
-} dg_prop_kv;
+};
 
 /* ABI 0.31: one prop of a dg_component_def: snake_case `name` and */
 /* DG_VALUE_FLOAT / DG_VALUE_BOOL / DG_VALUE_TEXT. */
-typedef struct dg_prop_decl {
+struct dg_prop_decl {
   /* sizeof(dg_prop_decl). */
   uint32_t size;
   /* snake_case prop name (copied). */
   const char* name;
   /* DG_VALUE_FLOAT, DG_VALUE_BOOL or DG_VALUE_TEXT. */
   int32_t type;
-} dg_prop_decl;
+};
 
 /* ABI 0.31: one method of a dg_component_def: snake_case name, argument count */
 /* range (args are numbers/bools), return type. */
-typedef struct dg_method_decl {
+struct dg_method_decl {
   /* sizeof(dg_method_decl). */
   uint32_t size;
   /* snake_case method name (copied). */
@@ -123,11 +206,11 @@ typedef struct dg_method_decl {
   uint32_t max_args;
   /* DG_VALUE_* of `ret`, 0 = nothing. */
   uint32_t ret_type;
-} dg_method_decl;
+};
 
 /* ABI 0.31: an app-defined component kind (dg_register_component). The node is */
 /* a BOX with class `dg-<name>`; the callbacks build and drive its content. */
-typedef struct dg_component_def {
+struct dg_component_def {
   /* sizeof(dg_component_def). */
   uint32_t size;
   /* unique snake_case kind name (copied). */
@@ -156,11 +239,11 @@ typedef struct dg_component_def {
   /* passed to every callback; must outlive the process (kinds are never */
   /* unregistered). */
   void* user;
-} dg_component_def;
+};
 
 /* ABI 0.19: what dg_component_info() reports about a registered component kind. */
 /* Walk the declared lists with dg_component_decl(). */
-typedef struct dg_component_desc {
+struct dg_component_desc {
   /* sizeof(dg_component_desc). */
   uint32_t size;
   /* DG_COMPONENT_* (or a user kind). */
@@ -175,11 +258,11 @@ typedef struct dg_component_desc {
   uint32_t n_methods;
   /* Declared styling parts (names). */
   uint32_t n_parts;
-} dg_component_desc;
+};
 
 /* ABI 0.19: a method's generic signature, so a binding converts/validates */
 /* arguments without per-method code. Types are DG_VALUE_* (0 = none/unused). */
-typedef struct dg_method_desc {
+struct dg_method_desc {
   /* sizeof(dg_method_desc). */
   uint32_t size;
   /* DG_METHOD_*. */
@@ -198,17 +281,17 @@ typedef struct dg_method_desc {
   uint32_t arg3_type;
   /* DG_VALUE_* of the result, 0 = nothing. */
   uint32_t ret_type;
-} dg_method_desc;
+};
 
 /* Reserved for future app-level options. Empty today; `size` alone makes it */
 /* extensible. */
-typedef struct dg_app_opts {
+struct dg_app_opts {
   /* sizeof(dg_app_opts). */
   uint32_t size;
-} dg_app_opts;
+};
 
 /* What a window should be when it appears - dg::WindowSpec at the ABI boundary. */
-typedef struct dg_window_opts {
+struct dg_window_opts {
   /* sizeof(dg_window_opts). */
   uint32_t size;
   /* copied at dg_window_create() time; not retained. */
@@ -235,11 +318,11 @@ typedef struct dg_window_opts {
   /* ABI 0.6: DG_WINDOW_FLAG_*. Read only when `size` covers it; an older, shorter */
   /* struct gets 0 (a system-decorated window, what every window was before). */
   uint32_t flags;
-} dg_window_opts;
+};
 
 /* One entry of dg_poll_events() - the C shape of dg::PumpResult, flattened to */
 /* one kind at a time. */
-typedef struct dg_event {
+struct dg_event {
   /* sizeof(dg_event). */
   uint32_t size;
   /* DG_EVENT_*. */
@@ -322,90 +405,19 @@ typedef struct dg_event {
   /* ABI 0.20: shared component events: the new value (CHANGE number, TOGGLE 0/1, */
   /* SORT 1 = ascending). */
   double value;
-} dg_event;
+};
 
 /* 7-6: out-param naming why dg_theme_load_dir()/dg_theme_load_memory() failed. */
 /* The human-readable detail (a JSON key path or a byte offset) is */
 /* dg_last_error(), matching every other failing call in this ABI; this struct */
 /* carries only the machine-checkable status, so a host can branch on it without */
 /* string-parsing dg_last_error()'s text. */
-typedef struct dg_theme_err {
+struct dg_theme_err {
   /* sizeof(dg_theme_err). */
   uint32_t size;
   /* DG_THEME_ERR_* - mirrors dg::ThemeLoadStatus. */
   uint32_t status;
-} dg_theme_err;
-
-/* -- Callback types ------------------------------------------------------ */
-
-/* ABI 0.9: synchronous row provider of a lazy container (dg_lazy_set()). Called */
-/* on the UI thread from the layout / scroll step, BEFORE the frame is painted, */
-/* whenever `row` becomes part of the materialised window (visible rows + a */
-/* small margin), and again for the visible rows on */
-/* dg_lazy_set_count()/dg_lazy_rebind(). Two calls per materialisation. CALL 1 */
-/* (type query): `root` is NULL, built_type -1: touch nothing, return the row's */
-/* TYPE (an app-chosen id >= 0; rows of the same type have the same subtree */
-/* shape). CALL 2 (bind): `root` is an empty-or-recycled BOX that is the row */
-/* (width = the list's content width, positioned by the engine; its height is */
-/* yours: unset = the content height, or set DG_PROP_HEIGHT - the engine */
-/* measures it after layout). `built_type` is the type the subtree under `root` */
-/* was built for: == the type returned by call 1 means a recycled subtree of */
-/* that type - only rebind (set text/checked/...) its existing descendants (keep */
-/* their handles in a struct you hang on the root with dg_node_set_user_data() */
-/* when building and read back with dg_node_get_user_data()); -1 means a fresh */
-/* empty root - build the subtree: dg_node_create(), set props, */
-/* dg_node_insert_before(root, child, NULL). The return value of call 2 is */
-/* ignored (return 0). Rows may differ arbitrarily; recycling is per type, so */
-/* the pool holds at most a viewport's worth of subtrees. REENTRANCY (uniform */
-/* rule): the callback may only touch `root` and nodes inside it, and nodes it */
-/* created itself and has not yet inserted: property/text/checked/image setters, */
-/* dg_node_create(), dg_node_insert_before() / dg_node_remove() with a parent / */
-/* node inside the row. Everything else - any other node handle, the event pump */
-/* (dg_wait_events()/dg_poll_events()), dg_window_close(), dg_window_set_root(), */
-/* dg_app_destroy(), dg_lazy_*() - fails: functions returning int32_t return */
-/* DG_ERR_REENTRANT; functions that cannot carry an error (returning a */
-/* pointer/handle: NULL; returning a value) return NULL/their failure value and */
-/* ALWAYS set dg_last_error() to a message starting with "DG_ERR_REENTRANT:". It */
-/* must not block and must not longjmp or throw out. In-row controls are */
-/* mouse-only (not Tab stops); events from them name the row (dg_node_get_row(), */
-/* dg_event.item). `user` is the pointer given to dg_lazy_set() and must stay */
-/* valid until replaced or the list is removed. */
-typedef int32_t (*dg_lazy_provider_fn)(dg_node_t* list, int32_t row, dg_node_t* root, int32_t built_type, void* user);
-
-/* ABI 0.20: the unified pull provider of a collection component */
-/* (dg_set_provider()). One callback, `op` = DG_PROVIDER_*: COUNT, KEY(index), */
-/* TYPE(index), BIND(index, cell, built). The result is the count/key/type */
-/* (cast), 0 for BIND. BIND/TYPE run inside the lazy provider scope (same */
-/* REENTRANCY rules as dg_lazy_provider_fn: touch only `cell` and nodes inside */
-/* it); COUNT/KEY run from dg_set_provider()/dg_call(REFRESH). `user` must */
-/* outlive the provider. */
-typedef uint64_t (*dg_provider_fn)(dg_node_t* node, int32_t op, int32_t index, dg_node_t* cell, int32_t built, void* user);
-
-/* ABI 0.31: dg_component_def::create. Build the node's content here (dg_create */
-/* children of `node`). A non-zero result fails dg_create (the node is removed). */
-typedef int32_t (*dg_component_create_fn)(dg_node_t* node, void* user);
-
-/* ABI 0.31: dg_component_def::set_prop. `value` is set for float/bool props */
-/* (type checked), `text`/`len` for text props. Return DG_ERR_OK to accept, any */
-/* other status to reject (returned by dg_node_set_prop). */
-typedef int32_t (*dg_component_set_prop_fn)(dg_node_t* node, int32_t prop, const dg_value* value, const char* text, uint32_t len, void* user);
-
-/* ABI 0.31: dg_component_def::call. `ret` is zeroed (size set) and may be */
-/* written for methods that declare a ret_type. */
-typedef int32_t (*dg_component_call_fn)(dg_node_t* node, int32_t method, const dg_value* args, int32_t n, dg_value* ret, void* user);
-
-/* ABI 0.24: frees a provider's `user` once the provider is replaced, cleared or */
-/* its node is destroyed (dg_set_provider_ex()). */
-typedef void (*dg_release_fn)(void* user);
-
-/* ABI 0.21: per-column custom cell binder of a dg_model_t. Runs inside the lazy */
-/* provider scope (touch only `cell` and nodes inside it). `cell` is an empty */
-/* BOX owned by the row; `built` is -1 the first time this cell is bound (create */
-/* children, e.g. keep handles in dg_node_set_user_data()), 0 when it is being */
-/* rebound. `key`/`index` name the row; read its values with */
-/* dg_model_get_text()/get_number()/get_id() (do not mutate the model here). */
-/* Returns 0. */
-typedef int32_t (*dg_model_bind_fn)(dg_model_t* model, uint64_t key, int32_t index, int32_t col, dg_node_t* cell, int32_t built, void* user);
+};
 
 /* -- Constants ------------------------------------------------------------- */
 

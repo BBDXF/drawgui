@@ -151,4 +151,75 @@ TEST_SUITE("abi component registry") {
     CHECK(dg_on(list, DG_EVENT_SELECT) == DG_ERR_OK);
     CHECK(dg_on(list, DG_EVENT_ACTIVATE) == DG_ERR_OK);
   }
+
+  TEST_CASE("dg_register_component: register/create/prop/call/emit/unsupported") {
+    struct St {
+      int created = 0;
+      float last = -1;
+      int bumps = 0;
+    };
+    static St st;
+    st = St{};
+    const dg_prop_decl props[] = {{sizeof(dg_prop_decl), "stars", DG_VALUE_FLOAT}};
+    const char* const events[] = {"rated"};
+    const dg_method_decl methods[] = {{sizeof(dg_method_decl), "bump", 0, 1, DG_VALUE_FLOAT}};
+    dg_component_def def{};
+    def.size = sizeof(def);
+    def.name = "c_rating";
+    def.props = props;
+    def.n_props = 1;
+    def.events = events;
+    def.n_events = 1;
+    def.methods = methods;
+    def.n_methods = 1;
+    def.create = [](dg_node_t*, void* u) -> int32_t { ++static_cast<St*>(u)->created; return DG_ERR_OK; };
+    def.set_prop = [](dg_node_t* n, int32_t, const dg_value* v, const char*, uint32_t, void* u) -> int32_t {
+      static_cast<St*>(u)->last = v->number;
+      return dg_component_emit(n, dg_event_by_name("rated"), static_cast<int32_t>(v->number), 0, v->number);
+    };
+    def.call = [](dg_node_t*, int32_t, const dg_value*, int32_t, dg_value* ret, void* u) -> int32_t {
+      ret->type = DG_VALUE_FLOAT;
+      ret->number = static_cast<float>(++static_cast<St*>(u)->bumps);
+      return DG_ERR_OK;
+    };
+    def.user = &st;
+    int32_t kind = 0;
+    REQUIRE(dg_register_component(&def, &kind) == DG_ERR_OK);
+    CHECK(kind >= DG_COMPONENT_USER_BASE);
+    CHECK(dg_register_component(&def, nullptr) == DG_ERR_INVALID_ARGUMENT);
+    CHECK(dg_kind_by_name("c_rating") == kind);
+
+    const Reg r;
+    dg_node_t* n = dg_create(r.root, kind, nullptr, nullptr, 0);
+    REQUIRE(n != nullptr);
+    CHECK(st.created == 1);
+    const int32_t pid = dg_prop_by_name("stars");
+    REQUIRE(pid >= DG_PROP_CUSTOM_BASE);
+    REQUIRE(dg_on(n, dg_event_by_name("rated")) == DG_ERR_OK);
+    dg_value v{};
+    v.size = sizeof(v);
+    v.type = DG_VALUE_FLOAT;
+    v.number = 4.0F;
+    CHECK(dg_node_set_prop(n, static_cast<uint16_t>(pid), &v) == DG_ERR_OK);
+    CHECK(st.last == 4.0F);
+    dg_value out{};
+    out.size = sizeof(out);
+    CHECK(dg_node_get_prop(n, pid, &out) == DG_ERR_OK);
+    CHECK(out.number == 4.0F);
+    dg_value ret{};
+    ret.size = sizeof(ret);
+    CHECK(dg_call(n, dg_method_by_name("bump"), nullptr, 0, &ret) == DG_ERR_OK);
+    CHECK(ret.number == 1.0F);
+    dg_event ev[8];
+    for (auto& e : ev) e.size = sizeof(dg_event);
+    const int32_t got = dg_poll_events(r.app, ev, 8);
+    bool seen = false;
+    for (int32_t i = 0; i < got; ++i) {
+      if (ev[i].node == n && ev[i].kind == static_cast<uint32_t>(dg_event_by_name("rated"))) {
+        seen = ev[i].index == 4;
+      }
+    }
+    CHECK(seen);
+    CHECK(dg_call(n, DG_METHOD_SCROLL_TO, nullptr, 0, nullptr) == DG_ERR_UNSUPPORTED);
+  }
 }

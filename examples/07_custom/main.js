@@ -8,9 +8,8 @@
 // beats the DEFAULT and THEME layers, and inline props (setProp) beat every sheet. var(--color-primary) etc. bind
 // live to the theme tokens, so the cards below follow light/dark and theme switches.
 //
-// NOT YET: dg_register_component() (a new kind composed from existing ones, with its own props/events/methods,
-// created like any built-in: ui.create(parent, "song-row", {...})) is milestone M12 and is not implemented, so this
-// example only restyles built-in kinds. When it lands, the "song-row" section below becomes a real registration.
+// A brand-new kind: ui.register("rating", {...}) declares props/events/methods with JS callbacks; the returned
+// factory (or ui.create(parent, "rating")) builds it like any built-in. See `rating` below.
 import * as ui from "drawgui";
 import { dg } from "drawgui";
 
@@ -45,7 +44,34 @@ const pill = ui.button(actions, { text: "Play all", class: "pill", width: 120, h
 const danger = ui.button(actions, { text: "Delete", class: "pill danger", width: 120, height: 34 });
 const inline = ui.button(actions, { text: "Inline props win", class: "pill", width: 180, height: 34 });
 ui.setProp(inline, "background_color", "#2d7d46");
-const note = ui.text(root, { width: "auto", height: "auto", text: "dg_register_component (custom kinds) is milestone M12 - not available yet." });
+
+// --- a registered component: rating (stars prop, "rated" event, "reset" method) -------------------------------
+const K = dg.constants;
+const rating = ui.register("rating", {
+  props: [{ name: "stars", type: K.DG_VALUE_FLOAT }],
+  events: ["rated"],
+  methods: [{ name: "reset", min: 0, max: 0 }],
+  create(node) {
+    ui.setProp(node, "direction", "row");
+    ui.setProp(node, "gap", 4);
+    ui.setProp(node, "height", 24);
+    ui.setProp(node, "width", 140);
+    for (let i = 0; i < 5; i++) ui.text(node, { width: "auto", height: "auto", text: "☆" });
+    return 0;
+  },
+  set_prop(node, prop, v) {
+    ui.emit(node, "rated", Math.round(v), 0, v);
+    return 0;
+  },
+  call(node, method) {
+    ui.setProp(node, "width", 140);
+    return 0;
+  },
+});
+const stars = rating(root, { class: "rating" });
+let rated = -1;
+ui.listen(stars, "rated", (e) => { rated = e.index; });
+
 ui.on(window, "window_closed", () => ui.quit(0));
 ui.run(app);
 
@@ -91,6 +117,12 @@ async function verify() {
   await ui.sleep(300);
   expect(hash() === withPill, "re-adding .pill restores the button frame");
   expect(plain !== 0, "frame captured");
+
+  // registered component: set_prop callback emits "rated", delivered through ui.listen
+  ui.set(stars, "stars", 4);
+  await ui.sleep(100);
+  expect(rated === 4, `rating emitted rated(4) (got ${rated})`);
+  expect(ui.get(stars, "stars") === 4, "rating stores its stars prop");
   console.log("VERIFY OK");
   ui.quit(0);
 }

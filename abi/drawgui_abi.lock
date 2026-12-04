@@ -22,6 +22,9 @@ dg_theme_t
 [struct]
 dg_value: size:uint32_t,type:uint32_t,number:float,bits:uint32_t
 dg_prop_kv: size:uint32_t,prop_id:uint32_t,type:uint32_t,number:float,bits:uint32_t
+dg_prop_decl: size:uint32_t,name:const char*,type:int32_t
+dg_method_decl: size:uint32_t,name:const char*,min_args:uint32_t,max_args:uint32_t,ret_type:uint32_t
+dg_component_def: size:uint32_t,name:const char*,props:const dg_prop_decl*,n_props:uint32_t,events:const char* const*,n_events:uint32_t,methods:const dg_method_decl*,n_methods:uint32_t,create:dg_component_create_fn,set_prop:dg_component_set_prop_fn,call:dg_component_call_fn,user:void*
 dg_component_desc: size:uint32_t,kind:int32_t,node_type:int32_t,n_props:uint32_t,n_events:uint32_t,n_methods:uint32_t,n_parts:uint32_t
 dg_method_desc: size:uint32_t,id:int32_t,min_args:uint32_t,max_args:uint32_t,arg0_type:uint32_t,arg1_type:uint32_t,arg2_type:uint32_t,arg3_type:uint32_t,ret_type:uint32_t
 dg_app_opts: size:uint32_t
@@ -104,6 +107,7 @@ event_kind.OPEN=53
 event_kind.CLOSE=54
 event_kind.SORT=55
 event_kind.RESIZE=56
+event_kind.USER_BASE=4096
 event_kind.FOCUS=57
 file_dialog_status.OK=0
 file_dialog_status.CANCELED=1
@@ -200,7 +204,9 @@ method.COLLAPSE=11
 method.ADD_ITEM=12
 method.REMOVE_ITEM=13
 method.GET_VALUE=15
+method.USER_BASE=4096
 method.SET_COLUMN_WIDTH=14
+component_prop.CUSTOM_BASE=2048
 component_prop.COMPONENT_BASE=1024
 component_prop.EXPANDED_KEYS=1025
 component_prop.LAZY=1026
@@ -418,6 +424,8 @@ dg_node_get_row: int32_t(dg_node_t*,dg_node_t**,int32_t*)
 dg_create: dg_node_t*(dg_node_t*,int32_t,const char*,const dg_prop_kv*,int32_t)
 dg_kind_by_name: int32_t(const char*)
 dg_kind_name: const char*(int32_t)
+dg_register_component: int32_t(const dg_component_def*,int32_t*)
+dg_component_emit: int32_t(dg_node_t*,int32_t,int32_t,uint64_t,float)
 dg_call: int32_t(dg_node_t*,int32_t,const dg_value*,int32_t,dg_value*)
 dg_component_info: int32_t(int32_t,dg_component_desc*)
 dg_component_decl: int32_t(int32_t,int32_t,uint32_t,int32_t*,char*,uint32_t,uint32_t*)

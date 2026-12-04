@@ -158,6 +158,15 @@ const Custom* custom_of(const Component* c) {
   return i < customs().size() ? &customs()[i] : nullptr;
 }
 
+struct Stored {
+  float number = 0;
+  std::uint32_t bits = 0;
+  std::string text;
+};
+struct CustomState {
+  const Custom* def = nullptr;
+  std::map<std::int32_t, Stored> vals;
+};
 constexpr std::int32_t kEventUserBase = 4096, kMethodUserBase = 4096, kPropCustomBase = 2048;
 struct DynProp { std::string name; std::int32_t type; };
 struct DynEvent { std::string name; };
@@ -873,15 +882,6 @@ static std::int32_t dispatch_set(const Component& c, dg_node_t* node, std::int32
 
 // ---- ABI 0.31: registered kinds ------------------------------------------------------------
 namespace {
-struct Stored {
-  float number = 0;
-  std::uint32_t bits = 0;
-  std::string text;
-};
-struct CustomState {
-  const Custom* def = nullptr;
-  std::map<std::int32_t, Stored> vals;
-};
 CustomState* custom_state(dg_node_t* node) {
   NodeSlot* slot = node != nullptr ? slot_of(node) : nullptr;
   return slot != nullptr ? static_cast<CustomState*>(slot->custom.get()) : nullptr;
@@ -939,7 +939,7 @@ std::int32_t component_emit(dg_node_t* node, std::int32_t event, std::int32_t in
   e.node = node;
   e.x = index;
   e.index = index;
-  e.key = key;
+  e.key = static_cast<std::int64_t>(key);
   e.value = value;
   e.window = impl->windows[slot->window_index]->self_handle;
   impl->pending_events.push_back(e);
