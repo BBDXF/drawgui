@@ -52,6 +52,7 @@ value_type.LENGTH=2
 value_type.COLOR=3
 value_type.ENUM=4
 value_type.TOKEN=5
+value_type.TEXT=7
 value_type.BOOL=6
 event_kind.WINDOW_CLOSED=1
 event_kind.CLICK=2
@@ -199,6 +200,19 @@ method.ADD_ITEM=12
 method.REMOVE_ITEM=13
 method.GET_VALUE=15
 method.SET_COLUMN_WIDTH=14
+component_prop.COMPONENT_BASE=1024
+component_prop.EXPANDED_KEYS=1025
+component_prop.LAZY=1026
+component_prop.COLUMNS=1027
+component_prop.CELL_WIDTH=1028
+component_prop.CELL_HEIGHT=1029
+component_prop.MIN_CELL_WIDTH=1030
+component_prop.GAP_CELLS=1031
+component_prop.ORIENTATION=1032
+component_prop.MIN=1033
+component_prop.MAX=1034
+component_prop.COUNT=1035
+component_prop.SELECTED=1036
 component_member.PROP=1
 component_member.EVENT=2
 component_member.METHOD=3
@@ -446,8 +460,10 @@ dg_set_provider_ex: int32_t(dg_node_t*,dg_provider_fn,void*,dg_release_fn)
 dg_set_items: int32_t(dg_node_t*,const char*)
 dg_set_columns: int32_t(dg_node_t*,const char*)
 dg_get_columns: int32_t(dg_node_t*,char*,uint32_t,uint32_t*)
-dg_set_options: int32_t(dg_node_t*,const char*)
-dg_get_options: int32_t(dg_node_t*,char*,uint32_t,uint32_t*)
+dg_node_get_prop: int32_t(dg_node_t*,int32_t,dg_value*)
+dg_node_get_prop_text: int32_t(dg_node_t*,int32_t,char*,uint32_t,uint32_t*)
+dg_prop_name: const char*(int32_t)
+dg_prop_type: int32_t(int32_t)
 dg_component_part: dg_node_t*(dg_node_t*,const char*)
 dg_prop_by_name: int32_t(const char*)
 dg_model_create: dg_model_t*(const int32_t*,uint32_t,uint32_t)

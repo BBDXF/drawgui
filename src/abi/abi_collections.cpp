@@ -401,65 +401,70 @@ std::int32_t coll_call(dg_node_t* node, std::int32_t kind, std::int32_t method, 
   return DG_ERR_UNSUPPORTED;
 }
 
-// "name=value ..." tokens (grid: cell_width cell_height min_width columns gap; tree: lazy expanded=k,k;
-// all: row_height).
-std::int32_t coll_set_options(dg_node_t* node, const char* spec) {
-  if (node == nullptr) return DG_ERR_INVALID_ARGUMENT;
+// DG_PROP_ROW_HEIGHT was set on a list/tree/grid (the render prop already stored it on the slot).
+void coll_row_height_changed(dg_node_t* node, std::int32_t px) {
   CollState* s = cs_of(node);
-  if (s == nullptr) return slot_of(node) == nullptr ? DG_ERR_INVALID_HANDLE : DG_ERR_UNSUPPORTED;
-  std::istringstream in(spec != nullptr ? spec : "");
-  std::string tok;
+  if (s == nullptr) return;
+  if (s->kind == DG_COMPONENT_GRID && px > 0) {
+    s->ch = px;
+    relayout(*s);
+    rearm(*s);
+  } else {
+    provider_reinstall(node);
+  }
+}
+
+// Component-level props (registry validates the kind; ids: drawgui.h DG_PROP_COMPONENT_BASE+n).
+std::int32_t coll_prop_set(dg_node_t* node, std::int32_t id, double num, const std::string& text) {
+  CollState* s = cs_of(node);
+  if (s == nullptr) return DG_ERR_UNSUPPORTED;
+  const int iv = static_cast<int>(num);
   bool rearm_needed = false, reinstall = false;
-  std::vector<std::uint64_t> expanded;
-  bool has_expanded = false;
-  while (in >> tok) {
-    const auto eq = tok.find('=');
-    if (eq == std::string::npos) return DG_ERR_INVALID_ARGUMENT;
-    const std::string k = tok.substr(0, eq), v = tok.substr(eq + 1);
-    const int iv = std::atoi(v.c_str());
-    if (k == "row_height") {
-      if (NodeSlot* slot = slot_of_unrestricted(node)) slot->row_height = iv > 0 ? iv : 0;
-      if (s->kind == DG_COMPONENT_GRID && iv > 0) s->ch = iv;
+  switch (id) {
+    case DG_PROP_LAZY:
+      s->lazy = iv != 0;
       reinstall = true;
-    } else if (s->kind == DG_COMPONENT_GRID && (k == "cell_height")) {
+      break;
+    case DG_PROP_CELL_HEIGHT:
       if (iv > 0) s->ch = iv;
       rearm_needed = true;
-    } else if (s->kind == DG_COMPONENT_GRID && k == "cell_width") {
+      break;
+    case DG_PROP_CELL_WIDTH:
       if (iv > 0) s->cw = iv;
       s->min_w = 0;
       rearm_needed = true;
-    } else if (s->kind == DG_COMPONENT_GRID && k == "min_width") {
+      break;
+    case DG_PROP_MIN_CELL_WIDTH:
       s->min_w = std::max(0, iv);
       rearm_needed = true;
-    } else if (s->kind == DG_COMPONENT_GRID && k == "columns") {
+      break;
+    case DG_PROP_COLUMNS:
       s->fixed_cols = std::max(0, iv);
       rearm_needed = true;
-    } else if (s->kind == DG_COMPONENT_GRID && k == "gap") {
+      break;
+    case DG_PROP_GAP_CELLS:
       s->gap = std::max(0, iv);
       rearm_needed = true;
-    } else if (s->kind == DG_COMPONENT_TREE && k == "lazy") {
-      s->lazy = iv != 0;
-      reinstall = true;
-    } else if (s->kind == DG_COMPONENT_TREE && k == "expanded") {
-      has_expanded = true;
-      std::istringstream ks(v);
+      break;
+    case DG_PROP_EXPANDED_KEYS: {
+      std::vector<std::uint64_t> expanded;
+      std::istringstream ks(text);
       std::string one;
       while (std::getline(ks, one, ',')) {
         if (!one.empty()) expanded.push_back(std::strtoull(one.c_str(), nullptr, 10));
       }
-    } else {
-      return DG_ERR_INVALID_ARGUMENT;
-    }
-  }
-  if (has_expanded) {
-    std::vector<std::uint64_t> cur;
-    if (model_view_expanded_keys(node, cur) != DG_ERR_OK) return DG_ERR_NOT_APPLICABLE;
-    for (std::uint64_t key : cur) {
-      if (std::find(expanded.begin(), expanded.end(), key) == expanded.end()) {
-        model_view_expand(node, key, 0, s->lazy, nullptr, nullptr);
+      std::vector<std::uint64_t> cur;
+      if (model_view_expanded_keys(node, cur) != DG_ERR_OK) return DG_ERR_NOT_APPLICABLE;
+      for (std::uint64_t key : cur) {
+        if (std::find(expanded.begin(), expanded.end(), key) == expanded.end()) {
+          model_view_expand(node, key, 0, s->lazy, nullptr, nullptr);
+        }
       }
+      for (std::uint64_t key : expanded) model_view_expand(node, key, 1, s->lazy, nullptr, nullptr);
+      break;
     }
-    for (std::uint64_t key : expanded) model_view_expand(node, key, 1, s->lazy, nullptr, nullptr);
+    default:
+      return DG_ERR_UNSUPPORTED;
   }
   if (rearm_needed) {
     relayout(*s);
@@ -470,28 +475,31 @@ std::int32_t coll_set_options(dg_node_t* node, const char* spec) {
   return DG_ERR_OK;
 }
 
-std::int32_t coll_get_options(dg_node_t* node, char* buf, std::uint32_t cap, std::uint32_t* out_len) {
-  if (node == nullptr) return DG_ERR_INVALID_ARGUMENT;
+std::int32_t coll_prop_get(dg_node_t* node, std::int32_t id, double* num, std::string* text) {
   CollState* s = cs_of(node);
-  if (s == nullptr) return slot_of(node) == nullptr ? DG_ERR_INVALID_HANDLE : DG_ERR_UNSUPPORTED;
-  if (cap > 0 && buf == nullptr) return DG_ERR_INVALID_ARGUMENT;
-  std::string o;
-  if (s->kind == DG_COMPONENT_GRID) {
-    o = "columns=" + std::to_string(s->cols) + " cell_width=" + std::to_string(s->cell_w) +
-        " cell_height=" + std::to_string(s->ch) + " gap=" + std::to_string(s->gap) +
-        " width=" + std::to_string(s->W) + " count=" + std::to_string(s->n) +
-        " selected=" + std::to_string(s->has_sel ? s->sel_key : 0);
-  } else if (s->kind == DG_COMPONENT_TREE) {
-    std::vector<std::uint64_t> keys;
-    model_view_expanded_keys(node, keys);
-    o = std::string("lazy=") + (s->lazy ? "1" : "0") + " expanded=";
-    for (std::size_t i = 0; i < keys.size(); ++i) o += (i ? "," : "") + std::to_string(keys[i]);
-  } else {
-    o = "row_height=" + std::to_string(slot_of_unrestricted(node)->row_height);
+  if (s == nullptr) return DG_ERR_UNSUPPORTED;
+  const bool grid = s->kind == DG_COMPONENT_GRID;
+  switch (id) {
+    case DG_PROP_LAZY: *num = s->lazy ? 1 : 0; return DG_ERR_OK;
+    case DG_PROP_COLUMNS: *num = grid ? s->cols : 0; return DG_ERR_OK;
+    case DG_PROP_CELL_WIDTH: *num = grid ? s->cell_w : 0; return DG_ERR_OK;
+    case DG_PROP_CELL_HEIGHT: *num = s->ch; return DG_ERR_OK;
+    case DG_PROP_MIN_CELL_WIDTH: *num = s->min_w; return DG_ERR_OK;
+    case DG_PROP_GAP_CELLS: *num = s->gap; return DG_ERR_OK;
+    case DG_PROP_COUNT: *num = grid ? s->n : model_view_count(node); return DG_ERR_OK;
+    case DG_PROP_SELECTED:
+      *num = grid ? static_cast<double>(s->has_sel ? s->sel_key : 0)
+                  : static_cast<double>(model_view_key_at(node, list_get_selected(node)));
+      return DG_ERR_OK;
+    case DG_PROP_EXPANDED_KEYS: {
+      std::vector<std::uint64_t> keys;
+      model_view_expanded_keys(node, keys);
+      text->clear();
+      for (std::size_t i = 0; i < keys.size(); ++i) *text += (i ? "," : "") + std::to_string(keys[i]);
+      return DG_ERR_OK;
+    }
+    default: return DG_ERR_UNSUPPORTED;
   }
-  if (out_len != nullptr) *out_len = static_cast<std::uint32_t>(o.size());
-  if (cap > 0) std::memcpy(buf, o.data(), std::min<std::size_t>(cap, o.size()));
-  return DG_ERR_OK;
 }
 
 }  // namespace dg::abi

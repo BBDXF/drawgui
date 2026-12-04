@@ -2,6 +2,7 @@
 // name <-> kind <-> node type, with per-kind declared props/events/methods/parts
 // and a base list the kinds inherit. dg_create/dg_call/dg_on/dg_component_*.
 
+#include <algorithm>
 #include <cstdint>
 #include <cstring>
 #include <map>
@@ -54,14 +55,18 @@ const std::vector<Component>& registry() {
        {DG_EVENT_SELECT, DG_EVENT_ACTIVATE, DG_EVENT_SORT, DG_EVENT_RESIZE, DG_EVENT_SCROLL},
        {DG_METHOD_SORT_BY, DG_METHOD_SCROLL_TO, DG_METHOD_REFRESH, DG_METHOD_SET_COLUMN_WIDTH},
        {"header", "cell", "row", "resizer"}},
-      {DG_COMPONENT_LIST, "list", DG_NODE_TYPE_LIST, &node_base(), {DG_PROP_ROW_HEIGHT},
+      {DG_COMPONENT_LIST, "list", DG_NODE_TYPE_LIST, &node_base(),
+       {DG_PROP_ROW_HEIGHT, DG_PROP_COUNT, DG_PROP_SELECTED},
        {DG_EVENT_SELECT, DG_EVENT_ACTIVATE, DG_EVENT_SCROLL},
        {DG_METHOD_SCROLL_TO, DG_METHOD_REFRESH, DG_METHOD_SELECT}, {"row"}},
-      {DG_COMPONENT_TREE, "tree", DG_NODE_TYPE_LIST, &node_base(), {DG_PROP_ROW_HEIGHT},
+      {DG_COMPONENT_TREE, "tree", DG_NODE_TYPE_LIST, &node_base(),
+       {DG_PROP_ROW_HEIGHT, DG_PROP_EXPANDED_KEYS, DG_PROP_LAZY, DG_PROP_COUNT, DG_PROP_SELECTED},
        {DG_EVENT_SELECT, DG_EVENT_ACTIVATE, DG_EVENT_TOGGLE, DG_EVENT_SCROLL},
        {DG_METHOD_SCROLL_TO, DG_METHOD_REFRESH, DG_METHOD_SELECT, DG_METHOD_EXPAND, DG_METHOD_COLLAPSE},
        {"row", "chevron", "indent"}},
-      {DG_COMPONENT_GRID, "grid", DG_NODE_TYPE_LIST, &node_base(), {DG_PROP_ROW_HEIGHT},
+      {DG_COMPONENT_GRID, "grid", DG_NODE_TYPE_LIST, &node_base(),
+       {DG_PROP_ROW_HEIGHT, DG_PROP_COLUMNS, DG_PROP_CELL_WIDTH, DG_PROP_CELL_HEIGHT,
+        DG_PROP_MIN_CELL_WIDTH, DG_PROP_GAP_CELLS, DG_PROP_COUNT, DG_PROP_SELECTED},
        {DG_EVENT_SELECT, DG_EVENT_ACTIVATE, DG_EVENT_SCROLL},
        {DG_METHOD_SCROLL_TO, DG_METHOD_REFRESH, DG_METHOD_SELECT}, {"cell"}},
       {DG_COMPONENT_CHECKBOX, "checkbox", DG_NODE_TYPE_BOX, &node_base(), {DG_PROP_CHECKED, DG_PROP_TEXT},
@@ -79,8 +84,8 @@ const std::vector<Component>& registry() {
        {DG_PROP_MIN_VALUE, DG_PROP_MAX_VALUE, DG_PROP_STEP, DG_PROP_VALUE},
        {DG_EVENT_CHANGE}, {DG_METHOD_GET_VALUE}, {"track", "fill", "thumb"}},
       {DG_COMPONENT_PROGRESS, "progress", DG_NODE_TYPE_PROGRESS, &node_base(),
-       {DG_PROP_VALUE, DG_PROP_INDETERMINATE}, {}, {DG_METHOD_GET_VALUE}, {"track", "bar"}},
-      {DG_COMPONENT_SPLITTER, "splitter", DG_NODE_TYPE_BOX, &node_base(), {DG_PROP_VALUE, DG_PROP_DIRECTION},
+       {DG_PROP_VALUE, DG_PROP_INDETERMINATE, DG_PROP_MIN, DG_PROP_MAX}, {}, {DG_METHOD_GET_VALUE}, {"track", "bar"}},
+      {DG_COMPONENT_SPLITTER, "splitter", DG_NODE_TYPE_BOX, &node_base(), {DG_PROP_VALUE, DG_PROP_DIRECTION, DG_PROP_ORIENTATION},
        {DG_EVENT_CHANGE, DG_EVENT_RESIZE}, {DG_METHOD_GET_VALUE}, {"first", "handle", "second"}},
       {DG_COMPONENT_TITLEBAR, "titlebar", DG_NODE_TYPE_BOX, &node_base(), {DG_PROP_TEXT}, {}, {}, {"slot"}},
       {DG_COMPONENT_TEXT_FIELD, "text_field", DG_NODE_TYPE_TEXT_FIELD, &node_base(),
@@ -244,6 +249,34 @@ struct PropName {
 const PropName kPropNames[] = {
 #include "render/prop_names.generated.inc"
 };
+
+// ABI 0.26 component-level props: a separate id range, never in the render prop table.
+struct CompProp {
+  const char* name;
+  std::int32_t id;
+  std::int32_t vtype;  // DG_VALUE_*
+  bool read_only;
+};
+const CompProp kCompProps[] = {
+    {"expanded_keys", DG_PROP_EXPANDED_KEYS, DG_VALUE_TEXT, false},
+    {"lazy", DG_PROP_LAZY, DG_VALUE_BOOL, false},
+    {"columns", DG_PROP_COLUMNS, DG_VALUE_FLOAT, false},
+    {"cell_width", DG_PROP_CELL_WIDTH, DG_VALUE_FLOAT, false},
+    {"cell_height", DG_PROP_CELL_HEIGHT, DG_VALUE_FLOAT, false},
+    {"min_cell_width", DG_PROP_MIN_CELL_WIDTH, DG_VALUE_FLOAT, false},
+    {"gap_cells", DG_PROP_GAP_CELLS, DG_VALUE_FLOAT, false},
+    {"orientation", DG_PROP_ORIENTATION, DG_VALUE_ENUM, false},
+    {"min", DG_PROP_MIN, DG_VALUE_FLOAT, false},
+    {"max", DG_PROP_MAX, DG_VALUE_FLOAT, false},
+    {"count", DG_PROP_COUNT, DG_VALUE_FLOAT, true},
+    {"selected", DG_PROP_SELECTED, DG_VALUE_FLOAT, true},
+};
+const CompProp* comp_prop(std::int32_t id) {
+  for (const CompProp& p : kCompProps) {
+    if (p.id == id) return &p;
+  }
+  return nullptr;
+}
 
 // Pull provider / ITEMS state of a collection node (UI thread only).
 struct Provider {
@@ -674,8 +707,101 @@ std::int32_t set_items(dg_node_t* node, const char* items) {
   return rc;
 }
 
+// Shared by set/get: the node's component must declare the id (kinds validate their own props).
+static const Component* declared_comp(dg_node_t* node, std::int32_t id, std::int32_t* rc) {
+  NodeSlot* slot = node != nullptr ? slot_of(node) : nullptr;
+  if (node == nullptr) { *rc = DG_ERR_INVALID_ARGUMENT; return nullptr; }
+  if (slot == nullptr) { *rc = DG_ERR_INVALID_HANDLE; return nullptr; }
+  if (comp_prop(id) == nullptr) {
+    *rc = id >= DG_PROP_COMPONENT_BASE ? DG_ERR_UNKNOWN_ID : DG_ERR_UNSUPPORTED;
+    return nullptr;
+  }
+  const Component* c = component_of(*slot);
+  if (c == nullptr || !declares(*c, DG_MEMBER_PROP, id)) {
+    *rc = DG_ERR_UNSUPPORTED;
+    return nullptr;
+  }
+  *rc = DG_ERR_OK;
+  return c;
+}
+
+static std::int32_t dispatch_set(const Component& c, dg_node_t* node, std::int32_t id, double num,
+                                 const std::string& text) {
+  if (collection_kind(&c)) return coll_prop_set(node, id, num, text);
+  return ctl_prop_set(node, id, num);
+}
+
+std::int32_t comp_prop_set(dg_node_t* node, std::int32_t id, const dg_value* v, const char* text,
+                           std::uint32_t len) {
+  std::int32_t rc = DG_ERR_OK;
+  const Component* c = declared_comp(node, id, &rc);
+  if (c == nullptr) return rc;
+  const CompProp* p = comp_prop(id);
+  if (p->read_only) return DG_ERR_UNSUPPORTED;
+  if (p->vtype == DG_VALUE_TEXT) {
+    if (v != nullptr) return DG_ERR_TYPE_MISMATCH;
+    return dispatch_set(*c, node, id, 0, std::string(text != nullptr ? text : "", len));
+  }
+  if (v == nullptr) return DG_ERR_TYPE_MISMATCH;
+  if (v->type != static_cast<std::uint32_t>(p->vtype)) return DG_ERR_TYPE_MISMATCH;
+  const double num = (p->vtype == DG_VALUE_BOOL || p->vtype == DG_VALUE_ENUM) ? static_cast<double>(v->bits) : static_cast<double>(v->number);
+  if (p->vtype == DG_VALUE_FLOAT && !(num == num)) return DG_ERR_VALUE_OUT_OF_RANGE;
+  return dispatch_set(*c, node, id, num, std::string());
+}
+
+std::int32_t node_get_prop(dg_node_t* node, std::int32_t id, dg_value* out) {
+  std::int32_t rc = DG_ERR_OK;
+  const Component* c = declared_comp(node, id, &rc);
+  if (c == nullptr) return rc;
+  if (out == nullptr) return DG_ERR_INVALID_ARGUMENT;
+  const CompProp* p = comp_prop(id);
+  if (p->vtype == DG_VALUE_TEXT) return DG_ERR_TYPE_MISMATCH;
+  double num = 0;
+  std::string unused;
+  rc = collection_kind(c) ? coll_prop_get(node, id, &num, &unused) : ctl_prop_get(node, id, &num);
+  if (rc != DG_ERR_OK) return rc;
+  *out = dg_value{};
+  out->size = sizeof(dg_value);
+  out->type = static_cast<std::uint32_t>(p->vtype);
+  if (p->vtype == DG_VALUE_BOOL || p->vtype == DG_VALUE_ENUM) out->bits = static_cast<std::uint32_t>(num);
+  else out->number = static_cast<float>(num);
+  return DG_ERR_OK;
+}
+
+std::int32_t node_get_prop_text(dg_node_t* node, std::int32_t id, char* buf, std::uint32_t cap,
+                                std::uint32_t* out_len) {
+  std::int32_t rc = DG_ERR_OK;
+  const Component* c = declared_comp(node, id, &rc);
+  if (c == nullptr) return rc;
+  if (cap > 0 && buf == nullptr) return DG_ERR_INVALID_ARGUMENT;
+  if (comp_prop(id)->vtype != DG_VALUE_TEXT) return DG_ERR_TYPE_MISMATCH;
+  double num = 0;
+  std::string o;
+  rc = coll_prop_get(node, id, &num, &o);
+  if (rc != DG_ERR_OK) return rc;
+  if (out_len != nullptr) *out_len = static_cast<std::uint32_t>(o.size());
+  if (cap > 0) std::memcpy(buf, o.data(), std::min<std::size_t>(cap, o.size()));
+  return DG_ERR_OK;
+}
+
+const char* prop_name(std::int32_t id) {
+  if (const CompProp* p = comp_prop(id)) return p->name;
+  for (const PropName& e : kPropNames) {
+    if (e.id == id) return e.name;
+  }
+  return nullptr;
+}
+
+std::int32_t prop_type(std::int32_t id) {
+  if (const CompProp* p = comp_prop(id)) return p->vtype;
+  return prop_name(id) != nullptr ? DG_ERR_UNSUPPORTED : DG_ERR_NOT_FOUND;
+}
+
 std::int32_t prop_by_name(const char* name) {
   if (name != nullptr) {
+    for (const CompProp& p : kCompProps) {
+      if (std::strcmp(p.name, name) == 0) return p.id;
+    }
     for (const PropName& e : kPropNames) {
       if (std::strcmp(e.name, name) == 0) return e.id;
     }

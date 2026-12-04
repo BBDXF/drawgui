@@ -290,14 +290,17 @@ export { switch_ as switch };
 export function progress(parent, opts = {}) {
   const node = create(parent, "progress", {});
   if (opts.width !== undefined) setProp(node, "width", opts.width);
+  if (opts.min !== undefined) set(node, "min", opts.min);
+  if (opts.max !== undefined) set(node, "max", opts.max);
   if (opts.indeterminate) setProp(node, "indeterminate", true);
   setProgress(node, opts.value ?? 0);
   return node;
 }
 
-/** Sets a progress() value (clamped 0..1). */
+/** Sets a progress() value (clamped to its min..max, default 0..1). */
 export function setProgress(node, v) {
-  setProp(node, "value", Math.min(1, Math.max(0, Number(v) || 0)));
+  const lo = get(node, "min"), hi = get(node, "max");
+  setProp(node, "value", Math.min(hi, Math.max(lo, Number(v) || 0)));
 }
 
 /** slider(parent, {min, max, step, value, width}) - SLIDER kind (keys, drag native); on(node, "change") has e.value. */
@@ -315,6 +318,7 @@ export function slider(parent, opts = {}) {
  */
 export function splitter(parent, opts = {}) {
   const node = create(parent, "splitter", {});
+  if (opts.orientation !== undefined) set(node, "orientation", opts.orientation);
   for (const [k, p] of [["direction", "direction"], ["width", "width"], ["height", "height"], ["grow", "grow"], ["size", "value"]]) {
     if (opts[k] !== undefined) setProp(node, p, opts[k]);
   }
@@ -354,25 +358,53 @@ export function provider(node, p) {
   return check(dg.dg_set_provider_ex(node, fn), "dg_set_provider_ex");
 }
 
-/** options(node, {cell_width: 96, ...}) / options(node) - dg_set_options / dg_get_options of a list/tree/grid ("name=value" tokens). */
-export function options(node, o) {
-  if (o === undefined) {
-    const out = {};
-    for (const t of dg.dg_get_options(node).text.split(" ")) {
-      const i = t.indexOf("=");
-      if (i > 0) out[t.slice(0, i)] = t.slice(i + 1);
+/**
+ * set(node, "expanded_keys", [1, 2]) / get(node, "columns") - component-level props (DG_PROP_COMPONENT_BASE+n:
+ * expanded_keys lazy columns cell_width cell_height min_cell_width gap_cells orientation min max count selected).
+ * Render props go through setProp(); set()/get() accept both for writing, only component props for reading.
+ */
+function compProp(name) {
+  const id = dg.dg_prop_by_name(name);
+  return id >= K.DG_PROP_COMPONENT_BASE ? id : -1;
+}
+const COMP_ENUMS = { orientation: ["horizontal", "vertical"] };
+export function set(node, name, v) {
+  const id = compProp(name);
+  if (id < 0) return setProp(node, name, v);
+  switch (dg.dg_prop_type(id)) {
+    case K.DG_VALUE_TEXT:
+      return check(dg.dg_node_set_text(node, id, Array.isArray(v) ? v.join(",") : String(v)), `set ${name}`);
+    case K.DG_VALUE_BOOL:
+      return check(dg.dg_node_set_prop(node, id, { type: K.DG_VALUE_BOOL, bits: v ? 1 : 0 }), `set ${name}`);
+    case K.DG_VALUE_ENUM: {
+      const ord = typeof v === "string" ? COMP_ENUMS[name].indexOf(v) : v;
+      if (ord < 0) throw new Error(`'${v}' is not a value of ${name}`);
+      return check(dg.dg_node_set_prop(node, id, { type: K.DG_VALUE_ENUM, bits: ord }), `set ${name}`);
     }
-    return out;
+    default:
+      return check(dg.dg_node_set_prop(node, id, { type: K.DG_VALUE_FLOAT, number: v }), `set ${name}`);
   }
-  const spec = Object.entries(o).map(([k, v]) => `${k}=${Array.isArray(v) ? v.join(",") : v}`).join(" ");
-  return check(dg.dg_set_options(node, spec), "dg_set_options");
+}
+export function get(node, name) {
+  const id = compProp(name);
+  if (id < 0) throw new Error(`'${name}' is not a component prop`);
+  const t = dg.dg_prop_type(id);
+  if (t === K.DG_VALUE_TEXT) {
+    const r = dg.dg_node_get_prop_text(node, id);
+    check(r.status, `get ${name}`);
+    return r.text;
+  }
+  const r = dg.dg_node_get_prop(node, id);
+  check(r.status, `get ${name}`);
+  if (t === K.DG_VALUE_BOOL) return r.out.bits !== 0;
+  if (t === K.DG_VALUE_ENUM) return COMP_ENUMS[name]?.[r.out.bits] ?? r.out.bits;
+  return r.out.number;
 }
 
 function collection(parent, kind, opts, o = {}) {
   const node = create(parent, kind, {});
   for (const k of ["width", "height", "grow"]) if (opts[k] !== undefined) setProp(node, k, opts[k]);
-  const set = Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
-  if (Object.keys(set).length) options(node, set);
+  for (const [k, v] of Object.entries(o)) if (v !== undefined) set(node, k, v);
   if (opts.model) opts.model.attach(node);
   else if (opts.provider) provider(node, opts.provider);
   else if (opts.items) {
@@ -394,9 +426,9 @@ export function list(parent, opts = {}) {
  * - TREE kind. Expand/collapse programmatically with call(node, "expand"|"collapse", key).
  */
 export function tree(parent, opts = {}) {
-  const node = collection(parent, "tree", { ...opts, model: undefined }, { row_height: opts.rowHeight, lazy: opts.lazy === undefined ? undefined : opts.lazy ? 1 : 0 });
+  const node = collection(parent, "tree", { ...opts, model: undefined }, { row_height: opts.rowHeight, lazy: opts.lazy });
   if (opts.model) opts.model.attach(node);
-  if (opts.expanded) options(node, { expanded: opts.expanded.map((k) => (opts.model ? opts.model.key(k) : k)) });
+  if (opts.expanded) set(node, "expanded_keys", opts.expanded.map((k) => (opts.model ? opts.model.key(k) : k)));
   if (opts.onToggle) on(node, "toggle", opts.onToggle);
   return node;
 }
@@ -404,7 +436,7 @@ export function tree(parent, opts = {}) {
 /** grid(parent, {model | provider | items, cellWidth, cellHeight, minWidth, columns, gap, ...}) - GRID kind (virtual, auto columns). */
 export function grid(parent, opts = {}) {
   return collection(parent, "grid", opts, {
-    cell_width: opts.cellWidth, cell_height: opts.cellHeight, min_width: opts.minWidth, columns: opts.columns, gap: opts.gap,
+    cell_width: opts.cellWidth, cell_height: opts.cellHeight, min_cell_width: opts.minWidth, columns: opts.columns, gap_cells: opts.gap,
   });
 }
 
@@ -675,18 +707,21 @@ export function table(app, parent, opts) {
         rs.cells[c] = st;
         if (col.bind) col.bind(st, row, c, box);
         else setText(st, col.text ? col.text(row, c) : "");
+        if (c === 0) applyRowClass(row);  // in bind: also on pure scroll (rows materialised/rebound)
       },
     });
   }
+  const applyRowClass = (row) => {
+    if (!opts.rowClass) return;
+    const root = dg.dg_lazy_row_root(list, row).value;
+    if (root === null) return;
+    const cls = `row ${opts.rowClass(row) ?? ""}`.trim();
+    check(dg.dg_node_set_class(root, cls), "dg_node_set_class");
+  };
   const applyRowClasses = () => {
     if (!opts.rowClass) return;
     const r = dg.dg_lazy_get_range(list);
-    for (let row = r.out_first; row >= 0 && row <= r.out_last; ++row) {
-      const root = dg.dg_lazy_row_root(list, row).value;
-      if (root === null) continue;
-      const cls = `row ${opts.rowClass(row) ?? ""}`.trim();
-      check(dg.dg_node_set_class(root, cls), "dg_node_set_class");
-    }
+    for (let row = r.out_first; row >= 0 && row <= r.out_last; ++row) applyRowClass(row);
   };
   const rows = opts.model
     ? null

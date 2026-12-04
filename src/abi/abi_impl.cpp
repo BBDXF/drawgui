@@ -1322,6 +1322,9 @@ std::int32_t node_set_prop(dg_node_t* node_h, std::uint16_t prop_id, const dg_va
   if (live.status != DG_ERR_OK) {
     return live.status;
   }
+  if (prop_id >= DG_PROP_COMPONENT_BASE) {  // ABI 0.26: component-level props (not render props)
+    return comp_prop_set(node_h, prop_id, value, nullptr, 0);
+  }
   if (live.slot->toggle) {  // ABI 0.23: checkbox/switch/radio kinds own checked/value/group
     std::int32_t trc = DG_ERR_OK;
     if (toggle_set_prop(node_h, prop_id, value, &trc)) return trc;
@@ -1331,6 +1334,9 @@ std::int32_t node_set_prop(dg_node_t* node_h, std::uint16_t prop_id, const dg_va
     std::int32_t crc = DG_ERR_OK;
     if (ctl_set_prop(node_h, prop_id, value, &crc)) return crc;
   }
+
+  dg_value mapped{};
+  if (ctl_map_value(node_h, prop_id, value, &mapped)) value = &mapped;  // progress MIN/MAX range
 
   // 7-6: DG_VALUE_TOKEN is not a literal - it names a $token live reference
   // (design.md section 5.7.2) by token_id (carried in `bits`, the same
@@ -1369,6 +1375,7 @@ std::int32_t node_set_prop(dg_node_t* node_h, std::uint16_t prop_id, const dg_va
       to_error_code(live.window->set_prop(live.slot->node_id, prop_id, *prop_value));
   if (rc == DG_ERR_OK && prop_id == DG_PROP_ROW_HEIGHT && value->type == DG_VALUE_FLOAT) {
     live.slot->row_height = value->number >= 1.0F ? static_cast<std::int32_t>(value->number) : 0;
+    coll_row_height_changed(node_h, live.slot->row_height);
   }
   return rc;
 }
@@ -1400,6 +1407,7 @@ std::int32_t node_set_text(dg_node_t* node_h, std::uint16_t prop_id, const char*
   if (live.status != DG_ERR_OK) {
     return live.status;
   }
+  if (prop_id >= DG_PROP_COMPONENT_BASE) return comp_prop_set(node_h, prop_id, nullptr, utf8, len);
   if (live.slot->toggle && prop_id == DG_PROP_TEXT) {
     std::int32_t trc = DG_ERR_OK;
     if (toggle_set_text(node_h, utf8, len, &trc)) return trc;

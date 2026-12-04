@@ -87,17 +87,25 @@ void size(Env& e, dg_node_t* n, double w, double h) {  // after one pump: a list
   dg_node_set_prop(n, DG_PROP_HEIGHT, &b);
   (void)e.pump();
 }
-std::string options(dg_node_t* n) {
+std::string expanded_keys(dg_node_t* n) {
   std::uint32_t len = 0;
-  REQUIRE(dg_get_options(n, nullptr, 0, &len) == DG_ERR_OK);
+  REQUIRE(dg_node_get_prop_text(n, DG_PROP_EXPANDED_KEYS, nullptr, 0, &len) == DG_ERR_OK);
   std::string s(len, '\0');
-  REQUIRE(dg_get_options(n, s.data(), len, &len) == DG_ERR_OK);
+  REQUIRE(dg_node_get_prop_text(n, DG_PROP_EXPANDED_KEYS, s.data(), len, &len) == DG_ERR_OK);
   return s;
 }
-int opt(dg_node_t* n, const char* name) {
-  const std::string s = options(n);
-  const auto p = s.find(std::string(name) + "=");
-  return p == std::string::npos ? -999 : std::atoi(s.c_str() + p + std::strlen(name) + 1);
+int prop(dg_node_t* n, int id) {
+  dg_value v{};
+  v.size = sizeof(v);
+  if (dg_node_get_prop(n, id, &v) != DG_ERR_OK) return -999;
+  return v.type == DG_VALUE_BOOL ? static_cast<int>(v.bits) : static_cast<int>(v.number);
+}
+int setp(dg_node_t* n, int id, double x) {
+  dg_value v{};
+  v.size = sizeof(v);
+  v.type = DG_VALUE_FLOAT;
+  v.number = static_cast<float>(x);
+  return dg_node_set_prop(n, static_cast<std::uint16_t>(id), &v);
 }
 std::vector<dg_event> of(const std::vector<dg_event>& ev, std::uint32_t kind, dg_node_t* n) {
   std::vector<dg_event> o;
@@ -146,7 +154,7 @@ TEST_SUITE("abi collections") {
     CHECK(tg[0].key == 1);
     CHECK(tg[0].value == 1.0);
     CHECK(dg_model_count(m, t, 0) == 4);
-    CHECK(options(t).find("expanded=1") != std::string::npos);
+    CHECK(expanded_keys(t).find("1") != std::string::npos);
     std::uint64_t sel = 0;
     dg_model_selected_key(m, t, &sel);
     CHECK(sel == 1);  // by key
@@ -180,10 +188,16 @@ TEST_SUITE("abi collections") {
     // methods + EXPANDED_KEYS option
     dg_value k2 = f(2);
     CHECK(dg_call(t, DG_METHOD_COLLAPSE, &k1, 1, nullptr) == DG_ERR_OK);
-    CHECK(dg_set_options(t, "expanded=1,2") == DG_ERR_OK);
-    CHECK(options(t).find("expanded=1 ") == std::string::npos);
-    CHECK(options(t) == "lazy=0 expanded=1");  // 2 has no children: stays collapsed
-    CHECK(dg_set_options(t, "bogus=1") == DG_ERR_INVALID_ARGUMENT);
+    CHECK(dg_node_set_text(t, DG_PROP_EXPANDED_KEYS, "1,2", 3) == DG_ERR_OK);
+    CHECK(expanded_keys(t) == "1");  // 2 has no children: stays collapsed
+    CHECK(prop(t, DG_PROP_LAZY) == 0);
+    CHECK(setp(t, DG_PROP_COLUMNS, 3) == DG_ERR_UNSUPPORTED);  // grid prop on a tree
+    CHECK(setp(t, DG_PROP_COUNT, 3) == DG_ERR_UNSUPPORTED);    // read only
+    CHECK(dg_prop_by_name("expanded_keys") == DG_PROP_EXPANDED_KEYS);
+    CHECK(std::string(dg_prop_name(DG_PROP_COLUMNS)) == "columns");
+    CHECK(dg_prop_type(DG_PROP_LAZY) == DG_VALUE_BOOL);
+    CHECK(dg_component_supports(DG_COMPONENT_TREE, DG_MEMBER_PROP, DG_PROP_EXPANDED_KEYS) == 1);
+    CHECK(dg_component_supports(DG_COMPONENT_GRID, DG_MEMBER_PROP, DG_PROP_EXPANDED_KEYS) == 0);
     (void)k2;
     dg_model_destroy(flat);
   }
@@ -197,7 +211,7 @@ TEST_SUITE("abi collections") {
     dg_node_t* t = dg_create(e.root, DG_COMPONENT_TREE, nullptr, nullptr, 0);
     size(e, t, 300, 200);
     REQUIRE(dg_model_attach(t, m) == DG_ERR_OK);
-    REQUIRE(dg_set_options(t, "lazy=1") == DG_ERR_OK);
+    { dg_value lz{}; lz.size = sizeof(lz); lz.type = DG_VALUE_BOOL; lz.bits = 1; REQUIRE(dg_node_set_prop(t, DG_PROP_LAZY, &lz) == DG_ERR_OK); }
     (void)e.pump();
     dg_value k1 = f(1);
     CHECK(dg_call(t, DG_METHOD_EXPAND, &k1, 1, nullptr) == DG_ERR_OK);
@@ -220,11 +234,12 @@ TEST_SUITE("abi collections") {
     dg_node_t* g = dg_create(e.root, DG_COMPONENT_GRID, nullptr, nullptr, 0);
     REQUIRE(g != nullptr);
     size(e, g, 400, 200);
-    REQUIRE(dg_set_options(g, "cell_width=100 cell_height=50") == DG_ERR_OK);
+    REQUIRE(setp(g, DG_PROP_CELL_WIDTH, 100) == DG_ERR_OK);
+    REQUIRE(setp(g, DG_PROP_CELL_HEIGHT, 50) == DG_ERR_OK);
     REQUIRE(dg_model_attach(g, m) == DG_ERR_OK);
     (void)e.pump();
-    CHECK(opt(g, "columns") == 4);
-    CHECK(opt(g, "count") == 100);
+    CHECK(prop(g, DG_PROP_COLUMNS) == 4);
+    CHECK(prop(g, DG_PROP_COUNT) == 100);
     REQUIRE(dg_call(g, DG_METHOD_FOCUS, nullptr, 0, nullptr) == DG_ERR_OK);
     e.key("Right");  // nothing selected: selects the first cell
     auto ev = e.pump();
@@ -272,7 +287,7 @@ TEST_SUITE("abi collections") {
     // narrower viewport -> fewer columns
     size(e, g, 250, 200);
     (void)e.pump();
-    CHECK(opt(g, "columns") == 2);
+    CHECK(prop(g, DG_PROP_COLUMNS) == 2);
     // selection survives a sort (by key)
     dg_value k = f(7);
     CHECK(dg_call(g, DG_METHOD_SELECT, &k, 1, nullptr) == DG_ERR_OK);
@@ -295,7 +310,7 @@ TEST_SUITE("abi collections") {
     CHECK(dg_call(l, DG_METHOD_SCROLL_TO, &k, 1, nullptr) == DG_ERR_OK);
     CHECK(dg_call(l, DG_METHOD_REFRESH, nullptr, 0, nullptr) == DG_ERR_OK);
     CHECK(dg_call(l, DG_METHOD_EXPAND, &k, 1, nullptr) == DG_ERR_UNSUPPORTED);
-    CHECK(opt(l, "row_height") == 0);
+    CHECK(prop(l, DG_PROP_COUNT) >= 0);
   }
 
   TEST_CASE("grid bench: 20k cells, scroll") {
@@ -307,7 +322,8 @@ TEST_SUITE("abi collections") {
     dg_model_batch(m, 0);
     dg_node_t* g = dg_create(e.root, DG_COMPONENT_GRID, nullptr, nullptr, 0);
     size(e, g, 400, 200);
-    REQUIRE(dg_set_options(g, "cell_width=80 cell_height=40") == DG_ERR_OK);
+    REQUIRE(setp(g, DG_PROP_CELL_WIDTH, 80) == DG_ERR_OK);
+    REQUIRE(setp(g, DG_PROP_CELL_HEIGHT, 40) == DG_ERR_OK);
     REQUIRE(dg_model_attach(g, m) == DG_ERR_OK);
     (void)e.pump();
     const auto t0 = std::chrono::steady_clock::now();
@@ -320,5 +336,27 @@ TEST_SUITE("abi collections") {
     MESSAGE("grid 20k cells (5 cols, 4000 rows): " << ms << " ms per scroll step");
     CHECK(ms < 50.0);
     dg_model_destroy(m);
+  }
+  TEST_CASE("component props: progress MIN/MAX, splitter ORIENTATION, unsupported kinds") {
+    Env e;
+    dg_node_t* p = dg_create(e.root, DG_COMPONENT_PROGRESS, nullptr, nullptr, 0);
+    REQUIRE(p != nullptr);
+    CHECK(setp(p, DG_PROP_MAX, 200) == DG_ERR_OK);
+    CHECK(setp(p, DG_PROP_MIN, 300) == DG_ERR_VALUE_OUT_OF_RANGE);
+    CHECK(prop(p, DG_PROP_MAX) == 200);
+    CHECK(setp(p, DG_PROP_VALUE, 100) == DG_ERR_OK);
+    CHECK(setp(p, DG_PROP_COLUMNS, 2) == DG_ERR_UNSUPPORTED);
+    dg_node_t* sp = dg_create(e.root, DG_COMPONENT_SPLITTER, nullptr, nullptr, 0);
+    REQUIRE(sp != nullptr);
+    dg_value o{};
+    o.size = sizeof(o);
+    o.type = DG_VALUE_ENUM;
+    o.bits = 1;
+    CHECK(dg_node_set_prop(sp, DG_PROP_ORIENTATION, &o) == DG_ERR_OK);
+    dg_value r{};
+    r.size = sizeof(r);
+    CHECK(dg_node_get_prop(sp, DG_PROP_ORIENTATION, &r) == DG_ERR_OK);
+    CHECK(r.bits == 1);
+    CHECK(setp(sp, DG_PROP_ORIENTATION, 1) == DG_ERR_TYPE_MISMATCH);
   }
 }

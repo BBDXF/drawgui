@@ -2976,33 +2976,63 @@ extern "C" DG_EXPORT int32_t dg_get_columns(dg_node_t* node, char* buf, uint32_t
   }
 }
 
-extern "C" DG_EXPORT int32_t dg_set_options(dg_node_t* node, const char* spec) {
+extern "C" DG_EXPORT int32_t dg_node_get_prop(dg_node_t* node, int32_t prop_id, dg_value* out) {
   try {
-    return dg::abi::coll_set_options(node, spec);
+    return dg::abi::node_get_prop(node, prop_id, out);
   } catch (const std::bad_alloc&) {
-    dg::abi::set_last_error("dg_set_options: out of memory");
+    dg::abi::set_last_error("dg_node_get_prop: out of memory");
     return DG_ERR_OOM;
   } catch (const std::exception& e) {
-    dg::abi::set_last_error(std::string("dg_set_options: ") + e.what());
+    dg::abi::set_last_error(std::string("dg_node_get_prop: ") + e.what());
     return DG_ERR_INTERNAL;
   } catch (...) {
-    dg::abi::set_last_error("dg_set_options: unknown exception");
+    dg::abi::set_last_error("dg_node_get_prop: unknown exception");
     return DG_ERR_INTERNAL;
   }
 }
 
-extern "C" DG_EXPORT int32_t dg_get_options(dg_node_t* node, char* buf, uint32_t cap,
-                                            uint32_t* out_len) {
+extern "C" DG_EXPORT int32_t dg_node_get_prop_text(dg_node_t* node, int32_t prop_id, char* buf,
+                                                   uint32_t cap, uint32_t* out_len) {
   try {
-    return dg::abi::coll_get_options(node, buf, cap, out_len);
+    return dg::abi::node_get_prop_text(node, prop_id, buf, cap, out_len);
   } catch (const std::bad_alloc&) {
-    dg::abi::set_last_error("dg_get_options: out of memory");
+    dg::abi::set_last_error("dg_node_get_prop_text: out of memory");
     return DG_ERR_OOM;
   } catch (const std::exception& e) {
-    dg::abi::set_last_error(std::string("dg_get_options: ") + e.what());
+    dg::abi::set_last_error(std::string("dg_node_get_prop_text: ") + e.what());
     return DG_ERR_INTERNAL;
   } catch (...) {
-    dg::abi::set_last_error("dg_get_options: unknown exception");
+    dg::abi::set_last_error("dg_node_get_prop_text: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT const char* dg_prop_name(int32_t prop_id) {
+  try {
+    return dg::abi::prop_name(prop_id);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_prop_name: out of memory");
+    return nullptr;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_prop_name: ") + e.what());
+    return nullptr;
+  } catch (...) {
+    dg::abi::set_last_error("dg_prop_name: unknown exception");
+    return nullptr;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_prop_type(int32_t prop_id) {
+  try {
+    return dg::abi::prop_type(prop_id);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_prop_type: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_prop_type: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_prop_type: unknown exception");
     return DG_ERR_INTERNAL;
   }
 }

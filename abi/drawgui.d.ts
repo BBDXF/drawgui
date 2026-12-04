@@ -208,6 +208,7 @@ export const value_type = {
   COLOR: 3,
   ENUM: 4,
   TOKEN: 5,
+  TEXT: 7,
   BOOL: 6,
 } as const;
 
@@ -423,6 +424,30 @@ export const method = {
   REMOVE_ITEM: 13,
   GET_VALUE: 15,
   SET_COLUMN_WIDTH: 14,
+} as const;
+
+// ABI 0.26: component-level props - a separate id range (>= 1024) from the
+// render props of the property table. They live on the component (no render
+// field), are declared per kind (dg_component_decl DG_MEMBER_PROP; a kind that
+// does not declare one answers DG_ERR_UNSUPPORTED), are written with
+// dg_node_set_prop()/dg_node_set_text(), read with
+// dg_node_get_prop()/dg_node_get_prop_text(), and resolve through
+// dg_prop_by_name()/dg_prop_name()/dg_prop_type(). Replace the removed
+// dg_set_options/dg_get_options string bag.
+export const component_prop = {
+  COMPONENT_BASE: 1024,
+  EXPANDED_KEYS: 1025,
+  LAZY: 1026,
+  COLUMNS: 1027,
+  CELL_WIDTH: 1028,
+  CELL_HEIGHT: 1029,
+  MIN_CELL_WIDTH: 1030,
+  GAP_CELLS: 1031,
+  ORIENTATION: 1032,
+  MIN: 1033,
+  MAX: 1034,
+  COUNT: 1035,
+  SELECTED: 1036,
 } as const;
 
 // ABI 0.19: `category` of dg_component_decl()/dg_component_supports().
@@ -1898,17 +1923,22 @@ export declare namespace DrawguiAbi {
   // width, sort column (-1), ascending (1/0), then each column's current width.
   // Two-trip like dg_node_get_text().
   function dg_get_columns(node: dg_node_t | null, buf: Uint8Array | null, cap: number, out_len: Uint32Array | null): number;
-  // ABI 0.25: configures a DG_COMPONENT_LIST/TREE/GRID with space separated
-  // `name=value` tokens (see the kinds): row_height; grid cell_width cell_height
-  // min_width columns gap; tree lazy expanded=k1,k2. The generic 'props' of these
-  // components that are not in the property table (EXPANDED_KEYS, COLUMNS).
-  // DG_ERR_UNSUPPORTED for other kinds, DG_ERR_INVALID_ARGUMENT for an unknown
-  // name.
-  function dg_set_options(node: dg_node_t | null, spec: string | null): number;
-  // ABI 0.25: the live options of a LIST/TREE/GRID as `name=value` tokens (grid:
-  // columns cell_width cell_height gap width count selected; tree: lazy
-  // expanded=k1,k2; list: row_height). Two-trip like dg_node_get_text().
-  function dg_get_options(node: dg_node_t | null, buf: Uint8Array | null, cap: number, out_len: Uint32Array | null): number;
+  // ABI 0.26: reads a component-level prop (DG_PROP_COMPONENT_BASE and up; text
+  // ones via dg_node_get_prop_text()) into *out. DG_ERR_UNSUPPORTED when the
+  // node's kind does not declare it or the id is a render prop,
+  // DG_ERR_TYPE_MISMATCH for a text prop.
+  function dg_node_get_prop(node: dg_node_t | null, prop_id: number, out: dg_value): number;
+  // ABI 0.26: reads a text component-level prop (DG_PROP_EXPANDED_KEYS) like
+  // dg_node_get_text() (two-trip: out_len, then a buffer). DG_ERR_UNSUPPORTED
+  // when not declared, DG_ERR_TYPE_MISMATCH for a non-text prop.
+  function dg_node_get_prop_text(node: dg_node_t | null, prop_id: number, buf: Uint8Array | null, cap: number, out_len: Uint32Array | null): number;
+  // ABI 0.26: the snake_case name of a render or component-level prop id (static
+  // string), NULL when unknown.
+  function dg_prop_name(prop_id: number): string | null;
+  // ABI 0.26: the DG_VALUE_* a component-level prop travels as (DG_VALUE_TEXT =
+  // set/get text); render props are described by the property table
+  // (dg.prop_info) and answer DG_ERR_UNSUPPORTED, unknown ids DG_ERR_NOT_FOUND.
+  function dg_prop_type(prop_id: number): number;
   // ABI 0.22: the node handle of a composed component's part: table `header`,
   // `body` (the lazy list: dg_lazy_set()/events), `inner`, `cell:N` (header
   // cell), `resizer:N`. NULL when there is none.

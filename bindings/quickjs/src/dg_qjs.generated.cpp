@@ -79,6 +79,14 @@ JSValue write_dg_theme_err(JSContext* ctx, const dg_theme_err& v) {
   return o;
 }
 
+JSValue write_dg_value(JSContext* ctx, const dg_value& v) {
+  JSValue o = JS_NewObject(ctx);
+  JS_SetPropertyStr(ctx, o, "type", dgq::num_u32(ctx, v.type));
+  JS_SetPropertyStr(ctx, o, "number", dgq::num_f32(ctx, v.number));
+  JS_SetPropertyStr(ctx, o, "bits", dgq::num_u32(ctx, v.bits));
+  return o;
+}
+
 JSValue js_dg_abi_version(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   dgq::Call c(ctx, argc, argv, "dg_abi_version");
   const auto r_ = dg_abi_version();
@@ -2418,27 +2426,34 @@ JSValue js_dg_get_columns(JSContext* ctx, JSValueConst, int argc, JSValueConst* 
   return o_;
 }
 
-JSValue js_dg_set_options(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
-  dgq::Call c(ctx, argc, argv, "dg_set_options");
+JSValue js_dg_node_get_prop(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_node_get_prop");
   dg_node_t* node = nullptr;
   if (!c.handle(0, "node", dgq::kNode, reinterpret_cast<void**>(&node))) return JS_EXCEPTION;
-  const char* spec = nullptr;
-  if (!c.str(1, "spec", &spec, nullptr)) return JS_EXCEPTION;
-  const auto r_ = dg_set_options(node, spec);
-  return JS_NewInt32(ctx, r_);
+  int32_t prop_id = 0;
+  if (!c.i32(1, "prop_id", &prop_id)) return JS_EXCEPTION;
+  dg_value out = {};
+  out.size = static_cast<uint32_t>(sizeof(dg_value));
+  const auto r_ = dg_node_get_prop(node, prop_id, &out);
+  JSValue o_ = JS_NewObject(ctx);
+  JS_SetPropertyStr(ctx, o_, "status", JS_NewInt32(ctx, r_));
+  JS_SetPropertyStr(ctx, o_, "out", write_dg_value(ctx, out));
+  return o_;
 }
 
-JSValue js_dg_get_options(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
-  dgq::Call c(ctx, argc, argv, "dg_get_options");
+JSValue js_dg_node_get_prop_text(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_node_get_prop_text");
   dg_node_t* node = nullptr;
   if (!c.handle(0, "node", dgq::kNode, reinterpret_cast<void**>(&node))) return JS_EXCEPTION;
+  int32_t prop_id = 0;
+  if (!c.i32(1, "prop_id", &prop_id)) return JS_EXCEPTION;
   std::vector<char> buf;
   uint32_t out_len = 0;
-  int32_t r_ = dg_get_options(node, nullptr, 0, &out_len);
+  int32_t r_ = dg_node_get_prop_text(node, prop_id, nullptr, 0, &out_len);
   if (r_ == 0 && out_len > 0) {
     buf.resize(static_cast<size_t>(out_len) + 1);
     const uint32_t cap_ = static_cast<uint32_t>(buf.size());
-    r_ = dg_get_options(node, buf.data(), cap_, &out_len);
+    r_ = dg_node_get_prop_text(node, prop_id, buf.data(), cap_, &out_len);
     if (out_len >= cap_) out_len = cap_ - 1;
   } else {
     out_len = 0;
@@ -2447,6 +2462,22 @@ JSValue js_dg_get_options(JSContext* ctx, JSValueConst, int argc, JSValueConst* 
   JS_SetPropertyStr(ctx, o_, "status", JS_NewInt32(ctx, r_));
   JS_SetPropertyStr(ctx, o_, "text", JS_NewStringLen(ctx, buf.empty() ? "" : buf.data(), out_len));
   return o_;
+}
+
+JSValue js_dg_prop_name(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_prop_name");
+  int32_t prop_id = 0;
+  if (!c.i32(0, "prop_id", &prop_id)) return JS_EXCEPTION;
+  const auto r_ = dg_prop_name(prop_id);
+  return dgq::str_or_null(ctx, r_);
+}
+
+JSValue js_dg_prop_type(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_prop_type");
+  int32_t prop_id = 0;
+  if (!c.i32(0, "prop_id", &prop_id)) return JS_EXCEPTION;
+  const auto r_ = dg_prop_type(prop_id);
+  return JS_NewInt32(ctx, r_);
 }
 
 JSValue js_dg_component_part(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
@@ -2989,8 +3020,10 @@ const FunctionEntry kFunctions[] = {
     {"dg_set_items", js_dg_set_items, 2},
     {"dg_set_columns", js_dg_set_columns, 2},
     {"dg_get_columns", js_dg_get_columns, 1},
-    {"dg_set_options", js_dg_set_options, 2},
-    {"dg_get_options", js_dg_get_options, 1},
+    {"dg_node_get_prop", js_dg_node_get_prop, 2},
+    {"dg_node_get_prop_text", js_dg_node_get_prop_text, 2},
+    {"dg_prop_name", js_dg_prop_name, 1},
+    {"dg_prop_type", js_dg_prop_type, 1},
     {"dg_component_part", js_dg_component_part, 2},
     {"dg_prop_by_name", js_dg_prop_by_name, 1},
     {"dg_model_create", js_dg_model_create, 2},
@@ -3023,7 +3056,7 @@ const size_t kFunctionCount = sizeof(kFunctions) / sizeof(kFunctions[0]);
 
 const ConstEntry kConstants[] = {
     {"DG_ABI_VERSION_MAJOR", 0.0},
-    {"DG_ABI_VERSION_MINOR", 25.0},
+    {"DG_ABI_VERSION_MINOR", 26.0},
     {"DG_NODE_TYPE_BOX", 1.0},
     {"DG_NODE_TYPE_BUTTON", 2.0},
     {"DG_NODE_TYPE_LABEL", 3.0},
@@ -3046,6 +3079,7 @@ const ConstEntry kConstants[] = {
     {"DG_VALUE_COLOR", 3.0},
     {"DG_VALUE_ENUM", 4.0},
     {"DG_VALUE_TOKEN", 5.0},
+    {"DG_VALUE_TEXT", 7.0},
     {"DG_VALUE_BOOL", 6.0},
     {"DG_EVENT_WINDOW_CLOSED", 1.0},
     {"DG_EVENT_CLICK", 2.0},
@@ -3193,6 +3227,19 @@ const ConstEntry kConstants[] = {
     {"DG_METHOD_REMOVE_ITEM", 13.0},
     {"DG_METHOD_GET_VALUE", 15.0},
     {"DG_METHOD_SET_COLUMN_WIDTH", 14.0},
+    {"DG_PROP_COMPONENT_BASE", 1024.0},
+    {"DG_PROP_EXPANDED_KEYS", 1025.0},
+    {"DG_PROP_LAZY", 1026.0},
+    {"DG_PROP_COLUMNS", 1027.0},
+    {"DG_PROP_CELL_WIDTH", 1028.0},
+    {"DG_PROP_CELL_HEIGHT", 1029.0},
+    {"DG_PROP_MIN_CELL_WIDTH", 1030.0},
+    {"DG_PROP_GAP_CELLS", 1031.0},
+    {"DG_PROP_ORIENTATION", 1032.0},
+    {"DG_PROP_MIN", 1033.0},
+    {"DG_PROP_MAX", 1034.0},
+    {"DG_PROP_COUNT", 1035.0},
+    {"DG_PROP_SELECTED", 1036.0},
     {"DG_MEMBER_PROP", 1.0},
     {"DG_MEMBER_EVENT", 2.0},
     {"DG_MEMBER_METHOD", 3.0},

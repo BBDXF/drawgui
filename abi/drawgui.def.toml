@@ -318,7 +318,7 @@ schema_version = 1
 #   0.24 Components M5: DG_COMPONENT_BUTTON/SLIDER/PROGRESS/SPLITTER/TITLEBAR (ACTIVATE, CHANGE, RESIZE), DG_METHOD_GET_VALUE on
 #        slider/splitter; QuickJS dg_set_provider (JS function per node, TABLE/LIST cell bind).
 #   0.25 Components M6: DG_COMPONENT_LIST/TREE/GRID (lazy list, tree on a tree-mode model with .indent/.chevron parts + TOGGLE, virtual grid with
-#        auto columns, 2D keys and SELECT/ACTIVATE), dg_set_options/dg_get_options; ui.table cells go through ui.provider.
+#        auto columns, 2D keys and SELECT/ACTIVATE), component-level props (DG_PROP_COMPONENT_BASE+n); ui.table cells go through ui.provider.
 #   0.21 Components M2b: dg_model_t data model (typed columns text/number/image/check/user, uint64 keys, tree mode,
 #        batch, in-component sort/filter, attach to a LAZY list, per-column custom bind dg_model_bind_fn);
 #        a provider now lives on its node slot and DG_PROP_ROW_HEIGHT on a lazy list is the row estimate.
@@ -334,7 +334,7 @@ schema_version = 1
 #        hand-written dg_exp_* experimental header (no compatibility kept).
 [meta]
 abi_major = 0
-abi_minor = 25
+abi_minor = 26
 
 # --- Opaque handle types -----------------------------------------------------
 #
@@ -524,6 +524,7 @@ values = [
   { name = "COLOR", id = 3, summary = "PropType::k_color." },
   { name = "ENUM", id = 4, summary = "PropType::k_enum." },
   { name = "TOKEN", id = 5, summary = "7-6: bits names a token_id (themes/schema.toml). dg_node_set_prop() with this type calls dg::bind_token() instead of a literal write - the ABI's own instance of design.md section 5.7.2's $token live reference, reusing dg_node_set_prop() unchanged rather than adding a second, bind-shaped function." },
+  { name = "TEXT", id = 7, summary = "ABI 0.26: only reported by dg_prop_type() - the property is a string, written with dg_node_set_text() and read with dg_node_get_text() (DG_PROP_EXPANDED_KEYS)." },
   { name = "BOOL", id = 6, summary = "PropType::k_bool - bits is 0 (false) or 1 (true); any other value is DG_ERR_VALUE_OUT_OF_RANGE. First consumer: DG_PROP_DISABLED." },
 ]
 
@@ -772,9 +773,9 @@ values = [
   { name = "PROGRESS", id = 16, summary = "ABI 0.24: the native progress node (DG_NODE_TYPE_PROGRESS) as a kind: VALUE 0..1, INDETERMINATE = endless sweep. Parts track/bar alias the node." },
   { name = "SPLITTER", id = 17, summary = "ABI 0.24: BOX holding parts `first`, `handle`, `second` (put content into the panes). DG_PROP_DIRECTION is the orientation (row = side-by-side panes), DG_PROP_VALUE the first pane's size in px. Dragging the handle queues CHANGE + RESIZE (value = size px). GET_VALUE." },
   { name = "TITLEBAR", id = 18, summary = "ABI 0.24: dg_create() builds the window's built-in title bar (dg_titlebar_create) under the parent; DG_PROP_TEXT = title; part `slot`. Window-control buttons act by themselves." },
-  { name = "LIST", id = 19, summary = "ABI 0.25: the lazy list as a component (DG_NODE_TYPE_LIST). Rows from dg_model_attach (default cells), dg_set_provider/_ex or dg_set_items. Events SELECT/ACTIVATE (index, key), methods SCROLL_TO(key [, align]) (row index without a model), SELECT(key), REFRESH. Part `.row`. dg_set_options: row_height=N." },
-  { name = "TREE", id = 20, summary = "ABI 0.25: LIST over a DG_MODEL_TREE model (dg_model_attach rejects other models). Default rows get `.indent` (16 px per level) and `.chevron` parts before the label. Pressing a chevron or Left/Right on the focused tree expands/collapses the selected row (Left on a collapsed row selects its parent, Right on an expanded one its first child) and queues TOGGLE (index, key, value 1 = expanded); methods EXPAND/COLLAPSE([key], default the selection) queue it too. With `lazy=1` (dg_set_options) rows without children show a chevron until first expanded: the TOGGLE then tells the host to add children (dg_model_add with the row as parent). Selection survives expand/collapse (by key). dg_set_options `expanded=k1,k2` sets / dg_get_options returns the EXPANDED_KEYS." },
-  { name = "GRID", id = 21, summary = "ABI 0.25: virtual grid (a lazy list whose rows each hold N cells `.cell`, fixed size, the provider/model is indexed by cell). dg_set_options: cell_width/cell_height (columns follow the viewport width), min_width (cells stretch to fill; columns = width / min_width), columns=N (fixed), gap. Selection is by key (class `selected` on the cell, :hover works); Left/Right/Up/Down/Home/End/PageUp/PageDown move 2D, Enter queues ACTIVATE, pressing a cell selects it (a second press within 500 ms activates). Events SELECT/ACTIVATE (index = cell index, key). Methods SCROLL_TO(key [, align]), SELECT(key), REFRESH. dg_get_options reports live `columns`, `cell_width`, `count`, `selected`." },
+  { name = "LIST", id = 19, summary = "ABI 0.25: the lazy list as a component (DG_NODE_TYPE_LIST). Rows from dg_model_attach (default cells), dg_set_provider/_ex or dg_set_items. Events SELECT/ACTIVATE (index, key), methods SCROLL_TO(key [, align]) (row index without a model), SELECT(key), REFRESH. Part `.row`. Props: ROW_HEIGHT, COUNT, SELECTED." },
+  { name = "TREE", id = 20, summary = "ABI 0.25: LIST over a DG_MODEL_TREE model (dg_model_attach rejects other models). Default rows get `.indent` (16 px per level) and `.chevron` parts before the label. Pressing a chevron or Left/Right on the focused tree expands/collapses the selected row (Left on a collapsed row selects its parent, Right on an expanded one its first child) and queues TOGGLE (index, key, value 1 = expanded); methods EXPAND/COLLAPSE([key], default the selection) queue it too. With DG_PROP_LAZY rows without children show a chevron until first expanded: the TOGGLE then tells the host to add children (dg_model_add with the row as parent). Selection survives expand/collapse (by key). DG_PROP_EXPANDED_KEYS (dg_node_set_text/get_text) sets / returns the expanded keys." },
+  { name = "GRID", id = 21, summary = "ABI 0.25: virtual grid (a lazy list whose rows each hold N cells `.cell`, fixed size, the provider/model is indexed by cell). Props: CELL_WIDTH/CELL_HEIGHT (columns follow the viewport width), MIN_CELL_WIDTH (cells stretch to fill), COLUMNS (fixed), GAP_CELLS. Selection is by key (class `selected` on the cell, :hover works); Left/Right/Up/Down/Home/End/PageUp/PageDown move 2D, Enter queues ACTIVATE, pressing a cell selects it (a second press within 500 ms activates). Events SELECT/ACTIVATE (index = cell index, key). Methods SCROLL_TO(key [, align]), SELECT(key), REFRESH. dg_node_get_prop reports live COLUMNS, COUNT, SELECTED." },
   { name = "USER_BASE", id = 1024, summary = "First kind reserved for dg_register_component() (not implemented yet)." },
 ]
 
@@ -799,6 +800,27 @@ values = [
   { name = "REMOVE_ITEM", id = 13, summary = "Reserved." },
   { name = "GET_VALUE", id = 15, summary = "ABI 0.23: CHECKBOX/SWITCH 0/1, RADIO its key, RADIO_GROUP the selected key (-1 none); returned in `ret` (DG_VALUE_FLOAT)." },
   { name = "SET_COLUMN_WIDTH", id = 14, summary = "TABLE: args (column, width px); Clamps to the column's min/max, queues RESIZE." },
+]
+
+[[constant_group]]
+name = "component_prop"
+prefix = "DG_PROP_"
+c_type = "int32_t"
+summary = "ABI 0.26: component-level props - a separate id range (>= 1024) from the render props of the property table. They live on the component (no render field), are declared per kind (dg_component_decl DG_MEMBER_PROP; a kind that does not declare one answers DG_ERR_UNSUPPORTED), are written with dg_node_set_prop()/dg_node_set_text(), read with dg_node_get_prop()/dg_node_get_prop_text(), and resolve through dg_prop_by_name()/dg_prop_name()/dg_prop_type(). Replace the removed dg_set_options/dg_get_options string bag."
+values = [
+  { name = "COMPONENT_BASE", id = 1024, summary = "First component-level prop id; ids below it are render props (props/drawgui.props.toml)." },
+  { name = "EXPANDED_KEYS", id = 1025, summary = "TREE, text: comma separated expanded row keys (set expands exactly those that have children and collapses the rest; get returns the live set)." },
+  { name = "LAZY", id = 1026, summary = "TREE, DG_VALUE_BOOL: rows without children show a chevron until first expanded (the host then adds children on TOGGLE)." },
+  { name = "COLUMNS", id = 1027, summary = "GRID, DG_VALUE_FLOAT: fixed column count (0 = automatic); get returns the live column count." },
+  { name = "CELL_WIDTH", id = 1028, summary = "GRID, DG_VALUE_FLOAT px: fixed cell width (clears MIN_CELL_WIDTH)." },
+  { name = "CELL_HEIGHT", id = 1029, summary = "GRID, DG_VALUE_FLOAT px: cell height." },
+  { name = "MIN_CELL_WIDTH", id = 1030, summary = "GRID, DG_VALUE_FLOAT px: cells stretch to fill the row, columns = width / MIN_CELL_WIDTH." },
+  { name = "GAP_CELLS", id = 1031, summary = "GRID, DG_VALUE_FLOAT px: gap between cells (and rows)." },
+  { name = "ORIENTATION", id = 1032, summary = "SPLITTER, DG_VALUE_ENUM: 0 horizontal (panes side by side), 1 vertical (stacked)." },
+  { name = "MIN", id = 1033, summary = "PROGRESS, DG_VALUE_FLOAT: value of an empty bar (default 0); DG_PROP_VALUE is then in MIN..MAX (default max 1)." },
+  { name = "MAX", id = 1034, summary = "PROGRESS, DG_VALUE_FLOAT: value of a full bar (default 1)." },
+  { name = "COUNT", id = 1035, summary = "LIST/TREE/GRID, DG_VALUE_FLOAT, read only: rows (grid: cells) now shown." },
+  { name = "SELECTED", id = 1036, summary = "LIST/TREE/GRID, DG_VALUE_FLOAT, read only: key of the selected row/cell (0 = none)." },
 ]
 
 [[constant_group]]
@@ -2299,17 +2321,33 @@ impl = "get_columns"
 params = [{ name = "node", type = "dg_node_t*" }, { name = "buf", type = "char*" }, { name = "cap", type = "uint32_t" }, { name = "out_len", type = "uint32_t*" }]
 summary = "ABI 0.22: a table's live column state as TAB separated integers: viewport width, sort column (-1), ascending (1/0), then each column's current width. Two-trip like dg_node_get_text()."
 [[function]]
-name = "dg_set_options"
+name = "dg_node_get_prop"
 ret = "int32_t"
-impl = "coll_set_options"
-params = [{ name = "node", type = "dg_node_t*" }, { name = "spec", type = "const char*" }]
-summary = "ABI 0.25: configures a DG_COMPONENT_LIST/TREE/GRID with space separated `name=value` tokens (see the kinds): row_height; grid cell_width cell_height min_width columns gap; tree lazy expanded=k1,k2. The generic 'props' of these components that are not in the property table (EXPANDED_KEYS, COLUMNS). DG_ERR_UNSUPPORTED for other kinds, DG_ERR_INVALID_ARGUMENT for an unknown name."
+impl = "node_get_prop"
+params = [{ name = "node", type = "dg_node_t*" }, { name = "prop_id", type = "int32_t" }, { name = "out", type = "dg_value*" }]
+summary = "ABI 0.26: reads a component-level prop (DG_PROP_COMPONENT_BASE and up; text ones via dg_node_get_prop_text()) into *out. DG_ERR_UNSUPPORTED when the node's kind does not declare it or the id is a render prop, DG_ERR_TYPE_MISMATCH for a text prop."
+
 [[function]]
-name = "dg_get_options"
+name = "dg_node_get_prop_text"
 ret = "int32_t"
-impl = "coll_get_options"
-params = [{ name = "node", type = "dg_node_t*" }, { name = "buf", type = "char*" }, { name = "cap", type = "uint32_t" }, { name = "out_len", type = "uint32_t*" }]
-summary = "ABI 0.25: the live options of a LIST/TREE/GRID as `name=value` tokens (grid: columns cell_width cell_height gap width count selected; tree: lazy expanded=k1,k2; list: row_height). Two-trip like dg_node_get_text()."
+impl = "node_get_prop_text"
+params = [{ name = "node", type = "dg_node_t*" }, { name = "prop_id", type = "int32_t" }, { name = "buf", type = "char*" }, { name = "cap", type = "uint32_t" }, { name = "out_len", type = "uint32_t*" }]
+summary = "ABI 0.26: reads a text component-level prop (DG_PROP_EXPANDED_KEYS) like dg_node_get_text() (two-trip: out_len, then a buffer). DG_ERR_UNSUPPORTED when not declared, DG_ERR_TYPE_MISMATCH for a non-text prop."
+
+[[function]]
+name = "dg_prop_name"
+ret = "const char*"
+impl = "prop_name"
+params = [{ name = "prop_id", type = "int32_t" }]
+summary = "ABI 0.26: the snake_case name of a render or component-level prop id (static string), NULL when unknown."
+
+[[function]]
+name = "dg_prop_type"
+ret = "int32_t"
+impl = "prop_type"
+params = [{ name = "prop_id", type = "int32_t" }]
+summary = "ABI 0.26: the DG_VALUE_* a component-level prop travels as (DG_VALUE_TEXT = set/get text); render props are described by the property table (dg.prop_info) and answer DG_ERR_UNSUPPORTED, unknown ids DG_ERR_NOT_FOUND."
+
 [[function]]
 name = "dg_component_part"
 ret = "dg_node_t*"

@@ -37,13 +37,13 @@
 extern "C" {
 #endif
 
-/* MAJOR<<16 | MINOR. Current build: 0.25
+/* MAJOR<<16 | MINOR. Current build: 0.26
  * (design.md section 5.8 decision 4). Compare dg_abi_version() against
  * this at link time if the two might disagree (a plugin scenario);
  * this project's own examples do not, because they always link the
  * library they were built against. */
 #define DG_ABI_VERSION_MAJOR 0u
-#define DG_ABI_VERSION_MINOR 25u
+#define DG_ABI_VERSION_MINOR 26u
 
 /* -- Opaque handle types --------------------------------------------------- */
 
@@ -547,6 +547,10 @@ typedef int32_t (*dg_model_bind_fn)(dg_model_t* model, uint64_t key, int32_t ind
 /* dg_node_set_prop() unchanged rather than adding a second, bind-shaped */
 /* function. */
 #define DG_VALUE_TOKEN 5u
+/* ABI 0.26: only reported by dg_prop_type() - the property is a string, written */
+/* with dg_node_set_text() and read with dg_node_get_text() */
+/* (DG_PROP_EXPANDED_KEYS). */
+#define DG_VALUE_TEXT 7u
 /* PropType::k_bool - bits is 0 (false) or 1 (true); any other value is */
 /* DG_ERR_VALUE_OUT_OF_RANGE. First consumer: DG_PROP_DISABLED. */
 #define DG_VALUE_BOOL 6u
@@ -1010,8 +1014,8 @@ typedef int32_t (*dg_model_bind_fn)(dg_model_t* model, uint64_t key, int32_t ind
 /* ABI 0.25: the lazy list as a component (DG_NODE_TYPE_LIST). Rows from */
 /* dg_model_attach (default cells), dg_set_provider/_ex or dg_set_items. Events */
 /* SELECT/ACTIVATE (index, key), methods SCROLL_TO(key [, align]) (row index */
-/* without a model), SELECT(key), REFRESH. Part `.row`. dg_set_options: */
-/* row_height=N. */
+/* without a model), SELECT(key), REFRESH. Part `.row`. Props: ROW_HEIGHT, */
+/* COUNT, SELECTED. */
 #define DG_COMPONENT_LIST 19
 /* ABI 0.25: LIST over a DG_MODEL_TREE model (dg_model_attach rejects other */
 /* models). Default rows get `.indent` (16 px per level) and `.chevron` parts */
@@ -1019,22 +1023,21 @@ typedef int32_t (*dg_model_bind_fn)(dg_model_t* model, uint64_t key, int32_t ind
 /* expands/collapses the selected row (Left on a collapsed row selects its */
 /* parent, Right on an expanded one its first child) and queues TOGGLE (index, */
 /* key, value 1 = expanded); methods EXPAND/COLLAPSE([key], default the */
-/* selection) queue it too. With `lazy=1` (dg_set_options) rows without children */
-/* show a chevron until first expanded: the TOGGLE then tells the host to add */
-/* children (dg_model_add with the row as parent). Selection survives */
-/* expand/collapse (by key). dg_set_options `expanded=k1,k2` sets / */
-/* dg_get_options returns the EXPANDED_KEYS. */
+/* selection) queue it too. With DG_PROP_LAZY rows without children show a */
+/* chevron until first expanded: the TOGGLE then tells the host to add children */
+/* (dg_model_add with the row as parent). Selection survives expand/collapse (by */
+/* key). DG_PROP_EXPANDED_KEYS (dg_node_set_text/get_text) sets / returns the */
+/* expanded keys. */
 #define DG_COMPONENT_TREE 20
 /* ABI 0.25: virtual grid (a lazy list whose rows each hold N cells `.cell`, */
-/* fixed size, the provider/model is indexed by cell). dg_set_options: */
-/* cell_width/cell_height (columns follow the viewport width), min_width (cells */
-/* stretch to fill; columns = width / min_width), columns=N (fixed), gap. */
-/* Selection is by key (class `selected` on the cell, :hover works); */
+/* fixed size, the provider/model is indexed by cell). Props: */
+/* CELL_WIDTH/CELL_HEIGHT (columns follow the viewport width), MIN_CELL_WIDTH */
+/* (cells stretch to fill), COLUMNS (fixed), GAP_CELLS. Selection is by key */
+/* (class `selected` on the cell, :hover works); */
 /* Left/Right/Up/Down/Home/End/PageUp/PageDown move 2D, Enter queues ACTIVATE, */
 /* pressing a cell selects it (a second press within 500 ms activates). Events */
 /* SELECT/ACTIVATE (index = cell index, key). Methods SCROLL_TO(key [, align]), */
-/* SELECT(key), REFRESH. dg_get_options reports live `columns`, `cell_width`, */
-/* `count`, `selected`. */
+/* SELECT(key), REFRESH. dg_node_get_prop reports live COLUMNS, COUNT, SELECTED. */
 #define DG_COMPONENT_GRID 21
 /* First kind reserved for dg_register_component() (not implemented yet). */
 #define DG_COMPONENT_USER_BASE 1024
@@ -1075,6 +1078,49 @@ typedef int32_t (*dg_model_bind_fn)(dg_model_t* model, uint64_t key, int32_t ind
 /* TABLE: args (column, width px); Clamps to the column's min/max, queues */
 /* RESIZE. */
 #define DG_METHOD_SET_COLUMN_WIDTH 14
+
+/* ABI 0.26: component-level props - a separate id range (>= 1024) from the */
+/* render props of the property table. They live on the component (no render */
+/* field), are declared per kind (dg_component_decl DG_MEMBER_PROP; a kind that */
+/* does not declare one answers DG_ERR_UNSUPPORTED), are written with */
+/* dg_node_set_prop()/dg_node_set_text(), read with */
+/* dg_node_get_prop()/dg_node_get_prop_text(), and resolve through */
+/* dg_prop_by_name()/dg_prop_name()/dg_prop_type(). Replace the removed */
+/* dg_set_options/dg_get_options string bag. */
+/* First component-level prop id; ids below it are render props */
+/* (props/drawgui.props.toml). */
+#define DG_PROP_COMPONENT_BASE 1024
+/* TREE, text: comma separated expanded row keys (set expands exactly those that */
+/* have children and collapses the rest; get returns the live set). */
+#define DG_PROP_EXPANDED_KEYS 1025
+/* TREE, DG_VALUE_BOOL: rows without children show a chevron until first */
+/* expanded (the host then adds children on TOGGLE). */
+#define DG_PROP_LAZY 1026
+/* GRID, DG_VALUE_FLOAT: fixed column count (0 = automatic); get returns the */
+/* live column count. */
+#define DG_PROP_COLUMNS 1027
+/* GRID, DG_VALUE_FLOAT px: fixed cell width (clears MIN_CELL_WIDTH). */
+#define DG_PROP_CELL_WIDTH 1028
+/* GRID, DG_VALUE_FLOAT px: cell height. */
+#define DG_PROP_CELL_HEIGHT 1029
+/* GRID, DG_VALUE_FLOAT px: cells stretch to fill the row, columns = width / */
+/* MIN_CELL_WIDTH. */
+#define DG_PROP_MIN_CELL_WIDTH 1030
+/* GRID, DG_VALUE_FLOAT px: gap between cells (and rows). */
+#define DG_PROP_GAP_CELLS 1031
+/* SPLITTER, DG_VALUE_ENUM: 0 horizontal (panes side by side), 1 vertical */
+/* (stacked). */
+#define DG_PROP_ORIENTATION 1032
+/* PROGRESS, DG_VALUE_FLOAT: value of an empty bar (default 0); DG_PROP_VALUE is */
+/* then in MIN..MAX (default max 1). */
+#define DG_PROP_MIN 1033
+/* PROGRESS, DG_VALUE_FLOAT: value of a full bar (default 1). */
+#define DG_PROP_MAX 1034
+/* LIST/TREE/GRID, DG_VALUE_FLOAT, read only: rows (grid: cells) now shown. */
+#define DG_PROP_COUNT 1035
+/* LIST/TREE/GRID, DG_VALUE_FLOAT, read only: key of the selected row/cell (0 = */
+/* none). */
+#define DG_PROP_SELECTED 1036
 
 /* ABI 0.19: `category` of dg_component_decl()/dg_component_supports(). */
 /* Declared prop ids (out_id = DG_PROP_*); includes the inherited base list. */
@@ -3121,18 +3167,26 @@ DG_EXPORT int32_t dg_set_columns(dg_node_t* node, const char* spec);
 /* Two-trip like dg_node_get_text(). */
 DG_EXPORT int32_t dg_get_columns(dg_node_t* node, char* buf, uint32_t cap, uint32_t* out_len);
 
-/* ABI 0.25: configures a DG_COMPONENT_LIST/TREE/GRID with space separated */
-/* `name=value` tokens (see the kinds): row_height; grid cell_width cell_height */
-/* min_width columns gap; tree lazy expanded=k1,k2. The generic 'props' of these */
-/* components that are not in the property table (EXPANDED_KEYS, COLUMNS). */
-/* DG_ERR_UNSUPPORTED for other kinds, DG_ERR_INVALID_ARGUMENT for an unknown */
-/* name. */
-DG_EXPORT int32_t dg_set_options(dg_node_t* node, const char* spec);
+/* ABI 0.26: reads a component-level prop (DG_PROP_COMPONENT_BASE and up; text */
+/* ones via dg_node_get_prop_text()) into *out. DG_ERR_UNSUPPORTED when the */
+/* node's kind does not declare it or the id is a render prop, */
+/* DG_ERR_TYPE_MISMATCH for a text prop. */
+DG_EXPORT int32_t dg_node_get_prop(dg_node_t* node, int32_t prop_id, dg_value* out);
 
-/* ABI 0.25: the live options of a LIST/TREE/GRID as `name=value` tokens (grid: */
-/* columns cell_width cell_height gap width count selected; tree: lazy */
-/* expanded=k1,k2; list: row_height). Two-trip like dg_node_get_text(). */
-DG_EXPORT int32_t dg_get_options(dg_node_t* node, char* buf, uint32_t cap, uint32_t* out_len);
+/* ABI 0.26: reads a text component-level prop (DG_PROP_EXPANDED_KEYS) like */
+/* dg_node_get_text() (two-trip: out_len, then a buffer). DG_ERR_UNSUPPORTED */
+/* when not declared, DG_ERR_TYPE_MISMATCH for a non-text prop. */
+DG_EXPORT int32_t dg_node_get_prop_text(dg_node_t* node, int32_t prop_id, char* buf,
+                                        uint32_t cap, uint32_t* out_len);
+
+/* ABI 0.26: the snake_case name of a render or component-level prop id (static */
+/* string), NULL when unknown. */
+DG_EXPORT const char* dg_prop_name(int32_t prop_id);
+
+/* ABI 0.26: the DG_VALUE_* a component-level prop travels as (DG_VALUE_TEXT = */
+/* set/get text); render props are described by the property table */
+/* (dg.prop_info) and answer DG_ERR_UNSUPPORTED, unknown ids DG_ERR_NOT_FOUND. */
+DG_EXPORT int32_t dg_prop_type(int32_t prop_id);
 
 /* ABI 0.22: the node handle of a composed component's part: table `header`, */
 /* `body` (the lazy list: dg_lazy_set()/events), `inner`, `cell:N` (header */

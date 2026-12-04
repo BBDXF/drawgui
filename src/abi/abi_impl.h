@@ -137,6 +137,10 @@ bool ctl_is_kind(std::int32_t kind);
 dg_node_t* ctl_create(dg_node_t* parent, std::int32_t kind);  // builds node + parts (TITLEBAR: its own node)
 void ctl_build(dg_node_t* node, std::int32_t kind);
 bool ctl_set_prop(dg_node_t* node, std::uint16_t prop, const dg_value* v, std::int32_t* rc);
+std::int32_t ctl_prop_set(dg_node_t* node, std::int32_t id, double num);
+std::int32_t ctl_prop_get(dg_node_t* node, std::int32_t id, double* num);
+// PROGRESS with a MIN/MAX range: rewrites DG_PROP_VALUE into the 0..1 fraction the bar draws.
+bool ctl_map_value(dg_node_t* node, std::uint16_t prop, const dg_value* in, dg_value* out);
 bool ctl_set_text(dg_node_t* node, const char* utf8, std::uint32_t len, std::int32_t* rc);
 std::int32_t ctl_call(dg_node_t* node, std::int32_t kind, std::int32_t method, dg_value* ret);
 dg_node_t* ctl_part(dg_node_t* node, const char* name);
@@ -160,8 +164,10 @@ bool table_filter_event(AppImpl& impl, std::size_t index);
 void coll_build(dg_node_t* node, std::int32_t kind);
 bool coll_filter_event(AppImpl& impl, std::size_t index);
 std::int32_t coll_call(dg_node_t* node, std::int32_t kind, std::int32_t method, const dg_value* args, std::int32_t n);
-std::int32_t coll_set_options(dg_node_t* node, const char* spec);
-std::int32_t coll_get_options(dg_node_t* node, char* buf, std::uint32_t cap, std::uint32_t* out_len);
+void coll_row_height_changed(dg_node_t* node, std::int32_t px);
+// Component-level props (DG_PROP_COMPONENT_BASE+n), validated/dispatched by abi_registry.cpp.
+std::int32_t coll_prop_set(dg_node_t* node, std::int32_t id, double num, const std::string& text);
+std::int32_t coll_prop_get(dg_node_t* node, std::int32_t id, double* num, std::string* text);
 bool coll_is_grid(dg_node_t* node);
 bool coll_is_tree(dg_node_t* node);
 bool coll_tree_lazy(dg_node_t* node);
@@ -192,6 +198,12 @@ std::int32_t model_sort_view(dg_node_t* list, std::int32_t col, std::int32_t des
 std::int32_t model_scroll_view_key(dg_node_t* list, std::uint64_t key, std::int32_t align);
 
 std::int32_t prop_by_name(const char* name);
+const char* prop_name(std::int32_t id);
+std::int32_t prop_type(std::int32_t id);
+// ABI 0.26 component-level props. set: `v` for scalar ids, `text` (v == nullptr) for text ids.
+std::int32_t comp_prop_set(dg_node_t* node, std::int32_t id, const dg_value* v, const char* text, std::uint32_t len);
+std::int32_t node_get_prop(dg_node_t* node, std::int32_t id, dg_value* out);
+std::int32_t node_get_prop_text(dg_node_t* node, std::int32_t id, char* buf, std::uint32_t cap, std::uint32_t* out_len);
 std::int32_t node_get_checked(dg_node_t* node);
 std::int32_t node_get_composition(dg_node_t* node, char* buf, std::uint32_t cap,
                                   std::uint32_t* out_len);

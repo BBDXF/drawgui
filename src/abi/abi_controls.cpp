@@ -22,6 +22,7 @@ struct CS {
   dg_node_t *label = nullptr, *icon = nullptr;                        // button
   dg_node_t *first = nullptr, *handle = nullptr, *second = nullptr;  // splitter
   double size = 200;
+  double pmin = 0, pmax = 1, praw = 0;  // progress range and the last DG_PROP_VALUE (in that range)
   bool row = true;
   int drag_from = 0;
   double drag_size = 0;
@@ -123,6 +124,9 @@ void ctl_build(dg_node_t* node, std::int32_t kind) {
     put(node, DG_PROP_PADDING_B, DG_VALUE_FLOAT, 6);
     autol(node, DG_PROP_WIDTH);
     autol(node, DG_PROP_HEIGHT);
+  } else if (kind == DG_COMPONENT_PROGRESS) {
+    slot->ctl = std::make_shared<CS>();
+    static_cast<CS*>(slot->ctl.get())->kind = kind;
   } else if (kind == DG_COMPONENT_SPLITTER) {
     auto st = std::make_shared<CS>();
     st->kind = kind;
@@ -171,6 +175,50 @@ bool ctl_set_prop(dg_node_t* node, std::uint16_t prop, const dg_value* v, std::i
     return false;  // the BOX direction itself is set natively
   }
   return false;
+}
+
+bool ctl_map_value(dg_node_t* node, std::uint16_t prop, const dg_value* in, dg_value* out) {
+  CS* c = cs_of(node);
+  if (c == nullptr || c->kind != DG_COMPONENT_PROGRESS || prop != DG_PROP_VALUE || in->type != DG_VALUE_FLOAT) {
+    return false;
+  }
+  c->praw = in->number;
+  *out = *in;
+  out->number = static_cast<float>(std::clamp((c->praw - c->pmin) / (c->pmax - c->pmin), 0.0, 1.0));
+  return true;
+}
+
+std::int32_t ctl_prop_set(dg_node_t* node, std::int32_t id, double num) {
+  CS* c = cs_of(node);
+  if (c == nullptr) return DG_ERR_UNSUPPORTED;
+  if (c->kind == DG_COMPONENT_SPLITTER && id == DG_PROP_ORIENTATION) {
+    dg_value v{};
+    v.size = sizeof(dg_value);
+    v.type = DG_VALUE_ENUM;
+    v.bits = num >= 1 ? DG_DIRECTION_COLUMN : DG_DIRECTION_ROW;
+    return node_set_prop(node, DG_PROP_DIRECTION, &v);
+  }
+  if (c->kind == DG_COMPONENT_PROGRESS && (id == DG_PROP_MIN || id == DG_PROP_MAX)) {
+    const double lo = id == DG_PROP_MIN ? num : c->pmin, hi = id == DG_PROP_MAX ? num : c->pmax;
+    if (!(lo < hi)) return DG_ERR_VALUE_OUT_OF_RANGE;
+    c->pmin = lo;
+    c->pmax = hi;
+    dg_value v{};
+    v.size = sizeof(dg_value);
+    v.type = DG_VALUE_FLOAT;
+    v.number = static_cast<float>(c->praw);
+    return node_set_prop(node, DG_PROP_VALUE, &v);
+  }
+  return DG_ERR_UNSUPPORTED;
+}
+
+std::int32_t ctl_prop_get(dg_node_t* node, std::int32_t id, double* num) {
+  const CS* c = cs_of(node);
+  if (c == nullptr) return DG_ERR_UNSUPPORTED;
+  if (c->kind == DG_COMPONENT_SPLITTER && id == DG_PROP_ORIENTATION) { *num = c->row ? 0 : 1; return DG_ERR_OK; }
+  if (c->kind == DG_COMPONENT_PROGRESS && id == DG_PROP_MIN) { *num = c->pmin; return DG_ERR_OK; }
+  if (c->kind == DG_COMPONENT_PROGRESS && id == DG_PROP_MAX) { *num = c->pmax; return DG_ERR_OK; }
+  return DG_ERR_UNSUPPORTED;
 }
 
 bool ctl_set_text(dg_node_t* node, const char* utf8, std::uint32_t n, std::int32_t* rc) {
