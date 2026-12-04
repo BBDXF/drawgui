@@ -11,15 +11,20 @@ Baseline: master @ 31e0710, ABI 0.18, 169 functions.
 
 ## 2. API
 ```c
-dg_node dg_create(dg_node parent, int kind, const dg_prop_kv* init, int n); // kind = DG_COMPONENT_*
+// Two ways to name a kind: enum value or registered name. kind != 0 wins;
+// kind == DG_COMPONENT_BY_NAME (0) looks `name` up in the registry.
+dg_node dg_create(dg_node parent, int kind, const char* name, const dg_prop_kv* init, int n);
 int  dg_set_prop(dg_node, int prop, dg_value v);   // dg_value: tagged int/float/bool/str/color/ptr
 int  dg_get_prop(dg_node, int prop, dg_value* out);
 int  dg_call(dg_node, int method, const dg_value* args, int n, dg_value* ret);
 int  dg_set_provider(dg_node, const dg_provider*);
 int  dg_component_info(int kind, dg_component_desc* out); // name, props[], events[], methods[], parts[]
-int  dg_register_component(const dg_component_def*);      // LAST
+// def carries both a unique name ("my-song-row") and an enum value; pass
+// def->kind = 0 to get one assigned (>= DG_COMPONENT_USER_BASE) in *out_kind.
+// Built-ins are registered the same way (name + DG_COMPONENT_* value).
+int  dg_register_component(const dg_component_def*, int* out_kind); // LAST
 ```
-JS: `ui.create("table", {props})` / generated sugar `ui.table(...)`; kind strings resolved by the same registry (`dg_kind_by_name`).
+JS: `ui.create("table", {props})` or `ui.create(COMPONENT.TABLE, {props})` / generated sugar `ui.table(...)`; both forms go through the same registry (`dg_kind_by_name` / `dg_kind_name` map name ↔ value).
 
 **Method surface: `dg_call` with global method ids, not a fixed generic set.** Justification: methods are few but component-specific (`sort_by`, `expand`, `set_selected`, `scroll_to`); a fixed set (scroll_to/open/close/focus) can't express them without growing, while `dg_call` adds zero functions per component, is introspectable per component (`methods[]`), and maps 1:1 to JS `node.call("open")`. Unsupported method → `DG_ERR_UNSUPPORTED`. Shared ids: `FOCUS, SCROLL_TO, OPEN, CLOSE, TOGGLE, SELECT, CLEAR, REFRESH, SORT_BY, EXPAND, COLLAPSE, ADD_ITEM, REMOVE_ITEM`.
 
