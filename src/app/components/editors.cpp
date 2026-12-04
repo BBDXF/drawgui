@@ -6,10 +6,12 @@
 #include <cmath>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "app/components/components.h"
 #include "app/components/editors.h"
 #include "app/internal.h"
+#include "app/style_layer.h"
 #include "drawgui/anim/clock.h"
 
 namespace dg::app_detail {
@@ -29,96 +31,31 @@ constexpr int kTextAreaUnderlinePool = 4;
 
 }  // namespace
 
-dg::NodeStyle text_field_box_style(const EditorPalette& palette, bool focused, bool multiline) {
-  dg::NodeStyle style;
-  style.fill = palette.fill;
-  style.border_color = focused ? palette.border_focused : palette.border;
-  style.border_width = dg::BorderWidths::all(palette.border_width);
-  // A pill-shaped field theme still gets a plain rounded rectangle for a
-  // multi-line area.
-  style.radii = dg::Radii::all(multiline ? std::min(palette.radius, 8.0F) : palette.radius);
-  style.overflow = dg::Overflow::kClip;
-  return style;
-}
-
-void set_text_field_box_style(const EditorPalette& palette, dg::RenderTree& tree, dg::NodeId id,
-                              bool focused, bool multiline) {
-  dg::NodeStyle style = text_field_box_style(palette, focused, multiline);
-  style.disabled = tree.style(id).disabled;
-  tree.set_style(id, style);
-}
-
 EditorPalette editor_palette_for(const AppState& app) {
+  // Metrics only: every colour / border / radius of the editors is the default
+  // stylesheet's (TextField / TextArea / .caret / .selection / .placeholder ...).
   const auto [theme, variant] = theme_for(app);
+  (void)variant;
   EditorPalette palette;
   if (theme == nullptr) {
     return palette;
   }
-  const auto pick = [&](dg_token_id id, dg::Color& out) {
-    if (const std::optional<dg::Color> c = theme->color_value(id, variant)) {
-      out = *c;
-    }
-  };
-  pick(DG_TOKEN_COLOR_CONTROL, palette.fill);
-  pick(DG_TOKEN_COLOR_BORDER_STRONG, palette.border);
-  pick(DG_TOKEN_COLOR_PRIMARY, palette.border_focused);
-  pick(DG_TOKEN_COLOR_PRIMARY, palette.caret);
-  pick(DG_TOKEN_COLOR_ON_SURFACE, palette.text);
-  pick(DG_TOKEN_COLOR_ON_SURFACE, palette.underline);
   const auto metric = [&](dg_token_id id, int fallback) {
     return theme->int_value(id).value_or(fallback);
   };
   palette.height = metric(DG_TOKEN_SIZE_CONTROL_HEIGHT, palette.height);
   palette.inset = metric(DG_TOKEN_SPACE_CONTROL_X, palette.inset);
   palette.font_size = static_cast<float>(metric(DG_TOKEN_SIZE_FONT, 14));
-  palette.radius = static_cast<float>(metric(DG_TOKEN_RADIUS_CONTROL, 4));
-  palette.border_width = static_cast<float>(metric(DG_TOKEN_SIZE_BORDER_WIDTH, 1));
-  palette.selection = dg::Color::from_argb((kTextFieldSelectionAlpha << 24U) |
-                                           (palette.caret.argb() & 0xFFFFFFU));
-  palette.placeholder = dg::Color::from_argb((kTextFieldPlaceholderAlpha << 24U) |
-                                             (palette.text.argb() & 0xFFFFFFU));
-  pick(DG_TOKEN_COLOR_ON_SURFACE_MUTED, palette.placeholder);
   return palette;
 }
 
-// Re-colours every live text field / text area in `window` with the
-// active palette. Writes enabled colours only; refresh_subtree() afterwards
-// re-dims the disabled ones (it notices the overwrite and remembers the new
-// colour).
+// A theme switch: the style engine re-resolves the editors' colours (style_restyle_all);
+// only the placeholder text needs re-syncing here.
 void restyle_editors(WinState& window) {
-  const EditorPalette palette = editor_palette_for(window.app);
-  dg::RenderTree& tree = window.tree.render();
   for (const NodeRecord* record : records_in_order(window)) {
-    if (!is_editor_kind(record->kind) || !window.widgets.has(record->id)) {
-      continue;
+    if (is_editor_kind(record->kind) && window.widgets.has(record->id)) {
+      sync_placeholder(window, *record);
     }
-    const dg::NodeId id = record->id;
-    set_text_field_box_style(palette, tree, id, window.focus.current() == id,
-                             record->kind == NodeKind::kTextArea);
-    // attach() replaces the stored Widget by value; a copy with only the
-    // three box fills changed keeps the editing state intact.
-    dg::Widget updated = window.widgets.at(id);
-    updated.fill_normal = palette.fill;
-    updated.fill_hover = palette.fill;
-    updated.fill_pressed = palette.fill;
-    window.widgets.attach(id, updated);
-    const dg::Widget* widget = &window.widgets.at(id);
-    dg::TextStyle text = tree.style(widget->content).text;
-    text.color = palette.text;
-    tree.set_text(widget->content, text);
-    tree.set_fill(widget->caret, palette.caret);
-    if (widget->kind == dg::WidgetKind::kTextArea) {
-      for (const dg::NodeId n : widget->highlight_pool) {
-        tree.set_fill(n, palette.selection);
-      }
-      for (const dg::NodeId n : widget->underline_pool) {
-        tree.set_fill(n, palette.underline);
-      }
-    } else {
-      tree.set_fill(widget->selection_highlight, palette.selection);
-      tree.set_fill(widget->composition_underline, palette.underline);
-    }
-    sync_placeholder(window, *record);
   }
 }
 
@@ -214,7 +151,6 @@ void sync_placeholder(WinState& window, const NodeRecord& record) {
   text.font = content.font;
   text.size = content.size;
   text.align = dg::TextAlign::kLeft;
-  text.color = editor_palette_for(window.app).placeholder;
   text.wrap = record.kind == NodeKind::kTextArea;
   tree.set_text(record.placeholder, text);
   const dg::PixelRect field = tree.local_bounds(record.id);
@@ -289,116 +225,92 @@ void editor_defaults(const AppState& app, NodeKind kind, dg::BoxStyle& box,
     box.width = kTextAreaWidth;
     box.height = kTextAreaHeight;
   }
-  style = text_field_box_style(editor_palette_for(app), false, kind == NodeKind::kTextArea);
+  style.overflow = dg::Overflow::kClip;  // colours/border/radius: the default stylesheet
 }
+
+namespace {
+
+// A composed part painted by the style engine (`.caret`, `.selection`, `.placeholder`, ...).
+void editor_part(WinState& window, dg::NodeId node, const char* cls) {
+  dg::Widget part;
+  part.styled = true;
+  window.widgets.attach(node, part);
+  style_part(window, node, cls);
+}
+
+}  // namespace
 
 void compose_editor(WinState& window, NodeRecord& record) {
   AppState& app = window.app;
   const dg::NodeId new_id = record.id;
+  const EditorPalette editor = editor_palette_for(app);
+  dg::BoxStyle placeholder;
+  placeholder.kind = dg::LayoutKind::kLeaf;
+  placeholder.width = 1;
+  placeholder.height = 1;
+  dg::NodeStyle content_style;
+  content_style.text.font = app.default_font;
+  content_style.text.size = editor.font_size;
+  content_style.text.align = dg::TextAlign::kLeft;
+
   if (record.kind == NodeKind::kTextField) {
-    // examples/12_text_input/text_field_scene.cpp's add_field() recipe,
-    // copied unchanged: four caller-invisible children, in the SAME paint
-    // order (selection highlight, then composition underline, then text
-    // content, then caret - "background before foreground"), none returned
-    // by create(), exactly the checkbox indicator's own trade (see the
-    // constant comment on DG_NODE_TYPE_TEXT_FIELD, abi/drawgui.def.toml).
-    const EditorPalette editor = editor_palette_for(app);
-    dg::BoxStyle placeholder;
-    placeholder.kind = dg::LayoutKind::kLeaf;
-    placeholder.width = 1;
-    placeholder.height = 1;
-
-    dg::NodeStyle highlight_style;
-    highlight_style.fill = editor.selection;
-    const dg::NodeId highlight = window.tree.add_child(new_id, placeholder, highlight_style);
-
-    // composition_underline: built so Widget::composition_underline names a
-    // real NodeId (WidgetSet's own text_field_refresh_display() positions it
-    // unconditionally), but never driven - the runtime exports no IME/
-    // composition surface (abi/drawgui.def.toml's own "明确不做" entry), so
-    // `composing` never becomes true and this child stays zero-size forever.
-    dg::NodeStyle underline_style;
-    underline_style.fill = editor.underline;
-    const dg::NodeId underline = window.tree.add_child(new_id, placeholder, underline_style);
-
-    dg::NodeStyle content_style;
-    content_style.text.font = app.default_font;
-    content_style.text.size = editor.font_size;
-    content_style.text.color = editor.text;
-    content_style.text.align = dg::TextAlign::kLeft;
+    // Caller-invisible children in paint order (selection highlight, composition
+    // underline, text content, placeholder, caret - background before foreground).
+    // Their colours are the default stylesheet's parts, not hard-coded here.
+    const dg::NodeId highlight = window.tree.add_child(new_id, placeholder, dg::NodeStyle{});
+    const dg::NodeId underline = window.tree.add_child(new_id, placeholder, dg::NodeStyle{});
     const dg::NodeId content = window.tree.add_child(new_id, placeholder, content_style);
-    // DG_PROP_PLACEHOLDER's text, under the caret; empty until set.
     record.placeholder = window.tree.add_child(new_id, placeholder, dg::NodeStyle{});
-
-    dg::NodeStyle caret_style;
-    caret_style.fill = editor.caret;
-    const dg::NodeId caret = window.tree.add_child(new_id, placeholder, caret_style);
+    const dg::NodeId caret = window.tree.add_child(new_id, placeholder, dg::NodeStyle{});
 
     dg::Widget widget;
     widget.kind = dg::WidgetKind::kTextField;
-    // The box keeps its fill on hover/press, and gets it back after being
-    // disabled (refresh() paints fill_normal for an enabled widget).
-    widget.fill_normal = editor.fill;
-    widget.fill_hover = widget.fill_normal;
-    widget.fill_pressed = widget.fill_normal;
+    widget.styled = true;  // box fill/border: `TextField` / `:hover` / `:focus` / `:disabled`
     widget.content = content;
     widget.caret = caret;
     widget.selection_highlight = highlight;
     widget.composition_underline = underline;
     widget.text_inset = editor.inset;
     window.widgets.attach(new_id, widget);
+    editor_part(window, highlight, "selection");
+    editor_part(window, underline, "underline");
+    editor_part(window, content, "content");
+    editor_part(window, record.placeholder, "placeholder");
+    editor_part(window, caret, "caret");
     if (app.fonts.has_value()) {
       window.widgets.text_field_set_focus(window.tree.render(), *app.fonts, new_id, false);
     }
     return;
   }
-  // The text field's recipe, multi-line: a selection LAYER holding a pool
-  // of highlight nodes (one per visible selected line), an underline pool
-  // (one per visible line of an IME composition), the wrapping content,
-  // the caret, and a scrollbar track + thumb added last so it paints and
-  // hit-tests on top. All caller-invisible, like every composed child.
-  const EditorPalette editor = editor_palette_for(app);
-  dg::BoxStyle placeholder;
-  placeholder.kind = dg::LayoutKind::kLeaf;
-  placeholder.width = 1;
-  placeholder.height = 1;
-
+  // The text field's recipe, multi-line: a selection LAYER holding a pool of highlight
+  // nodes (one per visible selected line), an underline pool, the wrapping content, the
+  // placeholder, the caret, and the shared overlay scrollbars added last (they paint and
+  // hit-test on top).
   dg::Widget widget;
   widget.kind = dg::WidgetKind::kTextArea;
-  widget.fill_normal = editor.fill;
-  widget.fill_hover = widget.fill_normal;
-  widget.fill_pressed = widget.fill_normal;
+  widget.styled = true;
   widget.text_inset = editor.inset;
 
   widget.selection_layer = window.tree.add_child(new_id, placeholder, dg::NodeStyle{});
-  dg::NodeStyle highlight_style;
-  highlight_style.fill = editor.selection;
   for (int i = 0; i < kTextAreaHighlightPool; ++i) {
     widget.highlight_pool.push_back(
-        window.tree.add_child(widget.selection_layer, placeholder, highlight_style));
+        window.tree.add_child(widget.selection_layer, placeholder, dg::NodeStyle{}));
   }
-  dg::NodeStyle underline_style;
-  underline_style.fill = editor.underline;
   for (int i = 0; i < kTextAreaUnderlinePool; ++i) {
-    widget.underline_pool.push_back(
-        window.tree.add_child(new_id, placeholder, underline_style));
+    widget.underline_pool.push_back(window.tree.add_child(new_id, placeholder, dg::NodeStyle{}));
   }
-  dg::NodeStyle content_style;
-  content_style.text.font = app.default_font;
-  content_style.text.size = editor.font_size;
-  content_style.text.color = editor.text;
-  content_style.text.align = dg::TextAlign::kLeft;
   content_style.text.wrap = true;
   widget.content = window.tree.add_child(new_id, placeholder, content_style);
   record.placeholder = window.tree.add_child(new_id, placeholder, dg::NodeStyle{});
-  dg::NodeStyle caret_style;
-  caret_style.fill = editor.caret;
-  widget.caret = window.tree.add_child(new_id, placeholder, caret_style);
-  const dg::NodeId track = window.tree.add_child(new_id, placeholder, dg::NodeStyle{});
-  const dg::NodeId thumb = window.tree.add_child(track, placeholder, dg::NodeStyle{});
+  widget.caret = window.tree.add_child(new_id, placeholder, dg::NodeStyle{});
 
   window.widgets.attach(new_id, widget);
-  window.widgets.attach_scrollbar(window.tree.render(), new_id, track, thumb);
+  for (const dg::NodeId n : widget.highlight_pool) editor_part(window, n, "selection");
+  for (const dg::NodeId n : widget.underline_pool) editor_part(window, n, "underline");
+  editor_part(window, widget.content, "content");
+  editor_part(window, record.placeholder, "placeholder");
+  editor_part(window, widget.caret, "caret");
+  components::compose_overlay_scrollbars(window, new_id, /*both=*/false);
   // Before the first layout the area's bounds are still zero; a refresh
   // after every layout (resync_widgets()) puts the children right.
   if (app.fonts.has_value()) {

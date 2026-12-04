@@ -1727,6 +1727,10 @@ typedef uint16_t dg_token_id;
 /* Percent a caller-set fill is mixed toward black to derive its :active look */
 /* (default 20). */
 #define DG_TOKEN_SIZE_PRESS_DARKEN 56
+/* Translucent fill behind selected text in a text field / text area (the */
+/* `.selection` part); the primary colour at partial opacity so the text stays */
+/* readable. */
+#define DG_TOKEN_COLOR_TEXT_SELECTION 57
 
 #endif /* !__cplusplus */
 

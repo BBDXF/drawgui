@@ -67,3 +67,4 @@ on every change, never edited directly.
 | 54 | `size.caption-width` | int | size | Width of the minimize / maximize / close buttons. |
 | 55 | `size.hover-lighten` | int | size | Percent a caller-set fill is mixed toward white to derive its :hover look (default 12). |
 | 56 | `size.press-darken` | int | size | Percent a caller-set fill is mixed toward black to derive its :active look (default 20). |
+| 57 | `color.text-selection` | color | color | Translucent fill behind selected text in a text field / text area (the `.selection` part); the primary colour at partial opacity so the text stays readable. |

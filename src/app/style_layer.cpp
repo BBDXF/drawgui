@@ -90,6 +90,21 @@ Slider .thumb:disabled { background: var(--color-on-disabled); }
 .scrollbar:disabled { background: var(--color-disabled); }
 .scrollbar .thumb:disabled { background: var(--color-on-disabled); border-color: var(--color-disabled); }
 
+/* ---- Text editors: box + parts (.content .selection .underline .placeholder .caret) ---- */
+TextField, TextArea { background: var(--color-control); color: var(--color-on-surface);
+                      border: var(--size-border-width) solid var(--color-border-strong);
+                      border-radius: var(--radius-control); }
+TextArea { border-radius: var(--radius-md); }
+TextField:hover, TextArea:hover { background: var(--color-hover); }
+TextField:focus, TextArea:focus { background: var(--color-control); border-color: var(--color-primary); }
+TextField:disabled, TextArea:disabled { background: var(--color-disabled); border-color: var(--color-disabled);
+                                        color: var(--color-on-disabled); }
+TextField .selection, TextArea .selection { background: var(--color-text-selection); }
+TextField .underline, TextArea .underline { background: var(--color-on-surface); }
+TextField .caret, TextArea .caret { background: var(--color-primary); }
+TextField .placeholder, TextArea .placeholder { color: var(--color-on-surface-muted); }
+TextField .content:disabled, TextArea .content:disabled { color: var(--color-on-disabled); }
+
 /* ---- Table parts (.header .cell .row .resizer) ---- */
 .header { background-color: var(--color-surface-alt); }
 .header .cell { color: var(--color-on-surface); font-weight: 600; }

@@ -62,3 +62,4 @@
 {"size.caption-width", DG_TOKEN_SIZE_CAPTION_WIDTH, TokenType::k_int},
 {"size.hover-lighten", DG_TOKEN_SIZE_HOVER_LIGHTEN, TokenType::k_int},
 {"size.press-darken", DG_TOKEN_SIZE_PRESS_DARKEN, TokenType::k_int},
+{"color.text-selection", DG_TOKEN_COLOR_TEXT_SELECTION, TokenType::k_color},

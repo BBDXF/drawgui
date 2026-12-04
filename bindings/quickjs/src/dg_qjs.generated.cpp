@@ -3500,6 +3500,7 @@ const ConstEntry kConstants[] = {
     {"DG_TOKEN_SIZE_CAPTION_WIDTH", 54.0},
     {"DG_TOKEN_SIZE_HOVER_LIGHTEN", 55.0},
     {"DG_TOKEN_SIZE_PRESS_DARKEN", 56.0},
+    {"DG_TOKEN_COLOR_TEXT_SELECTION", 57.0},
     {"DG_ACTION_INVALID", 0.0},
     {"DG_ACTION_COPY", 1.0},
     {"DG_ACTION_CUT", 2.0},
@@ -3653,6 +3654,7 @@ const ConstEntry kTokens[] = {
     {"size.caption-width", 54.0},
     {"size.hover-lighten", 55.0},
     {"size.press-darken", 56.0},
+    {"color.text-selection", 57.0},
 };
 const size_t kTokenCount = sizeof(kTokens) / sizeof(kTokens[0]);
 }  // namespace dgq

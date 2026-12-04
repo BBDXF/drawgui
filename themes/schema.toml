@@ -56,7 +56,7 @@ schema_version = 1
 
 [meta]
 # The id the next new token must take. Bump it when appending.
-next_id = 57
+next_id = 58
 
 # ---------------------------------------------------------------------------
 # Colour tokens - variant-dependent (light/dark). design.md section 5.11.4:
@@ -486,3 +486,10 @@ id = 56
 type = "int"
 group = "size"
 summary = "Percent a caller-set fill is mixed toward black to derive its :active look (default 20)."
+
+[[token]]
+name = "color.text-selection"
+id = 57
+type = "color"
+group = "color"
+summary = "Translucent fill behind selected text in a text field / text area (the `.selection` part); the primary colour at partial opacity so the text stays readable."

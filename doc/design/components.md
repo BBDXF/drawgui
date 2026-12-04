@@ -184,3 +184,7 @@ Kinds without collection support (`box`, `text_field`, ...) return `DG_ERR_UNSUP
 - **JS.** `ui.list/tree/grid` (thin wrappers: items/model/provider, onSelect/onActivate/onToggle), `ui.set/get`.
 - **Tests.** `tests/unit/test_abi_collections.cpp`: injected keys (tree Left/Right, grid arrows/Home/End/Enter), pointer (tree chevron, grid cell), by-key selection across sort/resize, lazy tree children, 20k-cell grid scroll bench (~0.15 ms per step measured as scroll+layout without paint, 5 cols x 4000 rows, dummy driver). `qjs.unit` covers the wrappers.
 - Note for tests: a list/grid under a plain BOX root needs explicit root size (a BOX defaults to 120 px).
+
+## 19. M7 as built (ABI 0.26)
+- **Text editors on the stylesheet.** `TextField` / `TextArea` boxes and their composed parts are painted by the default stylesheet (`src/app/style_layer.cpp`), not hard-coded: box `TextField, TextArea` (fill color.control, border color.border-strong, radius), slots `:hover :focus :disabled`; parts `.content .selection .underline .placeholder .caret` (type `Part`, mirror the owner's state). New token `color.text-selection` (id 57; primary at partial alpha, set in every preset). The root and part widgets are `Widget::styled`; `restyle_editors` only re-syncs the placeholder (theme switch goes through `style_restyle_all`). `EditorPalette` keeps only metrics.
+- **TEXT_AREA scrollbars** are the shared `compose_overlay_scrollbars` (`.scrollbar` / `.thumb`); the old gutter is gone (wrap width = width - 2 * inset; the bar floats over the right inset).

@@ -203,10 +203,10 @@ CaretTarget vertical_target(const Paragraph& para, TextEditState& edit, bool ups
 int WidgetSet::text_area_wrap_width(const RenderTree& tree, NodeId id,
                                     const Widget& widget) const {
   const PixelRect bounds = tree.local_bounds(id);
-  const bool gutter = widget.scrollbar_track != RenderTree::root() &&
-                      tree.style(id).scrollbar != ScrollbarMode::kNever;
-  return std::max(1, bounds.width - (2 * widget.text_inset) -
-                         (gutter ? std::max(0, scrollbar_style_.size) : 0));
+  // The overlay scrollbar (compose_overlay_scrollbars) reserves no gutter: it floats over
+  // the right inset.
+  (void)tree;
+  return std::max(1, bounds.width - (2 * widget.text_inset));
 }
 
 void WidgetSet::text_area_refresh_display(RenderTree& tree, const FontCatalog& fonts, NodeId id,

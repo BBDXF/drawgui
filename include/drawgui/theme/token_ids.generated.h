@@ -222,5 +222,10 @@ inline constexpr dg_token_id DG_TOKEN_SIZE_HOVER_LIGHTEN = 55;  // "size.hover-l
 // type=int
 inline constexpr dg_token_id DG_TOKEN_SIZE_PRESS_DARKEN = 56;  // "size.press-darken"
 
-inline constexpr std::uint16_t kDgTokenMaxId = 56;
-inline constexpr std::uint16_t kDgTokenCount = 56;
+// -- color -------------------------------------------------------
+// Translucent fill behind selected text in a text field / text area (the `.selection` part); the primary colour at partial opacity so the text stays readable.
+// type=color
+inline constexpr dg_token_id DG_TOKEN_COLOR_TEXT_SELECTION = 57;  // "color.text-selection"
+
+inline constexpr std::uint16_t kDgTokenMaxId = 57;
+inline constexpr std::uint16_t kDgTokenCount = 57;

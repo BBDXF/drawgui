@@ -800,6 +800,7 @@ export const token = {
   'size.caption-width': 54,
   'size.hover-lighten': 55,
   'size.press-darken': 56,
+  'color.text-selection': 57,
 } as const;
 
 export declare namespace DrawguiAbi {
