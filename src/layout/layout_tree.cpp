@@ -90,6 +90,8 @@ TextStyle measure_key(const TextStyle& t) {
   k.inset = t.inset;
   k.wrap = t.wrap;
   k.max_lines = t.max_lines;
+  k.break_all = t.break_all;
+  k.ellipsis = t.ellipsis;
   return k;
 }
 
@@ -105,7 +107,8 @@ std::uint64_t measure_hash(const TextStyle& k, int available) {
   h = mix_hash(h, static_cast<std::uint64_t>(k.weight));
   h = mix_hash(h, std::hash<float>{}(k.size));
   h = mix_hash(h, static_cast<std::uint64_t>(k.inset));
-  h = mix_hash(h, (k.wrap ? 1U : 0U) | (static_cast<std::uint64_t>(k.max_lines) << 1));
+  h = mix_hash(h, (k.wrap ? 1U : 0U) | (k.break_all ? 2U : 0U) | (k.ellipsis ? 4U : 0U) |
+                           (static_cast<std::uint64_t>(k.max_lines) << 3));
   h = mix_hash(h, static_cast<std::uint64_t>(static_cast<std::uint32_t>(available)));
   return h;
 }

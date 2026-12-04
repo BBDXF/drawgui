@@ -942,6 +942,24 @@ PropWrite apply_wrap_text(Target& target, const PropValue& value) {
   return PropWrite{};
 }
 
+PropWrite apply_text_overflow(Target& target, const PropValue& value) {
+  if (value.ordinal() > 1U) {
+    return out_of_range(target, "text_overflow needs 0 (clip) or 1 (ellipsis)");
+  }
+  target.style.text.ellipsis = value.ordinal() == 1U;
+  target.style_changed = true;
+  return PropWrite{};
+}
+
+PropWrite apply_word_break(Target& target, const PropValue& value) {
+  if (value.ordinal() > 1U) {
+    return out_of_range(target, "word_break needs 0 (normal) or 1 (break_all)");
+  }
+  target.style.text.break_all = value.ordinal() == 1U;
+  target.style_changed = true;
+  return PropWrite{};
+}
+
 PropWrite apply_image_tint(Target& target, const PropValue& value) {
   target.style.image.tint = value.as_color();
   target.style_changed = true;

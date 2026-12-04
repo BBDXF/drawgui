@@ -86,6 +86,12 @@ Expected<PopupHandle, WindowError> PopupHost::show(WindowId parent_window,
   (void)parent_window;
   // The parent tree's viewport is LOGICAL pixels, like the anchor and the
   // popup geometry (drawable_size() would be device pixels).
+  // A popup never exceeds its window.
+  const PixelSize window_size = parent_tree.viewport();
+  if (window_size.width > 0 && window_size.height > 0) {
+    content_size.width = std::min(content_size.width, window_size.width);
+    content_size.height = std::min(content_size.height, window_size.height);
+  }
   const PixelRect resolved =
       resolve_popup_placement(anchor_rect, content_size, preferred, parent_tree.viewport());
 

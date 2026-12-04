@@ -84,3 +84,5 @@
 {"overflow_x", 75},
 {"overflow_y", 76},
 {"sticky", 77},
+{"text_overflow", 78},
+{"word_break", 79},

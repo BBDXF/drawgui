@@ -3416,6 +3416,8 @@ const ConstEntry kConstants[] = {
     {"DG_PROP_OVERFLOW_X", 75.0},
     {"DG_PROP_OVERFLOW_Y", 76.0},
     {"DG_PROP_STICKY", 77.0},
+    {"DG_PROP_TEXT_OVERFLOW", 78.0},
+    {"DG_PROP_WORD_BREAK", 79.0},
     {"DG_OVERFLOW_VISIBLE", 0.0},
     {"DG_OVERFLOW_CLIP", 1.0},
     {"DG_DIRECTION_ROW", 0.0},
@@ -3484,6 +3486,10 @@ const ConstEntry kConstants[] = {
     {"DG_STICKY_TOP", 1.0},
     {"DG_STICKY_LEFT", 2.0},
     {"DG_STICKY_BOTH", 3.0},
+    {"DG_TEXT_OVERFLOW_CLIP", 0.0},
+    {"DG_TEXT_OVERFLOW_ELLIPSIS", 1.0},
+    {"DG_WORD_BREAK_NORMAL", 0.0},
+    {"DG_WORD_BREAK_BREAK_ALL", 1.0},
     {"DG_TOKEN_INVALID", 0.0},
     {"DG_TOKEN_COLOR_SURFACE", 1.0},
     {"DG_TOKEN_COLOR_ON_SURFACE", 2.0},
@@ -3635,6 +3641,8 @@ const PropEntry kProps[] = {
     {"overflow_x", 75.0, "enum", "hidden|auto|scroll"},
     {"overflow_y", 76.0, "enum", "hidden|auto|scroll"},
     {"sticky", 77.0, "enum", "none|top|left|both"},
+    {"text_overflow", 78.0, "enum", "clip|ellipsis"},
+    {"word_break", 79.0, "enum", "normal|break_all"},
 };
 const size_t kPropCount = sizeof(kProps) / sizeof(kProps[0]);
 

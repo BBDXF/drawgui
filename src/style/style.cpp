@@ -576,6 +576,12 @@ bool parse_declaration(std::string_view name, std::string_view value, std::vecto
     ok = tokens.size() == 1 &&
          push_enum(DG_PROP_TEXT_ALIGN, tokens[0],
                    {{"left", 0}, {"start", 0}, {"center", 1}, {"right", 2}, {"end", 2}}, out);
+  } else if (name == "text-overflow") {
+    ok = tokens.size() == 1 &&
+         push_enum(DG_PROP_TEXT_OVERFLOW, tokens[0], {{"clip", 0}, {"ellipsis", 1}}, out);
+  } else if (name == "word-break") {
+    ok = tokens.size() == 1 &&
+         push_enum(DG_PROP_WORD_BREAK, tokens[0], {{"normal", 0}, {"break-all", 1}}, out);
   } else if (name == "flex-direction") {
     ok = tokens.size() == 1 &&
          push_enum(DG_PROP_DIRECTION, tokens[0],

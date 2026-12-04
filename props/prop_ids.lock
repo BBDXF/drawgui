@@ -96,3 +96,5 @@
    75  overflow_x
    76  overflow_y
    77  sticky
+   78  text_overflow
+   79  word_break

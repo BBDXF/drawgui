@@ -290,6 +290,13 @@ switch (prop_id) {
   case DG_PROP_STICKY:
     DG_PROP_ASSIGN(sticky, enum);
     break;
+  // -- visual ----------------------------------------------------
+  case DG_PROP_TEXT_OVERFLOW:
+    DG_PROP_ASSIGN(text_overflow, enum);
+    break;
+  case DG_PROP_WORD_BREAK:
+    DG_PROP_ASSIGN(word_break, enum);
+    break;
   // No implicit fall-through: an unhandled id is reported, never dropped.
   case DG_PROP_INVALID:
   default:

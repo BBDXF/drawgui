@@ -275,20 +275,42 @@ void paint_paragraph(SkCanvas& canvas, const PixelRect& bounds, const TextStyle&
   const float inset = static_cast<float>(text.inset);
   const float width = std::max(0.0F, static_cast<float>(box.width) - (2.0F * inset));
 
+  // A wrapping run with an ellipsis in a box shorter than its text keeps only the lines that fit,
+  // the last one ending with the ellipsis.
+  TextStyle fitted_storage;
+  const TextStyle* fitted = &text;
+  if (text.wrap && text.ellipsis && text.max_lines == 0 && box.height > 0) {
+    std::unique_ptr<skia::textlayout::Paragraph> probe = detail::build_paragraph(*fonts, text, width);
+    if (probe && probe->getHeight() > static_cast<float>(box.height)) {
+      int fit = 0;
+      std::vector<skia::textlayout::LineMetrics> metrics;
+      probe->getLineMetrics(metrics);
+      for (const auto& m : metrics) {
+        if (static_cast<float>(m.fBaseline + m.fDescent) <= static_cast<float>(box.height) + 0.5F) {
+          ++fit;
+        }
+      }
+      fitted_storage = text;
+      fitted_storage.max_lines = std::max(1, fit);
+      fitted = &fitted_storage;
+    }
+  }
+  const TextStyle& text_eff = *fitted;
+
   skia::textlayout::Paragraph* paragraph = nullptr;
   std::unique_ptr<skia::textlayout::Paragraph> uncached;
   if (cache != nullptr && *cache && (*cache)->fonts == fonts && (*cache)->width == width &&
-      (*cache)->text == text) {
+      (*cache)->text == text_eff) {
     paragraph = (*cache)->paragraph.get();
   } else {
-    uncached = detail::build_paragraph(*fonts, text, width);
+    uncached = detail::build_paragraph(*fonts, text_eff, width);
     paragraph = uncached.get();
     if (cache != nullptr) {
       cache->reset();
       if (uncached) {
         auto entry = std::make_shared<ParagraphCacheEntry>();
         entry->fonts = fonts;
-        entry->text = text;
+        entry->text = text_eff;
         entry->width = width;
         entry->paragraph = std::move(uncached);
         *cache = std::move(entry);
@@ -300,10 +322,16 @@ void paint_paragraph(SkCanvas& canvas, const PixelRect& bounds, const TextStyle&
   }
   canvas.save();
   canvas.clipRect(to_sk_rect(bounds), false);
+  // A single (ellipsized) line is centred in its box like the plain text path; wrapped text is
+  // top-aligned.
+  const float dy = text.wrap ? 0.0F
+                             : std::max(0.0F, (static_cast<float>(box.height) - paragraph->getHeight()) / 2.0F);
   paragraph->paint(&canvas, static_cast<float>(box.left()) + inset,
-                   static_cast<float>(box.top()));
+                   static_cast<float>(box.top()) + dy);
   canvas.restore();
 }
+
+float measure_text_width(const TextStyle& text, const FontCatalog* fonts);
 
 void paint_text(SkCanvas& canvas, const PixelRect& bounds, const TextStyle& text,
                 const FontCatalog* fonts, std::shared_ptr<ParagraphCacheEntry>* cache) {
@@ -313,6 +341,15 @@ void paint_text(SkCanvas& canvas, const PixelRect& bounds, const TextStyle& text
   if (text.wrap) {
     paint_paragraph(canvas, bounds, text, fonts, cache);
     return;
+  }
+  if (text.ellipsis) {
+    // Only a run that does not fit takes the paragraph path (to get its ellipsis); one that fits
+    // keeps the plain path, so it paints exactly as it did before.
+    const PixelRect avail = text_box(bounds, text);
+    if (measure_text_width(text, fonts) > static_cast<float>(avail.width - (2 * text.inset)) + 0.5F) {
+      paint_paragraph(canvas, bounds, text, fonts, cache);
+      return;
+    }
   }
   sk_sp<SkTypeface> primary = FontAccess::styled(
       *fonts, FontAccess::typeface(*fonts, FontAccess::effective_font(*fonts, text)),

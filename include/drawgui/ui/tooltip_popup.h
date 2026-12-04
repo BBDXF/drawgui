@@ -72,6 +72,9 @@ class Tooltip {
   std::optional<PopupHandle> handle_;
   std::optional<NodeId> shown_for_;
   std::optional<NodeId> suppressed_;
+  // A hovered node whose ellipsized text is cut off shows its full text (no explicit binding).
+  std::optional<NodeId> auto_for_;
+  std::string auto_text_;
 };
 
 }  // namespace dg

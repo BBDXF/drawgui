@@ -300,6 +300,7 @@ void compose_editor(WinState& window, NodeRecord& record) {
     widget.underline_pool.push_back(window.tree.add_child(new_id, placeholder, dg::NodeStyle{}));
   }
   content_style.text.wrap = true;
+  content_style.text.verbatim = true;
   widget.content = window.tree.add_child(new_id, placeholder, content_style);
   record.placeholder = window.tree.add_child(new_id, placeholder, dg::NodeStyle{});
   widget.caret = window.tree.add_child(new_id, placeholder, dg::NodeStyle{});

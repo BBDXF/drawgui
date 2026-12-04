@@ -330,6 +330,16 @@ inline constexpr dg_prop_id DG_PROP_OVERFLOW_Y = 76;
 // values: none | top | left | both
 inline constexpr dg_prop_id DG_PROP_STICKY = 77;
 
+// -- visual ------------------------------------------------------
+// TextStyle::ellipsis - what a text that does not fit its box shows: clip, or end with an ellipsis (CSS text-overflow). Single-line text is truncated at the box width; wrapped text ends its last visible line with the ellipsis.
+// type=enum; applies_to=box
+// values: clip | ellipsis
+inline constexpr dg_prop_id DG_PROP_TEXT_OVERFLOW = 78;
+// TextStyle::break_all - break_all lets wrapped text break between any two characters (CSS word-break: break-all); normal breaks at word boundaries (CJK always breaks between characters).
+// type=enum; applies_to=box
+// values: normal | break_all
+inline constexpr dg_prop_id DG_PROP_WORD_BREAK = 79;
+
 // -- enum property values ----------------------------------------------
 //
 // An enum-typed property travels as an ORDINAL, so the order of each
@@ -427,11 +437,17 @@ inline constexpr std::uint32_t DG_STICKY_NONE = 0;
 inline constexpr std::uint32_t DG_STICKY_TOP = 1;
 inline constexpr std::uint32_t DG_STICKY_LEFT = 2;
 inline constexpr std::uint32_t DG_STICKY_BOTH = 3;
+// text_overflow
+inline constexpr std::uint32_t DG_TEXT_OVERFLOW_CLIP = 0;
+inline constexpr std::uint32_t DG_TEXT_OVERFLOW_ELLIPSIS = 1;
+// word_break
+inline constexpr std::uint32_t DG_WORD_BREAK_NORMAL = 0;
+inline constexpr std::uint32_t DG_WORD_BREAK_BREAK_ALL = 1;
 
 // Highest id currently assigned. Boundary code uses it to reject out of
 // range ids before dispatching; it grows as properties are appended.
-inline constexpr std::uint16_t kDgPropMaxId = 77;
+inline constexpr std::uint16_t kDgPropMaxId = 79;
 
 // Number of properties defined. Not an ABI value - retired ids leave gaps,
 // so this is not the same as kDgPropMaxId.
-inline constexpr std::uint16_t kDgPropCount = 77;
+inline constexpr std::uint16_t kDgPropCount = 79;

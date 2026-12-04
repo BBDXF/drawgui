@@ -239,7 +239,7 @@ and width; re-measured when text, font, size, weight, wrap or padding change). P
 - **Auto width** = max-content (the widest line) + padding; with a bounded room and `wrap`, the
   room limits it (the text wraps; it never goes below the longest word unless `max_width` forces it).
 - **Auto height** = the text laid out at the *final* width: it grows when the width gets narrower.
-- Fixed height smaller than the text: the text is clipped by the box (no auto ellipsis yet).
+- Fixed height smaller than the text: the text is clipped by the box (or ends with an ellipsis, see below).
 - Non-wrapping text wider than its box starts at the left edge and is clipped at the right
   (centred/right-aligned overflow no longer pushes the start out of the box). `text_align` defaults to
   left for labels.
@@ -249,7 +249,15 @@ and width; re-measured when text, font, size, weight, wrap or padding change). P
 - Composed kinds: the label of checkbox / switch / radio is auto-sized. A button keeps its default
   size (app sizes win).
 
-Not implemented yet (next task): flex min-size = min-content for text (a measured child is not
-shrunk by flex; it is clamped only by the incoming constraint), automatic ellipsis and hover
-tooltip for truncated text, default max-widths (tooltip ~320px, menu ~50% window, dialog ~560px),
-`word-break: break-all`, dialog body scroll.
+Implemented defaults: `text-overflow: ellipsis` (property `text_overflow`) truncates single-line text with
+"…" and, for wrapping text in a box shorter than its lines, ends the last visible line with it; the
+default stylesheet / control builders set it for button, tab, menu item, dropdown field, table cell, list
+row (apps override with `text-overflow: clip`). `word-break: break-all` (property `word_break`) and CJK
+(breaks between characters by default, kinsoku punctuation kept with its neighbour). A hovered node whose
+ellipsized text is cut off shows its full text as a tooltip unless it has an explicit one. Tooltip max-width
+320px (wraps), menu max 50% of the window wide, dialog max 560px wide and 90% of the window tall (the body
+scrolls with the wheel), and no popup exceeds its window.
+
+Deferred (low value / large change): flex `min-width: auto` = min-content for text items (a measured child is
+still not shrunk by flex; it is clamped only by the incoming constraint, `min-width: 0` is not distinguishable
+from the default) and Button label auto-size (a button keeps its default size; a long label is ellipsized).

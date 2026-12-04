@@ -30,8 +30,44 @@ const std::string* Tooltip::text_for(NodeId id) const {
   return nullptr;
 }
 
+namespace {
+
+// The full text of an ellipsized label that is currently cut off, on `id` or just below it.
+std::optional<std::string> truncated_text(UiContext& ctx, NodeId id, int depth = 2) {
+  if (!ctx.tree.is_valid(id)) {
+    return std::nullopt;
+  }
+  const TextStyle& text = ctx.tree.style(id).text;
+  if (text.ellipsis && !text.text.empty() && !text.wrap) {
+    const PixelRect box = ctx.tree.absolute_bounds(id);
+    const int avail = box.width - text.pad_left - text.pad_right - (2 * text.inset);
+    if (measure_text_width(ctx.fonts, text.font, text.size, text.text) > avail) {
+      return text.text;
+    }
+  }
+  if (depth > 0) {
+    for (const NodeId child : ctx.tree.children(id)) {
+      if (auto found = truncated_text(ctx, child, depth - 1)) {
+        return found;
+      }
+    }
+  }
+  return std::nullopt;
+}
+
+}  // namespace
+
 TooltipEvent Tooltip::tick(UiContext& ctx, std::optional<NodeId> hovered, AnimTime now) {
   update_hover_timer(timer_, hovered, now);
+  if (hovered != auto_for_) {
+    auto_for_ = hovered;
+    auto_text_.clear();
+    if (hovered.has_value() && text_for(*hovered) == nullptr) {
+      if (auto found = truncated_text(ctx, *hovered)) {
+        auto_text_ = std::move(*found);
+      }
+    }
+  }
   if (suppressed_.has_value() && hovered != suppressed_) {
     suppressed_.reset();
   }
@@ -43,6 +79,9 @@ TooltipEvent Tooltip::tick(UiContext& ctx, std::optional<NodeId> hovered, AnimTi
     return TooltipEvent::kNone;
   }
   const std::string* text = text_for(*hovered);
+  if (text == nullptr && !auto_text_.empty()) {
+    text = &auto_text_;
+  }
   if (text == nullptr || !ctx.tree.is_valid(*hovered) || !hover_ready(timer_, now, delay_ms_)) {
     return TooltipEvent::kNone;
   }
@@ -92,7 +131,7 @@ void Tooltip::hide(UiContext& ctx) {
 
 std::optional<AnimTime> Tooltip::next_deadline() const {
   if (is_open() || !timer_.target.has_value() || timer_.target == suppressed_ ||
-      text_for(*timer_.target) == nullptr) {
+      (text_for(*timer_.target) == nullptr && !(auto_for_ == timer_.target && !auto_text_.empty()))) {
     return std::nullopt;
   }
   return AnimTime{timer_.since.ms + delay_ms_};

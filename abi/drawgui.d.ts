@@ -699,6 +699,14 @@ export const prop_enum = {
     left: 2,
     both: 3,
   },
+  text_overflow: {
+    clip: 0,
+    ellipsis: 1,
+  },
+  word_break: {
+    normal: 0,
+    break_all: 1,
+  },
 } as const;
 
 // Property ids - props/drawgui.props.toml, re-emitted (see gen_abi.py).
@@ -780,6 +788,8 @@ export const prop = {
   overflow_x: 75,
   overflow_y: 76,
   sticky: 77,
+  text_overflow: 78,
+  word_break: 79,
 } as const;
 
 // Token ids (7-6) - themes/schema.toml, re-emitted (see gen_abi.py).

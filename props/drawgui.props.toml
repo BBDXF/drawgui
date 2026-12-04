@@ -74,7 +74,7 @@ schema_version = 1
 
 [meta]
 # The id the next new property must take. Bump it when appending.
-next_id = 78
+next_id = 80
 node_kinds = ["box", "flex", "wrap", "stack"]
 
 # ---------------------------------------------------------------------------
@@ -976,3 +976,23 @@ group = "container"
 field = "sticky"
 applies_to = ["box"]
 summary = "ABI 0.14: pins a child of a scrolled container (scroll view content) on an axis: top = stays at its unscrolled y while the container scrolls vertically, left = same on x, both = both. Layout and siblings are unaffected; it paints above its siblings and is hit-tested at the pinned position. Pins against the nearest scrolled ancestor."
+
+[[property]]
+name = "text_overflow"
+id = 78
+type = "enum"
+values = ["clip", "ellipsis"]
+group = "visual"
+field = "text_overflow"
+applies_to = ["box"]
+summary = "TextStyle::ellipsis - what a text that does not fit its box shows: clip, or end with an ellipsis (CSS text-overflow). Single-line text is truncated at the box width; wrapped text ends its last visible line with the ellipsis."
+
+[[property]]
+name = "word_break"
+id = 79
+type = "enum"
+values = ["normal", "break_all"]
+group = "visual"
+field = "word_break"
+applies_to = ["box"]
+summary = "TextStyle::break_all - break_all lets wrapped text break between any two characters (CSS word-break: break-all); normal breaks at word boundaries (CJK always breaks between characters)."

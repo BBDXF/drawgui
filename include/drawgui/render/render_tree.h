@@ -140,6 +140,18 @@ struct TextStyle {
   // (SkParagraph's own `ParagraphStyle::setMaxLines`/`setEllipsis`).
   int max_lines = 0;
 
+  // CSS text-overflow: ellipsis. Text that does not fit ends with "…": a non-wrapping run is
+  // truncated at the box width (painted as one paragraph line); a wrapping run ends its last
+  // visible line when the box is too short for all lines.
+  bool ellipsis = false;
+
+  // CSS word-break: break-all. Wrapped text may break between any two characters.
+  bool break_all = false;
+
+  // The text is an editor's: byte offsets into it are meaningful, so no break hints (zero-width
+  // spaces for CJK / break-all) are inserted into the shaped text.
+  bool verbatim = false;
+
   friend bool operator==(const TextStyle&, const TextStyle&) = default;
 };
 

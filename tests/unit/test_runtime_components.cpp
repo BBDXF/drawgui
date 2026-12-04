@@ -189,6 +189,18 @@ TEST_SUITE("runtime components") {
     CHECK(t.win->set_image(button, decoded.value()) == dg::Status::kUnsupported);
   }
 
+  TEST_CASE("a default button is at least the control-height token tall, labelled or not") {
+    Rt t;
+    const dg::NodeId plain = t.add(dg::NodeKind::kButton);
+    const dg::NodeId labelled = t.add(dg::NodeKind::kButton);
+    REQUIRE(t.win->set_text(labelled, DG_PROP_TEXT, "A rather long label that will not fit in the button") ==
+            dg::Status::kOk);
+    (void)t.pump(1);
+    CHECK(t.bounds(plain).height >= 28);
+    CHECK(t.bounds(labelled).height == t.bounds(plain).height);
+    CHECK(t.bounds(labelled).width == t.bounds(plain).width);  // truncated, not grown
+  }
+
   TEST_CASE("a theme variant switch restyles a text area and a list") {
     Rt t;
     dg::Expected<dg::ThemePackage, dg::ThemeLoadError> package =

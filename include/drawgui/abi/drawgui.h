@@ -1611,6 +1611,10 @@ typedef uint16_t dg_prop_id;
 #define DG_PROP_OVERFLOW_Y 76
 /* ABI 0.14: pins a child of a scrolled container (scroll view content) on an axis: top = stays at its unscrolled y while the container scrolls vertically, left = same on x, both = both. Layout and siblings are unaffected; it paints above its siblings and is hit-tested at the pinned position. Pins against the nearest scrolled ancestor. */
 #define DG_PROP_STICKY 77
+/* TextStyle::ellipsis - what a text that does not fit its box shows: clip, or end with an ellipsis (CSS text-overflow). Single-line text is truncated at the box width; wrapped text ends its last visible line with the ellipsis. */
+#define DG_PROP_TEXT_OVERFLOW 78
+/* TextStyle::break_all - break_all lets wrapped text break between any two characters (CSS word-break: break-all); normal breaks at word boundaries (CJK always breaks between characters). */
+#define DG_PROP_WORD_BREAK 79
 
 /* Enum property values (ABI 0.2): the ordinal dg_value::bits carries for
  * a DG_VALUE_ENUM write - the same DG_<PROP>_<VALUE> names
@@ -1698,6 +1702,12 @@ typedef uint16_t dg_prop_id;
 #define DG_STICKY_TOP 1u
 #define DG_STICKY_LEFT 2u
 #define DG_STICKY_BOTH 3u
+/* text_overflow */
+#define DG_TEXT_OVERFLOW_CLIP 0u
+#define DG_TEXT_OVERFLOW_ELLIPSIS 1u
+/* word_break */
+#define DG_WORD_BREAK_NORMAL 0u
+#define DG_WORD_BREAK_BREAK_ALL 1u
 
 #endif /* !__cplusplus */
 

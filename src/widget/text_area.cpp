@@ -42,6 +42,7 @@ const Paragraph* ensure_layout(const FontCatalog& fonts, const TextStyle& base, 
   TextStyle style = base;
   style.text = text.empty() ? std::string(" ") : text;
   style.wrap = true;
+  style.verbatim = true;
   style.max_lines = 0;
   style.inset = 0;
   style.align = TextAlign::kLeft;
@@ -232,6 +233,7 @@ void WidgetSet::text_area_refresh_display(RenderTree& tree, const FontCatalog& f
 
   style.text = projection.text;
   style.wrap = true;
+  style.verbatim = true;
   style.align = TextAlign::kLeft;
   style.inset = 0;
   tree.set_text(widget.content, style);

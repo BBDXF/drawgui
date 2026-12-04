@@ -399,3 +399,26 @@ TEST_CASE("Table: 10k rows on a fixed pool, selection, sort requests, column wid
   CHECK(f.live_nodes() == baseline);
   CHECK(f.widgets.count() == widgets_before);
 }
+
+TEST_CASE("Table: cells are single-line with an ellipsis by default") {
+  Fixture f;
+  dg::ControlContext ctx = f.ctx();
+  dg::Table table;
+  dg::TableSpec spec;
+  dg::TableColumn col;
+  col.title = "Name";
+  col.width_px = 60;
+  spec.columns = {col};
+  spec.rows = {{"a very long cell value that cannot fit"}};
+  spec.viewport_height = 100;
+  spec.box.width = 200;
+  table.build(ctx, LayoutTree::root(), spec);
+  f.layout.layout_full();
+  table.sync(ctx);
+  const std::vector<NodeId> cells = f.tree().children(table.pool()[0]);
+  REQUIRE(cells.size() == 1);
+  const dg::TextStyle& text = f.tree().style(cells[0]).text;
+  CHECK(text.ellipsis);
+  CHECK_FALSE(text.wrap);
+  CHECK(f.tree().style(table.header_cells()[0]).text.ellipsis);
+}

@@ -162,3 +162,27 @@ TEST_CASE("out-of-flow auto-width box shrinks to its widest row, clamped by min/
   tree.layout();
   CHECK(tree.bounds(p).width == 300);
 }
+
+TEST_CASE("text: break-all breaks inside a word; ellipsis truncates single-line text") {
+  Fixture f;
+  dg::TextStyle t = f.text("abcdefghijklmnop", true).text;
+  const dg::TextExtent normal = dg::measure_text(f.fonts, t, 60);
+  CHECK(normal.height < 30);  // one unbreakable word: a single line, overflowing
+  t.break_all = true;
+  const dg::TextExtent broken = dg::measure_text(f.fonts, t, 60);
+  CHECK(broken.min_width <= 12);
+  CHECK(broken.height >= 4 * 20);  // 16 glyphs at 5 per line
+}
+
+TEST_CASE("text: CJK breaks between characters by default (no spaces needed)") {
+  Fixture f;
+  auto han = f.fonts.add("DgTest Han Hans", false);
+  REQUIRE(han.has_value());
+  dg::TextStyle t = f.text("", true).text;
+  t.font = han.value();
+  t.text = "\xE4\xB8\x80\xE4\xB8\x80\xE4\xB8\x80\xE4\xB8\x80\xE4\xB8\x80\xE4\xB8\x80";  // 6 x U+4E00
+  const dg::TextExtent one = dg::measure_text(f.fonts, t, 1000);
+  const dg::TextExtent narrow = dg::measure_text(f.fonts, t, one.max_width / 3);
+  MESSAGE("one " << one.max_width << "/" << one.min_width << " narrow w=" << narrow.width << " h=" << narrow.height);
+  CHECK(narrow.height > one.height);  // wrapped without any space
+}

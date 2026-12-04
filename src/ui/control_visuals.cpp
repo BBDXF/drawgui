@@ -258,7 +258,9 @@ void paint_part_text(ControlContext& ctx, NodeId node, const PixelRect& rect,
   const Color color = muted_text(ctx.style);
   if (now.text != text || now.color != color || now.align != align || now.font != ctx.font ||
       now.size != ctx.style.font_size) {
-    tree.set_text(node, text_style(ctx, text, color, align));
+    TextStyle fresh = text_style(ctx, text, color, align);
+    fresh.ellipsis = true;
+    tree.set_text(node, fresh);
   }
 }
 
@@ -351,6 +353,7 @@ TabsNodes build_tabs(ControlContext& ctx, NodeId parent, const TabsSpec& spec) {
     label_box.grow = 1;
     NodeStyle label;
     label.text = text_style(ctx, item.label, style.on_surface, TextAlign::kCenter);
+    label.text.ellipsis = true;
     if (item.icon.is_valid()) {
       label.icon.source = item.icon;
       label.icon.size = style.icon;
@@ -422,6 +425,7 @@ RowListNodes build_tree(ControlContext& ctx, NodeId parent, const TreeViewSpec& 
     ctx.layout.add_child(row, part_box, disclosure);
     NodeStyle label;
     label.text = text_style(ctx, "", style.on_surface, TextAlign::kLeft);
+    label.text.ellipsis = true;
     ctx.layout.add_child(row, part_box, label);
     if (rich) {
       for (int part = 0; part < 3; ++part) {  // check, icon, secondary
@@ -502,6 +506,7 @@ RowListNodes build_table(ControlContext& ctx, NodeId parent, const TableSpec& sp
     cell.fill = header_fill;
     cell.text = text_style(ctx, column.title, muted_text(style), TextAlign::kLeft);
     cell.text.inset = style.padding;
+    cell.text.ellipsis = true;
     BoxStyle cell_box = column_box(column, header_height - 1);
     if (&column != &spec.columns.back()) {
       // Column separator.
@@ -539,6 +544,7 @@ RowListNodes build_table(ControlContext& ctx, NodeId parent, const TableSpec& sp
       NodeStyle cell;
       cell.text = text_style(ctx, "", style.on_surface, TextAlign::kLeft);
       cell.text.inset = style.padding;
+      cell.text.ellipsis = true;
       BoxStyle cell_box = column_box(column, style.row_height);
       if (rich) {
         cell_box.kind = LayoutKind::kLeaf;

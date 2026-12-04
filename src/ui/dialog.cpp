@@ -1,5 +1,6 @@
 #include "drawgui/ui/dialog.h"
 
+#include <algorithm>
 #include <utility>
 
 #include "drawgui/widget/focus.h"
@@ -131,6 +132,15 @@ DialogResult Dialog::finish(UiContext& ctx, std::optional<int> button) {
 DialogResult Dialog::handle_pointer(UiContext& ctx, const PointerEvent& event) {
   if (!handle_.has_value() || !handle_->open || event.window != handle_->window) {
     return {};
+  }
+  if (event.action == PointerAction::kWheel && ctx.tree.is_valid(body_)) {
+    // A body taller than its (window-limited) area scrolls.
+    const int visible = ctx.tree.local_bounds(body_).height;
+    const int content = body_content_top_ + spec_.body_height;
+    const int top = std::clamp(ctx.tree.scroll_offset(body_).y - static_cast<int>(event.wheel_y * 40.0F), 0,
+                               std::max(0, content - visible));
+    ctx.tree.set_scroll_offset(body_, PixelPoint{0, top});
+    return DialogResult{DialogEvent::kHandled, std::nullopt, std::nullopt};
   }
   if (event.action != PointerAction::kDown) {
     return DialogResult{DialogEvent::kHandled, std::nullopt, std::nullopt};

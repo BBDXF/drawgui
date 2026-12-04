@@ -13,6 +13,8 @@ constexpr int kFrame = 1;        // menu border width
 constexpr int kMenuInset = 4;    // gap between the menu frame and its rows, all sides
 constexpr int kTooltipHeight = 26;
 constexpr int kTooltipPadX = 10;
+constexpr int kTooltipMaxWidth = 320;
+constexpr int kDialogMaxWidth = 560;
 constexpr int kTitleHeight = 24;
 constexpr int kTitleGap = 6;     // title baseline area -> body
 constexpr int kButtonMinWidth = 84;
@@ -114,10 +116,18 @@ PixelSize menu_size(const UiContext& ctx, const MenuSpec& spec) {
           widest, icon + measure_text_width(ctx.fonts, ctx.font, style.font_size, item.text));
     }
   }
-  const int width =
+  int width =
       std::max(spec.min_width, widest + check_column + shortcut_column(ctx, spec) +
                                    ((check_column > 0 ? 1 : 2) * style.padding) +
                                    (2 * style.padding) + (2 * (kFrame + kMenuInset)));
+  // A menu is at most half the window wide (items ellipsize) and never taller than the window.
+  const PixelSize window = ctx.tree.viewport();
+  if (window.width > 0) {
+    width = std::min(width, std::max(spec.min_width, window.width / 2));
+  }
+  if (window.height > 0) {
+    height = std::min(height, window.height);
+  }
   return PixelSize{width, height};
 }
 
@@ -188,6 +198,7 @@ std::vector<NodeId> build_menu(UiContext& ctx, NodeId parent, const MenuSpec& sp
     label.text = text_style(ctx, item.text, style.font_size,
                             item_text_color(style, item, false), TextAlign::kLeft);
     label.text.inset = check_column > 0 ? 0 : style.padding;
+    label.text.ellipsis = true;
     if (item.icon.is_valid()) {
       label.icon.source = item.icon;
       label.icon.size = style.icon;
@@ -220,7 +231,15 @@ void paint_menu_item(UiContext& ctx, NodeId row, const MenuItem& item, bool high
 
 PixelSize tooltip_size(const UiContext& ctx, const std::string& text) {
   const int width = measure_text_width(ctx.fonts, ctx.font, ctx.style.small_font_size, text);
-  return PixelSize{width + (2 * kTooltipPadX), kTooltipHeight};
+  if (width + (2 * kTooltipPadX) <= kTooltipMaxWidth) {
+    return PixelSize{width + (2 * kTooltipPadX), kTooltipHeight};
+  }
+  // Longer than the cap: wrap at the maximum width and grow taller.
+  TextStyle wrapped = text_style(ctx, text, ctx.style.small_font_size, ctx.style.surface, TextAlign::kLeft);
+  wrapped.wrap = true;
+  const int inner = kTooltipMaxWidth - (2 * kTooltipPadX);
+  const int height = wrapped_height(ctx, wrapped, inner);
+  return PixelSize{kTooltipMaxWidth, std::max(kTooltipHeight, height + 8)};
 }
 
 void build_tooltip(UiContext& ctx, NodeId parent, const std::string& text, PixelSize size) {
@@ -236,6 +255,12 @@ void build_tooltip(UiContext& ctx, NodeId parent, const std::string& text, Pixel
   NodeStyle label;
   label.text =
       text_style(ctx, text, style.small_font_size, style.surface, TextAlign::kCenter);
+  if (size.height > kTooltipHeight || size.width >= kTooltipMaxWidth) {
+    label.text.wrap = true;
+    label.text.align = TextAlign::kLeft;
+    ctx.tree.add_child(node, PixelRect{kTooltipPadX, 4, size.width - (2 * kTooltipPadX), size.height - 8}, label);
+    return;
+  }
   ctx.tree.add_child(node, PixelRect{0, 0, size.width, size.height}, label);
 }
 
@@ -249,7 +274,7 @@ DialogNodes build_dialog(UiContext& ctx, NodeId parent, PixelSize window,
   scrim.fill = style.scrim;
   ctx.tree.add_child(parent, PixelRect{0, 0, window.width, window.height}, scrim);
 
-  const int width = std::min(spec.panel_size.width, std::max(0, window.width - pad));
+  const int width = std::min({spec.panel_size.width, kDialogMaxWidth, std::max(0, window.width - pad)});
   const int inner = dialog_inner_width(ctx, window, spec);
 
   // Body text sits a step below the title: the same hue, pulled toward the
@@ -258,10 +283,12 @@ DialogNodes build_dialog(UiContext& ctx, NodeId parent, PixelSize window,
                                    mix(style.on_surface, style.surface, 0.22F), TextAlign::kLeft);
   body_text.wrap = true;
   const int body_text_height = wrapped_height(ctx, body_text, inner);
-  const int body_area = body_text_height + spec.body_height;
-
-  const int needed = pad + kTitleHeight + kTitleGap + body_area + pad + style.control_height + pad;
-  const int height = std::max(spec.panel_size.height, needed);
+  const int chrome = pad + kTitleHeight + kTitleGap + pad + style.control_height + pad;
+  const int content_area = body_text_height + spec.body_height;
+  // The panel is at most 90% of the window tall; a body that does not fit scrolls inside it.
+  const int max_height = std::max(chrome, window.height * 9 / 10);
+  const int height = std::min(std::max(spec.panel_size.height, chrome + content_area), max_height);
+  const int body_area = std::min(content_area, std::max(0, height - chrome));
   const int x = (window.width - width) / 2;
   const int y = std::max(0, (window.height - height) / 2);
 
@@ -279,6 +306,9 @@ DialogNodes build_dialog(UiContext& ctx, NodeId parent, PixelSize window,
   ctx.tree.add_child(nodes.panel, PixelRect{pad, pad, inner, kTitleHeight}, title);
 
   NodeStyle body;
+  if (body_area < content_area) {
+    body.overflow = Overflow::kClip;  // taller than the room the window leaves: scrolls
+  }
   nodes.body = ctx.tree.add_child(
       nodes.panel, PixelRect{pad, pad + kTitleHeight + kTitleGap, inner, body_area}, body);
   nodes.body_content_top = body_text_height;
@@ -331,7 +361,7 @@ DialogNodes build_dialog(UiContext& ctx, NodeId parent, PixelSize window,
 
 int dialog_inner_width(const UiContext& ctx, PixelSize window, const DialogSpec& spec) {
   const int pad = 3 * ctx.style.padding;
-  const int width = std::min(spec.panel_size.width, std::max(0, window.width - pad));
+  const int width = std::min({spec.panel_size.width, kDialogMaxWidth, std::max(0, window.width - pad)});
   return std::max(0, width - (2 * pad));
 }
 

@@ -41,7 +41,8 @@ constexpr std::string_view kDefaultSheet = R"CSS(
 .dg-dialog .title { font-size: 16px; font-weight: 600; color: var(--color-on-surface); }
 .dg-dialog .body { color: var(--color-on-surface); }
 .dg-dialog .title, .dg-dialog .body .text { text-align: left; }
-.dg-dropdown .field { text-align: left; }
+.dg-dropdown .field { text-align: left; text-overflow: ellipsis; }
+.dg-menu-popup .item .label, .dg-tabs .tab .label { text-overflow: ellipsis; }
 .dg-menubar .bar-item .label, .dg-tabs .tab .label { text-align: center; }
 .dg-tabs .tab-bar { background: var(--color-surface-alt); }
 .dg-tabs .tab { color: var(--color-on-surface-muted); }
@@ -52,6 +53,7 @@ constexpr std::string_view kDefaultSheet = R"CSS(
 .dg-tabs .panel { color: var(--color-on-surface); }
 /* ---- Button ---- */
 Button, .dg-button { background: var(--color-primary); color: var(--color-on-primary);
+         text-overflow: ellipsis;
          font-size: var(--size-font);
          border-radius: var(--radius-control); }
 Button:hover, .dg-button:hover { background: var(--color-primary-hover); }

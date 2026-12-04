@@ -402,6 +402,44 @@ TEST_CASE("tooltip: shows after the delay via the clock seam, hides on leave") {
   CHECK(tooltip.tick(ctx, f.button_a, AnimTime{9500}) == dg::TooltipEvent::kShown);
 }
 
+TEST_CASE("tooltip: long text wraps at the 320px max width and grows taller") {
+  Fixture f;
+  dg::UiContext ctx = f.ctx();
+  dg::Tooltip tooltip{100};
+  tooltip.bind(f.button_a, "short");
+  tooltip.bind(f.button_b, std::string(400, 'w'));
+  tooltip.tick(ctx, f.button_a, AnimTime{0});
+  REQUIRE(tooltip.tick(ctx, f.button_a, AnimTime{100}) == dg::TooltipEvent::kShown);
+  const int short_h = tooltip.handle()->content_bounds.height;
+  CHECK(tooltip.handle()->content_bounds.width < 320);
+  tooltip.tick(ctx, std::nullopt, AnimTime{200});
+  tooltip.tick(ctx, f.button_b, AnimTime{300});
+  REQUIRE(tooltip.tick(ctx, f.button_b, AnimTime{400}) == dg::TooltipEvent::kShown);
+  CHECK(tooltip.handle()->content_bounds.width <= 320);
+  CHECK(tooltip.handle()->content_bounds.height > short_h);
+}
+
+TEST_CASE("tooltip: truncated ellipsis text shows itself unless an explicit tooltip exists") {
+  Fixture f;
+  dg::UiContext ctx = f.ctx();
+  NodeStyle st = f.tree.style(f.button_b);
+  st.text.text = std::string(60, 'w');
+  st.text.font = f.font;
+  st.text.size = 20.0F;
+  st.text.ellipsis = true;
+  f.tree.set_style(f.button_b, st);
+  dg::Tooltip tooltip{100};
+  tooltip.tick(ctx, f.button_b, AnimTime{0});
+  CHECK(tooltip.next_deadline().has_value());
+  CHECK(tooltip.tick(ctx, f.button_b, AnimTime{100}) == dg::TooltipEvent::kShown);
+  tooltip.tick(ctx, std::nullopt, AnimTime{200});
+  // A text that fits gets none.
+  st.text.text = "ok";
+  f.tree.set_style(f.button_b, st);
+  tooltip.tick(ctx, f.button_b, AnimTime{300});
+  CHECK(tooltip.tick(ctx, f.button_b, AnimTime{900}) == dg::TooltipEvent::kNone);
+}
+
 TEST_CASE("tooltip: a press hides it and suppresses it until the pointer leaves") {
   Fixture f;
   dg::UiContext ctx = f.ctx();
@@ -534,3 +572,21 @@ TEST_CASE("dialog: repeated open/close returns the node count to baseline") {
 }
 
 }  // namespace
+
+TEST_CASE("dialog: a tall body is capped to the window and scrolls") {
+  Fixture f;
+  dg::UiContext ctx = f.ctx();
+  dg::Dialog dialog;
+  dg::DialogSpec spec;
+  spec.title = "Long";
+  spec.body = std::string(4000, 'w');  // wraps to far more lines than a 300px window holds
+  REQUIRE(dialog.open(ctx, spec, std::nullopt));
+  const PixelRect panel = f.tree.absolute_bounds(f.tree.parent(dialog.body()));
+  CHECK(panel.height <= kViewport.height * 9 / 10);
+  CHECK(panel.width <= 560);
+  CHECK(f.tree.scroll_offset(dialog.body()).y == 0);
+  dg::PointerEvent wheel = f.pointer(PointerAction::kWheel, panel.x + 10, panel.y + 60);
+  wheel.wheel_y = -2.0F;
+  dialog.handle_pointer(ctx, wheel);
+  CHECK(f.tree.scroll_offset(dialog.body()).y > 0);
+}
