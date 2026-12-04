@@ -252,7 +252,7 @@
 - `TREE`：240×240，虚拟化（固定行节点池）；点击、Up/Down/Left/Right/Home/End/PageUp/PageDown/Enter 选中/展开/折叠，滚轮和滚动条滚动。
 - `TABLE`：360×240，虚拟化，带表头；点击行或 Up/Down/Home/End/PageUp/PageDown 选中（`TABLE_SELECT`），按可排序表头产生 `TABLE_SORT`——调用方排好数据、重新 `dg_table_set_cells()`、再 `dg_table_set_sort_indicator()`。
 - `TREE`/`TABLE` 的视口在每次布局后跟随节点尺寸（像素或百分比 `DG_PROP_HEIGHT`、`DG_PROP_GROW`、父容器 stretch 都生效）；`PROGRESS` 的轨道填满节点。除 `TABS` 的面板外，组件节点不接受 `dg_node_insert_before()` 子节点。
-- 纯 C 示例：`examples/28_c_components`（`--verify` 在 CTest 里跑）。
+- 纯 C 示例：`examples/01_hello_c`（`--verify` 在 CTest 里跑）。
 
 ### 滑块与单选（0.2）
 
@@ -328,7 +328,7 @@
 
 ### 仅测试用（`dg_debug_*`，十二个，**非稳定面**）
 
-这些函数只是为了让 `examples/19_c_client`、`26_text_area`、`28_c_components` 的 CTest 用例、`tests/unit/` 的 ABI 单元测试与 `tests/golden/`
+这些函数只是为了让 `examples/01_hello_c`、`05_text`、`01_hello_c` 的 CTest 用例、`tests/unit/` 的 ABI 单元测试与 `tests/golden/`
 的 ABI 场景能在无显示环境下通过真实的 SDL 事件队列驱动点击/按键/文字输入、
 并截取帧像素；**不是**给真实宿主使用的
 生产接口，`abi/drawgui.def.toml` 文件头注释本身也这样声明。

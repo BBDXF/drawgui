@@ -4,9 +4,9 @@ C ABI（`drawgui.h`）是这一层之上的薄壳。C++ 程序可以直接使用
 `include/drawgui/app/`。本页是运行时的总览与 API 参考；`doc/guide/` 里其它每篇都先讲
 `dg::App` 的用法，再在「直接使用底层」一节讲不用运行时时要自己承担的义务。
 
-建在运行时上的示例：`examples/11_form_controls`、`12_text_input`、`15_list`、
-`22_dropdown_menu`、`23_menu_tooltip_dialog`、`25_showcase`（大多数控件放在一个窗口里）、
-`27_data_widgets`、`29_enterprise`（一个完整的资产管理桌面应用：菜单栏、工具栏、树/表格/
+建在运行时上的示例：`examples/03_gallery`、`05_text`、`04_data`、
+`06_popups`、`03_gallery`（大多数控件放在一个窗口里）、
+`04_data`（一个完整的资产管理桌面应用：菜单栏、工具栏、树/表格/
 页签主从界面、行菜单、快捷键、表单对话框、关闭确认、动画）。共用的启动代码在
 `examples/common/example_app.h`；其余编号示例是直接使用底层的教学示例。
 
@@ -71,7 +71,7 @@ C ABI（`drawgui.h`）是这一层之上的薄壳。C++ 程序可以直接使用
   64 位值（下标、转成整数的指针……），省得自己维护 `NodeId → 对象` 的表。运行时从不读取、
   从不解引用它，事件里也不带；没设过为 0，`move` 保留，`remove` 后随节点消失（之后
   `kInvalidNode`，复用同一槽位的新节点从 0 开始）。组合类节点的内部子节点不能设
-  （`kInvalidNode`）。`examples/29_enterprise` 用它给「标签」页里动态生成的复选框和移除按钮记标签 id。
+  （`kInvalidNode`）。`examples/04_data` 用它给「标签」页里动态生成的复选框和移除按钮记标签 id。
 - 尺寸：`kBox` 等节点创建时带默认尺寸（`kBox` 240×120），`prop::width_auto()` /
   `prop::height_auto()` 去掉它，回到按内容/由父容器决定（[layout.md](layout.md)）。
 - 主题：按钮、复选框、单选等控件的颜色来自主题 token，切换主题自动重涂；你在它们上
@@ -183,7 +183,7 @@ std::string label = app.chord_label("Ctrl+S").value();   // "Ctrl+S"，放进 Me
   用户绑定（应用级和所有窗口的作用域级），没有则 `kUnknownId`。
 - `scope_action(node, action_id)` 让一个节点消费某个内置 action（第 2 级路由）。
 - 编辑键优先、遮蔽规则、对话框期间的行为见 [input.md](input.md)「应用自定义快捷键」。
-  菜单项显示快捷键文字、带命令号见 [popups.md](popups.md)。完整用法：`examples/29_enterprise`
+  菜单项显示快捷键文字、带命令号见 [popups.md](popups.md)。完整用法：`examples/04_data`
   （菜单栏与快捷键共用一个命令分发）。
 
 ## 关闭确认
@@ -208,7 +208,7 @@ options.close_confirmation = true;          // 或之后 win->set_close_confirma
   不受关闭确认影响。
 - C ABI：`dg_window_set_close_confirmation(window, on)`、`DG_EVENT_CLOSE_REQUESTED`、
   `dg_window_close(window)`。
-- 示例：`examples/29_enterprise` 把标题栏关闭和「文件 → 退出」走同一条路径：有未保存修改时弹出「保存并退出 / 不保存 / 取消」对话框。
+- 示例：`examples/04_data` 把标题栏关闭和「文件 → 退出」走同一条路径：有未保存修改时弹出「保存并退出 / 不保存 / 取消」对话框。
 
 ## 调试
 
@@ -219,7 +219,7 @@ options.close_confirmation = true;          // 或之后 win->set_close_confirma
 - 测试用的输入注入走 `App::window_manager()` 的 `warp_pointer()`、`post_pointer_button()`、
   `post_key()`、`post_logical_key()`、`post_text_input()` 等——与 C ABI 的 `dg_debug_*` 是同一条
   路径（见 `tests/unit/runtime_fixture.h`、`examples/common/example_app.h`、
-  `examples/29_enterprise/probe.h`）。SDL dummy 驱动下同时开着多个窗口时，`warp_pointer()` 产生的
+  `examples/04_data`）。SDL dummy 驱动下同时开着多个窗口时，`warp_pointer()` 产生的
   移动事件可能不会送达后建的窗口，需要拖动的检查最好只开一个窗口。
 
 ## 逃生舱约定

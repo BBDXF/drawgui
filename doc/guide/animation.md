@@ -116,7 +116,7 @@ slide_handle_ = engine_.animate(scene.tree, scene.handles.slide_chip, DG_PROP_LE
                                 anim_scene::kSlideDurationMs, dg::kCurveEaseInOut);
 ```
 
-（`examples/17_animation/anim_window.cpp`）
+（`examples/03_gallery`）
 
 覆盖所有 `PropType::k_float`/`k_length`/`k_color` 属性——`PropValue` 里
 "有明确的中间值"的三种标量类型。`k_enum`/`k_gradient`/`k_shadow`/
@@ -256,8 +256,8 @@ paint）而言完全无法区分。
 
 ## 相关 example
 
-- `examples/17_animation` — 三个真实客户端：显式 `animate()` 做滑动、
+- `examples/03_gallery` — 三个真实客户端：显式 `animate()` 做滑动、
   隐式 transition 做 hover 背景色渐变、四段串联的一次性动画做光标闪烁，
   以及 `--reduced-motion` 的降级效果。
-- `examples/29_enterprise` — 运行时：`Window::animate()` 让状态栏的新提示淡入、展开详情面板时淡入；
+- `examples/04_data` — 运行时：`Window::animate()` 让状态栏的新提示淡入、展开详情面板时淡入；
   `--reduced-motion` 对应 `App::set_reduced_motion(true)`，动画在下一次 `pump()` 直接到终值。

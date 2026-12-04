@@ -36,8 +36,8 @@ const dg::NodeId field = window->create(dg::NodeKind::kTextField, root).value();
   缩进、换行宽度变窄、`padding_t` 下移）。
 - `DG_PROP_MAX_LENGTH` 限制编辑框长度。
 - 表单对话框里的编辑框和窗口里的一样工作（见 [popups.md](popups.md)「表单对话框」）。
-- 示例：`examples/12_text_input`（C++ 运行时）、`examples/26_text_area`（C ABI）、
-  `examples/29_enterprise`（搜索框和表单对话框里的编辑框）。
+- 示例：`examples/05_text`（C++ 运行时）、`examples/05_text`（C ABI）、
+  `examples/04_data`（搜索框和表单对话框里的编辑框）。
 
 下面的「直接使用底层」讲文本栈本身。
 
@@ -146,7 +146,7 @@ style.text = wrapped;
 tree.add_child(parent, box, style);
 ```
 
-`Paragraph::build()` 是**不可变**的一次性测量：想用不同宽度，就再 `build()` 一次，不能原地重新排版。`ParagraphMetrics` 除了 `height` 还报告 `line_count` 和 `exceeded_max_lines`（是否被 `max_lines` 截断）。完整流程见 `examples/20_multiline_text/multiline_scene.cpp` 里的 `wrapped_height()` 函数。
+`Paragraph::build()` 是**不可变**的一次性测量：想用不同宽度，就再 `build()` 一次，不能原地重新排版。`ParagraphMetrics` 除了 `height` 还报告 `line_count` 和 `exceeded_max_lines`（是否被 `max_lines` 截断）。完整流程见 `examples/05_text` 里的 `wrapped_height()` 函数。
 
 #### 让一段文本混合多种文字（拉丁字母、中文、emoji）
 
@@ -181,7 +181,7 @@ widgets.text_field_click(tree.render(), fonts, field_node, pointer_x, /*extend_s
 widgets.text_field_set_focus(tree.render(), fonts, field_node, /*focused=*/true);
 ```
 
-`text_field_insert()` 会对输入做 UTF-8 净化（`sanitize_utf8()`，坏字节替换为 U+FFFD）并丢弃 ASCII 控制字符（换行/Tab 之类，单行框没有意义）。`cursor`/`selection_anchor` 永远落在字位簇边界上（`grapheme_boundaries()`），因为所有修改都通过这些边界查询来定位，从不做原始字节算术——这就是「grapheme cluster 正确」的含义：退格键删掉一个 emoji 家族组合表情，而不是它内部的某一个码点。完整调用序列见 `tests/unit/test_text_input.cpp`；运行时里的同一路径见 `examples/12_text_input`。
+`text_field_insert()` 会对输入做 UTF-8 净化（`sanitize_utf8()`，坏字节替换为 U+FFFD）并丢弃 ASCII 控制字符（换行/Tab 之类，单行框没有意义）。`cursor`/`selection_anchor` 永远落在字位簇边界上（`grapheme_boundaries()`），因为所有修改都通过这些边界查询来定位，从不做原始字节算术——这就是「grapheme cluster 正确」的含义：退格键删掉一个 emoji 家族组合表情，而不是它内部的某一个码点。完整调用序列见 `tests/unit/test_text_input.cpp`；运行时里的同一路径见 `examples/05_text`。
 
 #### 多行文本编辑（text area）
 
@@ -223,8 +223,8 @@ manager->stop_text_input(window_id);
 
 ## 相关 example
 
-- `examples/06_font_fallback` —— 回退链、多脚本混排
-- `examples/20_multiline_text` —— wrap + `Paragraph::build()` 的完整测量流程
-- `examples/12_text_input` —— 单行编辑、选区、光标移动
-- `examples/26_text_area` —— 多行编辑、软换行 Home/End、滚动
-- `examples/12_text_input`（IME 部分）—— `TextEditingEvent`/composition 预览
+- `examples/05_text` —— 回退链、多脚本混排
+- `examples/05_text` —— wrap + `Paragraph::build()` 的完整测量流程
+- `examples/05_text` —— 单行编辑、选区、光标移动
+- `examples/05_text` —— 多行编辑、软换行 Home/End、滚动
+- `examples/05_text`（IME 部分）—— `TextEditingEvent`/composition 预览

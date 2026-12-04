@@ -41,7 +41,7 @@ There are two ways to use it:
   behind Chrome and Flutter: anti-aliased shapes and rounded corners, smooth
   gradients, soft shadows, group opacity, vector SVG and high-quality text, the
   same on every machine. Lower-level C++ code can still reach the Skia canvas
-  directly (see `examples/02_skia_cpu_gallery`); a custom-paint node inside the
+  directly (see `examples/03_gallery`); a custom-paint node inside the
   runtime is not available yet.
 - **Flexbox layout.** A layout model close to CSS Flexbox: row and column
   direction, wrapping into several lines, `justify` (start/end/center,
@@ -160,7 +160,7 @@ See `doc/limitations.md` for the full list of known gaps.
 cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
 cmake --build build
 ctest --test-dir build --output-on-failure
-./build/examples/drawgui_showcase
+./build/examples/drawgui_qjs examples/03_gallery/main.js
 ```
 
 The first configure downloads a prebuilt Skia and doctest. See

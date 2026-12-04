@@ -52,7 +52,7 @@ add_custom_target(drawgui_test_fonts DEPENDS "${DRAWGUI_TEST_FONT_STAMP}")
 # drawgui_golden_test: the comparator is what test_golden_image.cpp exercises,
 # and there is no library target holding it.
 #
-# examples/03_damage_repaint/scene.cpp is compiled in for a different reason.
+# tests/scenes/damage_scene.cpp (the scene the old damage demo animated) is compiled in for a different reason.
 # The damage verification compares a partially repainted frame against a fully
 # repainted one byte for byte, and that comparison is worth much more when it
 # runs the scene that is actually on screen than when it runs a second scene
@@ -124,10 +124,10 @@ add_executable(drawgui_unit_test
   headers/app_refs.cpp
   headers/app_limits.cpp
   golden/golden_image.cpp
-  ${CMAKE_CURRENT_LIST_DIR}/../examples/03_damage_repaint/scene.cpp
-  ${CMAKE_CURRENT_LIST_DIR}/../examples/04_layout/layout_scene.cpp
-  ${CMAKE_CURRENT_LIST_DIR}/../examples/05_widgets/widget_scene.cpp
-  ${CMAKE_CURRENT_LIST_DIR}/../examples/10_scrolling/scroll_scene.cpp)
+  ${CMAKE_CURRENT_LIST_DIR}/scenes/damage_scene.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/scenes/layout_scene.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/scenes/widget_scene.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/scenes/scroll_scene.cpp)
 
 # 8-4's clipboard tests construct a real dg::WindowManager (the seam is
 # METHODS ON IT, not a free function - window_manager.h's own comment on
@@ -191,14 +191,11 @@ endif()
 
 target_include_directories(drawgui_unit_test PRIVATE
   ${CMAKE_CURRENT_LIST_DIR}/golden
-  ${CMAKE_CURRENT_LIST_DIR}/../examples/03_damage_repaint
-  ${CMAKE_CURRENT_LIST_DIR}/../examples/04_layout
-  ${CMAKE_CURRENT_LIST_DIR}/../examples/05_widgets
 
-  # 8-3c's keyboard-scrolling test reuses examples/10_scrolling's own scene
+  # 8-3c's keyboard-scrolling test reuses tests/scenes/scroll_scene's scene
   # (scroll_scene::build()) rather than a second, hand-rolled fixture - the
   # identical precedent the two directories above already set.
-  ${CMAKE_CURRENT_LIST_DIR}/../examples/10_scrolling
+  ${CMAKE_CURRENT_LIST_DIR}/scenes
 
   # src/ so that the clip geometry can be tested DIRECTLY rather than only
   # through the pixels it produces. Two of the fifteen defect injections for
@@ -261,16 +258,16 @@ add_test(NAME unit
 # that `ctest -R layout` answers the question directly instead of requiring a
 # reader to know it is one case inside a suite called `unit`.
 #
-# Built unconditionally. It shares its scene with examples/04_layout but needs
+# Built unconditionally. It shares its scene with tests/scenes/layout_scene but needs
 # neither SDL3 nor a display, which is what lets it gate CI while the demo it
 # describes cannot.
 add_executable(drawgui_layout_identity
   layout/layout_identity_main.cpp
-  ${CMAKE_CURRENT_LIST_DIR}/../examples/04_layout/layout_check.cpp
-  ${CMAKE_CURRENT_LIST_DIR}/../examples/04_layout/layout_scene.cpp)
+  ${CMAKE_CURRENT_LIST_DIR}/scenes/layout_check.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/scenes/layout_scene.cpp)
 
 target_include_directories(drawgui_layout_identity PRIVATE
-  ${CMAKE_CURRENT_LIST_DIR}/../examples/04_layout)
+  ${CMAKE_CURRENT_LIST_DIR}/scenes)
 
 target_link_libraries(drawgui_layout_identity PRIVATE
   drawgui::drawgui
@@ -293,11 +290,11 @@ add_test(NAME layout.incremental_equals_full
 # window, so CI can run it.
 add_executable(drawgui_widget_identity
   widget/widget_identity_main.cpp
-  ${CMAKE_CURRENT_LIST_DIR}/../examples/05_widgets/widget_check.cpp
-  ${CMAKE_CURRENT_LIST_DIR}/../examples/05_widgets/widget_scene.cpp)
+  ${CMAKE_CURRENT_LIST_DIR}/scenes/widget_check.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/scenes/widget_scene.cpp)
 
 target_include_directories(drawgui_widget_identity PRIVATE
-  ${CMAKE_CURRENT_LIST_DIR}/../examples/05_widgets
+  ${CMAKE_CURRENT_LIST_DIR}/scenes
 
   # src/ so that the clip geometry can be tested DIRECTLY rather than only
   # through the pixels it produces. Two of the fifteen defect injections for
@@ -339,7 +336,7 @@ target_link_libraries(drawgui_golden_test PRIVATE
 # C ABI to link against on a machine without SDL3. abi_label_scene.cpp/.h
 # are therefore only added to this target, and DRAWGUI_GOLDEN_HAVE_ABI_SCENE
 # only defined, inside this guard - the exact "no SDL3, no ABI, no
-# problem" shape examples/19_c_client already has.
+# problem" shape examples/01_hello_c already has.
 if(DRAWGUI_HAVE_SDL3)
   target_sources(drawgui_golden_test PRIVATE
     golden/abi_label_scene.cpp
@@ -372,7 +369,7 @@ set_tests_properties(golden.scenes PROPERTIES DEPENDS unit)
 # offscreen/headless mode of its own - abi_label_scene.cpp drives the exact
 # same dg_app_create()/dg_window_create() path a real host would) - dummy is
 # what lets that happen on a CTest runner with no display, the identical
-# technique examples/19_c_client's own c_client.verify_demo_scene test
+# technique examples/01_hello_c's own example.drawgui_hello_c test
 # already uses. Harmless to set unconditionally: the other four scenes never
 # touch SDL at all.
 if(DRAWGUI_HAVE_SDL3)

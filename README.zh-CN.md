@@ -18,7 +18,7 @@ drawgui 是一个用 C++20 写的轻量自绘 GUI 框架。所有界面都由它
 - **大数据量，固定开销。** 列表、树、表格只复用一小组行节点，1 万行和 20 行的开销差不多。
 - **依赖少。** 用 Skia 在 CPU 上绘制，不需要 GPU，也不链接 libGL。中日韩文字、双向文字和复杂文字的排版不需要 ICU 数据文件。
 - **能力内置在组件里。** 键盘操作、对话框焦点限制、快捷键、提示、禁用状态、主题、关闭确认都是组件自带的，应用不用自己写胶水代码。
-- **Skia 的绘制质量。** 所有界面都由 Skia 绘制，它也是 Chrome 和 Flutter 使用的 2D 引擎：抗锯齿的图形和圆角、平滑的渐变、柔和的阴影、整组透明度、矢量 SVG 和高质量文字，在每台机器上效果一致。底层 C++ 代码仍然可以直接使用 Skia 画布（见 `examples/02_skia_cpu_gallery`）；运行时里暂时还没有自定义绘制节点。
+- **Skia 的绘制质量。** 所有界面都由 Skia 绘制，它也是 Chrome 和 Flutter 使用的 2D 引擎：抗锯齿的图形和圆角、平滑的渐变、柔和的阴影、整组透明度、矢量 SVG 和高质量文字，在每台机器上效果一致。底层 C++ 代码仍然可以直接使用 Skia 画布（见 `examples/03_gallery`）；运行时里暂时还没有自定义绘制节点。
 - **Flexbox 布局。** 布局模型接近 CSS Flexbox：行和列方向、多行换行、`justify`（start/end/center、space-between/around/evenly）、`align` 和 `align_self`、换行后的 `align_content`、`gap` 和 `run_gap`、`grow`/`shrink`/`basis`、最小/最大尺寸、`aspect_ratio`、百分比和 `auto` 尺寸，以及用 `left`/`top`/`right`/`bottom` 绝对定位。窗口改变大小时，只重新计算受新尺寸影响的部分。
 - **类 CSS 的样式属性。** 71 个属性，名字和含义都接近 CSS：外边距和内边距、边框和圆角、线性和径向渐变、阴影、整组透明度，以及 `overflow` 裁剪（同时裁剪点击区域）。每个属性都有数字 id，普通数值类属性在任何语言里都通过同一个函数 `dg_node_set_prop()` 设置（渐变和阴影目前只能在 C++ 里设置）。
 - **开箱即用的中文和 emoji。** 只写一个字体名，就能通过自动字体回退覆盖中文、日文、韩文等 12 种文字和彩色 emoji。用语言标签可以选择对应的汉字字形（简体、繁体、日文）。中文不需要空格也能正确换行；编辑时按完整字符移动，emoji 和组合字符不会被拆开。
@@ -102,7 +102,7 @@ drawgui 是一个用 C++20 写的轻量自绘 GUI 框架。所有界面都由它
 cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
 cmake --build build
 ctest --test-dir build --output-on-failure
-./build/examples/drawgui_showcase
+./build/examples/drawgui_qjs examples/03_gallery/main.js
 ```
 
 第一次配置时会下载预编译的 Skia 和 doctest。环境要求和第一个程序见 `doc/getting-started.md`，各类指南和参考见 `doc/` 目录。

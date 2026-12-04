@@ -92,8 +92,8 @@ jobs:
           - lib/libdrawgui.so: 共享 C ABI 库（仅导出 dg_*，Skia 静态链接于内部）/ shared C ABI library (exports only dg_*; Skia linked statically inside)
           - include/drawgui/abi/drawgui.h, share/drawgui/drawgui.d.ts
           - bin/: 示例程序 / examples (RUNPATH $ORIGIN/../lib)
-          - bin/drawgui_qjs: QuickJS 宿主，运行 JS 脚本 / QuickJS host that runs a JS script against the C ABI; share/drawgui/examples/40_js_minimal/main.js, share/drawgui/quickjs/dg.d.ts + README.md
-            (运行 / run: SDL_VIDEODRIVER=dummy DG_VERIFY=1 bin/drawgui_qjs share/drawgui/examples/40_js_minimal/main.js)
+          - bin/drawgui_qjs: QuickJS 宿主，运行 JS 脚本 / QuickJS host that runs a JS script against the C ABI; share/drawgui/examples/02_hello_js/main.js, share/drawgui/quickjs/dg.d.ts + README.md
+            (运行 / run: SDL_VIDEODRIVER=dummy DG_VERIFY=1 bin/drawgui_qjs share/drawgui/examples/02_hello_js/main.js)
           - lib/libdrawgui_js.so + include/drawgui/js/{drawgui_js.h,quickjs.h}: 可嵌入的 QuickJS 运行时（含 quickjs-ng，导出 QuickJS C API，应用可在同一引擎上注册自己的原生模块；核心库不依赖它）/ embeddable QuickJS runtime (one quickjs-ng instance, QuickJS C API exported so apps register native modules on the same engine; core libdrawgui does not depend on it). CMake: find_package(drawgui CONFIG REQUIRED COMPONENTS js); target_link_libraries(app PRIVATE drawgui::js)
           - bin/drawgui_pack + lib/cmake/drawgui/DrawguiPack.cmake (drawgui_add_pack): 资源包构建 / 打包进可执行文件 / build and bundle resource packs (share/drawgui/doc/resource-packs.md). 完整图标与主题见发布页的 drawgui-resources-<ver>.zip / the full icon set and all themes are in the release asset drawgui-resources-<ver>.zip
           - CMake: find_package(drawgui CONFIG REQUIRED) with CMAKE_PREFIX_PATH=<this dir>; target_link_libraries(app PRIVATE drawgui::drawgui_shared). SDL3 is linked privately: consumers need it only at runtime, not at configure/link time.
@@ -131,7 +131,7 @@ jobs:
           test -f "$d/include/drawgui/js/drawgui_js.h"
           test -f "$d/include/drawgui/js/quickjs.h"
           ls -l "$d/lib/"libdrawgui*.so.*.*.*
-          test -f "$d/share/drawgui/examples/40_js_minimal/main.js"
+          test -f "$d/share/drawgui/examples/02_hello_js/main.js"
           test -f "$d/share/drawgui/quickjs/dg.d.ts"
           test -f "$d/share/drawgui/quickjs/README.md"
           if find "$d" -name 'libSDL3*' | grep .; then echo "ERROR: SDL3 must not be bundled on Linux"; exit 1; fi
@@ -159,7 +159,7 @@ jobs:
           echo "--- drawgui_qjs from the extracted package ---"
           ldd "$clean/$name/bin/drawgui_qjs"
           if ldd "$clean/$name/bin/drawgui_qjs" | grep 'not found'; then exit 1; fi
-          env -u LD_LIBRARY_PATH DG_VERIFY=1 SDL_VIDEODRIVER=dummy "$clean/$name/bin/drawgui_qjs" "$clean/$name/share/drawgui/examples/40_js_minimal/main.js"
+          env -u LD_LIBRARY_PATH DG_VERIFY=1 SDL_VIDEODRIVER=dummy "$clean/$name/bin/drawgui_qjs" "$clean/$name/share/drawgui/examples/02_hello_js/main.js"
           echo "--- package contents ---"; tar -tzvf "$name.tar.gz"
           sha256sum "$name.tar.gz" > "$name.tar.gz.sha256"
 
@@ -238,8 +238,8 @@ jobs:
           New-Item -ItemType Directory -Force "$d\doc" | Out-Null
           Copy-Item doc\windows-manual-check.md "$d\doc"
           Copy-Item LICENSE, README.md, README.zh-CN.md $d
-          Set-Content "$d\PACKAGE.md" "Shared C ABI library: bin\drawgui.dll + lib\drawgui.lib (import lib); exports only dg_* (Skia is linked statically inside). Header: include\drawgui\abi\drawgui.h; TypeScript declarations: share\drawgui\drawgui.d.ts. CMake: find_package(drawgui CONFIG REQUIRED) with CMAKE_PREFIX_PATH=<this dir>, then link drawgui::drawgui_shared. bin\SDL3.dll is bundled; examples are in bin\. bin\drawgui_js.dll + lib\drawgui_js.lib (CMake component js: find_package(drawgui CONFIG REQUIRED COMPONENTS js), target drawgui::js; includes drawgui\js\quickjs.h) is the embeddable QuickJS runtime that exports the QuickJS C API; bin\drawgui_qjs.exe is the QuickJS host built on it (run: drawgui_qjs.exe share\drawgui\examples\40_js_minimal\main.js; set DG_VERIFY=1 for a headless self-check); JS typings and README are in share\drawgui\quickjs\. Preview: ABI not frozen. Windows not yet verified on real hardware."
-          foreach ($f in 'bin\drawgui.dll','bin\SDL3.dll','lib\drawgui.lib','bin\drawgui_platform.exe','bin\drawgui_hidpi.exe','bin\drawgui_showcase.exe','bin\drawgui_win_check.exe','bin\drawgui_qjs.exe','bin\drawgui_js.dll','bin\drawgui_pack.exe','lib\cmake\drawgui\DrawguiPack.cmake','lib\drawgui_js.lib','include\drawgui\js\drawgui_js.h','include\drawgui\js\quickjs.h','share\drawgui\examples\40_js_minimal\main.js','share\drawgui\quickjs\dg.d.ts','share\drawgui\quickjs\README.md','lib\cmake\drawgui\drawguiConfig.cmake') {
+          Set-Content "$d\PACKAGE.md" "Shared C ABI library: bin\drawgui.dll + lib\drawgui.lib (import lib); exports only dg_* (Skia is linked statically inside). Header: include\drawgui\abi\drawgui.h; TypeScript declarations: share\drawgui\drawgui.d.ts. CMake: find_package(drawgui CONFIG REQUIRED) with CMAKE_PREFIX_PATH=<this dir>, then link drawgui::drawgui_shared. bin\SDL3.dll is bundled; examples are in bin\. bin\drawgui_js.dll + lib\drawgui_js.lib (CMake component js: find_package(drawgui CONFIG REQUIRED COMPONENTS js), target drawgui::js; includes drawgui\js\quickjs.h) is the embeddable QuickJS runtime that exports the QuickJS C API; bin\drawgui_qjs.exe is the QuickJS host built on it (run: drawgui_qjs.exe share\drawgui\examples\02_hello_js\main.js; set DG_VERIFY=1 for a headless self-check); JS typings and README are in share\drawgui\quickjs\. Preview: ABI not frozen. Windows not yet verified on real hardware."
+          foreach ($f in 'bin\drawgui.dll','bin\SDL3.dll','lib\drawgui.lib','bin\drawgui_platform.exe','bin\drawgui_hello_c.exe','bin\drawgui_qjs.exe','bin\drawgui_js.dll','bin\drawgui_pack.exe','lib\cmake\drawgui\DrawguiPack.cmake','lib\drawgui_js.lib','include\drawgui\js\drawgui_js.h','include\drawgui\js\quickjs.h','share\drawgui\examples\02_hello_js\main.js','share\drawgui\quickjs\dg.d.ts','share\drawgui\quickjs\README.md','lib\cmake\drawgui\drawguiConfig.cmake') {
             if (-not (Test-Path "$d\$f")) { throw "missing in package: $f" }
           }
           Write-Host "--- consumer via find_package ---"
@@ -267,7 +267,7 @@ jobs:
           $env:PATH = $env:SystemRoot + "\system32;" + $env:SystemRoot
           $env:DG_VERIFY = "1"
           $env:SDL_VIDEODRIVER = "dummy"
-          & "$x\$name\bin\drawgui_qjs.exe" "$x\$name\share\drawgui\examples\40_js_minimal\main.js"
+          & "$x\$name\bin\drawgui_qjs.exe" "$x\$name\share\drawgui\examples\02_hello_js\main.js"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Write-Host "--- package contents ---"
           Get-ChildItem $d -Recurse -File | Where-Object { $_.FullName -notmatch '\\include\\' } | ForEach-Object { "{0,12}  {1}" -f $_.Length, $_.FullName.Substring($d.Length) }

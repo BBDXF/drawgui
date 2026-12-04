@@ -6,7 +6,7 @@ Runs a JS module against the drawgui C ABI. Built with `-DDRAWGUI_BUILD_QJS=ON`
 warning). Needs SDL3 like the C ABI itself.
 
     drawgui_qjs [--verify] script.js [args...]
-    drawgui_qjs examples/40_js_minimal/main.js
+    drawgui_qjs examples/02_hello_js/main.js
 
 ## Design
 
@@ -45,7 +45,7 @@ usual negative status numbers (use `ui.check`).
 ## Tests (ctest)
 
 `qjs.no_drift` (generator `--check`), `qjs.unit` (`tests/unit.js`),
-`qjs.exit_codes`, `qjs.example_40_js_minimal` (`DG_VERIFY=1` scripted run).
+`qjs.exit_codes`, `qjs.example_02_hello_js` (`DG_VERIFY=1` scripted run).
 
 ## Embedding: `drawgui_js` (`drawgui::js`)
 

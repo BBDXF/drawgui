@@ -56,7 +56,7 @@ window->set(panel, dg::prop::visible(false));   // C ABI：DG_PROP_VISIBLE，DG_
 重新显示时整棵子树从头布局，所以**增量布局与完整布局逐矩形一致**（单测
 `tests/unit/test_runtime_layout_props.cpp`）。为什么不选 `visibility:hidden`：想保留空位时，
 设 `opacity = 0` 加 `disabled` 即可得到同样效果；而「从布局里拿掉、但不销毁节点和它的状态」
-只有 `visible` 能做到。`examples/29_enterprise` 用它收起/展开详情面板（展开时再配一个
+只有 `visible` 能做到。`examples/04_data` 用它收起/展开详情面板（展开时再配一个
 `Window::animate()` 的淡入）。
 
 下面的「直接使用底层」讲布局引擎本身：约束协议、`LayoutTree` 的增量布局。
@@ -124,7 +124,7 @@ PixelRect bounds_a = tree.bounds(a);
 
 #### 建立一棵树并做首次布局
 
-用 `LayoutTree` 而不是直接用 `RenderTree`——`LayoutTree` 内部会创建并拥有一个 `RenderTree`，`render()` 拿到的就是它。首次布局用 `layout_full()`（忽略所有缓存，全量布局），之后每次改动只调用 `layout()`（只重排脏的部分）。参见 `examples/04_layout/layout_scene.cpp`。
+用 `LayoutTree` 而不是直接用 `RenderTree`——`LayoutTree` 内部会创建并拥有一个 `RenderTree`，`render()` 拿到的就是它。首次布局用 `layout_full()`（忽略所有缓存，全量布局），之后每次改动只调用 `layout()`（只重排脏的部分）。参见 `tests/scenes`。
 
 #### 用 flex（grow / shrink / basis）分配剩余空间
 
@@ -193,7 +193,7 @@ NodeId content = tree.add_child(viewport, content_box, NodeStyle{});  // 可以�
 tree.render().set_scroll_offset(viewport, PixelPoint{0, scroll_y});
 ```
 
-**滚动偏移是运行时状态，不是属性**——这是刻意设计。`set_scroll_offset()` 只重新计算子节点的绝对坐标和裁剪边界，从不调用 `measure()`，所以一次滚轮滚动的代价是一次重绘，永远不是一次重排。真正可用的示例见 `examples/10_scrolling/`；实际的封装（clamp 到内容范围）在 `WidgetSet::scroll_by()` 里（见 [widgets.md](widgets.md) 的 `kScrollView`）。
+**滚动偏移是运行时状态，不是属性**——这是刻意设计。`set_scroll_offset()` 只重新计算子节点的绝对坐标和裁剪边界，从不调用 `measure()`，所以一次滚轮滚动的代价是一次重绘，永远不是一次重排。真正可用的示例见 `tests/scenes/`；实际的封装（clamp 到内容范围）在 `WidgetSet::scroll_by()` 里（见 [widgets.md](widgets.md) 的 `kScrollView`）。
 
 #### 裁剪溢出内容
 
@@ -220,9 +220,9 @@ group_style.opacity = 0.5F;   // 整个子树作为一张图片淡出，不是�
 
 ## 相关 example
 
-- `examples/04_layout` —— row/column/wrap/absolute 的基本用法，含 `layout_check.cpp` 的一致性校验
-- `examples/09_sizing` —— grow/shrink/basis/aspect_ratio
-- `examples/10_scrolling` —— 手搭 `kScrollView`：`scroll_axis` + `set_scroll_offset()`（运行时里直接用 `NodeKind::kScrollView`）
-- `examples/07_clipping` —— `Overflow::kClip` 对绘制/命中测试/damage 的联合影响
-- `examples/08_opacity` —— 组透明度 vs 逐对象 alpha 的对比
-- `examples/29_enterprise` —— 运行时：百分比/`grow` 撑满的主从布局、`visible` 收起详情面板
+- `tests/scenes` —— row/column/wrap/absolute 的基本用法，含 `layout_check.cpp` 的一致性校验
+- `examples/03_gallery` —— grow/shrink/basis/aspect_ratio
+- `tests/scenes` —— 手搭 `kScrollView`：`scroll_axis` + `set_scroll_offset()`（运行时里直接用 `NodeKind::kScrollView`）
+- `examples/03_gallery` —— `Overflow::kClip` 对绘制/命中测试/damage 的联合影响
+- `examples/03_gallery` —— 组透明度 vs 逐对象 alpha 的对比
+- `examples/04_data` —— 运行时：百分比/`grow` 撑满的主从布局、`visible` 收起详情面板

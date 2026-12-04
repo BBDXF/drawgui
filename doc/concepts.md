@@ -87,7 +87,7 @@
 焦点变化。也就是说，这些交互不会触发重新布局，只触发重绘。
 
 **例外：整数型 token（`radius`/`space` 一类）的主题热重载必然触发重排。**
-`examples/24_theme_package/theme_package_check.cpp` 对这种场景断言的是
+`examples/03_gallery` 对这种场景断言的是
 `nodes_visited != 0`，跟上面那条正好相反——因为这类 token 直接影响盒子
 尺寸，不重排就是错的。颜色 token 之所以能做到 `== 0`，是因为颜色只影响
 绘制，不影响几何。

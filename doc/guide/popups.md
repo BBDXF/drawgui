@@ -86,7 +86,7 @@ menus.set_menus(m);
 - `set_entry(menu, item, entry)` 替换一项（切换勾选/禁用等），越界 `kValueOutOfRange`；
   该菜单正展开时先收起。`set_menus()` 替换全部（会关闭已展开的）。
 - 不支持子菜单和助记符（`&File`）。
-- 示例：`examples/29_enterprise` 的「文件 / 编辑 / 视图 / 帮助」菜单栏，「视图」里的勾选项用
+- 示例：`examples/04_data` 的「文件 / 编辑 / 视图 / 帮助」菜单栏，「视图」里的勾选项用
   `set_entry()` 切换。
 
 ### 表单对话框（`DialogOptions::content`）
@@ -119,10 +119,10 @@ window->set_dialog_button_disabled(id, 0, true);   // 名字为空时禁用 OK
   Tab 跳过，点击和 Enter（作为默认按钮时）都不会触发；对话框未打开/id 不符为
   `kUnknownId`，按钮越界为 `kValueOutOfRange`。
 - 对话框打开期间不路由应用快捷键。
-- 示例：`examples/29_enterprise` 的「新建 / 编辑资产」和「重命名」表单（文本框加下拉框；名称为空时
+- 示例：`examples/04_data` 的「新建 / 编辑资产」和「重命名」表单（文本框加下拉框；名称为空时
   禁用确定按钮）。它每次打开都新建表单，对话框结束后自己 `remove()` 掉停放的内容。
 
-其它示例：`examples/22_dropdown_menu`、`examples/23_menu_tooltip_dialog`、`examples/25_showcase`。
+其它示例：`examples/06_popups`、`examples/03_gallery`。
 
 下面的「直接使用底层」讲 `PopupHost` 和库组件本身。
 
@@ -420,15 +420,15 @@ overlay 容器是用 `RenderTree::add_child()` 加的，从不出现在任何
 
 ## 相关 example
 
-- `examples/14_popup` — 直接使用 `PopupHost` 的最基础 overlay 弹层：摆放、dismissal。
-- `examples/21_focus` — 弹层里的焦点作用域和独立焦点环（直接使用底层）。
-- `examples/22_dropdown_menu` — 运行时的 `kDropdown`（底层是 `dg::Dropdown`）。
-- `examples/23_menu_tooltip_dialog` — 运行时的 `open_menu()`/`set_tooltip()`/`open_dialog()`。
-- `examples/25_showcase` — 运行时里的下拉框、右键菜单、CJK tooltip、确认对话框。
-- `examples/29_enterprise` — 运行时的菜单栏（快捷键列、命令号、勾选项）、行右键菜单、表单对话框、
+- `examples/06_popups` — 直接使用 `PopupHost` 的最基础 overlay 弹层：摆放、dismissal。
+- `examples/06_popups` — 弹层里的焦点作用域和独立焦点环（直接使用底层）。
+- `examples/06_popups` — 运行时的 `kDropdown`（底层是 `dg::Dropdown`）。
+- `examples/06_popups` — 运行时的 `open_menu()`/`set_tooltip()`/`open_dialog()`。
+- `examples/03_gallery` — 运行时里的下拉框、右键菜单、CJK tooltip、确认对话框。
+- `examples/04_data` — 运行时的菜单栏（快捷键列、命令号、勾选项）、行右键菜单、表单对话框、
   对话框里的下拉框、关闭确认对话框。
 - `tests/unit/test_ui_components.cpp` — 库组件（直接使用）的行为单测。
-- `examples/28_c_components` — 纯 C：`dg_menu_open()`（锚定与右键）、`DG_NODE_TYPE_DROPDOWN`、
+- `examples/01_hello_c` — 纯 C：`dg_menu_open()`（锚定与右键）、`DG_NODE_TYPE_DROPDOWN`、
   `dg_node_set_tooltip()`、`dg_dialog_open()`，全部走轮询事件（`tests/unit/test_abi_phase_b.cpp` 是对应单测）。
 
 ## 从 C 使用

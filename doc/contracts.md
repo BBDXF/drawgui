@@ -6,7 +6,7 @@
 
 **最可靠的做法：不要凭这份文档里的描述从零写主循环，直接照抄 `examples/` 里的循环结构**，尤其是 `examples/08` 之后涉及 resize、overlay、焦点的例子。这份文档的作用是让你在偏离 example 写法时知道自己在动哪条约定。
 
-**先看你在哪一层**：第 1–8 条针对直接使用底层 `WindowManager`/`LayoutTree`/`PopupHost` 自己写主循环的情况。用 C++ 运行时 `dg::App`/`dg::Window` 或 C ABI 时，这些都由 `src/app/` 承担，调用方只需遵守第 9 条（escape hatch）和第 10 条（运行时对象的生命周期）。运行时写法的参考是 `examples/25_showcase` 和 `examples/29_enterprise`。
+**先看你在哪一层**：第 1–8 条针对直接使用底层 `WindowManager`/`LayoutTree`/`PopupHost` 自己写主循环的情况。用 C++ 运行时 `dg::App`/`dg::Window` 或 C ABI 时，这些都由 `src/app/` 承担，调用方只需遵守第 9 条（escape hatch）和第 10 条（运行时对象的生命周期）。运行时写法的参考是 `examples/03_gallery` 和 `examples/04_data`。
 
 ---
 
@@ -83,7 +83,7 @@ tree.set_local_bounds(node, {x, y, max_width, measured.height});      // 再定�
 
 **不做会怎样**：`dg::focus_order()` 只遍历一棵 `RenderTree` 对应的一个 `WidgetSet`。浮层里的行如果进了另一个 `WidgetSet`，Tab/上下键的焦点遍历根本看不到它们——键盘完全按不进浮层，只能用鼠标点。
 
-**依据**：`src/ui/ui_visuals.cpp` 的 `build_menu()`/`build_dialog()` 都把行/按钮 attach 进 `UiContext::tables.widgets`——也就是宿主的那个 `WidgetSet`（原先 `examples/22_dropdown_menu/dropdown_options.h` 的说明：“the overlay appends into the HOST's own RenderTree, and dg::focus_order() walks that tree against ONE WidgetSet, so rows must land in the host's own table or Tab/Up/Down would never see them”）。
+**依据**：`src/ui/ui_visuals.cpp` 的 `build_menu()`/`build_dialog()` 都把行/按钮 attach 进 `UiContext::tables.widgets`——也就是宿主的那个 `WidgetSet`（原先 `examples/06_popups` 的说明：“the overlay appends into the HOST's own RenderTree, and dg::focus_order() walks that tree against ONE WidgetSet, so rows must land in the host's own table or Tab/Up/Down would never see them”）。
 
 **正确写法**：用库组件（`dg::Menu`/`dg::Dropdown`/`dg::Dialog`）时，`UiContext` 里传宿主的侧表即可；自己搭浮层时，把宿主的 `WidgetSet&` 作为显式参数传入，不要在浮层内部 `WidgetSet{}`。
 

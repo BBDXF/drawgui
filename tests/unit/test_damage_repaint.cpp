@@ -27,7 +27,7 @@
 #include "drawgui/graphics/raster_surface.h"
 #include "drawgui/render/render_tree.h"
 
-#include "scene.h"
+#include "damage_scene.h"
 
 namespace {
 

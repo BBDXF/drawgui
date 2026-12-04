@@ -24,14 +24,14 @@
 | `kMenuBar` | `menu_bar(node)` → `MenuBarRef::set_menus/set_entry`（见 [popups.md](popups.md)「菜单栏」） | `MenuEvent{anchor = 菜单栏, bar_menu, item, command}` |
 
 - 列表只建固定数量的行节点并循环复用，1000 项和 10 项节点数相同；滚轮、
-  滚动条拖动、点击选择、键盘导航都由运行时处理（`examples/15_list`）。
+  滚动条拖动、点击选择、键盘导航都由运行时处理（`examples/04_data`）。
 - 任何节点都可以 `set(node, dg::prop::visible(false))` 隐藏：不占布局空间、不绘制、不接收
-  指针和焦点（`display:none`，见 [layout.md](layout.md)「隐藏节点」）。`examples/29_enterprise`
+  指针和焦点（`display:none`，见 [layout.md](layout.md)「隐藏节点」）。`examples/04_data`
   用它收起详情面板。
 - `set_disabled(node, true)`：整棵子树不再响应指针/键盘，进行中的按下不会产生
   `ClickEvent`，焦点会移走——不需要自己取消 hover/press 或模糊焦点。
-- 数据控件见 `examples/27_data_widgets`；富行、行键、行菜单、切换按钮、行高的完整用法见
-  `examples/29_enterprise`。`kList`/`kTree`/`kTable` 跟随布局后的
+- 数据控件见 `examples/04_data`；富行、行键、行菜单、切换按钮、行高的完整用法见
+  `examples/04_data`。`kList`/`kTree`/`kTable` 跟随布局后的
   尺寸：`grow`、父容器 stretch、百分比高度都生效（树和表格高度变化后在下一次布局
   同步时重建内部视图）。`kTabs` 的标签栏背景铺满整个节点宽度。
 - 主题：`kButton`（`color.primary`/`-hover`/`-pressed`，文字 `color.on-primary`）、
@@ -56,7 +56,7 @@
   `checked()`」完全一致；被清掉的兄弟节点由运行时重绘。获得焦点的单选按 Left/Up、
   Right/Down 会把焦点**和选中**移到同组上一个/下一个未禁用的单选（按创建顺序，循环），
   并在新节点上产生 `clicks == 0`、`x/y == 0` 的 `ClickEvent`。每个单选都是独立的 Tab
-  停靠点。`RadioRef::select()` 不产生事件。完整示例：`examples/11_form_controls`。
+  停靠点。`RadioRef::select()` 不产生事件。完整示例：`examples/03_gallery`。
 
 ### 列表的键盘
 
@@ -140,7 +140,7 @@ window->tree(tree).value().set_row_height(32);     // C ABI：dg_node_set_prop(n
 2. 把这些节点组织成想要的几何结构（比如按钮 = 一个行容器 + 里面一个文本子节点）
 3. 对其中「作为交互入口」的那个节点调用 `WidgetSet::attach(NodeId, Widget)`，声明它是什么控件、状态是什么
 
-一个完整的「建一个按钮」的例子（改编自 `examples/05_widgets/widget_scene.cpp`）：
+一个完整的「建一个按钮」的例子（改编自 `tests/scenes`）：
 
 ```cpp
 using namespace dg;
@@ -448,7 +448,7 @@ interaction.released_on(target);
 token `color.scrollbar-track`/`-thumb`/`-thumb-hover`/`-thumb-pressed` 和
 `size.scrollbar`，见 [theming.md](theming.md)。
 
-参考实现：`examples/10_scrolling`（底层）、`examples/15_list`（运行时；两者的 `--verify-*` 都检查滚动条）。
+参考实现：`tests/scenes`（底层）、`examples/04_data`（运行时；两者的 `--verify-*` 都检查滚动条）。
 
 #### 图片
 
@@ -485,7 +485,7 @@ style.image.fit = ImageFit::kContain;
 
 SVG 的处理方式：**绘制时按节点尺寸直接画矢量**（`SkSVGDOM::render` + 缩放），不做栅格缓存——任何节点尺寸、任何 DPI 下都清晰，节点改尺寸不需要重新栅格化，代价是每次绘制都走一遍矢量绘制（图标场景足够便宜）。`pixel_size()` 对 SVG 返回其固有尺寸（`width`/`height` 属性，没有则取 `viewBox`），fit 模式按它计算；没有正的固有尺寸的 SVG 会被拒绝。`tint` 按目录条目固定，同一个 SVG 要两种颜色就解码两次（只是一个解析好的 DOM，不是位图）。`ImageCatalog::is_vector(id)` 可区分两类条目。
 
-**没有九宫格（nine-patch）拉伸**。所有解码都是同步的，没有异步/线程池。参考：`examples/13_image`（第六个面板是着色的 SVG 图标）、`tests/unit/test_image_formats.cpp`。
+**没有九宫格（nine-patch）拉伸**。所有解码都是同步的，没有异步/线程池。参考：`examples/03_gallery`（第六个面板是着色的 SVG 图标）、`tests/unit/test_image_formats.cpp`。
 
 #### ★ dropdown / 右键菜单 / tooltip / 对话框 —— 库组件层（`include/drawgui/ui/`）
 
@@ -507,7 +507,7 @@ SVG 的处理方式：**绘制时按节点尺寸直接画矢量**（`SkSVGDOM::r
   `dg::Focus` 的当前焦点，模态陷阱就是 `Focus::enter_scope(panel, true)`。
 
 完整 API、事件路由和示例见 [`popups.md`](popups.md) 的"库组件"一节；
-`examples/22_dropdown_menu`、`examples/23_menu_tooltip_dialog`、`examples/25_showcase`
+`examples/06_popups`、`examples/03_gallery`
 通过 `dg::App` 间接使用它们，`tests/unit/test_ui_components.cpp` 直接使用。
 
 #### ★ 数据控件：ProgressBar / Tabs / TreeView / Table（组件层）
@@ -562,7 +562,7 @@ space.md），**没有新增 token**。
 `WidgetSet::list_reset(tree, list, item_count, viewport_extent)` 替换 `kList` 的行数、
 把滚动偏移夹到新范围、忘掉所有槽位分配并把所有槽停到内容原点上方（裁剪之外），再
 `list_sync()`——行数缩小时不会留下陈旧行；它同时也是布局之后的重同步。视觉集中在
-`src/ui/control_visuals.cpp`。示例：`examples/27_data_widgets`（运行时版，`--verify`、
+`src/ui/control_visuals.cpp`。示例：`examples/04_data`（运行时版，`--verify`、
 `--dump-png`）；组件本身的单测在 `tests/unit/test_ui_components.cpp`。
 
 #### 多行编辑框（`kTextArea`）
@@ -636,7 +636,7 @@ widgets.text_area_click(tree.render(), fonts, area_node, pointer, /*extend=*/dra
   输入、粘贴、输入法提交时把插入的串在字素边界截断到放得下的长度；`editor_set_text()` 也截断；
   已有文字不会因为调小上限而被截掉。
 
-完整示例：`examples/12_text_input`（运行时）、`examples/26_text_area`（C ABI，`--verify-text-area`/`--dump-png`）。
+完整示例：`examples/05_text`（运行时）、`examples/05_text`（C ABI，`--verify-text-area`/`--dump-png`）。
 
 #### kScrollView/kList 不能获得焦点
 
@@ -659,22 +659,22 @@ widgets.text_area_click(tree.render(), fonts, area_node, pointer, /*extend=*/dra
 
 ## 相关 example
 
-- `examples/05_widgets` —— 按钮/checkbox/radio/panel 的基本搭法
-- `examples/11_form_controls` —— 运行时的 `kCheckbox`/`kRadio`/`kSlider` 表单：两个单选组、
+- `tests/scenes` —— 按钮/checkbox/radio/panel 的基本搭法
+- `examples/03_gallery` —— 运行时的 `kCheckbox`/`kRadio`/`kSlider` 表单：两个单选组、
   一个随窗口变宽的滑块和一个带 `step` 的定宽滑块；底部一行演示禁用状态（开关通过
   `set_disabled()` 启用/禁用旁边的 checkbox 与 slider，`--verify-form-controls` 校验它）
-- `examples/12_text_input` —— 文本框（另见 [text.md](text.md)）
-- `examples/26_text_area` —— 多行编辑框（C ABI 驱动）
-- `examples/13_image` —— 四种 `ImageFit` 对比
-- `examples/15_list` —— 虚拟化列表的回收池
-- `examples/21_focus` —— Tab 顺序、focus ring
-- `examples/22_dropdown_menu` —— 运行时 `kDropdown` 的完整用法
-- `examples/23_menu_tooltip_dialog` —— 运行时的右键菜单/tooltip/对话框
-- `examples/28_c_components` —— 同一批组件从纯 C 使用：`DG_NODE_TYPE_PROGRESS`/`TABS`/
+- `examples/05_text` —— 文本框（另见 [text.md](text.md)）
+- `examples/05_text` —— 多行编辑框（C ABI 驱动）
+- `examples/03_gallery` —— 四种 `ImageFit` 对比
+- `examples/04_data` —— 虚拟化列表的回收池
+- `examples/06_popups` —— Tab 顺序、focus ring
+- `examples/06_popups` —— 运行时 `kDropdown` 的完整用法
+- `examples/06_popups` —— 运行时的右键菜单/tooltip/对话框
+- `examples/01_hello_c` —— 同一批组件从纯 C 使用：`DG_NODE_TYPE_PROGRESS`/`TABS`/
   `TREE`/`TABLE`/`DROPDOWN`（`doc/reference/c-abi.md` 第 5 节「组件」）
-- `examples/27_data_widgets` —— 运行时的进度条/页签/树/表格
-- `examples/25_showcase` —— 运行时把上面大多数控件放进一个窗口（含主题切换、tooltip、菜单、对话框）
-- `examples/29_enterprise` —— 运行时的完整桌面应用：富行与行键、行尾操作、切换按钮、图标按钮、
+- `examples/04_data` —— 运行时的进度条/页签/树/表格
+- `examples/03_gallery` —— 运行时把上面大多数控件放进一个窗口（含主题切换、tooltip、菜单、对话框）
+- `examples/04_data` —— 运行时的完整桌面应用：富行与行键、行尾操作、切换按钮、图标按钮、
   行高切换、`visible` 收起面板、行右键菜单
 
 ## Borderless windows and the title bar (ABI 0.6)

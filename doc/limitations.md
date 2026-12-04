@@ -243,7 +243,7 @@ phase B 组件（菜单、下拉框、tooltip、对话框、ProgressBar、Tabs�
 
 ## IME test recipe (WSLg, manual) — ABI 0.18
 
-1. Run an example with a text field (e.g. `examples/12_text_input`) under WSLg with an IME
+1. Run an example with a text field (e.g. `examples/05_text`) under WSLg with an IME
    (fcitx5/ibus + a CJK engine) and `SDL_IM_MODULE`/`GTK_IM_MODULE` set as your IME needs.
 2. Focus a field, type pinyin/kana: the preedit must appear inline, underlined, at the caret.
 3. The candidate window must sit next to the caret (it follows the caret rect, also in a

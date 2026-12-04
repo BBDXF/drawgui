@@ -196,7 +196,7 @@ jobs:
           if-no-files-found: ignore
 
       # Portable zip for the manual Windows check (doc/windows-manual-check.md):
-      # the examples/32_win_check exe plus every DLL it needs. SDL3.dll comes
+      # the examples/08_platform exe (drawgui_platform) plus every DLL it needs. SDL3.dll comes
       # from vcpkg (normally copied next to the exe by its applocal step;
       # looked up in the vcpkg tree if not).
       - name: Package win_check portable zip
@@ -204,7 +204,7 @@ jobs:
         run: |
           $dst = "drawgui-win-check"
           New-Item -ItemType Directory -Force $dst | Out-Null
-          Copy-Item build\examples\drawgui_win_check.exe $dst
+          Copy-Item build\examples\drawgui_platform.exe $dst
           Get-ChildItem build\examples\*.dll -ErrorAction SilentlyContinue | Copy-Item -Destination $dst
           if (-not (Test-Path "$dst\SDL3.dll")) {
             $sdl = Get-ChildItem "$env:RUNNER_TEMP\vcpkg\installed\x64-windows\bin\SDL3.dll"

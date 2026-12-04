@@ -8,7 +8,7 @@
 
 cmake_minimum_required(VERSION 3.24)
 
-# C, alongside CXX, as of 6-3: examples/19_c_client is compiled by a real C
+# C, alongside CXX, as of 6-3: examples/01_hello_c is compiled by a real C
 # compiler, not a C++ one told to accept .c files - that distinction is the
 # whole of what proves drawgui.h is C-compilable rather than merely C-shaped.
 project(drawgui
@@ -156,7 +156,7 @@ endif()
 
 # --- SDL3 -------------------------------------------------------------------
 
-# Discovered rather than required. src/platform/sdl3/ and examples/01_sdl3_multi_window
+# Discovered rather than required. src/platform/sdl3/ and examples/08_platform
 # are its only consumers, and a host without SDL3 should still be able
 # to build and test the CPU raster path and the golden images.
 #
@@ -196,7 +196,7 @@ endif()
 
 if(DRAWGUI_HAVE_SDL3)
   message(STATUS
-    "SDL3 found (${DRAWGUI_SDL3_LINK_TARGET}): building the multi-window backend and examples/01_sdl3_multi_window")
+    "SDL3 found (${DRAWGUI_SDL3_LINK_TARGET}): building the multi-window backend and examples/08_platform")
 else()
   if(DRAWGUI_REQUIRE_SDL3)
     message(FATAL_ERROR
@@ -204,7 +204,7 @@ else()
   endif()
   message(STATUS
     "SDL3 not found (pkg-config sdl3 / find_package(SDL3)): skipping the multi-window backend and "
-    "examples/01_sdl3_multi_window")
+    "examples/08_platform")
 endif()
 
 # --- The library ------------------------------------------------------------
@@ -533,7 +533,7 @@ if(DRAWGUI_HAVE_SDL3 AND DRAWGUI_IS_TOP_LEVEL)
     DESTINATION ${_dg_cmake_dir})
 
   if(DRAWGUI_BUILD_EXAMPLES)
-    foreach(_ex IN ITEMS drawgui_win_check drawgui_platform drawgui_hidpi drawgui_showcase)
+    foreach(_ex IN ITEMS drawgui_hello_c drawgui_platform)
       if(TARGET ${_ex})
         if(UNIX AND NOT APPLE)
           set_target_properties(${_ex} PROPERTIES INSTALL_RPATH "$ORIGIN/../lib")
@@ -579,8 +579,8 @@ if(DRAWGUI_HAVE_SDL3 AND DRAWGUI_IS_TOP_LEVEL)
       set_target_properties(drawgui_qjs PROPERTIES INSTALL_RPATH "$ORIGIN/../lib")
     endif()
     install(TARGETS drawgui_qjs RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
-    install(FILES examples/40_js_minimal/main.js
-      DESTINATION ${CMAKE_INSTALL_DATADIR}/drawgui/examples/40_js_minimal)
+    install(FILES examples/02_hello_js/main.js
+      DESTINATION ${CMAKE_INSTALL_DATADIR}/drawgui/examples/02_hello_js)
     install(FILES bindings/quickjs/dg.d.ts bindings/quickjs/README.md
       DESTINATION ${CMAKE_INSTALL_DATADIR}/drawgui/quickjs)
   endif()

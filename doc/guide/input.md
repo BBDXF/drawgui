@@ -259,7 +259,7 @@ surface 外面。内缩不依赖这个假设。
 `5e630ef`）。宿主窗口的环节点在弹层打开之前就已经挂在 `LayoutTree::root()`
 下了，如果复用它，画出来的环在绘制顺序上会被弹层内容盖住，而不是显示在
 目标上方。所以每次开弹层都要 `FocusRing{}` 重新构造一个，挂在弹层自己的
-`content_root` 下（`examples/21_focus/focus_window.cpp` 的弹层）。
+`content_root` 下（`examples/06_popups` 的弹层）。
 
 **降级行为**：目标任一轴的尺寸小于 `2*(gap+thickness)`（默认 gap=2,
 thickness=2，即 8px）时，`fill_ring()` 直接把整个目标涂成环颜色，而不是
@@ -378,7 +378,7 @@ std::string label = app.chord_label("ctrl+shift+n").value();       // "Ctrl+Shif
   作用域级），没有则 `kUnknownId`。scope 节点被删除时它的绑定随之删除。
 - 模态对话框打开期间不路由快捷键（应用级、作用域级、内置的都不触发；Menu 键/Shift+F10 也不
   产生 `ContextClickEvent`）；对话框内容里的编辑框仍然处理自己的编辑键和剪贴板键。
-- 实际用法：`examples/29_enterprise` 在表格上用作用域级绑定 F2/Delete/Enter，用应用级绑定
+- 实际用法：`examples/04_data` 在表格上用作用域级绑定 F2/Delete/Enter，用应用级绑定
   Ctrl+N/S/F/Q，菜单项用 `chord_label()` 显示同样的组合键，二者走同一个命令分发。
 
 #### 键盘右键菜单（Menu 键 / Shift+F10）
@@ -388,7 +388,7 @@ Menu 键（裸按）或 Shift+F10 在编辑键处理之后、快捷键路由之�
 焦点时是窗口根）产生 `ContextClickEvent`，`clicks = 0`。若该节点是 List/Tree/Table
 且有选中行，`item` = 选中行（通过公开的 `ListRef/TreeRef/TableRef::selected()`）。
 `x`/`y` 是该**节点**的左下角——行几何不是公开接口，所以不是行本身的位置；在此处
-`open_menu()` 即得到节点下方的菜单。`examples/29_enterprise` 的表格就是这样：右键和
+`open_menu()` 即得到节点下方的菜单。`examples/04_data` 的表格就是这样：右键和
 Shift+F10 弹出同一个行菜单。
 
 #### `Mod` 伪修饰键
@@ -495,8 +495,8 @@ C ABI 不需要做任何事：`dg_wait_events()`/`dg_poll_events()` 的内部泵
 
 ## 相关 example
 
-- `examples/21_focus` — Tab 序、焦点环、弹层作用域。
-- `examples/22_dropdown_menu`、`examples/23_menu_tooltip_dialog` — 运行时里的弹层焦点限定与模态对话框（`--verify-*` 用注入的按键检查）。
-- `examples/29_enterprise` — 运行时的应用级/作用域级快捷键、菜单栏键盘模式、键盘右键菜单。
+- `examples/06_popups` — Tab 序、焦点环、弹层作用域。
+- `examples/06_popups` — 运行时里的弹层焦点限定与模态对话框（`--verify-*` 用注入的按键检查）。
+- `examples/04_data` — 运行时的应用级/作用域级快捷键、菜单栏键盘模式、键盘右键菜单。
 - 路由本身与剪贴板动作的细节主要靠 `tests/unit/test_shortcut_routing.cpp`、
   `tests/unit/test_shortcuts.cpp` 验证。

@@ -21,7 +21,7 @@ app.override_color(DG_TOKEN_COLOR_PRIMARY, dg::Color::from_argb(0xFF8E44AD));
   也一样。你在控件上 `set_prop()`/`bind_token()` 的 `BACKGROUND_COLOR`/
   `TEXT_COLOR`/`BORDER_COLOR` 优先（见 [app.md](app.md) 和 [widgets.md](widgets.md)）。
 - 单色 SVG 图标可以用 `dg::prop::image_tint()` 着色，或把 `DG_PROP_IMAGE_TINT` `bind_token()`
-  到主题色，切主题时一起变。`examples/29_enterprise` 的浅色/深色切换是完整示例。
+  到主题色，切主题时一起变。`examples/04_data` 的浅色/深色切换是完整示例。
 - `override_color()` / `override_int()` 覆盖单个 token 的值（整数 token 会触发重新布局）。
 - 切换主题/变体/覆盖 token 时，运行时按正确顺序重新绑定属性、重建组件的组合子
   节点、重新同步滚动条和列表——这正是下面「直接使用底层」里要手工排序的那些步骤。
@@ -66,7 +66,7 @@ widget 树、不需要每个 widget 自己记住"我现在是浅色还是深色"
   （`include/drawgui/theme/theme_loader.h`）：把 JSON 文本解析成
   `Theme`。
 
-最小示例（改编自 `examples/18_theme/theme_scene.cpp`）：
+最小示例（改编自 `examples/03_gallery`）：
 
 ```cpp
 dg::Theme theme = dg::load_builtin_theme().value();
@@ -198,7 +198,7 @@ Material 的 state layer）不通过表达式实现，而是各自建一个独�
 本来就与 variant 无关，永远不会变），**这次 `apply()` 依然会导致一次
 relayout**，因为 `apply()` 不比较新旧值，只管重写。
 
-`examples/24_theme_package/theme_package_check.cpp` 里的两组检查把这一点
+`examples/03_gallery` 里的两组检查把这一点
 钉死了：
 
 - `check_color_only_reload()`构建一个**只绑定颜色属性**的场景，
@@ -213,7 +213,7 @@ relayout**，因为 `apply()` 不比较新旧值，只管重写。
 
 这两个检查特意拆成两个独立场景（而不是同一场景先测颜色再测整数），因为
 `apply()` 对绑定过 int token 的场景，哪怕只改颜色 token，也会因为"这条
-绑定也被重写了一遍"而污染纯色场景的开销统计——`examples/18_theme/theme_scene.cpp`
+绑定也被重写了一遍"而污染纯色场景的开销统计——`examples/03_gallery`
 的注释专门解释了为什么该 demo 故意不把 `gap` 绑定成 token（只做一次性字面量
 读取），从而让自己的 light/dark 切换开销保持诚实的"纯色、零重排"。
 
@@ -304,9 +304,9 @@ if (reloaded) {
 
 ## 相关 example
 
-- `examples/18_theme` — 内置主题、`$token` 绑定、light/dark 切换、颜色 vs
+- `examples/03_gallery` — 内置主题、`$token` 绑定、light/dark 切换、颜色 vs
   整数 token 的开销对比。
-- `examples/24_theme_package` — 外部主题包加载、热重载、路径穿越防护实测。
+- `examples/03_gallery` — 外部主题包加载、热重载、路径穿越防护实测。
 
 ## Default theme and presets (ABI 0.4)
 
