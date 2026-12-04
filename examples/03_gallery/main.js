@@ -50,10 +50,17 @@ ui.check(dg.dg_node_set_prop(root, dg.prop.background_color, { type: dg.constant
 // --- menubar + toolbar -------------------------------------------------------------------------------------------------
 const kinds = new Set(); // every kind this page creates (the self-check compares it with the registry)
 // Nodes size themselves from their content unless a size is given (a box defaults to 240x120).
+const TEXT_H = 24, CHOICE_W = 130; // (labelled controls do not measure their label yet either)
 const make = (kind, parent, props = {}) => {
   kinds.add(kind);
-  const fit = ["box", "text", "button", "checkbox", "switch", "radio", "radio_group", "icon", "dropdown"].includes(kind);
-  return ui.create(parent, kind, fit ? { width: "auto", height: "auto", ...props } : props);
+  const fit = ["box", "button", "icon", "dropdown"].includes(kind);
+  // NB: the engine has no text measurement yet (a "text" node with auto size collapses to 0x0), so labels get an
+  // explicit size from one place (TEXT_H, and a width per use).
+  if (["checkbox", "switch", "radio"].includes(kind)) props = { width: CHOICE_W, height: TEXT_H, ...props };
+  if (kind === "radio_group") props = { width: CHOICE_W, height: 3 * 34, ...props };
+  if (kind === "text") props = { width: 160, height: TEXT_H, ...props };
+  const n = ui.create(parent, kind, fit ? { width: "auto", height: "auto", ...props } : props);
+  return n;
 };
 
 const status = { node: null, say(t) { this.node.set("text", t); } };
@@ -85,28 +92,38 @@ const row = (parent, gap = 14) => make("box", parent, { direction: "row", gap, a
 
 // Basics
 const basics = panel(1);
-const r1 = row(basics);
+// A row grid: label column (fixed track) + control column. Gaps are bound to spacing tokens (space.md / space.lg).
+const tok = (n, prop, name) => ui.check(dg.dg_node_set_prop(n.handle ?? n, dg.prop[prop], { type: dg.constants.DG_VALUE_TOKEN, bits: dg.token[name] }), `${name} -> ${prop}`);
+tok(basics, "gap", "space.lg");
+const LABEL_W = 120; // label track shared by every row, so controls line up in one column
+const grid = (label, props = {}) => {
+  const r = make("box", basics, { direction: "row", align: "center", ...props });
+  tok(r, "gap", "space.lg");
+  make("text", r, { text: label, width: LABEL_W });
+  return r; // controls follow the label in the same row (one gap token for the whole row)
+};
+const r1 = grid("Buttons");
 const addIcon = dg.dg_app_load_icon(app, "add", "regular", 0);
 const primary = make("button", r1, { text: "Button", width: 120, height: 36 });
 make("button", r1, { text: "Disabled", width: 120, height: 36, disabled: true });
 make("button", r1, { text: "Toggle", width: 120, height: 36, toggle: true });
 make("button", r1, { text: "With icon", width: 140, height: 36, icon: addIcon > 0 ? addIcon : undefined });
-const r2 = row(basics, 18);
+const r2 = grid("Choices");
 const check = make("checkbox", r2, { text: "Checkbox", checked: true });
 make("checkbox", r2, { text: "Unchecked" });
 make("switch", r2, { text: "Switch", checked: true });
 make("radio", r2, { text: "Radio A", group: "g", checked: true });
 make("radio", r2, { text: "Radio B", group: "g" });
-const r3 = row(basics, 18);
+const r3 = grid("Range");
 const slider = make("slider", r3, { min: 0, max: 100, step: 1, value: 35, width: 260 });
 const progress = make("progress", r3, { min: 0, max: 100, value: 35, width: 260, height: 8 });
 make("radio_group", r3, { items: [[1, "One"], [2, "Two"], [3, "Three"]] });
 slider.on("change", () => progress.set("value", slider.get("value")));
-const r4 = row(basics, 18);
+const r4 = grid("Input");
 const field = make("text_field", r4, { width: 260, height: 34, placeholder: "Text field" });
 make("text_area", r4, { width: 300, height: 80 }).set("text", "Text area\nwith two lines");
-const r5 = row(basics, 18);
-make("text", r5, { text: "Text: 中文, 日本語, العربية, emoji 🎵", width: 420, height: 24 });
+const r5 = grid("Text");
+make("text", r5, { text: "中文, 日本語, العربية, emoji 🎵", width: 300 });
 make("icon", r5, { width: 24, height: 24 }); // (an icon node shows an image id; empty here)
 const img = make("image", r5, { width: 40, height: 40 });
 dg.dg_node_set_image_data(img.handle, new Uint8Array([137,80,78,71,13,10,26,10,0,0,0,13,73,72,68,82,0,0,0,2,0,0,0,2,8,6,0,0,0,114,182,13,36,0,0,0,17,73,68,65,84,120,156,99,248,207,192,240,31,132,65,8,12,1,69,204,7,249,202,39,25,207,0,0,0,0,73,69,78,68,174,66,96,130]), 0);

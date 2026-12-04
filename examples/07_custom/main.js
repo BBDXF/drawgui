@@ -81,6 +81,15 @@ async function verify() {
   dg.dg_node_add_class(made[1].handle, "card");
   await ui.sleep(300);
   expect(hash() !== afterRemove, "adding/removing a class restyles the node");
+  // class-based background on a BUTTON applies and reverts
+  const withPill = hash();
+  dg.dg_node_remove_class(pill.handle, "pill");
+  await ui.sleep(300);
+  const noPill = hash();
+  expect(noPill !== withPill, "removing .pill changes the button frame");
+  dg.dg_node_add_class(pill.handle, "pill");
+  await ui.sleep(300);
+  expect(hash() === withPill, "re-adding .pill restores the button frame");
   expect(plain !== 0, "frame captured");
   console.log("VERIFY OK");
   ui.quit(0);
