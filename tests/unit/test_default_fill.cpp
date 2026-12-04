@@ -22,7 +22,7 @@ Px at(const dg::testing::Image& im, int x, int y) {
   return (Px{p[0]} << 16) | (Px{p[1]} << 8) | Px{p[2]};
 }
 
-void run(int reapply) {
+void run(int reapply, bool before = false) {
   dg::set_dummy_driver();
   dg_app_t* app = dg_app_create(nullptr);
   dg_theme_err err{};
@@ -43,13 +43,17 @@ void run(int reapply) {
   col.type = DG_VALUE_ENUM;
   col.bits = DG_DIRECTION_COLUMN;
   dg_node_set_prop(root, DG_PROP_DIRECTION, &col);
+  for (int i = 0; before && i < reapply; ++i) {  // a theme switch before any control exists
+    REQUIRE(dg_theme_set_variant(t, "light") == DG_ERR_OK);
+  }
   dg_node_t* b = dg_create(root, DG_COMPONENT_BUTTON, nullptr, nullptr, 0);
   dg_node_t* s = dg_create(root, DG_COMPONENT_SWITCH, nullptr, nullptr, 0);
   REQUIRE(b != nullptr);
   REQUIRE(s != nullptr);
+  dg_node_set_class(b, "dg-button");
   dg_node_set_text(b, DG_PROP_TEXT, "B", 1);
   dg_node_set_text(s, DG_PROP_TEXT, "S", 1);
-  for (int i = 0; i < reapply; ++i) {  // what a gallery's theme dropdown does at startup
+  for (int i = 0; !before && i < reapply; ++i) {  // what a gallery's theme dropdown does at startup
     REQUIRE(dg_theme_set_variant(t, "light") == DG_ERR_OK);
     REQUIRE(dg_app_set_theme(app, t) == DG_ERR_OK);
   }
@@ -69,6 +73,18 @@ void run(int reapply) {
   int x = 0, y = 0, rw = 0, rh = 0;
   REQUIRE(dg_node_get_rect(b, &x, &y, &rw, &rh) == DG_ERR_OK);
   CHECK(at(*img, x + 6, y + rh / 2) == 0x0F6CBDU);  // fluent2 color.primary
+  {  // the label is color.on-primary (white), not dark
+    int white = 0, dark = 0;
+    for (int yy = y; yy < y + rh; ++yy) {
+      for (int xx = x; xx < x + rw; ++xx) {
+        const Px p = at(*img, xx, yy);
+        white += (p & 0xFF) > 0xE0 && ((p >> 8) & 0xFF) > 0xE0 ? 1 : 0;
+        dark += (p & 0xFF) < 0x60 ? 1 : 0;
+      }
+    }
+    CHECK(white > 0);
+    CHECK(dark == 0);
+  }
   REQUIRE(dg_node_get_rect(s, &x, &y, &rw, &rh) == DG_ERR_OK);
   CHECK(rw > 0);
   dg_node_t* th = dg_component_part(s, "thumb");
@@ -112,4 +128,5 @@ void run(int reapply) {
 TEST_SUITE("default fill") {
   TEST_CASE("button and switch fills after creation") { run(0); }
   TEST_CASE("button and switch fills survive a theme re-apply") { run(2); }
+  TEST_CASE("button label stays on-primary when the theme was switched before creation") { run(1, true); }
 }

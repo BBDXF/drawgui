@@ -229,7 +229,9 @@ bool ctl_set_text(dg_node_t* node, const char* utf8, std::uint32_t n, std::int32
     return true;
   }
   if (c->kind != DG_COMPONENT_BUTTON) return false;
-  if (c->label == nullptr) c->label = child(node, DG_NODE_TYPE_LABEL, "label");
+  if (c->label == nullptr) {
+    c->label = child(node, DG_NODE_TYPE_LABEL, "label");
+  }
   *rc = c->label != nullptr ? node_set_text(c->label, DG_PROP_TEXT, utf8, n) : DG_ERR_INTERNAL;
   return true;
 }
@@ -262,11 +264,24 @@ dg_node_t* ctl_part(dg_node_t* node, const char* name) {
   if (c == nullptr) return nullptr;
   if (c->kind == DG_COMPONENT_BUTTON) {
     if (n == "label") {
-      if (c->label == nullptr) c->label = child(node, DG_NODE_TYPE_LABEL, "label");
+      if (c->label == nullptr) {
+        c->label = child(node, DG_NODE_TYPE_LABEL, "label");
+      }
       return c->label;
     }
     if (n == "icon") {
-      if (c->icon == nullptr) c->icon = child(node, DG_NODE_TYPE_IMAGE, "icon", c->label != nullptr ? c->label : nullptr);
+      if (c->icon == nullptr) {
+        c->icon = child(node, DG_NODE_TYPE_IMAGE, "icon", c->label != nullptr ? c->label : nullptr);
+        if (c->icon != nullptr) {  // a glyph-sized slot (size.icon), not the 64px image default
+          len(c->icon, DG_PROP_WIDTH, 20);
+          len(c->icon, DG_PROP_HEIGHT, 20);
+          put(node, DG_PROP_GAP, DG_VALUE_FLOAT, 8);
+          if (c->label != nullptr) {  // content-sized label, so icon + label sit side by side
+            autol(c->label, DG_PROP_WIDTH);
+            autol(c->label, DG_PROP_HEIGHT);
+          }
+        }
+      }
       return c->icon;
     }
   } else if (c->kind == DG_COMPONENT_SPLITTER) {

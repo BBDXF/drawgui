@@ -464,6 +464,8 @@ bool parse_declaration(std::string_view name, std::string_view value, std::vecto
     ok = one(DG_PROP_TEXT_COLOR, true);
   } else if (name == "border-color") {
     ok = one(DG_PROP_BORDER_COLOR, true);
+  } else if (name == "image-tint") {
+    ok = one(DG_PROP_IMAGE_TINT, true);
   } else if (name == "border-width") {
     static constexpr std::uint16_t p[4] = {DG_PROP_BORDER_WIDTH_T, DG_PROP_BORDER_WIDTH_R,
                                            DG_PROP_BORDER_WIDTH_B, DG_PROP_BORDER_WIDTH_L};

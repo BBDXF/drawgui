@@ -235,7 +235,11 @@ void restyle_plain(WinState& window, NodeRecord& record) {
   dg::RenderTree& tree = window.tree.render();
   dg::NodeStyle style = tree.style(record.id);
   if (record.kind == NodeKind::kLabel) {
-    if (user_set(record, DG_PROP_TEXT_COLOR) || style.text.color == cs.on_surface) {
+    // A label the stylesheet colours (an ABI button's label is a styled label, color.on-primary)
+    // keeps that colour: the engine rewrites it on a theme change.
+    if (user_set(record, DG_PROP_TEXT_COLOR) || style.text.color == cs.on_surface ||
+        (window.style != nullptr &&
+         window.style->computed(record.id, DG_PROP_TEXT_COLOR).has_value())) {
       return;
     }
     style.text.color = cs.on_surface;

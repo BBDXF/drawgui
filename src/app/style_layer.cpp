@@ -56,6 +56,9 @@ Button, .dg-button { background: var(--color-primary); color: var(--color-on-pri
          text-overflow: ellipsis;
          font-size: var(--size-font);
          border-radius: var(--radius-control); }
+.dg-button .icon { image-tint: var(--color-on-primary); }
+.dg-button.toggle .icon { image-tint: var(--color-on-surface); }
+.dg-button:disabled .icon { image-tint: var(--color-on-disabled); }
 Button:hover, .dg-button:hover { background: var(--color-primary-hover); }
 Button:active, .dg-button:active { background: var(--color-primary-pressed); }
 Button.toggle, .dg-button.toggle { background: var(--color-control); color: var(--color-on-surface);
@@ -81,7 +84,7 @@ Checkbox .indicator:disabled, .dg-checkbox .indicator:disabled { color: var(--co
 
 .dg-checkbox .indicator { color: transparent; font-size: 12px; }
 .dg-checkbox .indicator.checked { color: var(--color-on-primary); }
-.dg-checkbox:disabled:checked .indicator { color: var(--color-on-disabled); }
+.dg-checkbox .indicator.checked:disabled { color: var(--color-on-disabled); }
 
 /* ---- JS helpers: radio / switch / progress ---- */
 .dg-radio { background: var(--color-control); border: var(--size-border-width) solid var(--color-border-strong);

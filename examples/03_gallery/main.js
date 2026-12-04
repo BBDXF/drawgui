@@ -58,6 +58,7 @@ const make = (kind, parent, props = {}) => {
 
 const status = { node: null, say(t) { this.node.set("text", t); } };
 const menubar = make("menubar", root, {
+  width: "100%",
   items: [
     { key: 100, text: "File", children: [{ key: 1, text: "New", shortcut: "Ctrl+N" }, { key: 2, text: "Open..." }, { separator: true }, { key: 3, text: "Quit", shortcut: "Ctrl+Q" }] },
     { key: 200, text: "View", children: [{ key: 21, text: "Light" }, { key: 22, text: "Dark" }] },
@@ -96,21 +97,21 @@ const grid = (label, props = {}) => {
   return r; // controls follow the label in the same row (one gap token for the whole row)
 };
 const r1 = grid("Buttons");
-const addIcon = dg.dg_app_load_icon(app, "add", "regular", 0);
+const addIcon = dg.dg_app_load_icon(app, "add", "regular", 0); // 0 = untinted; the default sheet tints it from the theme
 const primary = make("button", r1, { text: "Button", width: 120, height: 36 });
 make("button", r1, { text: "Disabled", width: 120, height: 36, disabled: true });
 make("button", r1, { text: "Toggle", width: 120, height: 36, toggle: true });
-make("button", r1, { text: "With icon", width: 140, height: 36, icon: addIcon > 0 ? addIcon : undefined });
+const iconBtn = make("button", r1, { text: "With icon", width: 140, height: 36, icon: addIcon > 0 ? addIcon : undefined });
 const r2 = grid("Choices");
 const check = make("checkbox", r2, { text: "Checkbox", checked: true });
 make("checkbox", r2, { text: "Unchecked" });
 make("switch", r2, { text: "Switch", checked: true });
 make("radio", r2, { text: "Radio A", group: "g", checked: true });
 make("radio", r2, { text: "Radio B", group: "g" });
+const rg = make("radio_group", r2, { items: [[1, "One"], [2, "Two"], [3, "Three"]] });
 const r3 = grid("Range");
 const slider = make("slider", r3, { min: 0, max: 100, step: 1, value: 35, width: 260 });
 const progress = make("progress", r3, { min: 0, max: 100, value: 35, width: 260, height: 8 });
-make("radio_group", r3, { items: [[1, "One"], [2, "Two"], [3, "Three"]] });
 slider.on("change", () => progress.set("value", slider.get("value")));
 const r4 = grid("Input");
 const field = make("text_field", r4, { width: 260, height: 34, placeholder: "Text field" });
@@ -187,6 +188,16 @@ async function verify() {
   for (let k = 1; k < dg.constants.DG_COMPONENT_USER_BASE; k++) { const n = dg.dg_kind_name(k); if (n) all.push(n); }
   const missing = all.filter((n) => !kinds.has(n));
   expect(all.length >= 25 && missing.length === 0, `kinds missing from the gallery: ${missing.join(", ")}`);
+
+  // layout: the menubar spans the window, the radio group sits inside its row, the icon button holds its content
+  const R = (n) => dg.dg_node_get_rect(n.handle ?? n);
+  const mb = R(menubar), r2r = R(r2), rgr = R(rg), ib = R(iconBtn);
+  expect(mb.w >= 1100, `menubar spans the window (w=${mb.w})`);
+  expect(rgr.y >= r2r.y && rgr.y + rgr.h <= r2r.y + r2r.h, "radio group lies inside its Choices row");
+  expect(R(r3).y >= r2r.y + r2r.h, "Range row starts below the Choices row (rows size to content)");
+  const lab = dg.dg_component_part(iconBtn.handle, "label");
+  const lr = lab ? R(lab) : null;
+  expect(!lr || (lr.x + lr.w <= ib.x + ib.w && lr.x >= ib.x), "icon button label stays inside the button");
 
   // components react to injected input
   let activated = 0;
