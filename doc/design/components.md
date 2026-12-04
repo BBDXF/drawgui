@@ -1,0 +1,104 @@
+# Component architecture (decisions 9–12 of redesign-full.md)
+
+Baseline: master @ 31e0710, ABI 0.18, 169 functions.
+
+## 1. Layers
+| Layer | Contents | Exposed? |
+|---|---|---|
+| 1 Primitives | box, text, image, icon, scroll, lazy, text_field, text_area | via components only (`DG_COMPONENT_BOX` etc. are also kinds) |
+| 2 Built-ins | C++ classes composing primitives + behaviours + default stylesheet; may instantiate each other (Dropdown→Menu→Lazy list) | internal |
+| 3 Interface | `dg_create/destroy/set_prop/get_prop/call/on` + provider | the whole public API |
+
+## 2. API
+```c
+dg_node dg_create(dg_node parent, int kind, const dg_prop_kv* init, int n); // kind = DG_COMPONENT_*
+int  dg_set_prop(dg_node, int prop, dg_value v);   // dg_value: tagged int/float/bool/str/color/ptr
+int  dg_get_prop(dg_node, int prop, dg_value* out);
+int  dg_call(dg_node, int method, const dg_value* args, int n, dg_value* ret);
+int  dg_set_provider(dg_node, const dg_provider*);
+int  dg_component_info(int kind, dg_component_desc* out); // name, props[], events[], methods[], parts[]
+int  dg_register_component(const dg_component_def*);      // LAST
+```
+JS: `ui.create("table", {props})` / generated sugar `ui.table(...)`; kind strings resolved by the same registry (`dg_kind_by_name`).
+
+**Method surface: `dg_call` with global method ids, not a fixed generic set.** Justification: methods are few but component-specific (`sort_by`, `expand`, `set_selected`, `scroll_to`); a fixed set (scroll_to/open/close/focus) can't express them without growing, while `dg_call` adds zero functions per component, is introspectable per component (`methods[]`), and maps 1:1 to JS `node.call("open")`. Unsupported method → `DG_ERR_UNSUPPORTED`. Shared ids: `FOCUS, SCROLL_TO, OPEN, CLOSE, TOGGLE, SELECT, CLEAR, REFRESH, SORT_BY, EXPAND, COLLAPSE, ADD_ITEM, REMOVE_ITEM`.
+
+## 3. Props (global numbering; each component declares subset)
+| Group | Props |
+|---|---|
+| Common | ID, CLASS, NAME, TEXT, VALUE, CHECKED, DISABLED, VISIBLE, TOOLTIP, CACHE, + existing layout/style props (unchanged ids) |
+| Range | MIN, MAX, STEP, VALUE |
+| Selection | SELECTED (index/key), SELECTION_MODE, MULTI |
+| Collection | COUNT, ROW_HEIGHT, COLUMNS, SORT_COLUMN, SORT_DIR, EXPANDED_KEYS |
+| Overlay | OPEN, PLACEMENT, ANCHOR, MODAL |
+| Group | GROUP (radio), ORIENTATION |
+Arrays/strings (items, columns, menus) are props of type str/JSON blob or provider-supplied, never new functions.
+
+## 4. Events (one struct)
+`dg_event{ node, kind, key(i64 row key / -1), index, prop, value(dg_value), x,y, mods }`
+Kinds: CHANGE (value edited), ACTIVATE (click/Enter/double-click row), SELECT, TOGGLE (checked/expanded), OPEN, CLOSE, SORT, RESIZE, SCROLL, FOCUS, BLUR, plus existing pointer/key raw kinds. Delivered through one `dg_on(node, kind, cb, ud)` / the existing queue.
+
+## 5. Data provider (table, tree, grid, list, dropdown, menu)
+```c
+typedef struct { int (*count)(void*); int64_t (*key)(void*,int i);
+  void (*bind)(void*, int i, int col, dg_node cell_root);  // fill cell via dg_set_prop
+  int (*children)(void*,int i);  /* tree: depth/child-count, NULL otherwise */
+  void* ud; } dg_provider;
+```
+Built on the existing lazy pool (keys give stable identity; rebind/insert/remove/move become `dg_call REFRESH/INSERT/REMOVE/MOVE`). Convenience: `DG_PROP_ITEMS` (string list) wraps a built-in static provider so simple dropdowns need no callbacks. Columns = child `column` descriptors declared via props/JSON.
+
+## 6. Registry (kind → composition)
+| Kind | Primitives / behaviours | Parts (styling) | Key props | Events | Methods |
+|---|---|---|---|---|---|
+| BOX/TEXT/IMAGE/ICON | itself | – | layout, TEXT, SRC | – | – |
+| SCROLL | scroll | .scrollbar .thumb | SCROLL_X/Y | SCROLL | SCROLL_TO |
+| TEXT_FIELD/AREA | text_field/area | .caret .selection .placeholder | TEXT, PLACEHOLDER, MAXLEN | CHANGE, ACTIVATE | FOCUS |
+| BUTTON | box+text/icon, press | .label .icon | TEXT, DISABLED | ACTIVATE | FOCUS |
+| CHECKBOX | box+press, toggle | .box .mark .label | CHECKED, TEXT | TOGGLE, CHANGE | TOGGLE |
+| RADIO / RADIO_GROUP | like checkbox; group owns exclusivity+arrow keys | .dot .label | CHECKED, GROUP, VALUE | CHANGE, SELECT | SELECT |
+| SWITCH | box, toggle, anim | .track .thumb | CHECKED | TOGGLE | TOGGLE |
+| SLIDER | box, drag | .track .fill .thumb | MIN MAX STEP VALUE | CHANGE | – |
+| PROGRESS | box | .track .bar | VALUE MIN MAX | – | – |
+| DROPDOWN | button+popup+list | .field .arrow .popup .item | ITEMS, SELECTED | SELECT, CHANGE, OPEN, CLOSE | OPEN CLOSE |
+| TABS | box row+box panel, key nav | .tab .panel .indicator | SELECTED | SELECT | SELECT, ADD_ITEM, REMOVE_ITEM |
+| MENU / MENUBAR | popup+lazy list | .menu .item .sep .shortcut | ITEMS, OPEN | ACTIVATE, OPEN, CLOSE | OPEN CLOSE |
+| TOOLTIP | popup+text | .tooltip | TEXT, PLACEMENT | OPEN, CLOSE | OPEN CLOSE |
+| DIALOG | popup(modal)+box | .backdrop .title .body .buttons | OPEN, MODAL, TEXT | OPEN, CLOSE, ACTIVATE | OPEN CLOSE |
+| LIST | lazy+scroll | .row | provider, SELECTED | SELECT, ACTIVATE | SCROLL_TO REFRESH |
+| TABLE | scroll(h)+header+lazy body | .header .cell .row .resizer | provider, columns, SORT_* | SELECT, SORT, RESIZE, ACTIVATE | SORT_BY SCROLL_TO |
+| TREE | lazy list + indent/chevron | .row .chevron .indent | provider(children), EXPANDED_KEYS | SELECT, TOGGLE, ACTIVATE | EXPAND COLLAPSE |
+| GRID (lazy) | lazy, auto columns | .cell | provider, COLUMNS, ROW_HEIGHT | SELECT, ACTIVATE | SCROLL_TO |
+| TITLEBAR | box, drag/window-control behaviours | .title .controls .close .min .max | TEXT | ACTIVATE | – |
+| SPLITTER | box, drag | .handle | VALUE, ORIENTATION | CHANGE, RESIZE | – |
+| (app) | `dg_register_component` | declared | declared | declared | declared |
+
+## 7. ABI deltas
+Removed (37 funcs): `dg_table_*`(7), `dg_tree_*`(7), `dg_list_*`(8), `dg_dropdown_*`(3), `dg_tabs_*`(3), `dg_menu_*`/`dg_menubar_*`(5), `dg_dialog_*`(4), plus per-type `dg_create_<type>` constructors, per-type setters (checked/value/text/…), and `dg_lazy_*` (11) folded into provider + `dg_call` (keep only `dg_lazy_get_stats`→ prop/call STATS).
+Added (~9): `dg_create` (kept name, new signature), `dg_set_prop/get_prop` (existing, extended), `dg_call`, `dg_set_provider`, `dg_on`, `dg_component_info`, `dg_kind_by_name`, `dg_prop_by_name`, `dg_register_component`.
+**Estimated final count: ~95 functions (from 169)**, remainder = window/app/loop/stylesheet/theme/render/text-measure/images/clipboard/IME/diagnostics. Exact count to be fixed at D3. Version → 0.19 (components, additive) then 1.0 at D (removal).
+
+## 8. JS wrapper
+Generated from `dg_component_info` + a header table: `ui.<kind>(props)` = `create(kind)`, props → `set_prop`, `on<Event>` → `dg_on`, methods → `call`. Delete the hand logic in bindings drawgui.js (`ui.table`, `lazyList`, `button/checkbox/radio/switch/progress`, `keyNav`); only conveniences (declarative tree builder, `h()`) remain.
+
+## 9. Migration tasks (~1h each, order)
+| # | Task |
+|---|---|
+| M1 | Registry + `dg_create/set_prop/get_prop/call/on/component_info`, prop/method/event id tables, event struct; wrap existing 8 primitives. |
+| M2 | Unified provider (`dg_set_provider`) over lazy pool; ITEMS static provider. |
+| M3 | **TABLE** in C++ (header, resize, sort, selection, columns via provider); port ui.table. |
+| M4 | **RADIO + RADIO_GROUP** (exclusivity, arrow keys), then CHECKBOX/SWITCH in C++ on same toggle behaviour. |
+| M5 | BUTTON, SLIDER, PROGRESS, SPLITTER, TITLEBAR C++ (+ keyNav behaviour). |
+| M6 | LIST + TREE + lazy GRID (P-A6) on provider. |
+| M7 | **Leftover:** TEXT_FIELD/TEXT_AREA stylesheet visuals (`.caret/.selection/.placeholder`, states) + overlay scrollbars (2-axis, stylable `.scrollbar/.thumb`, sticky child; A4 leftovers R13). |
+| M8 | **C-phase popup layer** (anchor/placement, modal, outside-click, focus trap, z-order) — prerequisite for the next row. |
+| M9 | DROPDOWN, MENU/MENUBAR, TOOLTIP, DIALOG, TABS on popup layer. |
+| M10 | JS thin generator + remove JS ui.* logic; update docs/examples. |
+| M11 | **D-phase removal:** delete old `dg_table_*/tree_*/list_*/dropdown_*/tabs_*/menu*/dialog_*`/per-type fns/lazy_*, bump ABI, tests/goldens updated. |
+| M12 | LAST: `dg_register_component` (+JS `ui.register`), example composite, introspection docs. |
+Each task: old API remains until M11 (shim-free dual path), so master stays green.
+
+## 10. mmplayer adaptation
+mmplayer uses ui.table/lazyList/dropdown/dialog/menu via JS. Steps: keep old calls working until M11; after M10 swap to `ui.table({provider})`, `ui.dropdown`, `ui.dialog` (mechanical: setX calls → props, callbacks → `onSelect/onActivate`); playlist/library lists move to provider `bind` (same key semantics as lazy keys); style hooks move to fixed parts (`Table .row:selected`). Verify at M10 against mmplayer smoke, user acceptance on WSLg.
+
+## 11. Known issue (unverified)
+`text_input.verify_demo_scene` fails on ellipsis/underline checks — probably missing DejaVu font in this environment; not confirmed. Check before M7 so it isn't mistaken for a regression.

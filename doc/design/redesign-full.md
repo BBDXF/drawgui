@@ -192,3 +192,10 @@ Add 25% contingency for golden rebaselines/IME on real platforms → plan **~30 
 **A5 (slice-c):** `ui.table` v2 = one horizontal scroll_view (header + lazy body column), 100%/flex sized, flex columns follow DG_EVENT_RESIZED, `resize()` removed. Engine: list vertical bar pinned to the nearest scroll-view viewport edge (re-synced on its scroll); lazy list keeps bars above later-materialised rows (bars were unclickable). Body still scrolls vertically itself (not one 2-axis node); sticky caveat not needed/unfixed. Bench 42: vscroll 0.37 / hscroll 0.22 / col-resize 0.73 / window-resize 0.77 ms.
 
 **A4 partial (slice-c):** done — Shift+wheel → horizontal (`PointerEvent::shift`), plain wheel drives horizontal-only scrollers, scroll-view offset re-clamped when content shrinks, lazy-row `:hover` cleared on window leave. Deferred — 2-axis overlay bars/sticky child (R13), stylable `.scrollbar/.thumb` parts, table auto-size (R1), image-by-id. No ABI change.
+
+## Decisions (user, 2026-12-04) — component architecture
+9. Three layers: (1) 8 engine primitives (box, text, image, icon, scroll, lazy, text_field, text_area); (2) ALL built-in components (button, checkbox, radio+group, switch, slider, progress, dropdown, tabs, menu, tooltip, dialog, table, tree, titlebar, splitter, lazy grid, …) implemented in C/C++ from primitives + behaviours + stylesheet, reusing each other in code; (3) ONE uniform external component interface — no per-component function families.
+10. Uniform API: `dg_create(parent, kind, …)` (int `DG_COMPONENT_*` in C, string in JS, one registry table); `dg_set_prop/dg_get_prop` with global prop ids, per-component declared props (introspectable); one event struct with shared kinds; one data-provider contract for all collections on the lazy provider; fixed classes/parts per component; small method surface.
+11. JS becomes a thin generated wrapper; ui.table/lazyList/button/checkbox/radio/switch/progress/keyNav move to C++.
+12. App-defined composites via `dg_register_component` are supported but scheduled LAST.
+See doc/design/components.md.
