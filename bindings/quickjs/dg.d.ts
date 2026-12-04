@@ -68,6 +68,7 @@ export function dg_node_set_prop(node: dg_node_t | null, prop_id: number, value:
 export function dg_node_set_prop_state(node: dg_node_t | null, prop_id: number, state: number, value: Partial<dg_value> | null): number;
 export function dg_node_set_text(node: dg_node_t | null, prop_id: number, utf8: string | null): number;
 export function dg_node_get_checked(node: dg_node_t | null): number;
+export function dg_node_get_composition(node: dg_node_t | null): { status: number; text: string };
 export function dg_node_get_text(node: dg_node_t | null): { status: number; text: string };
 export function dg_node_insert_before(parent: dg_node_t | null, child: dg_node_t | null, ref: dg_node_t | null): number;
 export function dg_node_remove(node: dg_node_t | null): number;

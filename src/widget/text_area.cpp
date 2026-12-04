@@ -535,7 +535,7 @@ void WidgetSet::text_area_refresh(RenderTree& tree, const FontCatalog& fonts, No
 std::optional<PixelRect> WidgetSet::text_area_caret_rect(const RenderTree& tree,
                                                          NodeId id) const {
   const Widget* widget = find(id);
-  if (widget == nullptr || widget->kind != WidgetKind::kTextArea || !widget->focused) {
+  if (widget == nullptr || !is_editable_text(widget->kind) || !widget->focused) {
     return std::nullopt;
   }
   return tree.absolute_bounds(widget->caret);

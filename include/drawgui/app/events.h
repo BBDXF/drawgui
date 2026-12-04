@@ -121,6 +121,15 @@ struct KeyNodeEvent {
   bool down = true;
 };
 
+// ABI 0.18: an IME preedit changed on the focused editor (clicks: 0 = ended).
+struct CompositionEvent {
+  WindowId window;
+  NodeId node;
+  int start = 0;
+  int length = 0;
+  bool active = false;
+};
+
 // Keyboard focus moved; `node` = the newly focused node (none = blurred).
 struct FocusChangedEvent {
   WindowId window;
@@ -315,7 +324,7 @@ using Event = std::variant<events::ClickEvent, events::ContextClickEvent, events
                            events::CloseRequestedEvent, events::AnimationFinishedEvent,
                            events::DropEvent, events::FileDialogEvent, events::EditorEvent, events::ScrollEvent,
                            events::RowBindEvent, events::DragEvent,
-                           events::RowReleasedEvent, events::ResizedEvent, events::KeyNodeEvent>;
+                           events::RowReleasedEvent, events::ResizedEvent, events::KeyNodeEvent, events::CompositionEvent>;
 
 // std::visit(Overloaded{[](const events::ClickEvent& e) {...}, [](const auto&) {}}, event)
 template <class... F>

@@ -263,7 +263,15 @@ void route_text_editing(AppState& app, const dg::PumpResult& pumped) {
       window->widgets.text_field_composition_update(window->tree.render(), *app.fonts,
                                                     *focused, event.text, event.start,
                                                     event.length);
+      const std::optional<dg::PixelRect> caret =
+          window->widgets.text_area_caret_rect(window->tree.render(), *focused);
+      if (caret.has_value()) {
+        app.wm.start_text_input(window->sdl_window,
+                                dg::to_device_rect(*caret, window->tree.render().scale()));
+      }
     }
+    emit(app, dg::events::CompositionEvent{window->sdl_window, *focused, event.start,
+                                           event.length, window->widgets.editor_is_composing(*focused)});
   }
 }
 

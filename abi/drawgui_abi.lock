@@ -95,6 +95,7 @@ event_kind.DRAG=44
 event_kind.ROW_RELEASED=45
 event_kind.RESIZED=46
 event_kind.KEY=47
+event_kind.COMPOSITION=48
 event_kind.SCROLL=42
 file_dialog_status.OK=0
 file_dialog_status.CANCELED=1
@@ -202,6 +203,7 @@ dg_node_set_prop: int32_t(dg_node_t*,uint16_t,const dg_value*)
 dg_node_set_prop_state: int32_t(dg_node_t*,uint16_t,uint32_t,const dg_value*)
 dg_node_set_text: int32_t(dg_node_t*,uint16_t,const char*,uint32_t)
 dg_node_get_checked: int32_t(dg_node_t*)
+dg_node_get_composition: int32_t(dg_node_t*,char*,uint32_t,uint32_t*)
 dg_node_get_text: int32_t(dg_node_t*,char*,uint32_t,uint32_t*)
 dg_node_insert_before: int32_t(dg_node_t*,dg_node_t*,dg_node_t*)
 dg_node_remove: int32_t(dg_node_t*)

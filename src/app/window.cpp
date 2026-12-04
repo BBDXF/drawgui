@@ -743,6 +743,18 @@ Expected<std::string, Status> Window::text(NodeId node) const {
   return state != nullptr ? state->text : std::string();
 }
 
+Expected<std::string, Status> Window::composition(NodeId node) const {
+  const NodeRecord* record = app_detail::record_of(*state_, node);
+  if (record == nullptr) {
+    return Unexpected(Status::kInvalidNode);
+  }
+  if (!is_editor_kind(record->kind)) {
+    return Unexpected(Status::kUnsupported);
+  }
+  const TextEditState* state = state_->widgets.editor_state(record->id);
+  return (state != nullptr && state->composing) ? state->composition_text : std::string();
+}
+
 Status Window::set_drag_events(NodeId node, bool enabled) {
   NodeRecord* record = app_detail::record_of(*state_, node);
   if (record == nullptr) {

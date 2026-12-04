@@ -178,6 +178,27 @@ JSValue js_dg_node_get_checked(JSContext* ctx, JSValueConst, int argc, JSValueCo
   return JS_NewInt32(ctx, r_);
 }
 
+JSValue js_dg_node_get_composition(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_node_get_composition");
+  dg_node_t* node = nullptr;
+  if (!c.handle(0, "node", dgq::kNode, reinterpret_cast<void**>(&node))) return JS_EXCEPTION;
+  std::vector<char> buf;
+  uint32_t out_len = 0;
+  int32_t r_ = dg_node_get_composition(node, nullptr, 0, &out_len);
+  if (r_ == 0 && out_len > 0) {
+    buf.resize(static_cast<size_t>(out_len) + 1);
+    const uint32_t cap_ = static_cast<uint32_t>(buf.size());
+    r_ = dg_node_get_composition(node, buf.data(), cap_, &out_len);
+    if (out_len >= cap_) out_len = cap_ - 1;
+  } else {
+    out_len = 0;
+  }
+  JSValue o_ = JS_NewObject(ctx);
+  JS_SetPropertyStr(ctx, o_, "status", JS_NewInt32(ctx, r_));
+  JS_SetPropertyStr(ctx, o_, "text", JS_NewStringLen(ctx, buf.empty() ? "" : buf.data(), out_len));
+  return o_;
+}
+
 JSValue js_dg_node_get_text(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   dgq::Call c(ctx, argc, argv, "dg_node_get_text");
   dg_node_t* node = nullptr;
@@ -2190,6 +2211,7 @@ const FunctionEntry kFunctions[] = {
     {"dg_node_set_prop_state", js_dg_node_set_prop_state, 4},
     {"dg_node_set_text", js_dg_node_set_text, 3},
     {"dg_node_get_checked", js_dg_node_get_checked, 1},
+    {"dg_node_get_composition", js_dg_node_get_composition, 1},
     {"dg_node_get_text", js_dg_node_get_text, 1},
     {"dg_node_insert_before", js_dg_node_insert_before, 3},
     {"dg_node_remove", js_dg_node_remove, 1},
@@ -2352,7 +2374,7 @@ const size_t kFunctionCount = sizeof(kFunctions) / sizeof(kFunctions[0]);
 
 const ConstEntry kConstants[] = {
     {"DG_ABI_VERSION_MAJOR", 0.0},
-    {"DG_ABI_VERSION_MINOR", 17.0},
+    {"DG_ABI_VERSION_MINOR", 18.0},
     {"DG_NODE_TYPE_BOX", 1.0},
     {"DG_NODE_TYPE_BUTTON", 2.0},
     {"DG_NODE_TYPE_LABEL", 3.0},
@@ -2422,6 +2444,7 @@ const ConstEntry kConstants[] = {
     {"DG_EVENT_ROW_RELEASED", 45.0},
     {"DG_EVENT_RESIZED", 46.0},
     {"DG_EVENT_KEY", 47.0},
+    {"DG_EVENT_COMPOSITION", 48.0},
     {"DG_EVENT_SCROLL", 42.0},
     {"DG_FILE_DIALOG_OK", 0.0},
     {"DG_FILE_DIALOG_CANCELED", 1.0},

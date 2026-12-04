@@ -305,6 +305,7 @@ schema_version = 1
 #        DG_NODE_TYPE_BUTTON/CHECKBOX/SLIDER are helper constructors (BOX + class + behaviours);
 #        their removal as separate ids lands with the breaking release.
 #   0.17 dg_node_set_key_events() + DG_EVENT_KEY (key down/up on the focused opted-in node) + DG_KEY_*.
+#   0.18 DG_EVENT_COMPOSITION (IME preedit changed on the focused editor) + dg_node_get_composition().
 #   0.12 DG_EVENT_ROW_RELEASED, dg_lazy_get_range(), dg_lazy_scroll_to_row(); lazy row roots
 #        and descendants carry :hover/:selected/:focus; recycled node slots get a
 #        fresh handle (generation bump: stale handles -> DG_ERR_INVALID_HANDLE).
@@ -316,7 +317,7 @@ schema_version = 1
 #        hand-written dg_exp_* experimental header (no compatibility kept).
 [meta]
 abi_major = 0
-abi_minor = 17
+abi_minor = 18
 
 # --- Opaque handle types -----------------------------------------------------
 #
@@ -515,6 +516,7 @@ values = [
   { name = "ROW_RELEASED", id = 45, summary = "ABI 0.12: a lazy container trimmed a row root (and its subtree) - its node handles are dead now. `node` = the list, `item`/`x` = the row the root last showed (-1 none), `y` = the root's dg_node_set_user_data() value (low 32 bits) so per-row app state can be freed. Only queued when rows are trimmed or the container is reset." },
   { name = "RESIZED", id = 46, summary = "ABI 0.14: a node marked with dg_node_set_resize_events() got a new laid-out size (also once with its first size after enabling). `node` is it, `x`/`y` its width/height in logical pixels. Queued after layout, once per change." },
   { name = "KEY", id = 47, summary = "ABI 0.17: a key went down/up while the node marked with dg_node_set_key_events() had keyboard focus. `node` is it, `x` a DG_KEY_*, `y` the modifier bits (1 Mod, 2 Shift, 4 Alt), `clicks` 1 = down (incl. auto-repeat), 0 = up. Observation only: the key is still handled (Tab, Space/Enter, text input, shortcuts) as before." },
+  { name = "COMPOSITION", id = 48, summary = "ABI 0.18: the IME preedit of the focused DG_NODE_TYPE_TEXT_FIELD/TEXT_AREA changed (the editor itself draws it inline, underlined). `node` is the editor, `x`/`y` the preedit cursor start and length in UTF-8 characters (SDL_TextEditingEvent), `clicks` 1 = composing, 0 = preedit ended. Read the preedit with dg_node_get_composition(); the committed text arrives as DG_EVENT_TEXT_CHANGED. The IME candidate window follows the caret rect automatically." },
   { name = "SCROLL", id = 42, summary = "ABI 0.7: the user's mouse wheel was applied to a scroll view, list or text area (also when it was already at its end): `node` is that container, `x`/`y` its scroll offset afterwards (device pixels). Lets an app pause auto-scrolling while the user scrolls. Scrollbar drags, keyboard scrolling and dg_node_scroll_to() queue nothing. The wheel also cancels a running dg_node_scroll_to() animation of that node." },
 ]
 
@@ -867,6 +869,13 @@ ret = "int32_t"
 impl = "node_get_checked"
 params = [{ name = "node", type = "dg_node_t*" }]
 summary = "P6 sub-step a2: dg::WidgetSet::is_checked() at the ABI boundary, for a LIVE DG_NODE_TYPE_CHECKBOX node - the query half of the same 'CLICK then ask' shape dg_node_scope_action()/DG_EVENT_ACTION already uses, chosen over a new DG_EVENT_TOGGLE because the checked bit's one true source is WidgetSet and an event field would only be a second, driftable copy of it. Returns 1 (checked) or 0 (unchecked) on success - both non-negative, matching dg_wait_events()/dg_poll_events()'s own 'non-negative is data, negative is DG_ERR_*' convention, since 0 is not this ABI's success code on an int32_t-returning function that reports data rather than only a status. DG_ERR_INVALID_HANDLE for a stale/unknown node, DG_ERR_NO_WINDOW for a still-pending one (matching dg_node_set_prop()'s own requirement), DG_ERR_UNSUPPORTED for a live node whose type_id is not DG_NODE_TYPE_CHECKBOX. ABI 0.2: a DG_NODE_TYPE_RADIO answers too (1 = selected)."
+
+[[function]]
+name = "dg_node_get_composition"
+ret = "int32_t"
+impl = "node_get_composition"
+params = [{ name = "node", type = "dg_node_t*" }, { name = "buf", type = "char*" }, { name = "cap", type = "uint32_t" }, { name = "out_len", type = "uint32_t*" }]
+summary = "ABI 0.18: the editor's current uncommitted IME preedit (UTF-8, empty when not composing), with dg_node_get_text()'s two-trip shape. DG_ERR_UNSUPPORTED unless the node is a TEXT_FIELD/TEXT_AREA."
 
 [[function]]
 name = "dg_node_get_text"

@@ -113,6 +113,8 @@ class Window {
   Status set_text(NodeId node, std::uint16_t prop_id, std::string_view text);
   // An editor's committed text.
   [[nodiscard]] Expected<std::string, Status> text(NodeId node) const;
+  // ABI 0.18: the focused editor's uncommitted IME preedit ("" when none).
+  [[nodiscard]] Expected<std::string, Status> composition(NodeId node) const;
   // A checkbox's or radio button's checked mark, or a toggle button's
   // pressed state. A kButton becomes a toggle button once DG_PROP_CHECKED
   // is written on it (true or false): each click then flips it before its

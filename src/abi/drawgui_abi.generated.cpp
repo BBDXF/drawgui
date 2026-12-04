@@ -186,6 +186,22 @@ extern "C" DG_EXPORT int32_t dg_node_get_checked(dg_node_t* node) {
   }
 }
 
+extern "C" DG_EXPORT int32_t dg_node_get_composition(dg_node_t* node, char* buf, uint32_t cap,
+                                                     uint32_t* out_len) {
+  try {
+    return dg::abi::node_get_composition(node, buf, cap, out_len);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_node_get_composition: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_node_get_composition: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_node_get_composition: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
 extern "C" DG_EXPORT int32_t dg_node_get_text(dg_node_t* node, char* buf, uint32_t cap,
                                               uint32_t* out_len) {
   try {

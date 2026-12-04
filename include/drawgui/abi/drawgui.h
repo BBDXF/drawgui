@@ -37,13 +37,13 @@
 extern "C" {
 #endif
 
-/* MAJOR<<16 | MINOR. Current build: 0.17
+/* MAJOR<<16 | MINOR. Current build: 0.18
  * (design.md section 5.8 decision 4). Compare dg_abi_version() against
  * this at link time if the two might disagree (a plugin scenario);
  * this project's own examples do not, because they always link the
  * library they were built against. */
 #define DG_ABI_VERSION_MAJOR 0u
-#define DG_ABI_VERSION_MINOR 17u
+#define DG_ABI_VERSION_MINOR 18u
 
 /* -- Opaque handle types --------------------------------------------------- */
 
@@ -649,6 +649,14 @@ typedef int32_t (*dg_lazy_provider_fn)(dg_node_t* list, int32_t row, dg_node_t* 
 /* auto-repeat), 0 = up. Observation only: the key is still handled (Tab, */
 /* Space/Enter, text input, shortcuts) as before. */
 #define DG_EVENT_KEY 47u
+/* ABI 0.18: the IME preedit of the focused DG_NODE_TYPE_TEXT_FIELD/TEXT_AREA */
+/* changed (the editor itself draws it inline, underlined). `node` is the */
+/* editor, `x`/`y` the preedit cursor start and length in UTF-8 characters */
+/* (SDL_TextEditingEvent), `clicks` 1 = composing, 0 = preedit ended. Read the */
+/* preedit with dg_node_get_composition(); the committed text arrives as */
+/* DG_EVENT_TEXT_CHANGED. The IME candidate window follows the caret rect */
+/* automatically. */
+#define DG_EVENT_COMPOSITION 48u
 /* ABI 0.7: the user's mouse wheel was applied to a scroll view, list or text */
 /* area (also when it was already at its end): `node` is that container, `x`/`y` */
 /* its scroll offset afterwards (device pixels). Lets an app pause */
@@ -1495,6 +1503,12 @@ DG_EXPORT int32_t dg_node_set_text(dg_node_t* node, uint16_t prop_id, const char
 /* DG_NODE_TYPE_CHECKBOX. ABI 0.2: a DG_NODE_TYPE_RADIO answers too (1 = */
 /* selected). */
 DG_EXPORT int32_t dg_node_get_checked(dg_node_t* node);
+
+/* ABI 0.18: the editor's current uncommitted IME preedit (UTF-8, empty when not */
+/* composing), with dg_node_get_text()'s two-trip shape. DG_ERR_UNSUPPORTED */
+/* unless the node is a TEXT_FIELD/TEXT_AREA. */
+DG_EXPORT int32_t dg_node_get_composition(dg_node_t* node, char* buf, uint32_t cap,
+                                          uint32_t* out_len);
 
 /* P6 sub-step a2 (second half): dg::WidgetSet::text_field_text() at the ABI */
 /* boundary, for a LIVE DG_NODE_TYPE_TEXT_FIELD node - the two-trip shape (ask */

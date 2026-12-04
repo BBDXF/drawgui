@@ -557,6 +557,13 @@ dg_event to_dg_event(AppImpl& impl, const dg::Event& event) {
             out.y = e.mods;
             out.clicks = e.down ? 1 : 0;
           },
+          [&](const dg::events::CompositionEvent& e) {
+            on_window(e.window);
+            out.node = node(e.node);
+            out.x = e.start;
+            out.y = e.length;
+            out.clicks = e.active ? 1 : 0;
+          },
           [&](const dg::events::DragEvent& e) {
             on_window(e.window);
             out.node = node(e.node);
@@ -880,6 +887,7 @@ std::uint32_t dg_event_kind(const dg::Event& event) {
           },
           [](const dg::events::RowBindEvent&) -> std::uint32_t { return DG_EVENT_ROW_BIND; },
           [](const dg::events::KeyNodeEvent&) -> std::uint32_t { return DG_EVENT_KEY; },
+          [](const dg::events::CompositionEvent&) -> std::uint32_t { return DG_EVENT_COMPOSITION; },
           [](const dg::events::DragEvent&) -> std::uint32_t { return DG_EVENT_DRAG; },
           [](const dg::events::ResizedEvent&) -> std::uint32_t { return DG_EVENT_RESIZED; },
           [](const dg::events::RowReleasedEvent&) -> std::uint32_t { return DG_EVENT_ROW_RELEASED; },
@@ -1462,6 +1470,32 @@ std::int32_t node_get_checked(dg_node_t* node_h) {
     return to_error_code(checked.error());
   }
   return checked.value() ? 1 : 0;
+}
+
+std::int32_t node_get_composition(dg_node_t* node_h, char* buf, std::uint32_t cap,
+                                  std::uint32_t* out_len) {
+  const LiveNode live = resolve_live(node_h);
+  if (live.status != DG_ERR_OK) {
+    return live.status;
+  }
+  if (live.slot->type_id != DG_NODE_TYPE_TEXT_FIELD &&
+      live.slot->type_id != DG_NODE_TYPE_TEXT_AREA) {
+    return DG_ERR_UNSUPPORTED;
+  }
+  if (cap > 0 && buf == nullptr) {
+    return DG_ERR_INVALID_ARGUMENT;
+  }
+  const dg::Expected<std::string, dg::Status> text = live.window->composition(live.slot->node_id);
+  if (!text) {
+    return to_error_code(text.error());
+  }
+  if (out_len != nullptr) {
+    *out_len = static_cast<std::uint32_t>(text.value().size());
+  }
+  if (cap > 0) {
+    std::copy_n(text.value().data(), std::min<std::size_t>(cap, text.value().size()), buf);
+  }
+  return DG_ERR_OK;
 }
 
 std::int32_t node_get_text(dg_node_t* node_h, char* buf, std::uint32_t cap,

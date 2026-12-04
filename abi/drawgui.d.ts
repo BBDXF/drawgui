@@ -192,6 +192,7 @@ export const event_kind = {
   ROW_RELEASED: 45,
   RESIZED: 46,
   KEY: 47,
+  COMPOSITION: 48,
   SCROLL: 42,
 } as const;
 
@@ -696,6 +697,10 @@ export declare namespace DrawguiAbi {
   // DG_NODE_TYPE_CHECKBOX. ABI 0.2: a DG_NODE_TYPE_RADIO answers too (1 =
   // selected).
   function dg_node_get_checked(node: dg_node_t | null): number;
+  // ABI 0.18: the editor's current uncommitted IME preedit (UTF-8, empty when not
+  // composing), with dg_node_get_text()'s two-trip shape. DG_ERR_UNSUPPORTED
+  // unless the node is a TEXT_FIELD/TEXT_AREA.
+  function dg_node_get_composition(node: dg_node_t | null, buf: Uint8Array | null, cap: number, out_len: Uint32Array | null): number;
   // P6 sub-step a2 (second half): dg::WidgetSet::text_field_text() at the ABI
   // boundary, for a LIVE DG_NODE_TYPE_TEXT_FIELD node - the two-trip shape (ask
   // the length, allocate, ask again) rather than a thread-local buffer

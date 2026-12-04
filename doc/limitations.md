@@ -240,3 +240,15 @@ phase B 组件（菜单、下拉框、tooltip、对话框、ProgressBar、Tabs�
 - Drops: DG_EVENT_DROP_BEGIN/POSITION/FILE/TEXT/COMPLETE carry LOGICAL x/y and the node under the point. Paths/text are read with `dg_event_get_text()` and expire at the next `dg_poll_events()` call that returns events; copy them if needed. DROP_POSITION/BEGIN support depends on the window system (Wayland/X11/Windows OLE; no drops on the dummy driver except synthetic ones).
 - Native file dialogs (`dg_window_show_open_file_dialog/_folder/_save`) are SDL3's. On Linux they need xdg-desktop-portal or zenity; otherwise DG_EVENT_FILE_DIALOG reports DG_FILE_DIALOG_ERROR with a message. They cannot run headless (tests inject results via `dg_debug_post_file_dialog_result`). Filters are `"Name|*.mp3;*.flac"`; folder dialogs ignore filters; `allow_many` is ignored for save. Not tested manually on Windows. Dialog results are not cancelled when the parent window closes (event arrives with a null window).
 - Clipboard: text only (`dg_app_set/get_clipboard_text`), main thread.
+
+## IME test recipe (WSLg, manual) — ABI 0.18
+
+1. Run an example with a text field (e.g. `examples/12_text_input`) under WSLg with an IME
+   (fcitx5/ibus + a CJK engine) and `SDL_IM_MODULE`/`GTK_IM_MODULE` set as your IME needs.
+2. Focus a field, type pinyin/kana: the preedit must appear inline, underlined, at the caret.
+3. The candidate window must sit next to the caret (it follows the caret rect, also in a
+   TEXT_AREA while scrolling).
+4. Space/Enter commits: text appears, underline disappears (`DG_EVENT_TEXT_CHANGED`).
+5. Esc, a click elsewhere or Tab cancels without committing.
+6. Apps can observe `DG_EVENT_COMPOSITION` (`clicks` 1 = composing, 0 = ended) and read the
+   preedit with `dg_node_get_composition()`.
