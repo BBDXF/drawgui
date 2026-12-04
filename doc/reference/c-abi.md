@@ -190,16 +190,6 @@
 | 函数 | 用途 |
 |---|---|
 | `dg_node_get_scroll_offset(node, &x, &y)` | `SCROLL_VIEW`/`LIST`/`TEXT_AREA` 当前滚动偏移（设备像素） |
-| `dg_list_set_items(node, items, count, item_height)` | 用 `count` 个 UTF-8 字符串替换 `LIST` 的行（调用返回前拷贝）；`item_height` 为行高，0 = 保持（默认 28）；清空选中、把滚动偏移夹到新内容内 |
-| `dg_list_get_selected(node)` / `dg_list_set_selected(node, index)` | 读/写选中行，-1 = 无；设置不滚动、不产生事件 |
-| `dg_list_set_rows(node, texts, secondaries, icons, flags, trailing_actions, count, item_height)` | 富行版 `dg_list_set_items()`：每行主文字、右对齐的暗色副文字、图标（`dg_app_load_image()` 的 id，0 = 无）、`flags`（`DG_ROW_CHECKABLE`/`DG_ROW_CHECKED`：行首复选框）、`trailing_actions[i]`（显示 `dg_list_set_row_actions()` 的前 N 个按钮，>8 返回 `DG_ERR_VALUE_OUT_OF_RANGE`）；除 `texts` 外数组都可为 null；行节点池大小不变 |
-| `dg_list_set_row_actions(node, icons, tooltips, count)` | 整个列表共享的行尾操作按钮（最多 8 个），悬停显示 tooltip；按下产生 `DG_EVENT_ROW_PART`（`x = DG_ROW_PART_ACTION`，`y` = 按钮序号），**不改变选中** |
-| `dg_list_row_checked(node, row)` | 行复选框状态 1/0；没有复选框返回 `DG_ERR_NOT_APPLICABLE` |
-| `dg_list_set_row_keys(node, keys, count)` | 每行一个应用自定义 `uint64_t` 键（`count` 必须等于行数），事件里以 `dg_event::item_key` 回传；drawgui 从不解引用。下一次 `dg_list_set_items()`/`_set_rows()` 替换它 |
-| `dg_tree_set_items_ex(node, labels, depths, flags, icons, secondaries, count)` | 带图标、复选框（`DG_TREE_ITEM_CHECKABLE`/`CHECKED`）、标签后暗色副文字的 `dg_tree_set_items()` |
-| `dg_tree_row_checked(node, index)` / `dg_tree_set_item_keys(node, keys, count)` | 条目（先序下标）的复选框状态；每个条目一个键 |
-| `dg_table_set_cells_ex(node, cells, icons, flags, count, rows)` | 带每格图标、复选框（`DG_ROW_*`）的 `dg_table_set_cells()`，按行主序 |
-| `dg_table_cell_checked(node, row, column)` / `dg_table_set_row_keys(node, keys, count)` | 单元格复选框状态；每行一个键（下次设置单元格时清空） |
 | `dg_node_set_image_data(node, bytes, len, svg_tint_argb)` | 解码 PNG/JPEG/WebP/SVG（以 `<` 开头的当 SVG）并显示在 `IMAGE`/`BOX` 上；`svg_tint_argb` alpha 非 0 时把 SVG 整体着成该色，0 = 不着色；数据视为可信的应用资源 |
 | `dg_node_set_image_file(node, path, svg_tint_argb)` | 同上，从文件读 |
 | `dg_app_load_image(app, bytes, len, svg_tint_argb)` / `dg_app_load_image_file(app, path, svg_tint_argb)` | 解码一次图片、返回图片 id（正数；负数为 `DG_ERR_*`），给 `dg_list_set_rows()`/`dg_tree_set_items_ex()`/`dg_table_set_cells_ex()`/`dg_list_set_row_actions()` 的图标数组用；随 app 存活 |
@@ -222,29 +212,9 @@
 
 | 函数 | 用途 |
 |---|---|
-| `dg_menu_open(window, anchor, x, y, labels, flags, count)` | 打开菜单：`anchor` 非 NULL 时出现在该节点下方（最小宽度同节点），否则在 `x`/`y`（例如 `CONTEXT_CLICK` 的位置）；`flags` 为 `DG_MENU_ITEM_*`（可为 NULL）。返回菜单 id（正数）或负的 `DG_ERR_*`。上/下/Home/End 移动、Enter 或点击激活、Escape 或点外面关闭、按字母跳转。每窗口一个：再开会先关旧的（报 `MENU_DISMISS`）；对话框打开时也可以开，菜单叠在对话框之上，Escape/点外面只关菜单、对话框及其焦点陷阱保留，对话框内容里右键照常产生 `CONTEXT_CLICK`；没有可选项返回 `DG_ERR_INVALID_ARGUMENT` |
-| `dg_menu_close(window)` | 静默关闭（不产生事件），焦点回到原处 |
-| `dg_dropdown_set_items(node, items, count)` | `DROPDOWN` 的选项（拷贝），清空选中；`dg_node_set_text(DG_PROP_TEXT)` 设置未选中时的占位文字 |
-| `dg_dropdown_get_selected(node)` / `dg_dropdown_set_selected(node, index)` | 读/写选中项，-1 = 无；设置不产生事件。用户在菜单里选了不同项时产生 `VALUE_CHANGED`；主键按下或聚焦时 Down/Enter 打开菜单 |
 | `dg_node_set_user_data(node, value)` / `dg_node_get_user_data(node, &value)` | 节点上的一个不透明 `uint64_t`（下标、转成整数的指针……），供调用方自己记账：drawgui 从不读取、从不解引用，事件也不带它。pending 和 live 节点都可用（pending 时设的值在挂上树后保留）；没设过为 0；随节点删除而消失（之后返回 `DG_ERR_INVALID_HANDLE`）。`value` 指针为 NULL 返回 `DG_ERR_INVALID_ARGUMENT` |
 | `dg_node_set_tooltip(node, utf8)` | 给 live 节点挂 tooltip（拷贝）；悬停该节点或其没有自己 tooltip 的后代满延迟后弹出在下方，移开/按下/滚轮/离开窗口隐藏；NULL 或空串移除 |
 | `dg_app_set_tooltip_delay(app, delay_ms)` | 0..60000 ms（默认 500），对已打开的窗口也生效 |
-| `dg_dialog_open(window, title, body, buttons, count, default_button, cancel_button)` | 全窗口遮罩上的模态对话框；`count` 为 0 时一个「OK」按钮；`default_button` 获得初始焦点并响应 Enter，`cancel_button` 响应 Escape（-1 = 无，Escape 报 -1）。返回对话框 id。打开期间窗口的全部事件都给它（Tab 在按钮间循环），已开的菜单先被关闭。每窗口一个 |
-| `dg_dialog_close(window)` | 静默关闭 |
-| `dg_menu_open_ex(window, anchor, x, y, labels, flags, shortcut_labels, commands, count)` | `dg_menu_open()` 加每项右对齐的快捷键文字（只显示，常用 `dg_chord_label()` 生成）和命令号；选中时 `MENU_ACTIVATE` 的 `command` 带回该项命令号（0 = 无）。两个数组都可为 NULL |
-| `dg_menubar_set_menus(node, titles, entry_counts, menu_count, labels, shortcut_labels, flags, commands, entry_total)` | 替换 `MENUBAR` 的全部菜单（会关闭已展开的）：第 i 个菜单拥有扁平数组里接下来的 `entry_counts[i]` 项；`entry_counts` 之和必须等于 `entry_total`，否则 `DG_ERR_INVALID_ARGUMENT`。点标题在其下方展开菜单（再点同一标题收起），展开时指针移到别的标题即切换；F10 或单独按下并松开 Alt 进入键盘模式（焦点不动，高亮标题），Left/Right 在标题间移动（菜单展开时切换到相邻菜单），Down/Enter 展开，Escape 先关菜单再退出键盘模式。选中报 `MENU_ACTIVATE`：`node` = 菜单栏、`column` = 第几个菜单、`x`/`item` = 项、`command`；关闭报 `MENU_DISMISS`（`column` 同上）。没有子菜单、没有助记符 |
-| `dg_menubar_set_entry(node, menu, item, label, shortcut_label, flags, command)` | 替换一项（例如切换勾选/禁用）；不存在的菜单/项为 `DG_ERR_VALUE_OUT_OF_RANGE`；该菜单正展开时先收起 |
-| `dg_dialog_open_ex(window, title, body, buttons, count, default_button, cancel_button, content)` | 表单对话框：`content`（可为 NULL）是本窗口一个 live 节点（不能是窗口根），打开期间被挪进对话框正文（正文文字下方、按钮上方，宽度同正文），关闭后**脱离原父节点、保持存活**（停放在不可见处），由调用方用 `dg_node_insert_before()` 放回、复用或删除。焦点陷阱包含内容里的控件（Tab 在内容与按钮间循环）；内容里的键盘/文字/指针输入照常交给控件；Enter 触发默认按钮（焦点在 `TEXT_AREA` 里时是换行），Escape 取消 |
-| `dg_dialog_set_button_disabled(window, dialog_id, button, disabled)` | 禁用/启用打开中的对话框的某个按钮：变暗、Tab 跳过、点击和 Enter（作为默认按钮时）都不触发。对话框没开（或 id 不对）为 `DG_ERR_UNKNOWN_ID`，按钮越界为 `DG_ERR_VALUE_OUT_OF_RANGE` |
-| `dg_tabs_add(node, label, disabled)` | 给 `TABS` 追加一个标签，返回它的面板：一个填满面板区域的列式 `BOX`，用 `dg_node_insert_before()` 往里放内容；最多 64 个；失败返回 NULL |
-| `dg_tabs_get_selected(node)` / `dg_tabs_set_selected(node, index)` | 读/写选中标签；禁用的标签返回 `DG_ERR_VALUE_OUT_OF_RANGE`；设置不产生事件 |
-| `dg_tree_set_items(node, labels, depths, flags, count)` | 先序扁平列表（拷贝）：首项深度 0，每项最多比前一项深 1（下一项更深即有子项）；`flags` 为 `DG_TREE_ITEM_*`。清空选中 |
-| `dg_tree_get_selected(node)` / `dg_tree_set_selected(node, index)` | 设置会展开祖先并滚动到可见；-1 清空选中（重建，滚动回顶部） |
-| `dg_tree_set_expanded(node, index, expanded)` | 展开/折叠；没有子项的条目被接受并忽略 |
-| `dg_table_set_columns(node, titles, widths, units, flags, count)` | 1..64 列：宽度按 `DG_LENGTH_UNIT_PX`/`PERCENT`，≤0 平分剩余宽度；`flags` 为 `DG_TABLE_COLUMN_*`。清空行、选中和排序指示 |
-| `dg_table_set_cells(node, cells, count, rows)` | 按行主序推送字符串（拷贝），清空选中；0.3 起 `count` 必须等于 `rows × 列数`，否则 `DG_ERR_INVALID_ARGUMENT` |
-| `dg_table_get_selected(node)` / `dg_table_set_selected(node, row)` | 读/写选中行，-1 清空 |
-| `dg_table_set_sort_indicator(node, column, ascending)` | 在表头显示升/降序箭头，-1 去掉；drawgui 不排序 |
 
 - `DROPDOWN`：200×32，可聚焦，边框按钮显示选中项文字。
 - `PROGRESS`：200×8，`DG_PROP_VALUE`（`DG_VALUE_FLOAT`，0..1）和 `DG_PROP_INDETERMINATE`（`DG_VALUE_BOOL`）；这两个属性只对 `PROGRESS` 有效，C++ 的 `dg::set_prop()` 返回 `kUnsupported`。不可聚焦。
@@ -255,11 +225,6 @@
 - 纯 C 示例：`examples/01_hello_c`（`--verify` 在 CTest 里跑）。
 
 ### 滑块与单选（0.2）
-
-| 函数 | 用途 |
-|---|---|
-| `dg_slider_get_value(node, &value)` | 读 live `SLIDER` 的当前值；`value` 为 NULL 返回 `DG_ERR_INVALID_ARGUMENT`，其它类型 `DG_ERR_UNSUPPORTED` |
-| `dg_radio_select(node)` | 选中 live `RADIO`、清掉同组其它项并重绘；不产生事件 |
 
 - `SLIDER`：200×20，圆角轨道（`color.border`）+ 与轨道等高的圆点（`color.primary`），切主题重涂。`DG_PROP_VALUE`（`DG_VALUE_FLOAT`）写值，夹进 `[DG_PROP_MIN_VALUE, DG_PROP_MAX_VALUE]`（默认 0..100）并对齐到 `min + k*DG_PROP_STEP`（默认 0 = 连续）；`min ≥ max`、`max ≤ min`、负 `step`、非有限数返回 `DG_ERR_VALUE_OUT_OF_RANGE`，改范围后当前值重新夹取。主键按下：圆点跳到指针处、获得焦点、开始拖动直到松开；聚焦时 Left/Down、Right/Up 一个 step（连续时范围的 1/100），PageDown/PageUp 范围的 1/10，Home/End 到两端。每次用户改变值产生 `DG_EVENT_SLIDER_CHANGED`（写属性不产生）。`DG_PROP_DISABLED` 后不响应且用禁用色。`DG_PROP_HEIGHT` 让圆点同步变大。不接受子节点。
 - `RADIO`：32×32 圆形、20×20 圆点，配色同 `CHECKBOX`；`DG_PROP_RADIO_GROUP`（`DG_VALUE_FLOAT` 整数，±2^24，默认 0）决定它在本窗口里的组。点击先选中（已选中时不取消）再排队 `DG_EVENT_CLICK`，之后 `dg_node_get_checked()` 查询——和 `CHECKBOX` 同一个形状。聚焦时 Left/Up、Right/Down 把焦点和选中移到同组上一个/下一个未禁用的 `RADIO`（创建顺序、循环），并在新节点上产生 `clicks = 0` 的 `DG_EVENT_CLICK`。每个单选是独立的 Tab 停靠点。
