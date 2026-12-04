@@ -21,6 +21,7 @@
 #include <vector>
 
 #include "drawgui/layout/layout_tree.h"
+#include "drawgui/ui/ui_context.h"
 #include "drawgui/widget/focus.h"
 #include "abi_impl.h"
 #include "abi_internal.h"
@@ -126,18 +127,20 @@ void pad(dg_node_t* n, double v, double h) {
   put_f(n, DG_PROP_PADDING_R, h);
 }
 
-// Auto-width labels fill the available width in this engine, so the overlay boxes get an explicit
-// width from a text estimate (generous: ~8 px per Latin letter, 15 per CJK/wide codepoint at 14 px).
-int est_px(const std::string& t) {
-  int w = 0;
-  for (std::size_t i = 0; i < t.size();) {
-    const auto c = static_cast<unsigned char>(t[i]);
-    const std::size_t len = c < 0x80 ? 1 : c < 0xE0 ? 2 : c < 0xF0 ? 3 : 4;
-    w += c < 0x80 ? 8 : len == 3 ? 15 : 10;
-    i += len;
-  }
-  return w;
+// Auto-width labels fill the available width in this engine (it has no max-content pass), so the
+// overlay boxes are shrink-wrapped to the REAL shaped text width (CJK included) via the font catalog.
+// Set per fill/open from the owning app; no byte-count estimate.
+struct Meas {
+  dg::FontCatalog* fonts = nullptr;
+  dg::FontId font;
+};
+thread_local Meas g_meas;
+void use_app(AppImpl& impl) {
+  g_meas.fonts = impl.app.fonts();
+  g_meas.font = impl.app.default_font();
 }
+void use_node(dg_node_t* n) { use_app(*app_of(n->app)); }
+int est_px(const std::string& t) { return dg::measure_text_width(g_meas.fonts, g_meas.font, 14.0F, t); }
 
 dg_node_t* mk(dg_node_t* parent, std::uint16_t type, const char* cls) {
   dg_node_t* c = node_create(parent->app, type);
@@ -349,6 +352,7 @@ void clear_level_rows(Ovl& o, Level& l) {
 
 // Builds (or rebuilds) the rows of one level: the items whose parent is `l.parent_key`.
 void fill_level(Ovl& o, Level& l) {
+  use_node(o.node);
   clear_level_rows(o, l);
   const bool menu = o.kind != DG_COMPONENT_DROPDOWN;
   int widest = 60;
@@ -613,6 +617,7 @@ void ovl_build(dg_node_t* node, dg_node_t* parent, std::int32_t kind) {
   NodeSlot* slot = slot_of_unrestricted(node);
   if (slot == nullptr) return;
   AppImpl& impl = *app_of(node->app);
+  use_app(impl);
   auto o = std::make_shared<Ovl>();
   o->kind = kind;
   o->node = node;
@@ -778,6 +783,7 @@ bool ovl_set_text(dg_node_t* node, const char* utf8, std::uint32_t len) {
     case DG_COMPONENT_DROPDOWN: o->placeholder = t; update_field(*o); return true;
     case DG_COMPONENT_TOOLTIP:
       set_text(o->text, t);
+      use_node(node);
       if (o->pop != nullptr) put_len(o->pop, DG_PROP_WIDTH, est_px(t) + 20);
       return true;
     case DG_COMPONENT_DIALOG: set_text(o->title, t); return true;

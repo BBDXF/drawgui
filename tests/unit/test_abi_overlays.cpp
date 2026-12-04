@@ -1,4 +1,5 @@
 // ABI 0.28: DROPDOWN, MENU/MENUBAR, TOOLTIP, DIALOG, TABS - injected keys, text and pointer.
+#include <algorithm>
 #include <chrono>
 #include <cstdint>
 #include <string>
@@ -9,6 +10,7 @@
 
 #include "drawgui/abi/drawgui.h"
 #include "drawgui/render/prop_ids.generated.h"
+#include "drawgui/ui/ui_context.h"
 #include "dg_test_env.h"
 
 namespace {
@@ -316,5 +318,43 @@ TEST_SUITE("abi overlays") {
     dg_value n2 = val(DG_VALUE_FLOAT, 2);
     REQUIRE(dg_call(t, DG_METHOD_SELECT, &n2, 1, nullptr) == DG_ERR_OK);
     CHECK(e.selected(t) == 2);
+  }
+
+  TEST_CASE("popups shrink to measured content (CJK + Latin); tooltip too") {
+    Env e;
+    const std::string cjk = "\xE6\x97\xA5\xE6\x9C\xAC\xE8\xAA\x9E\xE3\x81\xAE\xE9\x95\xB7\xE3\x81\x84\xE3\x83\xA1\xE3\x83\x8B\xE3\x83\xA5\xE3\x83\xBC\xE9\xA0\x85\xE7\x9B\xAE";
+    const std::string lat = "A rather long latin menu entry";
+    dg_node_t* m = dg_create(e.root, DG_COMPONENT_MENU, nullptr, nullptr, 0);
+    REQUIRE(dg_set_items(m, ("1\t" + cjk + "\n2\t" + lat).c_str()) == DG_ERR_OK);
+    REQUIRE(dg_call(m, DG_METHOD_OPEN, nullptr, 0, nullptr) == DG_ERR_OK);
+    e.pump();
+    dg_node_t* pop = dg_component_part(m, "menu");
+    REQUIRE(pop != nullptr);
+    std::int32_t x, y, w, h;
+    REQUIRE(dg_node_get_rect(pop, &x, &y, &w, &h) == DG_ERR_OK);
+    const int want = std::max(dg::measure_text_width(nullptr, dg::FontId{}, 14.0F, cjk),
+                              dg::measure_text_width(nullptr, dg::FontId{}, 14.0F, lat));
+    CHECK(w == want + 30);
+    REQUIRE(dg_call(m, DG_METHOD_CLOSE, nullptr, 0, nullptr) == DG_ERR_OK);
+    e.pump();
+    dg_node_t* hb = dg_create(e.root, DG_COMPONENT_BUTTON, nullptr, nullptr, 0);
+    dg_node_set_text(hb, DG_PROP_TEXT, "Hover", 5);
+    dg_node_t* tip = dg_create(hb, DG_COMPONENT_TOOLTIP, nullptr, nullptr, 0);
+    setp(tip, DG_PROP_DELAY, val(DG_VALUE_FLOAT, 20));
+    dg_node_set_text(tip, DG_PROP_TEXT, "Hi", 2);
+    e.pump();
+    REQUIRE(dg_node_get_rect(hb, &x, &y, &w, &h) == DG_ERR_OK);
+    REQUIRE(dg_debug_warp_pointer(e.win, x + w / 2, y + h / 2) == DG_ERR_OK);
+    for (int i = 0; i < 40 && !e.open(tip); ++i) {
+      REQUIRE(dg_wait_events(e.app, 50) >= 0);
+      dg_event ev[16];
+      dg_poll_events(e.app, ev, 16);
+    }
+    REQUIRE(e.open(tip));
+    e.pump();
+    dg_node_t* tp = dg_component_part(tip, "tooltip");
+    REQUIRE(tp != nullptr);
+    REQUIRE(dg_node_get_rect(tp, &x, &y, &w, &h) == DG_ERR_OK);
+    CHECK(w == dg::measure_text_width(nullptr, dg::FontId{}, 14.0F, "Hi") + 20);
   }
 }

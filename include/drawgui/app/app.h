@@ -23,6 +23,7 @@
 #include "drawgui/app/events.h"
 #include "drawgui/app/status.h"
 #include "drawgui/base/expected.h"
+#include "drawgui/render/font_catalog.h"
 #include "drawgui/graphics/types.h"
 #include "drawgui/render/image_catalog.h"
 #include "drawgui/theme/theme.h"
@@ -196,6 +197,8 @@ class App {
   [[nodiscard]] WindowManager& window_manager();
   // Null until the first successful add_font().
   [[nodiscard]] FontCatalog* fonts();
+  // The font plain labels use (first added font); invalid until add_font().
+  [[nodiscard]] FontId default_font() const;
   [[nodiscard]] ImageCatalog& images();
 
  private:

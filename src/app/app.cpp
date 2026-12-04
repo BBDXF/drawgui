@@ -223,3 +223,7 @@ Expected<ImageId, AppError> App::load_image_file(const std::string& path,
 }
 
 }  // namespace dg
+
+namespace dg {
+FontId App::default_font() const { return state_->default_font; }
+}  // namespace dg
