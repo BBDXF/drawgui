@@ -361,6 +361,21 @@ test("helpers: ui.button / ui.checkbox are BOX + behaviours", () => {
   eq(ui.getChecked(c), false, "setChecked(false)");
 });
 
+test("helpers: ui.radio / ui.switch / ui.progress", () => {
+  const a = ui.radio(root, { text: "A", group: "g", checked: true });
+  const b = ui.radio(root, { text: "B", group: "g" });
+  eq(ui.getChecked(a), true, "radio a checked");
+  ui.radioSelect(b);
+  eq([ui.getChecked(a), ui.getChecked(b)].join(), "false,true", "selecting b unchecks a");
+  eq(ui.radioMove(b, 1), a, "radioMove wraps");
+  eq(ui.getChecked(a), true, "moved to a");
+  const sw = ui.switch(root, { text: "S", checked: true });
+  eq(ui.getChecked(sw), true, "switch checked");
+  const p = ui.progress(root, { value: 0.4 });
+  ui.setProgress(p, 2);
+  ok(true, "progress set");
+});
+
 // --- runner -----------------------------------------------------------------------------------------------------------
 (async () => {
   for (const [name, fn] of tests) {

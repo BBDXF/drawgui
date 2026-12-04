@@ -248,6 +248,14 @@ export function checkbox(parent, opts = {}) {
   const box = behaviourBox(row, opts, "dg-checkbox", BEHAVIOR.toggle | BEHAVIOR.focusable);
   setProp(box, "width", 18);
   setProp(box, "height", 18);
+  // Tick glyph: shown by `.dg-checkbox:checked .indicator` (transparent otherwise).
+  const tick = dg.dg_node_create(app, K.DG_NODE_TYPE_LABEL);
+  check(dg.dg_node_insert_before(box, tick, null), "dg_node_insert_before");
+  check(dg.dg_node_set_class(tick, "indicator"), "dg_node_set_class");
+  setText(tick, "\u2713");
+  setProp(box, "direction", "row");
+  setProp(box, "align", "center");
+  setProp(box, "justify", "center");
   if (opts.checked) setChecked(box, true);
   if (opts.text !== undefined) {
     const label = dg.dg_node_create(app, K.DG_NODE_TYPE_LABEL);
@@ -255,6 +263,118 @@ export function checkbox(parent, opts = {}) {
     setText(label, opts.text);
   }
   return box;
+}
+
+function labelled(row, app, text) {
+  if (text === undefined) return;
+  const label = dg.dg_node_create(app, K.DG_NODE_TYPE_LABEL);
+  check(dg.dg_node_insert_before(row, label, null), "dg_node_insert_before");
+  setText(label, text);
+}
+
+function partBox(parent, app, cls) {
+  const part = dg.dg_node_create(app, K.DG_NODE_TYPE_BOX);
+  check(dg.dg_node_insert_before(parent, part, null), "dg_node_insert_before");
+  check(dg.dg_node_set_class(part, cls), "dg_node_set_class");
+  return part;
+}
+
+function rowBox(parent, app) {
+  const row = behaviourBox(parent, { app }, "dg-control-row", 0);
+  setProp(row, "direction", "row");
+  setProp(row, "align", "center");
+  setProp(row, "gap", 8);
+  setProp(row, "width", "auto");
+  setProp(row, "height", "auto");
+  return row;
+}
+
+const radioGroups = new Map(); // group name -> [node]
+
+/**
+ * radio(parent, {text, checked, group, class, app}) - a row with a circular toggle BOX
+ * (`.dg-radio`, returned; listen with on(node, "click")). Radios sharing `group` are exclusive:
+ * selecting one unchecks the others (a click on the selected one keeps it selected).
+ * Use radioSelect(node) / radioMove(node, +1|-1) for programmatic / keyboard-style moves.
+ */
+export function radio(parent, opts = {}) {
+  const app = opts.app ?? lastApp;
+  const row = rowBox(parent, app);
+  const box = behaviourBox(row, opts, "dg-radio", BEHAVIOR.toggle | BEHAVIOR.focusable);
+  setProp(box, "width", 18);
+  setProp(box, "height", 18);
+  setProp(box, "direction", "row");
+  setProp(box, "align", "center");
+  setProp(box, "justify", "center");
+  partBox(box, app, "dot");
+  labelled(row, app, opts.text);
+  const group = opts.group ?? "";
+  let list = radioGroups.get(group);
+  if (!list) radioGroups.set(group, (list = []));
+  list.push(box);
+  radioMeta.set(box, { group, list });
+  on(box, "click", () => radioSelect(box));
+  if (opts.checked) radioSelect(box);
+  return box;
+}
+
+const radioMeta = new Map();
+
+/** Checks `node` and unchecks the others of its group. */
+export function radioSelect(node) {
+  const m = radioMeta.get(node);
+  if (!m) throw new Error("not a radio");
+  for (const n of m.list) setChecked(n, n === node);
+}
+
+/** Selects the next (+1) / previous (-1) radio of the group, wrapping; returns it. */
+export function radioMove(node, delta) {
+  const m = radioMeta.get(node);
+  if (!m) throw new Error("not a radio");
+  const i = m.list.indexOf(node);
+  const next = m.list[(i + delta + m.list.length) % m.list.length];
+  radioSelect(next);
+  return next;
+}
+
+/** switch_(parent, {text, checked, class, app}) - `.dg-switch` toggle track + `.thumb` part. Exported as `switch`. */
+export function switch_(parent, opts = {}) {
+  const app = opts.app ?? lastApp;
+  const row = rowBox(parent, app);
+  const track = behaviourBox(row, opts, "dg-switch", BEHAVIOR.toggle | BEHAVIOR.focusable);
+  setProp(track, "direction", "row");
+  setProp(track, "align", "center");
+  setProp(track, "width", 40);
+  setProp(track, "height", 20);
+  partBox(track, app, "thumb");
+  if (opts.checked) setChecked(track, true);
+  labelled(row, app, opts.text);
+  return track;
+}
+export { switch_ as switch };
+
+const progressFill = new Map();
+
+/** progress(parent, {value 0..1, class, app}) - `.dg-progress` track with a `.fill` part. */
+export function progress(parent, opts = {}) {
+  const app = opts.app ?? lastApp;
+  const track = behaviourBox(parent, opts, "dg-progress", 0);
+  setProp(track, "direction", "row");
+  setProp(track, "width", 200);
+  setProp(track, "height", 4);
+  const fill = partBox(track, app, "fill");
+  setProp(fill, "height", "100%");
+  progressFill.set(track, fill);
+  setProgress(track, opts.value ?? 0);
+  return track;
+}
+
+/** Sets a progress() value (clamped 0..1). */
+export function setProgress(node, v) {
+  const fill = progressFill.get(node);
+  if (!fill) throw new Error("not a progress");
+  const f = Math.min(1, Math.max(0, Number(v) || 0));
+  setProp(fill, "width", `${f * 100}%`);
 }
 
 /** :checked of a behaviour-built toggle (button({toggle}) / checkbox()). */
