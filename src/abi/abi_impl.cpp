@@ -1039,8 +1039,19 @@ bool poll_image_loads(AppImpl& impl) {
           }
           return;
         }
-        NodeSlot& slot = impl.nodes[request->second];
+        const std::size_t slot_index = request->second;
         impl.image_requests.erase(request);
+        // Target destroyed/recycled meanwhile: drop silently.
+        if (slot_index >= impl.nodes.size() || impl.nodes[slot_index].state != NodeSlot::State::kLive ||
+            impl.nodes[slot_index].pending_image_token != token ||
+            impl.nodes[slot_index].window_index >= impl.windows.size() ||
+            !impl.windows[impl.nodes[slot_index].window_index]) {
+          if (result) {
+            (void)impl.app.images().release(result.value());
+          }
+          return;
+        }
+        NodeSlot& slot = impl.nodes[slot_index];
         slot.pending_image_token = 0;
         dg_event out{};
         out.size = sizeof(dg_event);
