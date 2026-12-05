@@ -77,6 +77,8 @@ TEST_SUITE("abi table") {
     CHECK(dg_call(t, DG_METHOD_SORT_BY, &v, 1, nullptr) == DG_ERR_OK);
     REQUIRE(dg_get_columns(t, buf, sizeof buf, &len) == DG_ERR_OK);
     CHECK(std::string(buf, len).substr(0, 4) == "0\t-1");
+    v.number = 0;  // restore the sort for the checks below
+    REQUIRE(dg_call(t, DG_METHOD_SORT_BY, &v, 1, nullptr) == DG_ERR_OK);
     v.number = 1;
     dg_value two[2] = {};
     two[0].size = two[1].size = sizeof(dg_value);
