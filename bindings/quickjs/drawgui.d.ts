@@ -327,192 +327,264 @@ export interface GenericProps extends RenderProps {
   [k: string]: unknown;
 }
 
+// --- generated: per-event payloads (the meaningful dg_event fields; DG_EVENT_ `fields`) ---
+export type ClickPayload = Pick<UiEvent, "kind" | "window" | "node" | "x" | "y" | "clicks">;
+export type FocusChangedPayload = Pick<UiEvent, "kind" | "window" | "node">;
+export type BlurPayload = Pick<UiEvent, "kind" | "window" | "node">;
+export type ResizedPayload = Pick<UiEvent, "kind" | "window" | "node" | "x" | "y">;
+export type KeyPayload = Pick<UiEvent, "kind" | "window" | "node" | "x" | "y" | "clicks">;
+export type CompositionPayload = Pick<UiEvent, "kind" | "window" | "node" | "x" | "y" | "clicks">;
+export type ScrollPayload = Pick<UiEvent, "kind" | "window" | "node" | "x" | "y">;
+export type ChangePayload = Pick<UiEvent, "kind" | "window" | "node" | "value">;
+export type ActivatePayload = Pick<UiEvent, "kind" | "window" | "node" | "index" | "key">;
+export type SelectPayload = Pick<UiEvent, "kind" | "window" | "node" | "index" | "key">;
+export type TogglePayload = Pick<UiEvent, "kind" | "window" | "node" | "index" | "key" | "value">;
+export type OpenPayload = Pick<UiEvent, "kind" | "window" | "node">;
+export type ClosePayload = Pick<UiEvent, "kind" | "window" | "node" | "index" | "value">;
+export type SortPayload = Pick<UiEvent, "kind" | "window" | "node" | "index" | "value">;
+export type ResizePayload = Pick<UiEvent, "kind" | "window" | "node">;
+export type FocusPayload = Pick<UiEvent, "kind" | "window" | "node">;
+
 /** Primitive: plain box (DG_NODE_TYPE_BOX). */
 export type BoxEvent = "click" | "focus_changed" | "blur" | "resized" | "key";
 export interface BoxProps extends RenderProps {
-  tooltip?: number;
+  tooltip?: string | number[];
   class?: string;
   text?: string;
-  onClick?: EventHandler;
-  onFocusChanged?: EventHandler;
-  onBlur?: EventHandler;
-  onResized?: EventHandler;
-  onKey?: EventHandler;
+  onClick?: (e: ClickPayload) => void;
+  onFocusChanged?: (e: FocusChangedPayload) => void;
+  onBlur?: (e: BlurPayload) => void;
+  onResized?: (e: ResizedPayload) => void;
+  onKey?: (e: KeyPayload) => void;
 }
 export interface Box extends Node {
-  on(event: BoxEvent, fn: EventHandler): Unsubscribe;
+  on(event: "click", fn: (e: ClickPayload) => void): Unsubscribe;
+  on(event: "focus_changed", fn: (e: FocusChangedPayload) => void): Unsubscribe;
+  on(event: "blur", fn: (e: BlurPayload) => void): Unsubscribe;
+  on(event: "resized", fn: (e: ResizedPayload) => void): Unsubscribe;
+  on(event: "key", fn: (e: KeyPayload) => void): Unsubscribe;
+  on(event: string, fn: EventHandler): Unsubscribe;
   focus(): void;
 }
 
 /** Primitive: static text (DG_NODE_TYPE_LABEL). */
 export type TextEvent = "click" | "focus_changed" | "blur" | "resized" | "key";
 export interface TextProps extends RenderProps {
-  tooltip?: number;
+  tooltip?: string | number[];
   class?: string;
   text?: string;
-  onClick?: EventHandler;
-  onFocusChanged?: EventHandler;
-  onBlur?: EventHandler;
-  onResized?: EventHandler;
-  onKey?: EventHandler;
+  onClick?: (e: ClickPayload) => void;
+  onFocusChanged?: (e: FocusChangedPayload) => void;
+  onBlur?: (e: BlurPayload) => void;
+  onResized?: (e: ResizedPayload) => void;
+  onKey?: (e: KeyPayload) => void;
 }
 export interface Text extends Node {
-  on(event: TextEvent, fn: EventHandler): Unsubscribe;
+  on(event: "click", fn: (e: ClickPayload) => void): Unsubscribe;
+  on(event: "focus_changed", fn: (e: FocusChangedPayload) => void): Unsubscribe;
+  on(event: "blur", fn: (e: BlurPayload) => void): Unsubscribe;
+  on(event: "resized", fn: (e: ResizedPayload) => void): Unsubscribe;
+  on(event: "key", fn: (e: KeyPayload) => void): Unsubscribe;
+  on(event: string, fn: EventHandler): Unsubscribe;
   focus(): void;
 }
 
 /** Primitive: image (DG_NODE_TYPE_IMAGE). */
 export type ImageEvent = "click" | "focus_changed" | "blur" | "resized" | "key";
 export interface ImageProps extends RenderProps {
-  tooltip?: number;
+  tooltip?: string | number[];
   class?: string;
   text?: string;
-  onClick?: EventHandler;
-  onFocusChanged?: EventHandler;
-  onBlur?: EventHandler;
-  onResized?: EventHandler;
-  onKey?: EventHandler;
+  onClick?: (e: ClickPayload) => void;
+  onFocusChanged?: (e: FocusChangedPayload) => void;
+  onBlur?: (e: BlurPayload) => void;
+  onResized?: (e: ResizedPayload) => void;
+  onKey?: (e: KeyPayload) => void;
 }
 export interface Image extends Node {
-  on(event: ImageEvent, fn: EventHandler): Unsubscribe;
+  on(event: "click", fn: (e: ClickPayload) => void): Unsubscribe;
+  on(event: "focus_changed", fn: (e: FocusChangedPayload) => void): Unsubscribe;
+  on(event: "blur", fn: (e: BlurPayload) => void): Unsubscribe;
+  on(event: "resized", fn: (e: ResizedPayload) => void): Unsubscribe;
+  on(event: "key", fn: (e: KeyPayload) => void): Unsubscribe;
+  on(event: string, fn: EventHandler): Unsubscribe;
   focus(): void;
 }
 
 /** Primitive: icon (an IMAGE node; set the icon with dg_node_set_icon()). */
 export type IconEvent = "click" | "focus_changed" | "blur" | "resized" | "key";
 export interface IconProps extends RenderProps {
-  tooltip?: number;
+  tooltip?: string | number[];
   class?: string;
   text?: string;
-  onClick?: EventHandler;
-  onFocusChanged?: EventHandler;
-  onBlur?: EventHandler;
-  onResized?: EventHandler;
-  onKey?: EventHandler;
+  onClick?: (e: ClickPayload) => void;
+  onFocusChanged?: (e: FocusChangedPayload) => void;
+  onBlur?: (e: BlurPayload) => void;
+  onResized?: (e: ResizedPayload) => void;
+  onKey?: (e: KeyPayload) => void;
 }
 export interface Icon extends Node {
-  on(event: IconEvent, fn: EventHandler): Unsubscribe;
+  on(event: "click", fn: (e: ClickPayload) => void): Unsubscribe;
+  on(event: "focus_changed", fn: (e: FocusChangedPayload) => void): Unsubscribe;
+  on(event: "blur", fn: (e: BlurPayload) => void): Unsubscribe;
+  on(event: "resized", fn: (e: ResizedPayload) => void): Unsubscribe;
+  on(event: "key", fn: (e: KeyPayload) => void): Unsubscribe;
+  on(event: string, fn: EventHandler): Unsubscribe;
   focus(): void;
 }
 
 /** Primitive: scroll view (DG_NODE_TYPE_SCROLL_VIEW). */
 export type ScrollEvent = "click" | "focus_changed" | "blur" | "resized" | "key" | "scroll";
 export interface ScrollProps extends RenderProps {
-  tooltip?: number;
+  tooltip?: string | number[];
   class?: string;
   text?: string;
-  onClick?: EventHandler;
-  onFocusChanged?: EventHandler;
-  onBlur?: EventHandler;
-  onResized?: EventHandler;
-  onKey?: EventHandler;
-  onScroll?: EventHandler;
+  onClick?: (e: ClickPayload) => void;
+  onFocusChanged?: (e: FocusChangedPayload) => void;
+  onBlur?: (e: BlurPayload) => void;
+  onResized?: (e: ResizedPayload) => void;
+  onKey?: (e: KeyPayload) => void;
+  onScroll?: (e: ScrollPayload) => void;
 }
 export interface Scroll extends Node {
-  on(event: ScrollEvent, fn: EventHandler): Unsubscribe;
+  on(event: "click", fn: (e: ClickPayload) => void): Unsubscribe;
+  on(event: "focus_changed", fn: (e: FocusChangedPayload) => void): Unsubscribe;
+  on(event: "blur", fn: (e: BlurPayload) => void): Unsubscribe;
+  on(event: "resized", fn: (e: ResizedPayload) => void): Unsubscribe;
+  on(event: "key", fn: (e: KeyPayload) => void): Unsubscribe;
+  on(event: "scroll", fn: (e: ScrollPayload) => void): Unsubscribe;
+  on(event: string, fn: EventHandler): Unsubscribe;
   focus(): void;
-  scroll_to(x: number, y?: number): void;
+  scroll_to(x: number, y?: number, align?: number): void;
 }
 
 /** Primitive: lazy container (DG_NODE_TYPE_LIST; arm it with dg_lazy_set()). */
 export type LazyEvent = "click" | "focus_changed" | "blur" | "resized" | "key" | "scroll" | "row_bind" | "row_released" | "select" | "activate";
 export interface LazyProps extends RenderProps {
-  tooltip?: number;
+  tooltip?: string | number[];
   class?: string;
   text?: string;
   model?: Model;
   provider?: Provider | null;
-  onClick?: EventHandler;
-  onFocusChanged?: EventHandler;
-  onBlur?: EventHandler;
-  onResized?: EventHandler;
-  onKey?: EventHandler;
-  onScroll?: EventHandler;
+  onClick?: (e: ClickPayload) => void;
+  onFocusChanged?: (e: FocusChangedPayload) => void;
+  onBlur?: (e: BlurPayload) => void;
+  onResized?: (e: ResizedPayload) => void;
+  onKey?: (e: KeyPayload) => void;
+  onScroll?: (e: ScrollPayload) => void;
   onRowBind?: EventHandler;
   onRowReleased?: EventHandler;
-  onSelect?: EventHandler;
-  onActivate?: EventHandler;
+  onSelect?: (e: SelectPayload) => void;
+  onActivate?: (e: ActivatePayload) => void;
 }
 export interface Lazy extends Node {
-  on(event: LazyEvent, fn: EventHandler): Unsubscribe;
+  on(event: "click", fn: (e: ClickPayload) => void): Unsubscribe;
+  on(event: "focus_changed", fn: (e: FocusChangedPayload) => void): Unsubscribe;
+  on(event: "blur", fn: (e: BlurPayload) => void): Unsubscribe;
+  on(event: "resized", fn: (e: ResizedPayload) => void): Unsubscribe;
+  on(event: "key", fn: (e: KeyPayload) => void): Unsubscribe;
+  on(event: "scroll", fn: (e: ScrollPayload) => void): Unsubscribe;
+  on(event: "row_bind", fn: EventHandler): Unsubscribe;
+  on(event: "row_released", fn: EventHandler): Unsubscribe;
+  on(event: "select", fn: (e: SelectPayload) => void): Unsubscribe;
+  on(event: "activate", fn: (e: ActivatePayload) => void): Unsubscribe;
+  on(event: string, fn: EventHandler): Unsubscribe;
   focus(): void;
-  scroll_to(x: number, y?: number): void;
+  scroll_to(x: number, y?: number, align?: number): void;
   refresh(): void;
 }
 
 /** ABI 0.22: scroll(h) + sticky header row + lazy body (a DG_NODE_TYPE_SCROLL_VIEW node composed by dg_create). */
 export type TableEvent = "click" | "focus_changed" | "blur" | "resized" | "key" | "select" | "activate" | "sort" | "resize" | "scroll";
 export interface TableProps extends RenderProps {
-  tooltip?: number;
+  tooltip?: string | number[];
   selected?: number | string;
   selectMode?: number;
   select_mode?: number;
-  selectedRows?: number;
-  selected_rows?: number;
+  selectedRows?: string | number[];
+  selected_rows?: string | number[];
   class?: string;
   text?: string;
   columns?: ColumnSpec[];
   headerHeight?: number;
   model?: Model;
   provider?: Provider | null;
-  onClick?: EventHandler;
-  onFocusChanged?: EventHandler;
-  onBlur?: EventHandler;
-  onResized?: EventHandler;
-  onKey?: EventHandler;
-  onSelect?: EventHandler;
-  onActivate?: EventHandler;
-  onSort?: EventHandler;
-  onResize?: EventHandler;
-  onScroll?: EventHandler;
+  onClick?: (e: ClickPayload) => void;
+  onFocusChanged?: (e: FocusChangedPayload) => void;
+  onBlur?: (e: BlurPayload) => void;
+  onResized?: (e: ResizedPayload) => void;
+  onKey?: (e: KeyPayload) => void;
+  onSelect?: (e: SelectPayload) => void;
+  onActivate?: (e: ActivatePayload) => void;
+  onSort?: (e: SortPayload) => void;
+  onResize?: (e: ResizePayload) => void;
+  onScroll?: (e: ScrollPayload) => void;
 }
 export interface Table extends Node {
-  on(event: TableEvent, fn: EventHandler): Unsubscribe;
+  on(event: "click", fn: (e: ClickPayload) => void): Unsubscribe;
+  on(event: "focus_changed", fn: (e: FocusChangedPayload) => void): Unsubscribe;
+  on(event: "blur", fn: (e: BlurPayload) => void): Unsubscribe;
+  on(event: "resized", fn: (e: ResizedPayload) => void): Unsubscribe;
+  on(event: "key", fn: (e: KeyPayload) => void): Unsubscribe;
+  on(event: "select", fn: (e: SelectPayload) => void): Unsubscribe;
+  on(event: "activate", fn: (e: ActivatePayload) => void): Unsubscribe;
+  on(event: "sort", fn: (e: SortPayload) => void): Unsubscribe;
+  on(event: "resize", fn: (e: ResizePayload) => void): Unsubscribe;
+  on(event: "scroll", fn: (e: ScrollPayload) => void): Unsubscribe;
+  on(event: string, fn: EventHandler): Unsubscribe;
   focus(): void;
   sort_by(column: number, ascending?: boolean): void;
-  scroll_to(x: number, y?: number): void;
+  scroll_to(x: number, y?: number, align?: number): void;
   refresh(): void;
-  set_column_width(column: number, width: number): void;
+  set_column_width(column: number, width?: number): void;
 }
 
 /** ABI 0.25: the lazy list as a component (DG_NODE_TYPE_LIST). */
 export type ListEvent = "click" | "focus_changed" | "blur" | "resized" | "key" | "select" | "activate" | "scroll";
 export interface ListProps extends RenderProps {
-  tooltip?: number;
+  tooltip?: string | number[];
   count?: number;
   selected?: number | string;
   selectMode?: number;
   select_mode?: number;
-  selectedRows?: number;
-  selected_rows?: number;
+  selectedRows?: string | number[];
+  selected_rows?: string | number[];
   class?: string;
   text?: string;
   model?: Model;
   provider?: Provider | null;
   items?: Item[];
-  onClick?: EventHandler;
-  onFocusChanged?: EventHandler;
-  onBlur?: EventHandler;
-  onResized?: EventHandler;
-  onKey?: EventHandler;
-  onSelect?: EventHandler;
-  onActivate?: EventHandler;
-  onScroll?: EventHandler;
+  onClick?: (e: ClickPayload) => void;
+  onFocusChanged?: (e: FocusChangedPayload) => void;
+  onBlur?: (e: BlurPayload) => void;
+  onResized?: (e: ResizedPayload) => void;
+  onKey?: (e: KeyPayload) => void;
+  onSelect?: (e: SelectPayload) => void;
+  onActivate?: (e: ActivatePayload) => void;
+  onScroll?: (e: ScrollPayload) => void;
 }
 export interface List extends Node {
-  on(event: ListEvent, fn: EventHandler): Unsubscribe;
+  on(event: "click", fn: (e: ClickPayload) => void): Unsubscribe;
+  on(event: "focus_changed", fn: (e: FocusChangedPayload) => void): Unsubscribe;
+  on(event: "blur", fn: (e: BlurPayload) => void): Unsubscribe;
+  on(event: "resized", fn: (e: ResizedPayload) => void): Unsubscribe;
+  on(event: "key", fn: (e: KeyPayload) => void): Unsubscribe;
+  on(event: "select", fn: (e: SelectPayload) => void): Unsubscribe;
+  on(event: "activate", fn: (e: ActivatePayload) => void): Unsubscribe;
+  on(event: "scroll", fn: (e: ScrollPayload) => void): Unsubscribe;
+  on(event: string, fn: EventHandler): Unsubscribe;
   focus(): void;
-  scroll_to(x: number, y?: number): void;
+  scroll_to(x: number, y?: number, align?: number): void;
   refresh(): void;
-  select(key: number): void;
+  select(key?: number): void;
 }
 
 /** ABI 0.25: LIST over a DG_MODEL_TREE model (dg_model_attach rejects other models). */
 export type TreeEvent = "click" | "focus_changed" | "blur" | "resized" | "key" | "select" | "activate" | "toggle" | "scroll";
 export interface TreeProps extends RenderProps {
-  tooltip?: number;
-  expandedKeys?: number;
-  expanded_keys?: number;
+  tooltip?: string | number[];
+  expandedKeys?: string | number[];
+  expanded_keys?: string | number[];
   lazy?: boolean;
   count?: number;
   selected?: number | string;
@@ -522,30 +594,39 @@ export interface TreeProps extends RenderProps {
   provider?: Provider | null;
   items?: Item[];
   expanded?: ModelKey[];
-  onClick?: EventHandler;
-  onFocusChanged?: EventHandler;
-  onBlur?: EventHandler;
-  onResized?: EventHandler;
-  onKey?: EventHandler;
-  onSelect?: EventHandler;
-  onActivate?: EventHandler;
-  onToggle?: EventHandler;
-  onScroll?: EventHandler;
+  onClick?: (e: ClickPayload) => void;
+  onFocusChanged?: (e: FocusChangedPayload) => void;
+  onBlur?: (e: BlurPayload) => void;
+  onResized?: (e: ResizedPayload) => void;
+  onKey?: (e: KeyPayload) => void;
+  onSelect?: (e: SelectPayload) => void;
+  onActivate?: (e: ActivatePayload) => void;
+  onToggle?: (e: TogglePayload) => void;
+  onScroll?: (e: ScrollPayload) => void;
 }
 export interface Tree extends Node {
-  on(event: TreeEvent, fn: EventHandler): Unsubscribe;
+  on(event: "click", fn: (e: ClickPayload) => void): Unsubscribe;
+  on(event: "focus_changed", fn: (e: FocusChangedPayload) => void): Unsubscribe;
+  on(event: "blur", fn: (e: BlurPayload) => void): Unsubscribe;
+  on(event: "resized", fn: (e: ResizedPayload) => void): Unsubscribe;
+  on(event: "key", fn: (e: KeyPayload) => void): Unsubscribe;
+  on(event: "select", fn: (e: SelectPayload) => void): Unsubscribe;
+  on(event: "activate", fn: (e: ActivatePayload) => void): Unsubscribe;
+  on(event: "toggle", fn: (e: TogglePayload) => void): Unsubscribe;
+  on(event: "scroll", fn: (e: ScrollPayload) => void): Unsubscribe;
+  on(event: string, fn: EventHandler): Unsubscribe;
   focus(): void;
-  scroll_to(x: number, y?: number): void;
+  scroll_to(x: number, y?: number, align?: number): void;
   refresh(): void;
-  select(key: number): void;
-  expand(key: number): void;
-  collapse(key: number): void;
+  select(key?: number): void;
+  expand(key?: number): void;
+  collapse(key?: number): void;
 }
 
 /** ABI 0.25: virtual grid (a lazy list whose rows each hold N cells `.cell`, fixed size, the provider/model is indexed by cell). */
 export type GridEvent = "click" | "focus_changed" | "blur" | "resized" | "key" | "select" | "activate" | "scroll";
 export interface GridProps extends RenderProps {
-  tooltip?: number;
+  tooltip?: string | number[];
   columns?: number;
   cellWidth?: number;
   cell_width?: number;
@@ -564,40 +645,55 @@ export interface GridProps extends RenderProps {
   items?: Item[];
   minWidth?: number;
   gap?: number;
-  onClick?: EventHandler;
-  onFocusChanged?: EventHandler;
-  onBlur?: EventHandler;
-  onResized?: EventHandler;
-  onKey?: EventHandler;
-  onSelect?: EventHandler;
-  onActivate?: EventHandler;
-  onScroll?: EventHandler;
+  onClick?: (e: ClickPayload) => void;
+  onFocusChanged?: (e: FocusChangedPayload) => void;
+  onBlur?: (e: BlurPayload) => void;
+  onResized?: (e: ResizedPayload) => void;
+  onKey?: (e: KeyPayload) => void;
+  onSelect?: (e: SelectPayload) => void;
+  onActivate?: (e: ActivatePayload) => void;
+  onScroll?: (e: ScrollPayload) => void;
 }
 export interface Grid extends Node {
-  on(event: GridEvent, fn: EventHandler): Unsubscribe;
+  on(event: "click", fn: (e: ClickPayload) => void): Unsubscribe;
+  on(event: "focus_changed", fn: (e: FocusChangedPayload) => void): Unsubscribe;
+  on(event: "blur", fn: (e: BlurPayload) => void): Unsubscribe;
+  on(event: "resized", fn: (e: ResizedPayload) => void): Unsubscribe;
+  on(event: "key", fn: (e: KeyPayload) => void): Unsubscribe;
+  on(event: "select", fn: (e: SelectPayload) => void): Unsubscribe;
+  on(event: "activate", fn: (e: ActivatePayload) => void): Unsubscribe;
+  on(event: "scroll", fn: (e: ScrollPayload) => void): Unsubscribe;
+  on(event: string, fn: EventHandler): Unsubscribe;
   focus(): void;
-  scroll_to(x: number, y?: number): void;
+  scroll_to(x: number, y?: number, align?: number): void;
   refresh(): void;
-  select(key: number): void;
+  select(key?: number): void;
 }
 
 /** ABI 0.23: row = toggle box (`.box`, class dg-checkbox, :checked) + `.mark` + `.label` (DG_PROP_TEXT). */
 export type CheckboxEvent = "click" | "focus_changed" | "blur" | "resized" | "key" | "toggle" | "change";
 export interface CheckboxProps extends RenderProps {
-  tooltip?: number;
+  tooltip?: string | number[];
   class?: string;
   text?: string;
   checked?: boolean;
-  onClick?: EventHandler;
-  onFocusChanged?: EventHandler;
-  onBlur?: EventHandler;
-  onResized?: EventHandler;
-  onKey?: EventHandler;
-  onToggle?: EventHandler;
-  onChange?: EventHandler;
+  onClick?: (e: ClickPayload) => void;
+  onFocusChanged?: (e: FocusChangedPayload) => void;
+  onBlur?: (e: BlurPayload) => void;
+  onResized?: (e: ResizedPayload) => void;
+  onKey?: (e: KeyPayload) => void;
+  onToggle?: (e: TogglePayload) => void;
+  onChange?: (e: ChangePayload) => void;
 }
 export interface Checkbox extends Node {
-  on(event: CheckboxEvent, fn: EventHandler): Unsubscribe;
+  on(event: "click", fn: (e: ClickPayload) => void): Unsubscribe;
+  on(event: "focus_changed", fn: (e: FocusChangedPayload) => void): Unsubscribe;
+  on(event: "blur", fn: (e: BlurPayload) => void): Unsubscribe;
+  on(event: "resized", fn: (e: ResizedPayload) => void): Unsubscribe;
+  on(event: "key", fn: (e: KeyPayload) => void): Unsubscribe;
+  on(event: "toggle", fn: (e: TogglePayload) => void): Unsubscribe;
+  on(event: "change", fn: (e: ChangePayload) => void): Unsubscribe;
+  on(event: string, fn: EventHandler): Unsubscribe;
   focus(): void;
   toggle(): void;
   get_value(): number;
@@ -606,64 +702,85 @@ export interface Checkbox extends Node {
 /** ABI 0.23: like CHECKBOX with `.dot`; radios of one set are exclusive (the parent RADIO_GROUP, else DG_PROP_RADIO_GROUP id, default 0 per app). */
 export type RadioEvent = "click" | "focus_changed" | "blur" | "resized" | "key" | "change" | "select";
 export interface RadioProps extends RenderProps {
-  tooltip?: number;
+  tooltip?: string | number[];
   class?: string;
   text?: string;
   group?: string;
-  onClick?: EventHandler;
-  onFocusChanged?: EventHandler;
-  onBlur?: EventHandler;
-  onResized?: EventHandler;
-  onKey?: EventHandler;
-  onChange?: EventHandler;
-  onSelect?: EventHandler;
+  onClick?: (e: ClickPayload) => void;
+  onFocusChanged?: (e: FocusChangedPayload) => void;
+  onBlur?: (e: BlurPayload) => void;
+  onResized?: (e: ResizedPayload) => void;
+  onKey?: (e: KeyPayload) => void;
+  onChange?: (e: ChangePayload) => void;
+  onSelect?: (e: SelectPayload) => void;
 }
 export interface Radio extends Node {
-  on(event: RadioEvent, fn: EventHandler): Unsubscribe;
+  on(event: "click", fn: (e: ClickPayload) => void): Unsubscribe;
+  on(event: "focus_changed", fn: (e: FocusChangedPayload) => void): Unsubscribe;
+  on(event: "blur", fn: (e: BlurPayload) => void): Unsubscribe;
+  on(event: "resized", fn: (e: ResizedPayload) => void): Unsubscribe;
+  on(event: "key", fn: (e: KeyPayload) => void): Unsubscribe;
+  on(event: "change", fn: (e: ChangePayload) => void): Unsubscribe;
+  on(event: "select", fn: (e: SelectPayload) => void): Unsubscribe;
+  on(event: string, fn: EventHandler): Unsubscribe;
   focus(): void;
-  select(key: number): void;
+  select(key?: number): void;
   get_value(): number;
 }
 
 /** ABI 0.23: column container owning a radio set; child radios created with this parent join it, dg_set_items() (`text` or `key<TAB>text` lines) builds them. */
 export type RadioGroupEvent = "click" | "focus_changed" | "blur" | "resized" | "key" | "change" | "select";
 export interface RadioGroupProps extends RenderProps {
-  tooltip?: number;
+  tooltip?: string | number[];
   class?: string;
   text?: string;
   items?: Item[];
-  onClick?: EventHandler;
-  onFocusChanged?: EventHandler;
-  onBlur?: EventHandler;
-  onResized?: EventHandler;
-  onKey?: EventHandler;
-  onChange?: EventHandler;
-  onSelect?: EventHandler;
+  onClick?: (e: ClickPayload) => void;
+  onFocusChanged?: (e: FocusChangedPayload) => void;
+  onBlur?: (e: BlurPayload) => void;
+  onResized?: (e: ResizedPayload) => void;
+  onKey?: (e: KeyPayload) => void;
+  onChange?: (e: ChangePayload) => void;
+  onSelect?: (e: SelectPayload) => void;
 }
 export interface RadioGroup extends Node {
-  on(event: RadioGroupEvent, fn: EventHandler): Unsubscribe;
+  on(event: "click", fn: (e: ClickPayload) => void): Unsubscribe;
+  on(event: "focus_changed", fn: (e: FocusChangedPayload) => void): Unsubscribe;
+  on(event: "blur", fn: (e: BlurPayload) => void): Unsubscribe;
+  on(event: "resized", fn: (e: ResizedPayload) => void): Unsubscribe;
+  on(event: "key", fn: (e: KeyPayload) => void): Unsubscribe;
+  on(event: "change", fn: (e: ChangePayload) => void): Unsubscribe;
+  on(event: "select", fn: (e: SelectPayload) => void): Unsubscribe;
+  on(event: string, fn: EventHandler): Unsubscribe;
   focus(): void;
-  select(key: number): void;
+  select(key?: number): void;
   get_value(): number;
 }
 
 /** ABI 0.23: CHECKBOX behaviour with `.track` (class dg-switch) and `.thumb` parts. */
 export type SwitchEvent = "click" | "focus_changed" | "blur" | "resized" | "key" | "toggle" | "change";
 export interface SwitchProps extends RenderProps {
-  tooltip?: number;
+  tooltip?: string | number[];
   class?: string;
   text?: string;
   checked?: boolean;
-  onClick?: EventHandler;
-  onFocusChanged?: EventHandler;
-  onBlur?: EventHandler;
-  onResized?: EventHandler;
-  onKey?: EventHandler;
-  onToggle?: EventHandler;
-  onChange?: EventHandler;
+  onClick?: (e: ClickPayload) => void;
+  onFocusChanged?: (e: FocusChangedPayload) => void;
+  onBlur?: (e: BlurPayload) => void;
+  onResized?: (e: ResizedPayload) => void;
+  onKey?: (e: KeyPayload) => void;
+  onToggle?: (e: TogglePayload) => void;
+  onChange?: (e: ChangePayload) => void;
 }
 export interface Switch extends Node {
-  on(event: SwitchEvent, fn: EventHandler): Unsubscribe;
+  on(event: "click", fn: (e: ClickPayload) => void): Unsubscribe;
+  on(event: "focus_changed", fn: (e: FocusChangedPayload) => void): Unsubscribe;
+  on(event: "blur", fn: (e: BlurPayload) => void): Unsubscribe;
+  on(event: "resized", fn: (e: ResizedPayload) => void): Unsubscribe;
+  on(event: "key", fn: (e: KeyPayload) => void): Unsubscribe;
+  on(event: "toggle", fn: (e: TogglePayload) => void): Unsubscribe;
+  on(event: "change", fn: (e: ChangePayload) => void): Unsubscribe;
+  on(event: string, fn: EventHandler): Unsubscribe;
   focus(): void;
   toggle(): void;
   get_value(): number;
@@ -672,40 +789,52 @@ export interface Switch extends Node {
 /** ABI 0.24: pressable BOX row (class dg-button) with `.label` (DG_PROP_TEXT) and `.icon` parts (created on first use); CLICK also queues ACTIVATE on this node. */
 export type ButtonEvent = "click" | "focus_changed" | "blur" | "resized" | "key" | "activate";
 export interface ButtonProps extends RenderProps {
-  tooltip?: number;
+  tooltip?: string | number[];
   class?: string;
   text?: string;
   icon?: string | number;
   toggle?: boolean;
-  onClick?: EventHandler;
-  onFocusChanged?: EventHandler;
-  onBlur?: EventHandler;
-  onResized?: EventHandler;
-  onKey?: EventHandler;
-  onActivate?: EventHandler;
+  onClick?: (e: ClickPayload) => void;
+  onFocusChanged?: (e: FocusChangedPayload) => void;
+  onBlur?: (e: BlurPayload) => void;
+  onResized?: (e: ResizedPayload) => void;
+  onKey?: (e: KeyPayload) => void;
+  onActivate?: (e: ActivatePayload) => void;
 }
 export interface Button extends Node {
-  on(event: ButtonEvent, fn: EventHandler): Unsubscribe;
+  on(event: "click", fn: (e: ClickPayload) => void): Unsubscribe;
+  on(event: "focus_changed", fn: (e: FocusChangedPayload) => void): Unsubscribe;
+  on(event: "blur", fn: (e: BlurPayload) => void): Unsubscribe;
+  on(event: "resized", fn: (e: ResizedPayload) => void): Unsubscribe;
+  on(event: "key", fn: (e: KeyPayload) => void): Unsubscribe;
+  on(event: "activate", fn: (e: ActivatePayload) => void): Unsubscribe;
+  on(event: string, fn: EventHandler): Unsubscribe;
   focus(): void;
 }
 
 /** ABI 0.24: the native slider node (DG_NODE_TYPE_SLIDER) as a kind: MIN_VALUE/MAX_VALUE/STEP/VALUE; arrows, PageUp/PageDown, Home/End and drag are native; every user change queues CHANGE (value) next to */
 export type SliderEvent = "click" | "focus_changed" | "blur" | "resized" | "key" | "change";
 export interface SliderProps extends RenderProps {
-  tooltip?: number;
+  tooltip?: string | number[];
   class?: string;
   text?: string;
   min?: number;
   max?: number;
-  onClick?: EventHandler;
-  onFocusChanged?: EventHandler;
-  onBlur?: EventHandler;
-  onResized?: EventHandler;
-  onKey?: EventHandler;
-  onChange?: EventHandler;
+  onClick?: (e: ClickPayload) => void;
+  onFocusChanged?: (e: FocusChangedPayload) => void;
+  onBlur?: (e: BlurPayload) => void;
+  onResized?: (e: ResizedPayload) => void;
+  onKey?: (e: KeyPayload) => void;
+  onChange?: (e: ChangePayload) => void;
 }
 export interface Slider extends Node {
-  on(event: SliderEvent, fn: EventHandler): Unsubscribe;
+  on(event: "click", fn: (e: ClickPayload) => void): Unsubscribe;
+  on(event: "focus_changed", fn: (e: FocusChangedPayload) => void): Unsubscribe;
+  on(event: "blur", fn: (e: BlurPayload) => void): Unsubscribe;
+  on(event: "resized", fn: (e: ResizedPayload) => void): Unsubscribe;
+  on(event: "key", fn: (e: KeyPayload) => void): Unsubscribe;
+  on(event: "change", fn: (e: ChangePayload) => void): Unsubscribe;
+  on(event: string, fn: EventHandler): Unsubscribe;
   focus(): void;
   get_value(): number;
 }
@@ -713,19 +842,24 @@ export interface Slider extends Node {
 /** ABI 0.24: the native progress node (DG_NODE_TYPE_PROGRESS) as a kind: VALUE 0..1, INDETERMINATE = endless sweep. */
 export type ProgressEvent = "click" | "focus_changed" | "blur" | "resized" | "key";
 export interface ProgressProps extends RenderProps {
-  tooltip?: number;
+  tooltip?: string | number[];
   min?: number;
   max?: number;
   class?: string;
   text?: string;
-  onClick?: EventHandler;
-  onFocusChanged?: EventHandler;
-  onBlur?: EventHandler;
-  onResized?: EventHandler;
-  onKey?: EventHandler;
+  onClick?: (e: ClickPayload) => void;
+  onFocusChanged?: (e: FocusChangedPayload) => void;
+  onBlur?: (e: BlurPayload) => void;
+  onResized?: (e: ResizedPayload) => void;
+  onKey?: (e: KeyPayload) => void;
 }
 export interface Progress extends Node {
-  on(event: ProgressEvent, fn: EventHandler): Unsubscribe;
+  on(event: "click", fn: (e: ClickPayload) => void): Unsubscribe;
+  on(event: "focus_changed", fn: (e: FocusChangedPayload) => void): Unsubscribe;
+  on(event: "blur", fn: (e: BlurPayload) => void): Unsubscribe;
+  on(event: "resized", fn: (e: ResizedPayload) => void): Unsubscribe;
+  on(event: "key", fn: (e: KeyPayload) => void): Unsubscribe;
+  on(event: string, fn: EventHandler): Unsubscribe;
   focus(): void;
   get_value(): number;
 }
@@ -733,21 +867,28 @@ export interface Progress extends Node {
 /** ABI 0.24: BOX holding parts `first`, `handle`, `second` (put content into the panes). */
 export type SplitterEvent = "click" | "focus_changed" | "blur" | "resized" | "key" | "change" | "resize";
 export interface SplitterProps extends RenderProps {
-  tooltip?: number;
+  tooltip?: string | number[];
   orientation?: "horizontal" | "vertical" | number;
   class?: string;
   text?: string;
   size?: number;
-  onClick?: EventHandler;
-  onFocusChanged?: EventHandler;
-  onBlur?: EventHandler;
-  onResized?: EventHandler;
-  onKey?: EventHandler;
-  onChange?: EventHandler;
-  onResize?: EventHandler;
+  onClick?: (e: ClickPayload) => void;
+  onFocusChanged?: (e: FocusChangedPayload) => void;
+  onBlur?: (e: BlurPayload) => void;
+  onResized?: (e: ResizedPayload) => void;
+  onKey?: (e: KeyPayload) => void;
+  onChange?: (e: ChangePayload) => void;
+  onResize?: (e: ResizePayload) => void;
 }
 export interface Splitter extends Node {
-  on(event: SplitterEvent, fn: EventHandler): Unsubscribe;
+  on(event: "click", fn: (e: ClickPayload) => void): Unsubscribe;
+  on(event: "focus_changed", fn: (e: FocusChangedPayload) => void): Unsubscribe;
+  on(event: "blur", fn: (e: BlurPayload) => void): Unsubscribe;
+  on(event: "resized", fn: (e: ResizedPayload) => void): Unsubscribe;
+  on(event: "key", fn: (e: KeyPayload) => void): Unsubscribe;
+  on(event: "change", fn: (e: ChangePayload) => void): Unsubscribe;
+  on(event: "resize", fn: (e: ResizePayload) => void): Unsubscribe;
+  on(event: string, fn: EventHandler): Unsubscribe;
   focus(): void;
   get_value(): number;
 }
@@ -755,25 +896,30 @@ export interface Splitter extends Node {
 /** ABI 0.24: dg_create() builds the window's built-in title bar (dg_titlebar_create) under the parent; DG_PROP_TEXT = title; part `slot`. */
 export type TitlebarEvent = "click" | "focus_changed" | "blur" | "resized" | "key";
 export interface TitlebarProps extends RenderProps {
-  tooltip?: number;
+  tooltip?: string | number[];
   class?: string;
   text?: string;
   title?: string;
-  onClick?: EventHandler;
-  onFocusChanged?: EventHandler;
-  onBlur?: EventHandler;
-  onResized?: EventHandler;
-  onKey?: EventHandler;
+  onClick?: (e: ClickPayload) => void;
+  onFocusChanged?: (e: FocusChangedPayload) => void;
+  onBlur?: (e: BlurPayload) => void;
+  onResized?: (e: ResizedPayload) => void;
+  onKey?: (e: KeyPayload) => void;
 }
 export interface Titlebar extends Node {
-  on(event: TitlebarEvent, fn: EventHandler): Unsubscribe;
+  on(event: "click", fn: (e: ClickPayload) => void): Unsubscribe;
+  on(event: "focus_changed", fn: (e: FocusChangedPayload) => void): Unsubscribe;
+  on(event: "blur", fn: (e: BlurPayload) => void): Unsubscribe;
+  on(event: "resized", fn: (e: ResizedPayload) => void): Unsubscribe;
+  on(event: "key", fn: (e: KeyPayload) => void): Unsubscribe;
+  on(event: string, fn: EventHandler): Unsubscribe;
   focus(): void;
 }
 
 /** ABI 0.27: a popup on the window's overlay layer: a column BOX (class dg-popup) whose children are the content; it takes no space where it was created (it hangs on the window root, out of flow) and is */
 export type PopupEvent = "click" | "focus_changed" | "blur" | "resized" | "key" | "open" | "close";
 export interface PopupProps extends RenderProps {
-  tooltip?: number;
+  tooltip?: string | number[];
   placement?: "bottom-start" | "bottom" | "bottom-end" | "top-start" | "top" | "top-end" | "left" | "right" | "auto" | number;
   modal?: boolean;
   offset?: number;
@@ -784,16 +930,23 @@ export interface PopupProps extends RenderProps {
   class?: string;
   text?: string;
   anchor?: NodeLike;
-  onClick?: EventHandler;
-  onFocusChanged?: EventHandler;
-  onBlur?: EventHandler;
-  onResized?: EventHandler;
-  onKey?: EventHandler;
-  onOpen?: EventHandler;
-  onClose?: EventHandler;
+  onClick?: (e: ClickPayload) => void;
+  onFocusChanged?: (e: FocusChangedPayload) => void;
+  onBlur?: (e: BlurPayload) => void;
+  onResized?: (e: ResizedPayload) => void;
+  onKey?: (e: KeyPayload) => void;
+  onOpen?: (e: OpenPayload) => void;
+  onClose?: (e: ClosePayload) => void;
 }
 export interface Popup extends Node {
-  on(event: PopupEvent, fn: EventHandler): Unsubscribe;
+  on(event: "click", fn: (e: ClickPayload) => void): Unsubscribe;
+  on(event: "focus_changed", fn: (e: FocusChangedPayload) => void): Unsubscribe;
+  on(event: "blur", fn: (e: BlurPayload) => void): Unsubscribe;
+  on(event: "resized", fn: (e: ResizedPayload) => void): Unsubscribe;
+  on(event: "key", fn: (e: KeyPayload) => void): Unsubscribe;
+  on(event: "open", fn: (e: OpenPayload) => void): Unsubscribe;
+  on(event: "close", fn: (e: ClosePayload) => void): Unsubscribe;
+  on(event: string, fn: EventHandler): Unsubscribe;
   focus(): void;
   open(x?: number, y?: number): void;
   close(): void;
@@ -802,42 +955,51 @@ export interface Popup extends Node {
 /** ABI 0.28: field (`.field` label of the selected item, DG_PROP_TEXT = placeholder) + `.arrow` + a popup list (parts `popup`, `item:N`). */
 export type DropdownEvent = "click" | "focus_changed" | "blur" | "resized" | "key" | "select" | "change" | "open" | "close";
 export interface DropdownProps extends RenderProps {
-  tooltip?: number;
+  tooltip?: string | number[];
   placement?: "bottom-start" | "bottom" | "bottom-end" | "top-start" | "top" | "top-end" | "left" | "right" | "auto" | number;
   open?: boolean;
   selected?: number | string;
   count?: number;
-  itemText?: number;
-  item_text?: number;
+  itemText?: string | number[];
+  item_text?: string | number[];
   class?: string;
   text?: string;
   items?: Item[];
   placeholder?: string;
-  onClick?: EventHandler;
-  onFocusChanged?: EventHandler;
-  onBlur?: EventHandler;
-  onResized?: EventHandler;
-  onKey?: EventHandler;
-  onSelect?: EventHandler;
-  onChange?: EventHandler;
-  onOpen?: EventHandler;
-  onClose?: EventHandler;
+  onClick?: (e: ClickPayload) => void;
+  onFocusChanged?: (e: FocusChangedPayload) => void;
+  onBlur?: (e: BlurPayload) => void;
+  onResized?: (e: ResizedPayload) => void;
+  onKey?: (e: KeyPayload) => void;
+  onSelect?: (e: SelectPayload) => void;
+  onChange?: (e: ChangePayload) => void;
+  onOpen?: (e: OpenPayload) => void;
+  onClose?: (e: ClosePayload) => void;
 }
 export interface Dropdown extends Node {
-  on(event: DropdownEvent, fn: EventHandler): Unsubscribe;
+  on(event: "click", fn: (e: ClickPayload) => void): Unsubscribe;
+  on(event: "focus_changed", fn: (e: FocusChangedPayload) => void): Unsubscribe;
+  on(event: "blur", fn: (e: BlurPayload) => void): Unsubscribe;
+  on(event: "resized", fn: (e: ResizedPayload) => void): Unsubscribe;
+  on(event: "key", fn: (e: KeyPayload) => void): Unsubscribe;
+  on(event: "select", fn: (e: SelectPayload) => void): Unsubscribe;
+  on(event: "change", fn: (e: ChangePayload) => void): Unsubscribe;
+  on(event: "open", fn: (e: OpenPayload) => void): Unsubscribe;
+  on(event: "close", fn: (e: ClosePayload) => void): Unsubscribe;
+  on(event: string, fn: EventHandler): Unsubscribe;
   focus(): void;
   open(x?: number, y?: number): void;
   close(): void;
-  select(key: number): void;
+  select(key?: number): void;
   get_value(): number;
   add_item(key?: number): void;
-  remove_item(key: number): void;
+  remove_item(key?: number): void;
 }
 
 /** ABI 0.28: a hidden host owning a popup per level. */
 export type MenuEvent = "click" | "focus_changed" | "blur" | "resized" | "key" | "activate" | "open" | "close";
 export interface MenuProps extends RenderProps {
-  tooltip?: number;
+  tooltip?: string | number[];
   placement?: "bottom-start" | "bottom" | "bottom-end" | "top-start" | "top" | "top-end" | "left" | "right" | "auto" | number;
   open?: boolean;
   count?: number;
@@ -845,17 +1007,25 @@ export interface MenuProps extends RenderProps {
   text?: string;
   items?: Item[];
   anchor?: NodeLike;
-  onClick?: EventHandler;
-  onFocusChanged?: EventHandler;
-  onBlur?: EventHandler;
-  onResized?: EventHandler;
-  onKey?: EventHandler;
-  onActivate?: EventHandler;
-  onOpen?: EventHandler;
-  onClose?: EventHandler;
+  onClick?: (e: ClickPayload) => void;
+  onFocusChanged?: (e: FocusChangedPayload) => void;
+  onBlur?: (e: BlurPayload) => void;
+  onResized?: (e: ResizedPayload) => void;
+  onKey?: (e: KeyPayload) => void;
+  onActivate?: (e: ActivatePayload) => void;
+  onOpen?: (e: OpenPayload) => void;
+  onClose?: (e: ClosePayload) => void;
 }
 export interface Menu extends Node {
-  on(event: MenuEvent, fn: EventHandler): Unsubscribe;
+  on(event: "click", fn: (e: ClickPayload) => void): Unsubscribe;
+  on(event: "focus_changed", fn: (e: FocusChangedPayload) => void): Unsubscribe;
+  on(event: "blur", fn: (e: BlurPayload) => void): Unsubscribe;
+  on(event: "resized", fn: (e: ResizedPayload) => void): Unsubscribe;
+  on(event: "key", fn: (e: KeyPayload) => void): Unsubscribe;
+  on(event: "activate", fn: (e: ActivatePayload) => void): Unsubscribe;
+  on(event: "open", fn: (e: OpenPayload) => void): Unsubscribe;
+  on(event: "close", fn: (e: ClosePayload) => void): Unsubscribe;
+  on(event: string, fn: EventHandler): Unsubscribe;
   focus(): void;
   open(x?: number, y?: number): void;
   close(): void;
@@ -864,23 +1034,31 @@ export interface Menu extends Node {
 /** ABI 0.28: a row of `.bar-item` titles (the root items of a MENU-style model/ITEMS); a title opens its children as a menu popup under it (click, Down or Enter), Left/Right switch between titles (also f */
 export type MenubarEvent = "click" | "focus_changed" | "blur" | "resized" | "key" | "activate" | "open" | "close";
 export interface MenubarProps extends RenderProps {
-  tooltip?: number;
+  tooltip?: string | number[];
   open?: boolean;
   count?: number;
   class?: string;
   text?: string;
   items?: Item[];
-  onClick?: EventHandler;
-  onFocusChanged?: EventHandler;
-  onBlur?: EventHandler;
-  onResized?: EventHandler;
-  onKey?: EventHandler;
-  onActivate?: EventHandler;
-  onOpen?: EventHandler;
-  onClose?: EventHandler;
+  onClick?: (e: ClickPayload) => void;
+  onFocusChanged?: (e: FocusChangedPayload) => void;
+  onBlur?: (e: BlurPayload) => void;
+  onResized?: (e: ResizedPayload) => void;
+  onKey?: (e: KeyPayload) => void;
+  onActivate?: (e: ActivatePayload) => void;
+  onOpen?: (e: OpenPayload) => void;
+  onClose?: (e: ClosePayload) => void;
 }
 export interface Menubar extends Node {
-  on(event: MenubarEvent, fn: EventHandler): Unsubscribe;
+  on(event: "click", fn: (e: ClickPayload) => void): Unsubscribe;
+  on(event: "focus_changed", fn: (e: FocusChangedPayload) => void): Unsubscribe;
+  on(event: "blur", fn: (e: BlurPayload) => void): Unsubscribe;
+  on(event: "resized", fn: (e: ResizedPayload) => void): Unsubscribe;
+  on(event: "key", fn: (e: KeyPayload) => void): Unsubscribe;
+  on(event: "activate", fn: (e: ActivatePayload) => void): Unsubscribe;
+  on(event: "open", fn: (e: OpenPayload) => void): Unsubscribe;
+  on(event: "close", fn: (e: ClosePayload) => void): Unsubscribe;
+  on(event: string, fn: EventHandler): Unsubscribe;
   focus(): void;
   open(x?: number, y?: number): void;
   close(): void;
@@ -889,23 +1067,30 @@ export interface Menubar extends Node {
 /** ABI 0.28: a non-modal popup (class dg-tooltip; DG_PROP_TEXT, DG_PROP_PLACEMENT default BOTTOM, DG_PROP_DELAY ms default 500) shown after the pointer rests over its PARENT node for the delay and hidden */
 export type TooltipEvent = "click" | "focus_changed" | "blur" | "resized" | "key" | "open" | "close";
 export interface TooltipProps extends RenderProps {
-  tooltip?: number;
+  tooltip?: string | number[];
   placement?: "bottom-start" | "bottom" | "bottom-end" | "top-start" | "top" | "top-end" | "left" | "right" | "auto" | number;
   open?: boolean;
   delay?: number;
   class?: string;
   text?: string;
   anchor?: NodeLike;
-  onClick?: EventHandler;
-  onFocusChanged?: EventHandler;
-  onBlur?: EventHandler;
-  onResized?: EventHandler;
-  onKey?: EventHandler;
-  onOpen?: EventHandler;
-  onClose?: EventHandler;
+  onClick?: (e: ClickPayload) => void;
+  onFocusChanged?: (e: FocusChangedPayload) => void;
+  onBlur?: (e: BlurPayload) => void;
+  onResized?: (e: ResizedPayload) => void;
+  onKey?: (e: KeyPayload) => void;
+  onOpen?: (e: OpenPayload) => void;
+  onClose?: (e: ClosePayload) => void;
 }
 export interface Tooltip extends Node {
-  on(event: TooltipEvent, fn: EventHandler): Unsubscribe;
+  on(event: "click", fn: (e: ClickPayload) => void): Unsubscribe;
+  on(event: "focus_changed", fn: (e: FocusChangedPayload) => void): Unsubscribe;
+  on(event: "blur", fn: (e: BlurPayload) => void): Unsubscribe;
+  on(event: "resized", fn: (e: ResizedPayload) => void): Unsubscribe;
+  on(event: "key", fn: (e: KeyPayload) => void): Unsubscribe;
+  on(event: "open", fn: (e: OpenPayload) => void): Unsubscribe;
+  on(event: "close", fn: (e: ClosePayload) => void): Unsubscribe;
+  on(event: string, fn: EventHandler): Unsubscribe;
   focus(): void;
   open(x?: number, y?: number): void;
   close(): void;
@@ -914,25 +1099,33 @@ export interface Tooltip extends Node {
 /** ABI 0.28: a modal popup centred in the window with parts `title` (DG_PROP_TEXT), `body` (a column: put content in it, or DG_PROP_BODY text), `buttons` (dg_set_items: `key<TAB>label` lines make buttons */
 export type DialogEvent = "click" | "focus_changed" | "blur" | "resized" | "key" | "activate" | "open" | "close";
 export interface DialogProps extends RenderProps {
-  tooltip?: number;
-  body?: number;
+  tooltip?: string | number[];
+  body?: string | number[];
   open?: boolean;
   class?: string;
   text?: string;
   items?: Item[];
   title?: string;
   buttons?: Item[];
-  onClick?: EventHandler;
-  onFocusChanged?: EventHandler;
-  onBlur?: EventHandler;
-  onResized?: EventHandler;
-  onKey?: EventHandler;
-  onActivate?: EventHandler;
-  onOpen?: EventHandler;
-  onClose?: EventHandler;
+  onClick?: (e: ClickPayload) => void;
+  onFocusChanged?: (e: FocusChangedPayload) => void;
+  onBlur?: (e: BlurPayload) => void;
+  onResized?: (e: ResizedPayload) => void;
+  onKey?: (e: KeyPayload) => void;
+  onActivate?: (e: ActivatePayload) => void;
+  onOpen?: (e: OpenPayload) => void;
+  onClose?: (e: ClosePayload) => void;
 }
 export interface Dialog extends Node {
-  on(event: DialogEvent, fn: EventHandler): Unsubscribe;
+  on(event: "click", fn: (e: ClickPayload) => void): Unsubscribe;
+  on(event: "focus_changed", fn: (e: FocusChangedPayload) => void): Unsubscribe;
+  on(event: "blur", fn: (e: BlurPayload) => void): Unsubscribe;
+  on(event: "resized", fn: (e: ResizedPayload) => void): Unsubscribe;
+  on(event: "key", fn: (e: KeyPayload) => void): Unsubscribe;
+  on(event: "activate", fn: (e: ActivatePayload) => void): Unsubscribe;
+  on(event: "open", fn: (e: OpenPayload) => void): Unsubscribe;
+  on(event: "close", fn: (e: ClosePayload) => void): Unsubscribe;
+  on(event: string, fn: EventHandler): Unsubscribe;
   focus(): void;
   open(x?: number, y?: number): void;
   close(): void;
@@ -941,70 +1134,93 @@ export interface Dialog extends Node {
 /** ABI 0.28: `.tab-bar` of `.tab` boxes (with an `.indicator` part under the selected one, class `selected`) + one `.panel` box per tab (part `panel:KEY` / `panel` = the selected one; only the selected p */
 export type TabsEvent = "click" | "focus_changed" | "blur" | "resized" | "key" | "select" | "change";
 export interface TabsProps extends RenderProps {
-  tooltip?: number;
+  tooltip?: string | number[];
   selected?: number | string;
   count?: number;
-  itemText?: number;
-  item_text?: number;
+  itemText?: string | number[];
+  item_text?: string | number[];
   class?: string;
   text?: string;
   items?: Item[];
-  onClick?: EventHandler;
-  onFocusChanged?: EventHandler;
-  onBlur?: EventHandler;
-  onResized?: EventHandler;
-  onKey?: EventHandler;
-  onSelect?: EventHandler;
-  onChange?: EventHandler;
+  onClick?: (e: ClickPayload) => void;
+  onFocusChanged?: (e: FocusChangedPayload) => void;
+  onBlur?: (e: BlurPayload) => void;
+  onResized?: (e: ResizedPayload) => void;
+  onKey?: (e: KeyPayload) => void;
+  onSelect?: (e: SelectPayload) => void;
+  onChange?: (e: ChangePayload) => void;
 }
 export interface Tabs extends Node {
-  on(event: TabsEvent, fn: EventHandler): Unsubscribe;
+  on(event: "click", fn: (e: ClickPayload) => void): Unsubscribe;
+  on(event: "focus_changed", fn: (e: FocusChangedPayload) => void): Unsubscribe;
+  on(event: "blur", fn: (e: BlurPayload) => void): Unsubscribe;
+  on(event: "resized", fn: (e: ResizedPayload) => void): Unsubscribe;
+  on(event: "key", fn: (e: KeyPayload) => void): Unsubscribe;
+  on(event: "select", fn: (e: SelectPayload) => void): Unsubscribe;
+  on(event: "change", fn: (e: ChangePayload) => void): Unsubscribe;
+  on(event: string, fn: EventHandler): Unsubscribe;
   focus(): void;
-  select(key: number): void;
+  select(key?: number): void;
   get_value(): number;
   add_item(key?: number): void;
-  remove_item(key: number): void;
+  remove_item(key?: number): void;
 }
 
 /** Primitive: single-line editor. */
 export type TextFieldEvent = "click" | "focus_changed" | "blur" | "resized" | "key" | "text_changed" | "submit" | "composition";
 export interface TextFieldProps extends RenderProps {
-  tooltip?: number;
+  tooltip?: string | number[];
   class?: string;
   text?: string;
-  onClick?: EventHandler;
-  onFocusChanged?: EventHandler;
-  onBlur?: EventHandler;
-  onResized?: EventHandler;
-  onKey?: EventHandler;
+  onClick?: (e: ClickPayload) => void;
+  onFocusChanged?: (e: FocusChangedPayload) => void;
+  onBlur?: (e: BlurPayload) => void;
+  onResized?: (e: ResizedPayload) => void;
+  onKey?: (e: KeyPayload) => void;
   onTextChanged?: EventHandler;
   onSubmit?: EventHandler;
-  onComposition?: EventHandler;
+  onComposition?: (e: CompositionPayload) => void;
 }
 export interface TextField extends Node {
-  on(event: TextFieldEvent, fn: EventHandler): Unsubscribe;
+  on(event: "click", fn: (e: ClickPayload) => void): Unsubscribe;
+  on(event: "focus_changed", fn: (e: FocusChangedPayload) => void): Unsubscribe;
+  on(event: "blur", fn: (e: BlurPayload) => void): Unsubscribe;
+  on(event: "resized", fn: (e: ResizedPayload) => void): Unsubscribe;
+  on(event: "key", fn: (e: KeyPayload) => void): Unsubscribe;
+  on(event: "text_changed", fn: EventHandler): Unsubscribe;
+  on(event: "submit", fn: EventHandler): Unsubscribe;
+  on(event: "composition", fn: (e: CompositionPayload) => void): Unsubscribe;
+  on(event: string, fn: EventHandler): Unsubscribe;
   focus(): void;
 }
 
 /** Primitive: multi-line editor. */
 export type TextAreaEvent = "click" | "focus_changed" | "blur" | "resized" | "key" | "text_changed" | "composition" | "scroll";
 export interface TextAreaProps extends RenderProps {
-  tooltip?: number;
+  tooltip?: string | number[];
   class?: string;
   text?: string;
-  onClick?: EventHandler;
-  onFocusChanged?: EventHandler;
-  onBlur?: EventHandler;
-  onResized?: EventHandler;
-  onKey?: EventHandler;
+  onClick?: (e: ClickPayload) => void;
+  onFocusChanged?: (e: FocusChangedPayload) => void;
+  onBlur?: (e: BlurPayload) => void;
+  onResized?: (e: ResizedPayload) => void;
+  onKey?: (e: KeyPayload) => void;
   onTextChanged?: EventHandler;
-  onComposition?: EventHandler;
-  onScroll?: EventHandler;
+  onComposition?: (e: CompositionPayload) => void;
+  onScroll?: (e: ScrollPayload) => void;
 }
 export interface TextArea extends Node {
-  on(event: TextAreaEvent, fn: EventHandler): Unsubscribe;
+  on(event: "click", fn: (e: ClickPayload) => void): Unsubscribe;
+  on(event: "focus_changed", fn: (e: FocusChangedPayload) => void): Unsubscribe;
+  on(event: "blur", fn: (e: BlurPayload) => void): Unsubscribe;
+  on(event: "resized", fn: (e: ResizedPayload) => void): Unsubscribe;
+  on(event: "key", fn: (e: KeyPayload) => void): Unsubscribe;
+  on(event: "text_changed", fn: EventHandler): Unsubscribe;
+  on(event: "composition", fn: (e: CompositionPayload) => void): Unsubscribe;
+  on(event: "scroll", fn: (e: ScrollPayload) => void): Unsubscribe;
+  on(event: string, fn: EventHandler): Unsubscribe;
   focus(): void;
-  scroll_to(x: number, y?: number): void;
+  scroll_to(x: number, y?: number, align?: number): void;
 }
 
 // --- generated: ui.<kind>(parent, props) factories ---------------------------------------

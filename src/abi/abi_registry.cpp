@@ -30,7 +30,23 @@ struct Component {
   std::vector<const char*> parts;
 };
 
-// node_base() and registry(): generated from abi/drawgui.def.toml [[component]].
+struct MethodSig {
+  std::int32_t id;
+  const char* name;
+  std::uint32_t min_args, max_args;
+  std::uint32_t arg[4];
+  std::uint32_t ret;
+};
+
+// ABI 0.26 component-level props: a separate id range, never in the render prop table.
+struct CompProp {
+  const char* name;
+  std::int32_t id;
+  std::int32_t vtype;  // DG_VALUE_*
+  bool read_only;
+};
+
+// node_base(), registry(), kMethods, kCompProps: generated from abi/drawgui.def.toml [[component]] and the DG_METHOD_/DG_PROP_ constants.
 #include "components.generated.inc"
 
 // ABI 0.31: app-registered kinds (dg_register_component). Deques: element addresses stay valid.
@@ -131,32 +147,6 @@ bool declares(const Component& c, std::int32_t category, std::int32_t id) {
   return false;
 }
 
-struct MethodSig {
-  std::int32_t id;
-  const char* name;
-  std::uint32_t min_args, max_args;
-  std::uint32_t arg[4];
-  std::uint32_t ret;
-};
-
-const MethodSig kMethods[] = {
-    {DG_METHOD_FOCUS, "focus", 0, 0, {0, 0, 0, 0}, 0},
-    {DG_METHOD_SCROLL_TO, "scroll_to", 1, 3, {DG_VALUE_FLOAT, DG_VALUE_FLOAT, DG_VALUE_FLOAT, 0}, 0},
-    {DG_METHOD_OPEN, "open", 0, 2, {DG_VALUE_FLOAT, DG_VALUE_FLOAT, 0, 0}, 0},
-    {DG_METHOD_CLOSE, "close", 0, 0, {0, 0, 0, 0}, 0},
-    {DG_METHOD_TOGGLE, "toggle", 0, 0, {0, 0, 0, 0}, 0},
-    {DG_METHOD_SELECT, "select", 0, 1, {DG_VALUE_FLOAT, 0, 0, 0}, 0},
-    {DG_METHOD_CLEAR, "clear", 0, 0, {0, 0, 0, 0}, 0},
-    {DG_METHOD_REFRESH, "refresh", 0, 0, {0, 0, 0, 0}, 0},
-    {DG_METHOD_GET_VALUE, "get_value", 0, 0, {0, 0, 0, 0}, DG_VALUE_FLOAT},
-    {DG_METHOD_SORT_BY, "sort_by", 1, 2, {DG_VALUE_FLOAT, DG_VALUE_BOOL, 0, 0}, 0},
-    {DG_METHOD_EXPAND, "expand", 0, 1, {DG_VALUE_FLOAT, 0, 0, 0}, 0},
-    {DG_METHOD_COLLAPSE, "collapse", 0, 1, {DG_VALUE_FLOAT, 0, 0, 0}, 0},
-    {DG_METHOD_ADD_ITEM, "add_item", 0, 1, {DG_VALUE_FLOAT, 0, 0, 0}, 0},
-    {DG_METHOD_REMOVE_ITEM, "remove_item", 0, 1, {DG_VALUE_FLOAT, 0, 0, 0}, 0},
-    {DG_METHOD_SET_COLUMN_WIDTH, "set_column_width", 1, 2, {DG_VALUE_FLOAT, DG_VALUE_FLOAT, 0, 0}, 0},
-};
-
 const MethodSig* find_method(std::int32_t id) {
   for (const MethodSig& m : kMethods) {
     if (m.id == id) return &m;
@@ -245,39 +235,6 @@ const PropName kPropNames[] = {
 #include "render/prop_names.generated.inc"
 };
 
-// ABI 0.26 component-level props: a separate id range, never in the render prop table.
-struct CompProp {
-  const char* name;
-  std::int32_t id;
-  std::int32_t vtype;  // DG_VALUE_*
-  bool read_only;
-};
-const CompProp kCompProps[] = {
-    {"expanded_keys", DG_PROP_EXPANDED_KEYS, DG_VALUE_TEXT, false},
-    {"lazy", DG_PROP_LAZY, DG_VALUE_BOOL, false},
-    {"columns", DG_PROP_COLUMNS, DG_VALUE_FLOAT, false},
-    {"cell_width", DG_PROP_CELL_WIDTH, DG_VALUE_FLOAT, false},
-    {"cell_height", DG_PROP_CELL_HEIGHT, DG_VALUE_FLOAT, false},
-    {"min_cell_width", DG_PROP_MIN_CELL_WIDTH, DG_VALUE_FLOAT, false},
-    {"gap_cells", DG_PROP_GAP_CELLS, DG_VALUE_FLOAT, false},
-    {"orientation", DG_PROP_ORIENTATION, DG_VALUE_ENUM, false},
-    {"min", DG_PROP_MIN, DG_VALUE_FLOAT, false},
-    {"max", DG_PROP_MAX, DG_VALUE_FLOAT, false},
-    {"count", DG_PROP_COUNT, DG_VALUE_FLOAT, true},
-    {"selected", DG_PROP_SELECTED, DG_VALUE_FLOAT, true},
-    {"placement", DG_PROP_PLACEMENT, DG_VALUE_ENUM, false},
-    {"modal", DG_PROP_MODAL, DG_VALUE_BOOL, false},
-    {"offset", DG_PROP_OFFSET, DG_VALUE_FLOAT, false},
-    {"dismiss", DG_PROP_DISMISS, DG_VALUE_BOOL, false},
-    {"open", DG_PROP_OPEN, DG_VALUE_BOOL, false},
-    {"close_reason", DG_PROP_CLOSE_REASON, DG_VALUE_FLOAT, true},
-    {"tooltip", DG_PROP_TOOLTIP, DG_VALUE_TEXT, false},
-    {"delay", DG_PROP_DELAY, DG_VALUE_FLOAT, false},
-    {"body", DG_PROP_BODY, DG_VALUE_TEXT, false},
-    {"item_text", DG_PROP_ITEM_TEXT, DG_VALUE_TEXT, false},
-    {"select_mode", DG_PROP_SELECT_MODE, DG_VALUE_ENUM, false},
-    {"selected_rows", DG_PROP_SELECTED_ROWS, DG_VALUE_TEXT, false},
-};
 const CompProp* comp_prop(std::int32_t id) {
   for (const CompProp& p : kCompProps) {
     if (p.id == id) return &p;

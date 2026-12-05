@@ -42,26 +42,6 @@ EXTRA = {
     "splitter": {"size": "number"},
     "titlebar": {"title": "string"},
 }
-# method signatures (names not listed: (...args: Array<number | boolean>) => any)
-METHODS = {
-    "focus": "(): void",
-    "scroll_to": "(x: number, y?: number): void",
-    "refresh": "(): void",
-    "select": "(key: number): void",
-    "sort_by": "(column: number, ascending?: boolean): void",
-    "set_column_width": "(column: number, width: number): void",
-    "open": "(x?: number, y?: number): void",
-    "close": "(): void",
-    "toggle": "(): void",
-    "clear": "(): void",
-    "expand": "(key: number): void",
-    "collapse": "(key: number): void",
-    "add_item": "(key?: number): void",
-    "remove_item": "(key: number): void",
-    "get_value": "(): number",
-}
-
-
 def camel(s):
     return re.sub(r"_([a-z0-9])", lambda m: m.group(1).upper(), s)
 
@@ -88,14 +68,23 @@ def render_prop_type(p):
     return None  # gradient/shadow/transform/image: dedicated setters
 
 
-def comp_prop_type(name, summary):
+def comp_prop_type(name, t):
     if name in COMP_ENUMS:
         return " | ".join([f'"{v}"' for v in COMP_ENUMS[name]] + ["number"])
-    m = re.search(r"DG_VALUE_(BOOL|TEXT|FLOAT|ENUM)", summary)
-    t = m.group(1) if m else "FLOAT"
     if name == "selected":
         return "number | string"
-    return {"BOOL": "boolean", "TEXT": "string | number[]", "FLOAT": "number", "ENUM": "number"}[t]
+    return {"bool": "boolean", "text": "string | number[]", "float": "number", "enum": "number"}[t]
+
+
+JS_TYPE = {"float": "number", "bool": "boolean", "text": "string"}
+
+def method_sig(x):
+    """TS signature from a DG_METHOD_ constant's min_args/max_args/args/arg_names/ret."""
+    ps = []
+    for i, (t, n) in enumerate(zip(x["args"], x["arg_names"])):
+        ps.append(f"{camel(n)}{'?' if i >= x['min_args'] else ''}: {JS_TYPE[t]}")
+    ret = JS_TYPE[x["ret"]] if "ret" in x else "void"
+    return f"({', '.join(ps)}): {ret}"
 
 
 def both(out, name, typ):
@@ -119,11 +108,25 @@ def render(defs, root):
     comps = {c["name"]: c for c in defs.components}
     bases = {b["name"]: b for b in defs.component_bases}
     cprops = {}
+    methods_sig = {}
+    event_fields = {}
     for g in defs.constant_groups:
         if g.prefix == "DG_PROP_":
             for v in g.values:
-                cprops[v.name.lower()] = v.summary
+                if "type" in v.extra:
+                    cprops[v.name.lower()] = v.extra["type"]
+        elif g.prefix == "DG_METHOD_":
+            for v in g.values:
+                if "min_args" in v.extra:
+                    methods_sig[v.name.lower()] = method_sig(v.extra)
+        elif g.prefix == "DG_EVENT_":
+            for v in g.values:
+                if "fields" in v.extra:
+                    event_fields[v.name.lower()] = v.extra["fields"]
     render_props = {p.name: p for p in defs.props.properties}
+
+    def handler(e):
+        return f"(e: {pascal(e)}Payload) => void" if e in event_fields else "EventHandler"
 
     L = []
     L.append("// " + "=" * 74)
@@ -150,6 +153,11 @@ def render(defs, root):
     L.append("  [k: string]: unknown;")
     L.append("}")
     L.append("")
+    L.append("// --- generated: per-event payloads (the meaningful dg_event fields; DG_EVENT_ `fields`) ---")
+    for e, fl in event_fields.items():
+        keys = " | ".join(f'"{k}"' for k in ["kind", "window", "node"] + list(fl))
+        L.append(f"export type {pascal(e)}Payload = Pick<UiEvent, {keys}>;")
+    L.append("")
 
     for name, c in comps.items():
         base = bases[c["base"]]
@@ -160,7 +168,7 @@ def render(defs, root):
         for pn in list(dict.fromkeys(base["props"] + c["props"])):
             if pn in render_props:
                 continue  # already typed by RenderProps
-            both(declared, pn, comp_prop_type(pn, cprops.get(pn, "")))
+            both(declared, pn, comp_prop_type(pn, cprops.get(pn, "float")))
         for k, v in {**EXTRA["*"], **EXTRA.get(name, {})}.items():
             declared[k] = v
         summ = " ".join(c["summary"].split()).replace("*/", "* /")
@@ -170,12 +178,14 @@ def render(defs, root):
         for n, t in declared.items():
             L.append(f"  {n}?: {t};")
         for e in events:
-            L.append(f"  on{pascal(e)}?: EventHandler;")
+            L.append(f"  on{pascal(e)}?: {handler(e)};")
         L.append("}")
         L.append(f"export interface {P} extends Node {{")
-        L.append(f"  on(event: {P}Event, fn: EventHandler): Unsubscribe;")
+        for e in events:
+            L.append(f'  on(event: "{e}", fn: {handler(e)}): Unsubscribe;')
+        L.append("  on(event: string, fn: EventHandler): Unsubscribe;")  # untyped fallback (also Node-compatible)
         for m in methods:
-            L.append(f"  {m}{METHODS.get(m, '(...args: Array<number | boolean>): any')};")
+            L.append(f"  {m}{methods_sig.get(m, '(...args: Array<number | boolean>): any')};")
         L.append("}")
         L.append("")
 

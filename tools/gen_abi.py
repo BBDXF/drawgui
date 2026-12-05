@@ -90,6 +90,7 @@ class ConstValue:
     name: str
     id: int
     summary: str = ""
+    extra: dict = dataclass_field(default_factory=dict, compare=False)  # method sig / prop type / event fields
 
 
 @dataclass(frozen=True)
@@ -264,7 +265,8 @@ def _parse_const_value(entry: dict, group_name: str, index: int) -> ConstValue:
     value_id = entry.get("id")
     if not isinstance(value_id, int) or isinstance(value_id, bool):
         raise GenError(f"{where}: 'id' must be an integer")
-    return ConstValue(name=name, id=value_id, summary=entry.get("summary", ""))
+    extra = {k: v for k, v in entry.items() if k not in ("name", "id", "summary")}
+    return ConstValue(name=name, id=value_id, summary=entry.get("summary", ""), extra=extra)
 
 
 def _parse_constant_group(entry: dict, index: int) -> ConstantGroup:
@@ -410,6 +412,7 @@ def load_definitions(
     shortcuts_defs = gen_shortcuts.load_definitions(shortcuts_toml_path)
 
     component_bases, components = _validate_components(raw, constant_groups, props_defs)
+    _validate_signatures(constant_groups, structs, props_defs)
 
     return Definitions(
         schema_version=schema_version,
@@ -426,6 +429,47 @@ def load_definitions(
         component_bases=component_bases,
         components=components,
     )
+
+
+SIG_TYPES = {"float": "FLOAT", "bool": "BOOL", "text": "TEXT"}
+PROP_TYPES = {"float": "FLOAT", "bool": "BOOL", "text": "TEXT", "enum": "ENUM"}
+
+
+def _validate_signatures(groups: tuple, structs: tuple, props_defs) -> None:
+    """Method signatures (DG_METHOD_), component prop types (DG_PROP_), event fields (DG_EVENT_)."""
+    by_prefix = {g.prefix: g for g in groups}
+    for v in by_prefix["DG_METHOD_"].values:
+        x = v.extra
+        if v.name == "USER_BASE":
+            continue
+        where = f"DG_METHOD_{v.name}"
+        for f in ("min_args", "max_args", "args", "arg_names"):
+            if f not in x:
+                raise GenError(f"{where}: missing signature field '{f}'")
+        if not (0 <= x["min_args"] <= x["max_args"] <= len(x["args"]) <= 4):
+            raise GenError(f"{where}: bad min_args/max_args/args (max 4 args)")
+        if len(x["arg_names"]) != len(x["args"]):
+            raise GenError(f"{where}: arg_names and args differ in length")
+        for t in list(x["args"]) + ([x["ret"]] if "ret" in x else []):
+            if t not in SIG_TYPES:
+                raise GenError(f"{where}: unknown value type '{t}'")
+    render = {p.name.upper() for p in props_defs.properties}
+    for v in by_prefix["DG_PROP_"].values:
+        x = v.extra
+        if "type" not in x:
+            continue
+        if x["type"] not in PROP_TYPES:
+            raise GenError(f"DG_PROP_{v.name}: unknown type '{x['type']}'")
+        if v.name in render:
+            raise GenError(f"DG_PROP_{v.name}: component prop type clashes with the render props table")
+        if v.id < 1024:
+            raise GenError(f"DG_PROP_{v.name}: typed prop must be a component prop (id >= 1024)")
+    ev = next(s for s in structs if s.name == "dg_event")
+    names = {f.name for f in ev.fields}
+    for v in by_prefix["DG_EVENT_"].values:
+        for f in v.extra.get("fields", []):
+            if f not in names:
+                raise GenError(f"DG_EVENT_{v.name}: field '{f}' is not a dg_event field")
 
 
 def _validate_components(raw: dict, groups: tuple, props_defs) -> tuple[tuple[dict, ...], tuple[dict, ...]]:
@@ -1014,6 +1058,28 @@ def render_components(defs: Definitions) -> str:
     out.append("  };")
     out.append("  return r;")
     out.append("}")
+    out.append("")
+    mg = next(g for g in defs.constant_groups if g.prefix == "DG_METHOD_")
+    out.append("// Method signatures: DG_METHOD_ constants' min_args/max_args/args/ret.")
+    out.append("const MethodSig kMethods[] = {")
+    for v in mg.values:
+        x = v.extra
+        if "min_args" not in x:
+            continue
+        a = [f"DG_VALUE_{SIG_TYPES[t]}" for t in x["args"]]
+        a += ["0"] * (4 - len(a))
+        r = f"DG_VALUE_{SIG_TYPES[x['ret']]}" if "ret" in x else "0"
+        out.append(f'    {{DG_METHOD_{v.name}, "{v.name.lower()}", {x["min_args"]}, {x["max_args"]}, {{{", ".join(a)}}}, {r}}},')
+    out.append("};")
+    out.append("")
+    pg = next(g for g in defs.constant_groups if g.prefix == "DG_PROP_")
+    out.append("// Component props: DG_PROP_ constants with a `type`.")
+    out.append("const CompProp kCompProps[] = {")
+    for v in pg.values:
+        if "type" in v.extra:
+            ro = "true" if v.extra.get("read_only") else "false"
+            out.append(f'    {{"{v.name.lower()}", DG_PROP_{v.name}, DG_VALUE_{PROP_TYPES[v.extra["type"]]}, {ro}}},')
+    out.append("};")
     return "\n".join(out) + "\n"
 
 

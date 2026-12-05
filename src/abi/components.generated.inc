@@ -125,3 +125,50 @@ const std::vector<Component>& registry() {
   };
   return r;
 }
+
+// Method signatures: DG_METHOD_ constants' min_args/max_args/args/ret.
+const MethodSig kMethods[] = {
+    {DG_METHOD_FOCUS, "focus", 0, 0, {0, 0, 0, 0}, 0},
+    {DG_METHOD_SCROLL_TO, "scroll_to", 1, 3, {DG_VALUE_FLOAT, DG_VALUE_FLOAT, DG_VALUE_FLOAT, 0}, 0},
+    {DG_METHOD_OPEN, "open", 0, 2, {DG_VALUE_FLOAT, DG_VALUE_FLOAT, 0, 0}, 0},
+    {DG_METHOD_CLOSE, "close", 0, 0, {0, 0, 0, 0}, 0},
+    {DG_METHOD_TOGGLE, "toggle", 0, 0, {0, 0, 0, 0}, 0},
+    {DG_METHOD_SELECT, "select", 0, 1, {DG_VALUE_FLOAT, 0, 0, 0}, 0},
+    {DG_METHOD_CLEAR, "clear", 0, 0, {0, 0, 0, 0}, 0},
+    {DG_METHOD_REFRESH, "refresh", 0, 0, {0, 0, 0, 0}, 0},
+    {DG_METHOD_SORT_BY, "sort_by", 1, 2, {DG_VALUE_FLOAT, DG_VALUE_BOOL, 0, 0}, 0},
+    {DG_METHOD_EXPAND, "expand", 0, 1, {DG_VALUE_FLOAT, 0, 0, 0}, 0},
+    {DG_METHOD_COLLAPSE, "collapse", 0, 1, {DG_VALUE_FLOAT, 0, 0, 0}, 0},
+    {DG_METHOD_ADD_ITEM, "add_item", 0, 1, {DG_VALUE_FLOAT, 0, 0, 0}, 0},
+    {DG_METHOD_REMOVE_ITEM, "remove_item", 0, 1, {DG_VALUE_FLOAT, 0, 0, 0}, 0},
+    {DG_METHOD_GET_VALUE, "get_value", 0, 0, {0, 0, 0, 0}, DG_VALUE_FLOAT},
+    {DG_METHOD_SET_COLUMN_WIDTH, "set_column_width", 1, 2, {DG_VALUE_FLOAT, DG_VALUE_FLOAT, 0, 0}, 0},
+};
+
+// Component props: DG_PROP_ constants with a `type`.
+const CompProp kCompProps[] = {
+    {"expanded_keys", DG_PROP_EXPANDED_KEYS, DG_VALUE_TEXT, false},
+    {"lazy", DG_PROP_LAZY, DG_VALUE_BOOL, false},
+    {"columns", DG_PROP_COLUMNS, DG_VALUE_FLOAT, false},
+    {"cell_width", DG_PROP_CELL_WIDTH, DG_VALUE_FLOAT, false},
+    {"cell_height", DG_PROP_CELL_HEIGHT, DG_VALUE_FLOAT, false},
+    {"min_cell_width", DG_PROP_MIN_CELL_WIDTH, DG_VALUE_FLOAT, false},
+    {"gap_cells", DG_PROP_GAP_CELLS, DG_VALUE_FLOAT, false},
+    {"orientation", DG_PROP_ORIENTATION, DG_VALUE_ENUM, false},
+    {"min", DG_PROP_MIN, DG_VALUE_FLOAT, false},
+    {"max", DG_PROP_MAX, DG_VALUE_FLOAT, false},
+    {"count", DG_PROP_COUNT, DG_VALUE_FLOAT, true},
+    {"selected", DG_PROP_SELECTED, DG_VALUE_FLOAT, true},
+    {"placement", DG_PROP_PLACEMENT, DG_VALUE_ENUM, false},
+    {"modal", DG_PROP_MODAL, DG_VALUE_BOOL, false},
+    {"offset", DG_PROP_OFFSET, DG_VALUE_FLOAT, false},
+    {"dismiss", DG_PROP_DISMISS, DG_VALUE_BOOL, false},
+    {"open", DG_PROP_OPEN, DG_VALUE_BOOL, false},
+    {"close_reason", DG_PROP_CLOSE_REASON, DG_VALUE_FLOAT, true},
+    {"tooltip", DG_PROP_TOOLTIP, DG_VALUE_TEXT, false},
+    {"delay", DG_PROP_DELAY, DG_VALUE_FLOAT, false},
+    {"body", DG_PROP_BODY, DG_VALUE_TEXT, false},
+    {"select_mode", DG_PROP_SELECT_MODE, DG_VALUE_ENUM, false},
+    {"selected_rows", DG_PROP_SELECTED_ROWS, DG_VALUE_TEXT, false},
+    {"item_text", DG_PROP_ITEM_TEXT, DG_VALUE_TEXT, false},
+};

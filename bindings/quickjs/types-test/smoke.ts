@@ -7,7 +7,7 @@ const b = ui.box(root, { width: 100, backgroundColor: "#fff", class: "x" });
 const t = ui.table(b, {
   rowHeight: 30,
   columns: [{ title: "A", sortable: true }],
-  onSelect: (e) => console.log(e.x),
+  onSelect: (e) => console.log(e.index),
 });
 t.on("select", (e) => e.index);
 t.sort_by(0, true);
