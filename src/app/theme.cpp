@@ -90,8 +90,55 @@ void reapply_theme(AppState& app) {
 
 namespace dg {
 
+namespace {
+// `base` with every token `over` defines written on top (the app tier).
+std::shared_ptr<const Theme> overlay_tokens(const Theme& base, const Theme& over) {
+  auto merged = std::make_shared<Theme>(base);
+  for (dg_token_id id = 0; id <= kDgTokenMaxId; ++id) {
+    if (const auto v = over.int_value(id)) {
+      merged->set_int(id, *v);
+    }
+    for (const ThemeVariant var : {ThemeVariant::kLight, ThemeVariant::kDark}) {
+      if (const auto c = over.color_value(id, var)) {
+        merged->set_color(id, var, *c);
+      }
+    }
+  }
+  return merged;
+}
+}  // namespace
+
+Status App::set_tokens(std::string_view json, std::string* error) {
+  Expected<Theme, ThemeLoadError> parsed = load_theme(json);
+  if (!parsed) {
+    if (error != nullptr) {
+      *error = parsed.error().message;
+    }
+    return Status::kInvalidArgument;
+  }
+  // Successive calls accumulate; later keys win.
+  state_->app_tokens = state_->app_tokens
+                           ? overlay_tokens(*state_->app_tokens, parsed.value())
+                           : std::make_shared<Theme>(std::move(parsed).value());
+  const Theme* base = state_->theme_base.get();
+  if (base == nullptr) {
+    // No theme set: the builtin (dark) is the base, as theme_for() would use.
+    const auto [builtin, variant] = app_detail::theme_for(*state_);
+    if (builtin == nullptr) {
+      return Status::kNoActiveTheme;
+    }
+    base = builtin;
+    state_->variant = variant;
+  }
+  state_->theme = overlay_tokens(*base, *state_->app_tokens);
+  app_detail::reapply_theme(*state_);
+  return Status::kOk;
+}
+
 void App::set_theme(std::shared_ptr<const Theme> theme, ThemeVariant variant) {
-  state_->theme = std::move(theme);
+  state_->theme_base = theme;
+  state_->theme = state_->app_tokens && theme ? overlay_tokens(*theme, *state_->app_tokens)
+                                              : std::move(theme);
   state_->variant = variant;
   app_detail::reapply_theme(*state_);
 }

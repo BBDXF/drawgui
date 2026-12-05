@@ -118,6 +118,12 @@ export function loadStyle(app, css, layer = K.DG_STYLE_LAYER_APP) {
   return dg.dg_app_load_stylesheet(app, css, layer);
 }
 
+/** App-tier theme tokens: theme-format JSON (string or object) merged over the theme. */
+export function setTokens(app, json) {
+  const text = typeof json === "string" ? json : JSON.stringify(json);
+  return dg.dg_app_set_tokens(app, text);
+}
+
 export function color(v) {
   if (typeof v === "number") return v >>> 0;
   const m = /^#([0-9a-f]+)$/i.exec(v);

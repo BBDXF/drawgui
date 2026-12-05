@@ -335,6 +335,7 @@ dg_theme_load_memory: dg_theme_t*(dg_app_t*,const char*,uint32_t,const char*,dg_
 dg_theme_set_variant: int32_t(dg_theme_t*,const char*)
 dg_theme_override: int32_t(dg_theme_t*,uint16_t,const dg_value*)
 dg_app_set_theme: int32_t(dg_app_t*,dg_theme_t*)
+dg_app_set_tokens: int32_t(dg_app_t*,const char*,uint32_t)
 dg_debug_warp_pointer: int32_t(dg_window_t*,int32_t,int32_t)
 dg_debug_post_pointer_button: int32_t(dg_window_t*,int32_t,int32_t,int32_t)
 dg_debug_post_key: int32_t(dg_window_t*,int32_t,const char*)

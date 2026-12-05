@@ -290,6 +290,7 @@
 | `dg_theme_set_variant(theme, variant)` | 切换 `"light"`/`"dark"`；若这是当前激活主题，所有绑定节点立即重新解析 |
 | `dg_theme_override(theme, token_id, value)` | 就地覆盖某个 token 的值（作用于当前激活的 variant） |
 | `dg_app_set_theme(app, theme)` | 把 `theme` 设为该 app 的激活主题，立即对所有窗口重新应用绑定——这是热重载的第二步（第一步是重新 `load_dir`/`load_memory`） |
+| `dg_app_set_tokens(app, json, len)` | app 层 token 覆盖（default < theme < app）：把 theme.json 格式的 JSON 合并到当前主题（无主题时为内置主题）之上，重新解析样式并重绘所有窗口；跨 `dg_app_set_theme` 保留，多次调用累加；JSON 非法返回 `DG_ERR_INVALID_ARGUMENT` |
 
 ### 仅测试用（`dg_debug_*`，十二个，**非稳定面**）
 

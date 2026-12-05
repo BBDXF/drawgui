@@ -247,6 +247,23 @@ std::int32_t node_remove_class(dg_node_t* node_h, const char* cls) {
       impl.windows[slot->window_index]->window->remove_class(slot->node_id, text_or_empty(cls)));
 }
 
+std::int32_t app_set_tokens(dg_app_t* app, const char* json, std::uint32_t len) {
+  AppImpl* impl = app_of(app);
+  if (impl == nullptr) {
+    return DG_ERR_INVALID_HANDLE;
+  }
+  if (json == nullptr) {
+    set_last_error("dg_app_set_tokens: json must not be null");
+    return DG_ERR_INVALID_ARGUMENT;
+  }
+  std::string error;
+  const dg::Status status = impl->app.set_tokens(std::string_view(json, len), &error);
+  if (status != dg::Status::kOk && !error.empty()) {
+    set_last_error("dg_app_set_tokens: " + error);
+  }
+  return to_error_code(status);
+}
+
 std::int32_t app_load_stylesheet(dg_app_t* app, const char* css, std::int32_t layer) {
   AppImpl* impl = app_of(app);
   if (impl == nullptr) {

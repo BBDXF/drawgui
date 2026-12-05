@@ -135,6 +135,10 @@ class App {
   // open window. Calling it again with the same pointer after mutating the
   // theme re-applies the change.
   void set_theme(std::shared_ptr<const Theme> theme, ThemeVariant variant);
+  // App tier of the cascade (default < theme < app): merges theme-format token JSON
+  // over the current theme (builtin when none), re-resolves and repaints all windows.
+  // Persists across set_theme(); calls accumulate. kInvalidArgument (+`error`) on bad JSON.
+  Status set_tokens(std::string_view json, std::string* error = nullptr);
   // kNoActiveTheme when no theme is active.
   Status set_theme_variant(ThemeVariant variant);
   // Copy-on-write override of one token of the active theme.

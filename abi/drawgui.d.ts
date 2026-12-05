@@ -1106,6 +1106,13 @@ export declare namespace DrawguiAbi {
   // with dg_theme_load_dir()/load_memory() again, then call this again with the
   // fresh handle (design.md section 5.7.6).
   function dg_app_set_theme(app: dg_app_t | null, theme: dg_theme_t | null): number;
+  // App tier of the cascade (default < theme < app). Merges `json` (same format
+  // as a theme.json: schema_version, base, variants.light/dark) over the active
+  // theme (the builtin when none), re-resolves styles and repaints every window.
+  // Persists across dg_app_set_theme(); repeated calls accumulate.
+  // DG_ERR_INVALID_ARGUMENT on a malformed document (dg_last_error() names
+  // where).
+  function dg_app_set_tokens(app: dg_app_t | null, json: string | null, len: number): number;
   // TEST-ONLY. WindowManager::warp_pointer() at the ABI boundary - see the file
   // header.
   function dg_debug_warp_pointer(window: dg_window_t | null, x: number, y: number): number;

@@ -147,6 +147,7 @@ export function dg_theme_load_memory(app: dg_app_t | null, json: string | null, 
 export function dg_theme_set_variant(theme: dg_theme_t | null, variant: string | null): number;
 export function dg_theme_override(theme: dg_theme_t | null, token_id: number, value: Partial<dg_value> | null): number;
 export function dg_app_set_theme(app: dg_app_t | null, theme: dg_theme_t | null): number;
+export function dg_app_set_tokens(app: dg_app_t | null, json: string | null): number;
 export function dg_debug_warp_pointer(window: dg_window_t | null, x: number, y: number): number;
 export function dg_debug_post_pointer_button(window: dg_window_t | null, down: number, x: number, y: number): number;
 export function dg_debug_post_key(window: dg_window_t | null, down: number, logical_key_name: string | null): number;

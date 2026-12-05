@@ -10,6 +10,7 @@
 #include <vector>
 
 #include <doctest/doctest.h>
+#include <cstring>
 
 #include "drawgui/abi/drawgui.h"
 #include "drawgui/render/prop_ids.generated.h"
@@ -226,6 +227,15 @@ TEST_SUITE("abi phase b") {
     REQUIRE(dg_node_remove(box) == DG_ERR_OK);
     (void)a.pump(1);
     CHECK(a.count() == baseline);
+  }
+
+  TEST_CASE("dg_app_set_tokens validates and applies app-tier token JSON") {
+    App a;
+    CHECK(dg_app_set_tokens(a.app, "{", 1) == DG_ERR_INVALID_ARGUMENT);
+    const char* ok =
+        R"({"schema_version":1,"base":{"size.icon":20},"variants":{"light":{},"dark":{"color.primary":"#ff0000ff"}}})";
+    CHECK(dg_app_set_tokens(a.app, ok, static_cast<uint32_t>(std::strlen(ok))) == DG_ERR_OK);
+    (void)a.pump(1);
   }
 
   TEST_CASE("a theme switch restyles components and keeps their state and node counts") {

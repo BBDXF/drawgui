@@ -1311,6 +1311,13 @@ params = [{ name = "app", type = "dg_app_t*" }, { name = "theme", type = "dg_the
 summary = "7-6: makes `theme` this app's active theme and immediately re-applies every window's ThemeBindings against it - this IS hot reload's second half: reload with dg_theme_load_dir()/load_memory() again, then call this again with the fresh handle (design.md section 5.7.6)."
 
 [[function]]
+name = "dg_app_set_tokens"
+ret = "int32_t"
+impl = "app_set_tokens"
+params = [{ name = "app", type = "dg_app_t*" }, { name = "json", type = "const char*" }, { name = "len", type = "uint32_t" }]
+summary = "App tier of the cascade (default < theme < app). Merges `json` (same format as a theme.json: schema_version, base, variants.light/dark) over the active theme (the builtin when none), re-resolves styles and repaints every window. Persists across dg_app_set_theme(); repeated calls accumulate. DG_ERR_INVALID_ARGUMENT on a malformed document (dg_last_error() names where)."
+
+[[function]]
 name = "dg_debug_warp_pointer"
 ret = "int32_t"
 impl = "debug_warp_pointer"

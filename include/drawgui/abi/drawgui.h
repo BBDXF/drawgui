@@ -2196,6 +2196,14 @@ DG_EXPORT int32_t dg_theme_override(dg_theme_t* theme, uint16_t token_id,
 /* fresh handle (design.md section 5.7.6). */
 DG_EXPORT int32_t dg_app_set_theme(dg_app_t* app, dg_theme_t* theme);
 
+/* App tier of the cascade (default < theme < app). Merges `json` (same format */
+/* as a theme.json: schema_version, base, variants.light/dark) over the active */
+/* theme (the builtin when none), re-resolves styles and repaints every window. */
+/* Persists across dg_app_set_theme(); repeated calls accumulate. */
+/* DG_ERR_INVALID_ARGUMENT on a malformed document (dg_last_error() names */
+/* where). */
+DG_EXPORT int32_t dg_app_set_tokens(dg_app_t* app, const char* json, uint32_t len);
+
 /* TEST-ONLY. WindowManager::warp_pointer() at the ABI boundary - see the file */
 /* header. */
 DG_EXPORT int32_t dg_debug_warp_pointer(dg_window_t* window, int32_t x, int32_t y);

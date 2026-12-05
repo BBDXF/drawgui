@@ -527,6 +527,21 @@ extern "C" DG_EXPORT int32_t dg_app_set_theme(dg_app_t* app, dg_theme_t* theme) 
   }
 }
 
+extern "C" DG_EXPORT int32_t dg_app_set_tokens(dg_app_t* app, const char* json, uint32_t len) {
+  try {
+    return dg::abi::app_set_tokens(app, json, len);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_app_set_tokens: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_app_set_tokens: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_app_set_tokens: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
 extern "C" DG_EXPORT int32_t dg_debug_warp_pointer(dg_window_t* window, int32_t x, int32_t y) {
   try {
     return dg::abi::debug_warp_pointer(window, x, y);

@@ -491,6 +491,19 @@ JSValue js_dg_app_set_theme(JSContext* ctx, JSValueConst, int argc, JSValueConst
   return JS_NewInt32(ctx, r_);
 }
 
+JSValue js_dg_app_set_tokens(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_app_set_tokens");
+  dg_app_t* app = nullptr;
+  if (!c.handle(0, "app", dgq::kApp, reinterpret_cast<void**>(&app))) return JS_EXCEPTION;
+  const char* json = nullptr;
+  size_t json__len = 0;
+  if (!c.str(1, "json", &json, &json__len)) return JS_EXCEPTION;
+  uint32_t len = 0;
+  if (!c.len32(json__len, "json", &len)) return JS_EXCEPTION;
+  const auto r_ = dg_app_set_tokens(app, json, len);
+  return JS_NewInt32(ctx, r_);
+}
+
 JSValue js_dg_debug_warp_pointer(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   dgq::Call c(ctx, argc, argv, "dg_debug_warp_pointer");
   dg_window_t* window = nullptr;
@@ -2176,6 +2189,7 @@ const FunctionEntry kFunctions[] = {
     {"dg_theme_set_variant", js_dg_theme_set_variant, 2},
     {"dg_theme_override", js_dg_theme_override, 3},
     {"dg_app_set_theme", js_dg_app_set_theme, 2},
+    {"dg_app_set_tokens", js_dg_app_set_tokens, 2},
     {"dg_debug_warp_pointer", js_dg_debug_warp_pointer, 3},
     {"dg_debug_post_pointer_button", js_dg_debug_post_pointer_button, 4},
     {"dg_debug_post_key", js_dg_debug_post_key, 3},

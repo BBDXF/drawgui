@@ -543,6 +543,10 @@ struct AppState {
   // runtime then styles everything from the builtin theme, dark variant.
   std::shared_ptr<const dg::Theme> theme;
   dg::ThemeVariant variant = dg::ThemeVariant::kLight;
+  // App::set_tokens(): the app tier of the cascade (default < theme < app),
+  // overlaid on whatever theme is active, now or later.
+  std::shared_ptr<const dg::Theme> app_tokens;
+  std::shared_ptr<const dg::Theme> theme_base;  // theme before app_tokens (null = builtin)
 
   // App::load_stylesheet() texts, replayed into every new window.
   std::vector<std::pair<dg::style::Layer, std::string>> stylesheets;
