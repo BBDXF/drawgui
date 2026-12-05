@@ -84,3 +84,14 @@ loading plugin files is the app's job.
 `ant`, `shadcn`), the complete Fluent UI System Icons (MIT, microsoft/fluentui-system-icons 1.1.347)
 regular + filled 20px SVGs as `icons/fluent/{regular,filled}/<name>.svg`, their `LICENSE`, and
 `icons/fluent/index.txt` (one icon name per line). Built by `tools/make_resources_pack.py`.
+
+## TypeScript packs (build time only)
+
+If the manifest `main` (or `drawgui_add_pack(... ENTRY app.ts)`) is a `.ts` file, `drawgui_add_pack` bundles it with
+[esbuild](https://esbuild.github.io/) into a staging dir (`<target>_pack_stage`) next to the other assets
+(`manifest.json` is rewritten so `main` points at the bundled `.js`), then packs that dir as usual
+(`BYTECODE`/`EMBED` unchanged). The runtime stays plain JS; pure-JS packs never need esbuild.
+esbuild is not bundled or downloaded: install it yourself (`npm i -g esbuild` or the standalone binary) or set
+`DRAWGUI_ESBUILD` (CMake variable or environment) to its path; configuring fails with a clear error otherwise.
+Modules `drawgui` and `dg` are external; add more with `EXTERNAL <mod>...`. Typings live in
+`share/drawgui/types/` (`drawgui.d.ts`, `dg.d.ts`, `tsconfig.json`). The `drawgui_pack` CLI does not compile TS yet.

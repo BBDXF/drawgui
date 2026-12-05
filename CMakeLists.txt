@@ -557,7 +557,7 @@ if(DRAWGUI_HAVE_SDL3 AND DRAWGUI_IS_TOP_LEVEL)
       NAMESPACE drawgui::
       FILE drawguiJsTargets.cmake
       DESTINATION ${_dg_cmake_dir})
-    install(FILES cmake/DrawguiPack.cmake DESTINATION ${_dg_cmake_dir})
+    install(FILES cmake/DrawguiPack.cmake cmake/DrawguiTsStage.cmake DESTINATION ${_dg_cmake_dir})
     install(FILES include/drawgui/js/drawgui_js.h
       DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/drawgui/js)
     install(FILES "${DRAWGUI_QUICKJS_INCLUDE_DIR}/quickjs.h"

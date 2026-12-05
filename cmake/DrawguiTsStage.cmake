@@ -1,0 +1,28 @@
+# DrawguiTsStage.cmake - run by drawgui_add_pack via `cmake -P` for TypeScript packs.
+# Inputs: SRC STAGE ENTRY ESBUILD [EXTERNALS ;-list]
+file(REMOVE_RECURSE "${STAGE}")
+file(MAKE_DIRECTORY "${STAGE}")
+file(GLOB_RECURSE _all RELATIVE "${SRC}" "${SRC}/*")
+foreach(_f IN LISTS _all)
+  if(_f MATCHES "\\.(ts|mts|cts|tsx)$" OR _f MATCHES "(^|/)(node_modules|\\.git)/" OR _f STREQUAL "tsconfig.json")
+    continue()
+  endif()
+  get_filename_component(_d "${_f}" DIRECTORY)
+  file(COPY "${SRC}/${_f}" DESTINATION "${STAGE}/${_d}")
+endforeach()
+string(REGEX REPLACE "\\.[mc]?tsx?$" ".js" _outjs "${ENTRY}")
+set(_args --bundle --format=esm --platform=neutral --target=es2023 --keep-names
+  --legal-comments=none --log-level=warning --external:drawgui --external:dg)
+foreach(_e IN LISTS EXTERNALS)
+  list(APPEND _args "--external:${_e}")
+endforeach()
+execute_process(COMMAND "${ESBUILD}" "${SRC}/${ENTRY}" ${_args} "--outfile=${STAGE}/${_outjs}"
+  RESULT_VARIABLE _rc)
+if(NOT _rc EQUAL 0)
+  message(FATAL_ERROR "esbuild failed (${_rc})")
+endif()
+if(EXISTS "${SRC}/manifest.json")
+  file(READ "${SRC}/manifest.json" _m)
+  string(JSON _m SET "${_m}" main "\"${_outjs}\"")
+  file(WRITE "${STAGE}/manifest.json" "${_m}")
+endif()

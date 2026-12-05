@@ -60,3 +60,13 @@ drawgui_add_pack(app DIR ${CMAKE_SOURCE_DIR}/pack [BYTECODE] [EMBED])
 ## 完整资源发布产物
 
 `drawgui-resources-<version>.zip`（一个资源包，可直接挂载）：全部四套主题（`fluent2`、`material3`、`ant`、`shadcn`）、完整的 Fluent UI System Icons（MIT，microsoft/fluentui-system-icons 1.1.347）regular + filled 20px SVG，路径为 `icons/fluent/{regular,filled}/<name>.svg`，它们的 `LICENSE`，以及 `icons/fluent/index.txt`（每行一个图标名）。由 `tools/make_resources_pack.py` 构建。
+
+## TypeScript 资源包(仅构建期)
+
+当 manifest 的 `main`(或 `drawgui_add_pack(... ENTRY app.ts)`)是 `.ts` 文件时,`drawgui_add_pack` 会用
+[esbuild](https://esbuild.github.io/) 把它打包到暂存目录(`<target>_pack_stage`),连同其他资源一起复制
+(`manifest.json` 会被改写,`main` 指向打包后的 `.js`),再按原流程打包(`BYTECODE`/`EMBED` 不变)。
+运行时仍是纯 JS;纯 JS 包完全不需要 esbuild。esbuild 不随项目分发也不会自动下载:请自行安装
+(`npm i -g esbuild` 或独立二进制),或通过 `DRAWGUI_ESBUILD`(CMake 变量或环境变量)指定路径,找不到时配置阶段会报错。
+`drawgui`、`dg` 模块为外部模块,可用 `EXTERNAL <mod>...` 追加。类型声明位于 `share/drawgui/types/`
+(`drawgui.d.ts`、`dg.d.ts`、`tsconfig.json`)。`drawgui_pack` 命令行暂不支持编译 TS。
