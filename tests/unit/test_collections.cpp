@@ -518,6 +518,34 @@ TEST_SUITE("collections extra") {
     CHECK(rows_of(l) == "2");
   }
 
+  TEST_CASE("list fed by items: COUNT, SELECTED (index, settable) and scroll_to work without a model") {
+    Env e;
+    dg_node_t* l = e.list("1\ta\n2\tb\n3\tc\n4\td");
+    auto get = [&](int id) {
+      dg_value v{};
+      v.size = sizeof v;
+      REQUIRE(dg_node_get_prop(l, static_cast<std::uint16_t>(id), &v) == DG_ERR_OK);
+      return static_cast<int>(v.number);
+    };
+    auto set = [&](double x) {
+      dg_value v{};
+      v.size = sizeof v;
+      v.type = DG_VALUE_FLOAT;
+      v.number = static_cast<float>(x);
+      return dg_node_set_prop(l, DG_PROP_SELECTED, &v);
+    };
+    CHECK(get(DG_PROP_COUNT) > 0);
+    CHECK(set(2) == DG_ERR_OK);
+    CHECK(get(DG_PROP_SELECTED) == 2);
+    CHECK(set(-1) == DG_ERR_OK);
+    CHECK(get(DG_PROP_SELECTED) < 0);
+    dg_value arg{};
+    arg.size = sizeof arg;
+    arg.type = DG_VALUE_FLOAT;
+    arg.number = 3;
+    CHECK(dg_call(l, DG_METHOD_SCROLL_TO, &arg, 1, nullptr) == DG_ERR_OK);
+  }
+
   TEST_CASE("list: multi mode - Ctrl+A selects all, Down collapses to the focus row, mode switch keeps focus row") {
     Env e;
     dg_node_t* l = e.list("1\ta\n2\tb\n3\tc\n4\td");

@@ -330,6 +330,7 @@ std::int32_t list_set_items(dg_node_t* node, const char* const* items, std::uint
 std::int32_t list_update_items(dg_node_t* node, std::uint32_t first, const char* const* items,
                                std::uint32_t count, std::int32_t total);
 std::int32_t list_get_selected(dg_node_t* node);
+std::int32_t list_row_count(dg_node_t* node);
 std::int32_t list_set_selected(dg_node_t* node, std::int32_t index);
 std::int32_t list_set_multi(dg_node_t* node, bool multi);
 bool list_get_multi(dg_node_t* node);

@@ -1768,6 +1768,15 @@ Status ListRef::visible_range(int* first, int* last) const {
   return Status::kOk;
 }
 
+Expected<int, Status> ListRef::row_count() const {
+  const app_detail::WinState& win = window();
+  const auto found = component_of<ListState>(win, node());
+  if (found.status != Status::kOk) {
+    return Unexpected(found.status);
+  }
+  return found.state->count();
+}
+
 Status ListRef::scroll_to_row(int row, int align) {
   app_detail::WinState& win = window();
   const auto found = component_of<ListState>(win, node());
@@ -1775,6 +1784,12 @@ Status ListRef::scroll_to_row(int row, int align) {
     return found.status;
   }
   ListState& st = *found.state;
+  if (!st.lazy && row >= 0 && row < st.count() && align >= 0 && align <= 3) {
+    if (win.widgets.has(found.record->id)) {
+      app_detail::components::reveal_list_row(win, *found.record, row);
+    }
+    return Status::kOk;
+  }
   if (!st.lazy || !st.offsets) {
     return Status::kNotApplicable;
   }

@@ -107,6 +107,8 @@ class ListRef : public ComponentRef {
   Status set_lazy(int row_height, int count, RowProvider provider);
   // New row count; the window is re-provided.
   Status set_row_count(int count);
+  // Current row count (any feed: items, lazy, provider).
+  [[nodiscard]] Expected<int, Status> row_count() const;
   // Data changes that keep selection, the scroll anchor (first visible row)
   // and measured heights stable. Inserted rows start at the estimate (key 0).
   Status insert_rows(int at, int n);

@@ -446,6 +446,9 @@ std::int32_t coll_prop_set(dg_node_t* node, std::int32_t id, double num, const s
       s->gap = std::max(0, iv);
       rearm_needed = true;
       break;
+    case DG_PROP_SELECTED:
+      if (s->kind == DG_COMPONENT_GRID) return DG_ERR_UNSUPPORTED;
+      return list_set_selected(node, static_cast<std::int32_t>(num));
     case DG_PROP_EXPANDED_KEYS: {
       std::vector<std::uint64_t> expanded;
       std::istringstream ks(text);
@@ -486,10 +489,15 @@ std::int32_t coll_prop_get(dg_node_t* node, std::int32_t id, double* num, std::s
     case DG_PROP_CELL_HEIGHT: *num = s->ch; return DG_ERR_OK;
     case DG_PROP_MIN_CELL_WIDTH: *num = s->min_w; return DG_ERR_OK;
     case DG_PROP_GAP_CELLS: *num = s->gap; return DG_ERR_OK;
-    case DG_PROP_COUNT: *num = grid ? s->n : model_view_count(node); return DG_ERR_OK;
+    case DG_PROP_COUNT: {
+      if (grid) { *num = s->n; return DG_ERR_OK; }
+      const std::int32_t mc = model_view_count(node);
+      *num = mc >= 0 ? mc : std::max(0, list_row_count(node));
+      return DG_ERR_OK;
+    }
     case DG_PROP_SELECTED:
       *num = grid ? static_cast<double>(s->has_sel ? s->sel_key : 0)
-                  : static_cast<double>(model_view_key_at(node, list_get_selected(node)));
+                  : static_cast<double>(list_get_selected(node));
       return DG_ERR_OK;
     case DG_PROP_EXPANDED_KEYS: {
       std::vector<std::uint64_t> keys;

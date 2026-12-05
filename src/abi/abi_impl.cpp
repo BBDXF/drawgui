@@ -2508,6 +2508,15 @@ std::int32_t list_get_selected(dg_node_t* node_h) {
   return selected ? selected.value() : to_error_code(selected.error());
 }
 
+std::int32_t list_row_count(dg_node_t* node_h) {
+  const LiveNode live = resolve_typed(node_h, DG_NODE_TYPE_LIST);
+  if (live.status != DG_ERR_OK) {
+    return live.status;
+  }
+  const dg::Expected<int, dg::Status> n = live.window->list(live.slot->node_id).value().row_count();
+  return n ? n.value() : to_error_code(n.error());
+}
+
 std::int32_t list_set_selected(dg_node_t* node_h, std::int32_t index) {
   const LiveNode live = resolve_typed(node_h, DG_NODE_TYPE_LIST);
   if (live.status != DG_ERR_OK) {

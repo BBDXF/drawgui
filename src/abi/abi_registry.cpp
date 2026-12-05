@@ -1068,7 +1068,7 @@ std::int32_t comp_prop_set(dg_node_t* node, std::int32_t id, const dg_value* v, 
   const Component* c = declared_comp(node, id, &rc);
   if (c == nullptr) return rc;
   const CompProp* p = comp_prop(id);
-  if (p->read_only && !(id == DG_PROP_SELECTED && c->kind == DG_COMPONENT_TABLE)) return DG_ERR_UNSUPPORTED;
+  if (p->read_only && !(id == DG_PROP_SELECTED && (c->kind == DG_COMPONENT_TABLE || c->kind == DG_COMPONENT_LIST || c->kind == DG_COMPONENT_TREE))) return DG_ERR_UNSUPPORTED;
   if (p->vtype == DG_VALUE_TEXT) {
     if (v != nullptr) return DG_ERR_TYPE_MISMATCH;
     return dispatch_set(*c, node, id, 0, std::string(text != nullptr ? text : "", len));
