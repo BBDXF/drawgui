@@ -1864,10 +1864,9 @@ export declare namespace DrawguiAbi {
   // components at once, each with its own view (sort/filter/selection); every
   // model change refreshes all attached views. Validated: DG_ERR_INVALID_ARGUMENT
   // when the model has no drawable column (needs a non-USER column or a custom
-  // bind); other kinds follow in M4-M9 (components.md section 13). The row
-  // estimate is the list's DG_PROP_ROW_HEIGHT (default 24). A model changes
-  // refresh the list by key: selection and scroll position follow rows through
-  // sort/filter/edits.
+  // bind); other kinds follow in M4-M9. The row estimate is the list's
+  // DG_PROP_ROW_HEIGHT (default 24). A model changes refresh the list by key:
+  // selection and scroll position follow rows through sort/filter/edits.
   function dg_model_attach(list: dg_node_t | null, model: dg_model_t | null): number;
   // ABI 0.21: the number of rows in the view (total 0) or in the model (total 1);
   // negative on a bad handle.

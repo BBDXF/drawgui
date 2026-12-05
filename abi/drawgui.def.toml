@@ -305,7 +305,7 @@ schema_version = 1
 #        DG_NODE_TYPE_BUTTON/CHECKBOX/SLIDER are helper constructors (BOX + class + behaviours);
 #        their removal as separate ids lands with the breaking release.
 #   0.17 dg_node_set_key_events() + DG_EVENT_KEY (key down/up on the focused opted-in node) + DG_KEY_*.
-#   0.19 Component registry (components.md M1): dg_create (kind enum or registered name), dg_kind_by_name/dg_kind_name,
+#   0.19 Component registry: dg_create (kind enum or registered name), dg_kind_by_name/dg_kind_name,
 #        dg_call + DG_METHOD_*, dg_component_info/dg_component_decl, dg_prop_kv, DG_COMPONENT_* (8 primitives;
 #        DG_COMPONENT_USER_BASE reserved). dg_on = validate/subscribe (events still arrive on the existing queue), per-kind declared methods/events with inheritance,
 #        dg_component_supports, dg_method_*/dg_event_* name<->id + dg_method_desc signatures.
@@ -625,16 +625,16 @@ values = [
   { name = "KEY", id = 47, summary = "ABI 0.17: a key went down/up while the node marked with dg_node_set_key_events() had keyboard focus. `node` is it, `x` a DG_KEY_*, `y` the modifier bits (1 Mod, 2 Shift, 4 Alt), `clicks` 1 = down (incl. auto-repeat), 0 = up. Observation only: the key is still handled (Tab, Space/Enter, text input, shortcuts) as before." },
   { name = "COMPOSITION", id = 48, summary = "ABI 0.18: the IME preedit of the focused DG_NODE_TYPE_TEXT_FIELD/TEXT_AREA changed (the editor itself draws it inline, underlined). `node` is the editor, `x`/`y` the preedit cursor start and length in UTF-8 characters (SDL_TextEditingEvent), `clicks` 1 = composing, 0 = preedit ended. Read the preedit with dg_node_get_composition(); the committed text arrives as DG_EVENT_TEXT_CHANGED. The IME candidate window follows the caret rect automatically." },
   { name = "SCROLL", id = 42, summary = "ABI 0.7: the user's mouse wheel was applied to a scroll view, list or text area (also when it was already at its end): `node` is that container, `x`/`y` its scroll offset afterwards (device pixels). Lets an app pause auto-scrolling while the user scrolls. Scrollbar drags, keyboard scrolling and dg_node_scroll_to() queue nothing. The wheel also cancels a running dg_node_scroll_to() animation of that node." },
-  { name = "CHANGE", id = 49, summary = "ABI 0.20 shared component event (components.md section 4): a component's value was edited (`value`; text via the component's own getter)." },
-  { name = "ACTIVATE", id = 50, summary = "ABI 0.20 shared component event (components.md section 4): a row/item/control was activated (click twice, Enter): `index`, `key`." },
-  { name = "SELECT", id = 51, summary = "ABI 0.20 shared component event (components.md section 4): the selection changed: `index` (-1 none), `key` (0 none)." },
-  { name = "TOGGLE", id = 52, summary = "ABI 0.20 shared component event (components.md section 4): a checked/expanded state flipped: `index`/`key`, `value` 0/1." },
-  { name = "OPEN", id = 53, summary = "ABI 0.20 shared component event (components.md section 4): a popup/overlay component opened." },
-  { name = "CLOSE", id = 54, summary = "ABI 0.20 shared component event (components.md section 4): a popup/overlay component closed." },
-  { name = "SORT", id = 55, summary = "ABI 0.20 shared component event (components.md section 4): the sort changed: `index` = column, `value` 1 = ascending." },
-  { name = "RESIZE", id = 56, summary = "ABI 0.20 shared component event (components.md section 4): a component was resized (shared kind; see also RESIZED)." },
+  { name = "CHANGE", id = 49, summary = "ABI 0.20 shared component event: a component's value was edited (`value`; text via the component's own getter)." },
+  { name = "ACTIVATE", id = 50, summary = "ABI 0.20 shared component event: a row/item/control was activated (click twice, Enter): `index`, `key`." },
+  { name = "SELECT", id = 51, summary = "ABI 0.20 shared component event: the selection changed: `index` (-1 none), `key` (0 none)." },
+  { name = "TOGGLE", id = 52, summary = "ABI 0.20 shared component event: a checked/expanded state flipped: `index`/`key`, `value` 0/1." },
+  { name = "OPEN", id = 53, summary = "ABI 0.20 shared component event: a popup/overlay component opened." },
+  { name = "CLOSE", id = 54, summary = "ABI 0.20 shared component event: a popup/overlay component closed." },
+  { name = "SORT", id = 55, summary = "ABI 0.20 shared component event: the sort changed: `index` = column, `value` 1 = ascending." },
+  { name = "RESIZE", id = 56, summary = "ABI 0.20 shared component event: a component was resized (shared kind; see also RESIZED)." },
   { name = "USER_BASE", id = 4096, summary = "ABI 0.31: first id given to an event that dg_register_component() declares under a name that is not already a built-in event; raised with dg_component_emit()." },
-  { name = "FOCUS", id = 57, summary = "ABI 0.20 shared component event (components.md section 4): a component gained focus (shared kind; see also FOCUS_CHANGED)." },
+  { name = "FOCUS", id = 57, summary = "ABI 0.20 shared component event: a component gained focus (shared kind; see also FOCUS_CHANGED)." },
 ]
 
 [[constant_group]]
@@ -872,8 +872,8 @@ values = [
   { name = "ORIENTATION", id = 1032, summary = "SPLITTER, DG_VALUE_ENUM: 0 horizontal (panes side by side), 1 vertical (stacked)." },
   { name = "MIN", id = 1033, summary = "PROGRESS, DG_VALUE_FLOAT: value of an empty bar (default 0); DG_PROP_VALUE is then in MIN..MAX (default max 1)." },
   { name = "MAX", id = 1034, summary = "PROGRESS, DG_VALUE_FLOAT: value of a full bar (default 1)." },
-  { name = "COUNT", id = 1035, summary = "LIST/TREE/GRID, DG_VALUE_FLOAT, read only: rows (grid: cells) now shown." },
-  { name = "SELECTED", id = 1036, summary = "LIST/TREE/GRID, DG_VALUE_FLOAT, read only: key of the selected row/cell (0 = none)." },
+  { name = "COUNT", id = 1035, summary = "LIST/TREE/GRID (any feed), DG_VALUE_FLOAT, read only: rows (grid: cells) now shown." },
+  { name = "SELECTED", id = 1036, summary = "LIST/TREE/TABLE/GRID, DG_VALUE_FLOAT: selected row index (-1 none); settable (silent, -1 clears). GRID: key of the selected cell (read only)." },
   { name = "PLACEMENT", id = 1037, summary = "POPUP, DG_VALUE_ENUM: a DG_PLACEMENT_* (default BOTTOM_START)." },
   { name = "MODAL", id = 1038, summary = "POPUP, DG_VALUE_BOOL: dimmed backdrop that blocks input below + focus trap (default 0)." },
   { name = "OFFSET", id = 1039, summary = "POPUP, DG_VALUE_FLOAT px: gap between anchor and popup (default 4)." },
@@ -2288,7 +2288,7 @@ name = "dg_model_attach"
 ret = "int32_t"
 impl = "model_attach"
 params = [{ name = "list", type = "dg_node_t*" }, { name = "model", type = "dg_model_t*" }]
-summary = "ABI 0.21: shows `model` in a DG_COMPONENT_LAZY list (replaces any provider/items; model NULL detaches). A model can be attached to several components at once, each with its own view (sort/filter/selection); every model change refreshes all attached views. Validated: DG_ERR_INVALID_ARGUMENT when the model has no drawable column (needs a non-USER column or a custom bind); other kinds follow in M4-M9 (components.md section 13). The row estimate is the list's DG_PROP_ROW_HEIGHT (default 24). A model changes refresh the list by key: selection and scroll position follow rows through sort/filter/edits."
+summary = "ABI 0.21: shows `model` in a DG_COMPONENT_LAZY list (replaces any provider/items; model NULL detaches). A model can be attached to several components at once, each with its own view (sort/filter/selection); every model change refreshes all attached views. Validated: DG_ERR_INVALID_ARGUMENT when the model has no drawable column (needs a non-USER column or a custom bind); other kinds follow in M4-M9. The row estimate is the list's DG_PROP_ROW_HEIGHT (default 24). A model changes refresh the list by key: selection and scroll position follow rows through sort/filter/edits."
 
 [[function]]
 name = "dg_model_count"

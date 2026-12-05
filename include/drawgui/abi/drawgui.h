@@ -789,36 +789,34 @@ struct dg_theme_err {
 /* and dg_node_scroll_to() queue nothing. The wheel also cancels a running */
 /* dg_node_scroll_to() animation of that node. */
 #define DG_EVENT_SCROLL 42u
-/* ABI 0.20 shared component event (components.md section 4): a component's */
-/* value was edited (`value`; text via the component's own getter). */
+/* ABI 0.20 shared component event: a component's value was edited (`value`; */
+/* text via the component's own getter). */
 #define DG_EVENT_CHANGE 49u
-/* ABI 0.20 shared component event (components.md section 4): a row/item/control */
-/* was activated (click twice, Enter): `index`, `key`. */
+/* ABI 0.20 shared component event: a row/item/control was activated (click */
+/* twice, Enter): `index`, `key`. */
 #define DG_EVENT_ACTIVATE 50u
-/* ABI 0.20 shared component event (components.md section 4): the selection */
-/* changed: `index` (-1 none), `key` (0 none). */
+/* ABI 0.20 shared component event: the selection changed: `index` (-1 none), */
+/* `key` (0 none). */
 #define DG_EVENT_SELECT 51u
-/* ABI 0.20 shared component event (components.md section 4): a checked/expanded */
-/* state flipped: `index`/`key`, `value` 0/1. */
+/* ABI 0.20 shared component event: a checked/expanded state flipped: */
+/* `index`/`key`, `value` 0/1. */
 #define DG_EVENT_TOGGLE 52u
-/* ABI 0.20 shared component event (components.md section 4): a popup/overlay */
-/* component opened. */
+/* ABI 0.20 shared component event: a popup/overlay component opened. */
 #define DG_EVENT_OPEN 53u
-/* ABI 0.20 shared component event (components.md section 4): a popup/overlay */
-/* component closed. */
+/* ABI 0.20 shared component event: a popup/overlay component closed. */
 #define DG_EVENT_CLOSE 54u
-/* ABI 0.20 shared component event (components.md section 4): the sort changed: */
-/* `index` = column, `value` 1 = ascending. */
+/* ABI 0.20 shared component event: the sort changed: `index` = column, `value` */
+/* 1 = ascending. */
 #define DG_EVENT_SORT 55u
-/* ABI 0.20 shared component event (components.md section 4): a component was */
-/* resized (shared kind; see also RESIZED). */
+/* ABI 0.20 shared component event: a component was resized (shared kind; see */
+/* also RESIZED). */
 #define DG_EVENT_RESIZE 56u
 /* ABI 0.31: first id given to an event that dg_register_component() declares */
 /* under a name that is not already a built-in event; raised with */
 /* dg_component_emit(). */
 #define DG_EVENT_USER_BASE 4096u
-/* ABI 0.20 shared component event (components.md section 4): a component gained */
-/* focus (shared kind; see also FOCUS_CHANGED). */
+/* ABI 0.20 shared component event: a component gained focus (shared kind; see */
+/* also FOCUS_CHANGED). */
 #define DG_EVENT_FOCUS 57u
 
 /* ABI 0.2: DG_EVENT_FILE_DIALOG's `y`. */
@@ -1223,10 +1221,11 @@ struct dg_theme_err {
 #define DG_PROP_MIN 1033
 /* PROGRESS, DG_VALUE_FLOAT: value of a full bar (default 1). */
 #define DG_PROP_MAX 1034
-/* LIST/TREE/GRID, DG_VALUE_FLOAT, read only: rows (grid: cells) now shown. */
+/* LIST/TREE/GRID (any feed), DG_VALUE_FLOAT, read only: rows (grid: cells) now */
+/* shown. */
 #define DG_PROP_COUNT 1035
-/* LIST/TREE/GRID, DG_VALUE_FLOAT, read only: key of the selected row/cell (0 = */
-/* none). */
+/* LIST/TREE/TABLE/GRID, DG_VALUE_FLOAT: selected row index (-1 none); settable */
+/* (silent, -1 clears). GRID: key of the selected cell (read only). */
 #define DG_PROP_SELECTED 1036
 /* POPUP, DG_VALUE_ENUM: a DG_PLACEMENT_* (default BOTTOM_START). */
 #define DG_PROP_PLACEMENT 1037
@@ -3145,10 +3144,9 @@ DG_EXPORT int32_t dg_model_set_bind(dg_model_t* model, int32_t col, dg_model_bin
 /* components at once, each with its own view (sort/filter/selection); every */
 /* model change refreshes all attached views. Validated: DG_ERR_INVALID_ARGUMENT */
 /* when the model has no drawable column (needs a non-USER column or a custom */
-/* bind); other kinds follow in M4-M9 (components.md section 13). The row */
-/* estimate is the list's DG_PROP_ROW_HEIGHT (default 24). A model changes */
-/* refresh the list by key: selection and scroll position follow rows through */
-/* sort/filter/edits. */
+/* bind); other kinds follow in M4-M9. The row estimate is the list's */
+/* DG_PROP_ROW_HEIGHT (default 24). A model changes refresh the list by key: */
+/* selection and scroll position follow rows through sort/filter/edits. */
 DG_EXPORT int32_t dg_model_attach(dg_node_t* list, dg_model_t* model);
 
 /* ABI 0.21: the number of rows in the view (total 0) or in the model (total 1); */
