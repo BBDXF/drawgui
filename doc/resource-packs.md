@@ -1,5 +1,7 @@
 # Resource packs (ABI 0.8)
 
+[中文](resource-packs.zh-CN.md)
+
 A **resource pack** is a plain zip (`.dgpack` or `.zip`) — or, in development, a plain
 directory — with this layout:
 

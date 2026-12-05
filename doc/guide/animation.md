@@ -1,31 +1,33 @@
-# 动画
+# Animation
 
-两种方式，都由事件泵推进（`dg_wait_events` 在有动画时约每 16 ms 醒一次，没有时空闲不占 CPU）。
+[中文](animation.zh-CN.md)
 
-## 显式动画
+Two ways, both advanced by the event pump (`dg_wait_events` wakes about every 16 ms while animations are running, and sits idle using no CPU otherwise).
+
+## Explicit animation
 
 ```c
 dg_value to = { .size = sizeof to, .type = DG_VALUE_FLOAT, .number = 300 };
-int32_t id = dg_node_animate(node, DG_PROP_WIDTH, NULL /* from = 当前值 */, &to, 250, DG_CURVE_EASE_OUT);
+int32_t id = dg_node_animate(node, DG_PROP_WIDTH, NULL /* from = current value */, &to, 250, DG_CURVE_EASE_OUT);
 ```
 
-- 返回动画 id（> 0）；结束时 `DG_EVENT_ANIMATION_FINISHED`（`node`、`x` = id）。取消用 `dg_animation_cancel(window, id)`（停在当前值，不产生事件）。
-- 曲线：`DG_CURVE_LINEAR`、`EASE_IN`、`EASE_OUT`、`EASE_IN_OUT`。
+- Returns an animation id (> 0); when it ends, `DG_EVENT_ANIMATION_FINISHED` (`node`, `x` = id). Cancel with `dg_animation_cancel(window, id)` (stops at the current value, produces no event).
+- Curves: `DG_CURVE_LINEAR`, `EASE_IN`, `EASE_OUT`, `EASE_IN_OUT`.
 
-## 隐式过渡
+## Implicit transitions
 
-`dg_node_set_transition(node, prop, duration_ms, curve)` 之后，对该属性的每次 `dg_node_set_prop` 都从当前（或飞行中）的值插值到新值；`duration_ms = 0` 删除。隐式过渡不产生结束事件。
+After `dg_node_set_transition(node, prop, duration_ms, curve)`, every `dg_node_set_prop` on that property interpolates from the current (or in-flight) value to the new one; `duration_ms = 0` removes it. Implicit transitions produce no end event.
 
-## 可动画的属性
+## Animatable properties
 
-只有 7 个属性能读回当前值：`background_color`、`border_color`、`opacity`、`left`、`top`、`width`、`height`。其它属性直接跳到目标值（`dg_node_animate` 对 `from = NULL` 返回 `DG_ERR_UNSUPPORTED`，过渡则静默跳变）。
+Only 7 properties can read back their current value: `background_color`, `border_color`, `opacity`, `left`, `top`, `width`, `height`. All other properties jump straight to the target (`dg_node_animate` with `from = NULL` returns `DG_ERR_UNSUPPORTED`, and transitions jump silently).
 
-## 减少动态效果
+## Reduced motion
 
-`dg_app_set_reduced_motion(app, 1)`：所有窗口（含以后创建的）的动画和过渡时长视为 0，下一次轮询即到终值。
+`dg_app_set_reduced_motion(app, 1)`: the duration of animations and transitions in all windows (including ones created later) is treated as 0, so the final value is reached on the next poll.
 
-## 已知问题
+## Known issue
 
-对同一个正在动画的属性切换主题，主题值只在一帧内可见，随后被动画轨迹覆盖。
+If the theme is switched on a property that is currently animating, the theme value is visible for only one frame and is then overwritten by the animation track.
 
-示例：`examples/03_gallery`、`examples/06_popups`。
+Examples: `examples/03_gallery`, `examples/06_popups`.

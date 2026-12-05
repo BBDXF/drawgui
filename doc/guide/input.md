@@ -1,59 +1,61 @@
-# 输入：指针、键盘、焦点、快捷键
+# Input: pointer, keyboard, focus, shortcuts
 
-运行时负责分发，应用只读事件：`dg_wait_events` → `dg_poll_events`（JS：`ui.on(target, "click", fn)` 或 `node.on(…)`，`ui.run(app)` 驱动循环）。
+[中文](input.zh-CN.md)
 
-## 指针
+The runtime does the dispatching and the app only reads events: `dg_wait_events` → `dg_poll_events` (JS: `ui.on(target, "click", fn)` or `node.on(…)`, with `ui.run(app)` driving the loop).
 
-- 只有主键按下/点击/聚焦控件。`DG_EVENT_CLICK` 的 `clicks` 是连击数（平台给出，否则 drawgui 按 500 ms / 4 px 阈值计数）；双击判断写 `clicks == 2`。
-- 右键产生 `DG_EVENT_CONTEXT_CLICK`（`node` = 指针下最近的有句柄节点，`x`/`y` 位置）。Menu 键或 Shift+F10 对焦点节点产生同样的事件（`clicks == 0`；列表/树/表格带选中行，`x`/`y` 是节点左下角）。
-- 拖动：`dg_node_set_drag_events(node, 1)` 后产生 `DG_EVENT_DRAG`（`clicks` = 阶段：0 按下、1 移动、2 抬起，按住期间指针被该节点捕获）。`dg_node_set_resize_events`、`dg_node_set_key_events` 同理产生 `RESIZED`、`KEY`。
-- 光标形状：写 `cursor`（`auto` 继承，文本框默认 `text`，其余默认箭头）。指针移动时自动切换；属性改了但指针没动，下一次指针事件才生效。
-- 文件拖放：`DROP_BEGIN/POSITION/FILE/TEXT/COMPLETE`，路径用 `dg_event_get_text(app, item_key, i, …)` 读，下次轮询前有效。
+## Pointer
 
-## 焦点
+- Only the primary button presses/clicks/focuses widgets. `clicks` of `DG_EVENT_CLICK` is the click count (given by the platform, otherwise drawgui counts with a 500 ms / 4 px threshold); to detect a double-click write `clicks == 2`.
+- The right button produces `DG_EVENT_CONTEXT_CLICK` (`node` = the nearest handle-bearing node under the pointer, `x`/`y` the position). The Menu key or Shift+F10 produces the same event for the focused node (`clicks == 0`; list/tree/table carry the selected row, and `x`/`y` is the node's bottom-left corner).
+- Dragging: after `dg_node_set_drag_events(node, 1)` it produces `DG_EVENT_DRAG` (`clicks` = phase: 0 down, 1 move, 2 up; the pointer is captured by that node while held). `dg_node_set_resize_events` and `dg_node_set_key_events` likewise produce `RESIZED` and `KEY`.
+- Cursor shape: write `cursor` (`auto` inherits; edit fields default to `text`, everything else to the arrow). It switches automatically as the pointer moves; if the property changes without pointer movement, it takes effect on the next pointer event.
+- File drag and drop: `DROP_BEGIN/POSITION/FILE/TEXT/COMPLETE`; read paths with `dg_event_get_text(app, item_key, i, …)`, valid until the next poll.
 
-- Tab / Shift+Tab 按树序（`tab_index`：正数先走，0 按树序，负数退出 Tab 序但仍可点击）。点击可聚焦控件也会聚焦。
-- `dg_node_focus`、`dg_window_get_focus`、`dg_window_clear_focus`；每次变化产生一条 `DG_EVENT_FOCUS_CHANGED`（`node` = 新焦点，NULL = 无）。
-- 禁用的节点及其子树不可聚焦；焦点所在节点被禁用/删除时焦点清除。
-- 编辑框之间切换时，旧编辑框的光标和选区撤掉，同一时刻只有一个光标。
-- 模态弹层（对话框、`modal` 的 popup）打开时焦点被限制在其中，关闭后恢复。
+## Focus
 
-## 快捷键
+- Tab / Shift+Tab follow tree order (`tab_index`: positive goes first, 0 follows tree order, negative leaves the Tab order but stays clickable). Clicking a focusable widget also focuses it.
+- `dg_node_focus`, `dg_window_get_focus`, `dg_window_clear_focus`; every change produces one `DG_EVENT_FOCUS_CHANGED` (`node` = new focus, NULL = none).
+- A disabled node and its subtree cannot be focused; when the focused node is disabled/removed, focus is cleared.
+- When switching between edit fields, the old field's caret and selection are withdrawn, so there is only one caret at a time.
+- While a modal popup (dialog, `modal` popup) is open, focus is confined to it, and restored when it closes.
 
-四级路由，从高到低：
+## Shortcuts
 
-1. 输入法正在组字：所有按键归输入法。
-2. 聚焦编辑框自己的编辑键（方向键、Home/End、Backspace/Delete、撤销/重做、剪贴板键、按词移动/删除）。
-3. 作用域级：焦点在 `scope` 子树内时触发，最近的 scope 胜；`DG_EVENT_ACTION.node` = scope。
-4. 应用级：所有窗口，`node` 为 NULL。
+Four routing levels, from highest to lowest:
 
-每一级先查应用的绑定、再查内置表（`input/shortcuts.toml`，列表见 [shortcuts.generated.md](../reference/shortcuts.generated.md)）。模态对话框打开期间不路由快捷键。
+1. The input method is composing: all keys belong to the IME.
+2. The focused edit field's own editing keys (arrows, Home/End, Backspace/Delete, undo/redo, clipboard keys, word movement/deletion).
+3. Scope level: fires when focus is inside a `scope` subtree, the nearest scope wins; `DG_EVENT_ACTION.node` = scope.
+4. App level: all windows, `node` is NULL.
+
+Each level checks the app's bindings first, then the built-in table (`input/shortcuts.toml`, list in [shortcuts.generated.md](../reference/shortcuts.generated.md)). Shortcuts are not routed while a modal dialog is open.
 
 ```c
 #define CMD_SAVE (DG_USER_ACTION_BASE + 1)
-dg_app_add_shortcut(app, "Ctrl+S", CMD_SAVE);          // 同一组合键再绑定即替换
-dg_window_add_shortcut(table, "F2", CMD_RENAME);       // 作用域级；同一 scope 重复绑定返回 DG_ERR_ALREADY_ATTACHED
+dg_app_add_shortcut(app, "Ctrl+S", CMD_SAVE);          // binding the same chord again replaces it
+dg_window_add_shortcut(table, "F2", CMD_RENAME);       // scope level; binding twice on the same scope returns DG_ERR_ALREADY_ATTACHED
 dg_app_remove_shortcut(app, "Ctrl+S");
-const char* label = dg_chord_label(app, "ctrl+s");     // "Ctrl+S"，放进菜单的快捷键列
+const char* label = dg_chord_label(app, "ctrl+s");     // "Ctrl+S", for the shortcut column of a menu
 ```
 
-- 组合键语法：修饰键 `Ctrl`/`Mod`/`Cmd`、`Shift`、`Alt`（任意顺序、不分大小写）加键名（字母、数字、`F1`–`F12`、`Delete`、`Enter`、`Space`、方向键、`Home`/`End`/`PageUp`/`PageDown` 等）。`Mod` 在 Linux/Windows 是 Ctrl，在 macOS 是 Cmd。
-- `action_id >= DG_USER_ACTION_BASE` 归应用，更小的是内置 action；解析失败或 id 太小返回 `DG_ERR_INVALID_ARGUMENT`。
-- 编辑框里不带 Ctrl/Alt 的可打字键不当快捷键，绑定裸 `K` 不会吞掉输入的 k。
-- `dg_node_scope_action(node, action_id)` 让节点消费某个内置 action。
-- 菜单栏：F10 或单按 Alt 进入键盘模式，见 [popups.md](popups.md)。
+- Chord syntax: modifiers `Ctrl`/`Mod`/`Cmd`, `Shift`, `Alt` (any order, case-insensitive) plus a key name (letters, digits, `F1`–`F12`, `Delete`, `Enter`, `Space`, arrows, `Home`/`End`/`PageUp`/`PageDown`, etc.). `Mod` is Ctrl on Linux/Windows and Cmd on macOS.
+- `action_id >= DG_USER_ACTION_BASE` belongs to the app; smaller ones are built-in actions; a parse failure or too-small id returns `DG_ERR_INVALID_ARGUMENT`.
+- A typable key without Ctrl/Alt in an edit field is not treated as a shortcut, so binding a bare `K` will not swallow a typed k.
+- `dg_node_scope_action(node, action_id)` makes a node consume a built-in action.
+- Menubar: F10 or a lone Alt enters keyboard mode, see [popups.md](popups.md).
 
-## 剪贴板与键盘滚动
+## Clipboard and keyboard scrolling
 
-- 文本剪贴板：`dg_app_set_clipboard_text` / `dg_app_get_clipboard_text`（仅文本，主线程）。编辑框的复制/剪切/粘贴/全选、撤销/重做由运行时直接处理；无选区时复制/剪切是空操作，单行框粘贴会丢掉换行。
-- PageUp/PageDown/Home/End 滚动焦点节点最近的可滚动祖先（仅垂直）。
+- Text clipboard: `dg_app_set_clipboard_text` / `dg_app_get_clipboard_text` (text only, main thread). Copy/cut/paste/select-all and undo/redo of edit fields are handled directly by the runtime; copy/cut with no selection is a no-op, and pasting into a single-line field drops newlines.
+- PageUp/PageDown/Home/End scroll the nearest scrollable ancestor of the focused node (vertical only).
 
-## 定时器与跨线程
+## Timers and threads
 
-- `dg_timer_add(app, delay_ms, repeat)` → id（< 2^31，失败为 0），到期 `DG_EVENT_TIMER`（`x` = id）；重复定时器每次轮询最多报一次，迟到不补发。`dg_timer_cancel`。
-- `dg_wake(app)` 与 `dg_post_user_event(app, payload)` 线程安全，其它函数只能在创建 app 的线程调用。`USER` 事件的 64 位负载拆在 `x`（低）/`y`（高）。
-- `dg_wait_events(app, -1)` 空闲不占 CPU，会为最近的定时器、tooltip 延迟、动画帧提前醒来。
+- `dg_timer_add(app, delay_ms, repeat)` → id (< 2^31, 0 on failure); on expiry `DG_EVENT_TIMER` (`x` = id); a repeating timer reports at most once per poll, and late ticks are not made up. `dg_timer_cancel`.
+- `dg_wake(app)` and `dg_post_user_event(app, payload)` are thread-safe; all other functions may only be called on the thread that created the app. The 64-bit payload of a `USER` event is split across `x` (low) / `y` (high).
+- `dg_wait_events(app, -1)` uses no CPU when idle, and wakes early for the nearest timer, tooltip delay or animation frame.
 
-## 测试里注入输入
+## Injecting input in tests
 
-`dg_debug_warp_pointer`、`dg_debug_post_pointer_button(_ex)`、`dg_debug_post_key`（可带修饰键，如 `"Mod+Z"`）、`dg_debug_post_text_input`、`dg_debug_post_text_field_key`、`dg_debug_post_wheel`、`dg_debug_capture_png`。非稳定接口，只用于无显示环境的自检；各示例的 `--verify` / `DG_VERIFY=1` 就是这么写的。
+`dg_debug_warp_pointer`, `dg_debug_post_pointer_button(_ex)`, `dg_debug_post_key` (can carry modifiers, e.g. `"Mod+Z"`), `dg_debug_post_text_input`, `dg_debug_post_text_field_key`, `dg_debug_post_wheel`, `dg_debug_capture_png`. Unstable interfaces, only for self-checks in headless environments; the `--verify` / `DG_VERIFY=1` of each example is written this way.

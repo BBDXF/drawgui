@@ -1,17 +1,19 @@
-# 控件
+# Widgets
 
-所有控件走同一套 API：创建、写属性、订阅事件、调方法。
+[中文](widgets.zh-CN.md)
 
-| 步骤 | C | JS |
+All widgets go through the same API: create, write properties, subscribe to events, call methods.
+
+| Step | C | JS |
 |---|---|---|
-| 创建 | `dg_create(parent, DG_COMPONENT_X, NULL, init, n)` 或 `dg_create(parent, DG_COMPONENT_BY_NAME, "x", …)` | `ui.<kind>(parent, props)`、`ui.create(parent, "kind", props)` |
-| 写/读属性 | `dg_node_set_prop` / `dg_node_set_text` / `dg_node_get_prop` / `dg_node_get_prop_text` | `node.set(name, v)` / `node.get(name)` |
-| 订阅事件 | `dg_on(node, DG_EVENT_X)`，再从 `dg_poll_events` 取 | `node.on("select", fn)` |
-| 调方法 | `dg_call(node, DG_METHOD_X, args, n, &ret)` | `node.call("select", key)` |
-| 取内部部件 | `dg_component_part(node, "row:3")` | `node.part("row:3")` |
-| 查能力 | `dg_component_info` / `dg_component_decl` / `dg_component_supports` | `ui.componentInfo("table")` |
+| Create | `dg_create(parent, DG_COMPONENT_X, NULL, init, n)` or `dg_create(parent, DG_COMPONENT_BY_NAME, "x", …)` | `ui.<kind>(parent, props)`, `ui.create(parent, "kind", props)` |
+| Write/read properties | `dg_node_set_prop` / `dg_node_set_text` / `dg_node_get_prop` / `dg_node_get_prop_text` | `node.set(name, v)` / `node.get(name)` |
+| Subscribe to events | `dg_on(node, DG_EVENT_X)`, then take from `dg_poll_events` | `node.on("select", fn)` |
+| Call methods | `dg_call(node, DG_METHOD_X, args, n, &ret)` | `node.call("select", key)` |
+| Get internal parts | `dg_component_part(node, "row:3")` | `node.part("row:3")` |
+| Query capabilities | `dg_component_info` / `dg_component_decl` / `dg_component_supports` | `ui.componentInfo("table")` |
 
-某个 kind 没声明的属性/方法/事件一律返回 `DG_ERR_UNSUPPORTED`，不会静默接受。完整的 kind、属性、方法、事件表见 `abi/drawgui.def.toml`（`component`、`component_prop`、`method`、`event_kind` 四个常量组）和 [properties.md](../reference/properties.md)。
+A property/method/event that a kind does not declare always returns `DG_ERR_UNSUPPORTED`; it is never silently accepted. The complete tables of kinds, properties, methods and events are in `abi/drawgui.def.toml` (the four constant groups `component`, `component_prop`, `method`, `event_kind`) and [properties.md](../reference/properties.md).
 
 ```js
 import * as ui from "drawgui";
@@ -21,47 +23,47 @@ const ok = ui.button(row, { text: "OK" });
 ok.on("activate", () => console.log(ui.getText(name)));
 ```
 
-## 基础控件
+## Basic widgets
 
-| kind | 说明 | 事件 / 方法 |
+| kind | Notes | Events / methods |
 |---|---|---|
-| `box` | 容器；写 `direction` 变成行/列（见 [layout.md](layout.md)） | — |
-| `text` / `image` / `icon` | 文字；图片（PNG/JPEG/WebP/SVG，`image_fit`、`image_tint`）；图标 | — |
-| `button` | `text`、可带 `.icon`；写 `checked` 即切换按钮 | `activate`、`click` |
-| `checkbox` / `switch` | `checked`、`text` | `toggle`、`change`；`GET_VALUE` |
-| `radio` / `radio_group` | 同组互斥；`radio_group` 用 `dg_set_items` 建一组，`value` 按 key 选择 | `select`、`change`；`SELECT`、`GET_VALUE` |
-| `slider` | `value`/`min_value`/`max_value`/`step`，方向键、PageUp/Down、Home/End、拖动 | `change` |
-| `progress` | `value`（0..1，或 `min`/`max` 范围）、`indeterminate` | — |
-| `text_field` / `text_area` | 见 [text.md](text.md) | `text_changed`、`submit`、`blur` |
-| `scroll` | 滚动视图，见下 | `scroll` |
-| `splitter` | 两个窗格 `first`/`second` 加拖动条；`value` = 第一窗格像素 | `change`、`resize` |
-| `titlebar` | 无边框窗口的内置标题栏，见 [app.md](app.md) | — |
+| `box` | Container; write `direction` to make it a row/column (see [layout.md](layout.md)) | — |
+| `text` / `image` / `icon` | Text; image (PNG/JPEG/WebP/SVG, `image_fit`, `image_tint`); icon | — |
+| `button` | `text`, can carry `.icon`; writing `checked` makes it a toggle button | `activate`, `click` |
+| `checkbox` / `switch` | `checked`, `text` | `toggle`, `change`; `GET_VALUE` |
+| `radio` / `radio_group` | Mutually exclusive within a group; `radio_group` builds a group with `dg_set_items`, `value` selects by key | `select`, `change`; `SELECT`, `GET_VALUE` |
+| `slider` | `value`/`min_value`/`max_value`/`step`, arrows, PageUp/Down, Home/End, drag | `change` |
+| `progress` | `value` (0..1, or a `min`/`max` range), `indeterminate` | — |
+| `text_field` / `text_area` | See [text.md](text.md) | `text_changed`, `submit`, `blur` |
+| `scroll` | Scroll view, see below | `scroll` |
+| `splitter` | Two panes `first`/`second` plus a drag bar; `value` = first pane in pixels | `change`, `resize` |
+| `titlebar` | Built-in title bar for borderless windows, see [app.md](app.md) | — |
 
-任何节点都可以：`visible=false`（`display:none`）、`disabled=true`（整棵子树不响应，进行中的按下不产生点击，焦点移走）、`tooltip`（文字）、`cursor`、`tab_index`、`dg_node_set_user_data`。
+Any node can have: `visible=false` (`display:none`), `disabled=true` (the whole subtree does not respond, an in-progress press produces no click, focus moves away), `tooltip` (text), `cursor`, `tab_index`, `dg_node_set_user_data`.
 
-控件的颜色来自主题 token；你在节点上写的 `background_color`/`text_color`/`border_color` 优先于主题。
+Widget colors come from theme tokens; `background_color`/`text_color`/`border_color` that you write on a node take priority over the theme.
 
-## 数据控件：list / tree / table / grid
+## Data widgets: list / tree / table / grid
 
-四者共用一套数据入口，按需选一种：
+All four share one data entry point; pick one as needed:
 
-1. **条目文本**：`dg_set_items(node, "key\ttext\n…")`（每行 `text` 或 `key<TAB>text`）。
-2. **模型**：`dg_model_create` + `dg_model_attach(list, model)`；同一个模型可以挂到多个视图，各视图有自己的排序、过滤和选中。
-3. **提供者**：`dg_set_provider(node, fn, user)`（或 `_ex` 带释放回调），按需 `COUNT`/`KEY`/`TYPE`/`BIND`（表格用 `CELL`），`dg_call(node, DG_METHOD_REFRESH)` 重新查询。
+1. **Item text**: `dg_set_items(node, "key\ttext\n…")` (each line is `text` or `key<TAB>text`).
+2. **Model**: `dg_model_create` + `dg_model_attach(list, model)`; the same model can be attached to several views, each with its own sort, filter and selection.
+3. **Provider**: `dg_set_provider(node, fn, user)` (or `_ex` with a release callback), on demand `COUNT`/`KEY`/`TYPE`/`BIND` (`CELL` for tables), and `dg_call(node, DG_METHOD_REFRESH)` to re-query.
 
-虚拟化：只建视口内的行，10 万行和 20 行的节点数差不多。
+Virtualization: only rows within the viewport are built, so 100,000 rows and 20 rows have about the same node count.
 
-### 选择
+### Selection
 
-- `selected`：**行下标**，可读可写，`-1` 清除；写入不产生事件。
-- `select_mode`：`single`（默认）或 `multi`（Ctrl+点击切换、Shift+点击范围、Ctrl+A 全选）。
-- `selected_rows`：逗号分隔的行下标文本，可读可写，静默。
-- 用户选择产生 `select`（`index`、`key`）；双击或 Enter 产生 `activate`。
-- 按 key 找回行：`dg_model_index_of` / `dg_model_key_at` / `dg_model_select_key` / `dg_model_selected_key`。
+- `selected`: the **row index**, readable and writable, `-1` clears; writing produces no event.
+- `select_mode`: `single` (default) or `multi` (Ctrl+click toggles, Shift+click ranges, Ctrl+A selects all).
+- `selected_rows`: comma-separated row-index text, readable and writable, silent.
+- User selection produces `select` (`index`, `key`); double-click or Enter produces `activate`.
+- Find a row again by key: `dg_model_index_of` / `dg_model_key_at` / `dg_model_select_key` / `dg_model_selected_key`.
 
 ### tree
 
-模型带 `DG_MODEL_TREE`（行有父 key）。点击 chevron 或 Left/Right 展开/折叠，产生 `toggle`（`value` 1 = 展开）；`expanded_keys` 读写展开集合；`lazy=true` 时无子行的行先显示 chevron，收到展开事件后再往模型加子行。
+The model carries `DG_MODEL_TREE` (rows have a parent key). Clicking the chevron or Left/Right expands/collapses, producing `toggle` (`value` 1 = expanded); `expanded_keys` reads/writes the expanded set; with `lazy=true`, a row with no child rows first shows a chevron, and child rows are added to the model after the expand event is received.
 
 ### table
 
@@ -73,33 +75,33 @@ const table = ui.table(parent, {
   columns: [{ title: "ID", width: 80, sortable: true }, { title: "Name", width: 220, sortable: true }, { title: "OK", width: 60 }],
   onSelect: (e) => console.log(e.key),
 });
-table.sort_by(1, true);   // 升序；sort_by(-1) 清除排序
+table.sort_by(1, true);   // ascending; sort_by(-1) clears the sort
 ```
 
-列用 `dg_set_columns` 声明；点可排序表头或 `SORT_BY` 触发 `sort`（`index` = 列，`value` 1 = 升序），模型视图自己排序。列宽可拖，`SET_COLUMN_WIDTH(col, px)`。`row_height` 改数据行高，表头保持主题行高。
+Columns are declared with `dg_set_columns`; clicking a sortable header or `SORT_BY` triggers `sort` (`index` = column, `value` 1 = ascending), and the model view sorts itself. Column widths are draggable, with `SET_COLUMN_WIDTH(col, px)`. `row_height` changes the data row height; the header keeps the theme row height.
 
-### 模型
+### Model
 
-`dg_model_*`：增删改（`add`/`add_many`/`set_text`/`set_number`/`set_id`/`remove`/`move`/`clear`，用 `batch` 包住批量修改）；列类型 `TEXT`/`NUMBER`/`IMAGE`/`CHECK`/`USER`；每个视图 `set_sort`/`set_filter`；`set_bind` 自定义单元格；按 key 更新只重绑受影响的行。JS 的 `ui.model({columns, tree})` 提供同样的操作，字符串 key 自动转成整数。
+`dg_model_*`: add/remove/update (`add`/`add_many`/`set_text`/`set_number`/`set_id`/`remove`/`move`/`clear`, wrap bulk changes in `batch`); column types `TEXT`/`NUMBER`/`IMAGE`/`CHECK`/`USER`; per-view `set_sort`/`set_filter`; `set_bind` for custom cells; updating by key rebinds only the affected rows. JS `ui.model({columns, tree})` offers the same operations, with string keys automatically converted to integers.
 
-完整示例：`examples/04_data`。
+Full example: `examples/04_data`.
 
-### 滚动
+### Scrolling
 
-`scroll` 支持双轴（`overflow_x`/`overflow_y` = `hidden|auto|scroll`，或 `scroll_axis`）。滚动条是视口边缘的覆盖层，不占布局，样式表用 `.scrollbar`/`.thumb`。`sticky`（`top`/`left`/`both`）把滚动内容里的子节点钉在视口内（如表头）。`dg_node_scroll_to`、`dg_node_get_scroll_offset` 读写位置。
+`scroll` supports both axes (`overflow_x`/`overflow_y` = `hidden|auto|scroll`, or `scroll_axis`). Scrollbars are overlays on the viewport edge and take no layout space; style them in a stylesheet with `.scrollbar`/`.thumb`. `sticky` (`top`/`left`/`both`) pins a child of the scrolled content inside the viewport (such as a header). `dg_node_scroll_to` and `dg_node_get_scroll_offset` write/read the position.
 
-## 自定义组件
+## Custom components
 
 ```c
 int32_t kind;
-dg_component_def def = { .size = sizeof def, .name = "rating", /* props, events, methods, 回调 */ };
+dg_component_def def = { .size = sizeof def, .name = "rating", /* props, events, methods, callbacks */ };
 dg_register_component(&def, &kind);
 dg_node_t* n = dg_create(parent, kind, NULL, NULL, 0);
-dg_component_emit(n, event_id, index, key, value);   // 发自己声明的事件
+dg_component_emit(n, event_id, index, key, value);   // emit an event it declared
 ```
 
-JS：`ui.register("rating", spec)` 注册后即有 `ui.create(parent, "rating", props)`，用 `ui.emit(node, event, index, key, value)` 发事件。注册后的 kind 与内置的待遇相同：未声明的属性、方法、事件返回 `DG_ERR_UNSUPPORTED`。示例：`examples/07_custom`。
+JS: after `ui.register("rating", spec)` there is `ui.create(parent, "rating", props)`, and `ui.emit(node, event, index, key, value)` emits events. A registered kind gets the same treatment as built-in ones: undeclared properties, methods and events return `DG_ERR_UNSUPPORTED`. Example: `examples/07_custom`.
 
-## 图片与图标
+## Images and icons
 
-`dg_app_load_image` / `_file`（返回 image id，用完 `dg_app_release_image`，相同内容共享一条引用计数的缓存）、`dg_node_set_image_id`、`dg_node_set_icon`（按钮图标，随文字色）、`dg_app_load_icon(app, "add", "regular", 0)`（来自资源包，见 [resource-packs.md](../resource-packs.md)）。`dg_node_set_image_data_ex` 可异步解码，完成后 `DG_EVENT_IMAGE_LOADED`。
+`dg_app_load_image` / `_file` (returns an image id, call `dg_app_release_image` when done; identical content shares one reference-counted cache entry), `dg_node_set_image_id`, `dg_node_set_icon` (button icon, follows the text color), `dg_app_load_icon(app, "add", "regular", 0)` (from a resource pack, see [resource-packs.md](../resource-packs.md)). `dg_node_set_image_data_ex` can decode asynchronously, followed by `DG_EVENT_IMAGE_LOADED` on completion.

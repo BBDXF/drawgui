@@ -1,47 +1,49 @@
-# 文本
+# Text
 
-## 显示文字
+[中文](text.zh-CN.md)
+
+## Displaying text
 
 ```js
 ui.text(root, { text: "你好, world 😀", font_size: 16, text_color: 0xffe0e0e0, wrap_text: true });
 ```
 
-| 属性 | 说明 |
+| Property | Notes |
 |---|---|
-| `text`（`dg_node_set_text`） | UTF-8 字符串 |
-| `text_color` | 默认全透明，必须设置才看得见（控件由主题着色） |
-| `font_size` | 逻辑像素，不会自动撑高节点盒子 |
+| `text` (`dg_node_set_text`) | UTF-8 string |
+| `text_color` | Fully transparent by default, must be set to be visible (widgets are colored by the theme) |
+| `font_size` | Logical pixels; does not automatically grow the node box |
 | `font_weight` | 100–900 |
-| `font_family` | 族名或逗号分隔的候选列表；无匹配回落到默认族 |
+| `font_family` | Family name or comma-separated candidate list; falls back to the default family if none match |
 | `text_align` | `left`/`center`/`right` |
-| `wrap_text` | 按宽度折行（不会撑高节点，高度仍由布局决定，见 [layout.md](layout.md)） |
-| `text_overflow` / `word_break` | `ellipsis`；`break_all` |
-| `padding_*` | 同时移动节点自己的文字 |
+| `wrap_text` | Wrap by width (does not grow the node; height is still decided by layout, see [layout.md](layout.md)) |
+| `text_overflow` / `word_break` | `ellipsis`; `break_all` |
+| `padding_*` | Also moves the node's own text |
 
-## 字体
+## Fonts
 
-`dg_app_add_font(app, directory, family)` 必须在第一次 `dg_window_create` 之前调用，可多次调用注册多个族，第一个成功的成为默认字体。`directory` 为空串表示使用系统字体管理器（fontconfig / DirectWrite / CoreText），`family` 为空或 `"system-ui"` 取系统默认 UI 字体；非空目录是确定性模式（测试/golden）。
+`dg_app_add_font(app, directory, family)` must be called before the first `dg_window_create`; it can be called several times to register multiple families, and the first one that succeeds becomes the default font. An empty `directory` means use the system font manager (fontconfig / DirectWrite / CoreText), and an empty `family` or `"system-ui"` takes the system default UI font; a non-empty directory is deterministic mode (tests/golden).
 
-一个族名覆盖中日韩等多种文字和彩色 emoji（自动字体回退）；Han 字形可由语言标签选择。中文无空格也能正确换行，编辑按整个字素簇移动。没有任何字体覆盖的字符画成 `.notdef` 方框。
+One family name covers CJK and other scripts and color emoji (automatic font fallback); Han glyphs can be selected by language tag. Chinese wraps correctly without spaces, and editing moves by whole grapheme clusters. Characters not covered by any font are drawn as a `.notdef` box.
 
-## 编辑框
+## Edit fields
 
-`text_field`（单行）和 `text_area`（多行，软换行，自带滚动）共用同一个编辑内核：
+`text_field` (single line) and `text_area` (multi-line, soft wrap, built-in scrolling) share one editing core:
 
-- 属性：`text`、`placeholder`（`dg_node_set_text`）、`max_length`（字素簇数，0 = 不限；不截断已有文字）。读取：`dg_node_get_text`（两趟调用）。`dg_node_set_text` 会清空选区、组字和撤销历史，不产生事件。
-- 事件：`text_changed`（用户编辑）、`submit`（单行框按 Enter）、`blur`、`composition`。
-- 键盘：Ctrl+Left/Right 按词移动、Ctrl+Backspace/Delete 删词；text_area 的 Enter 换行、Up/Down 保持列、Home/End 按视觉行、Ctrl+Home/End 到首尾、PageUp/PageDown 翻页。Tab 始终切焦点。
-- 鼠标：双击选词，三击在单行框全选、在多行框选行；拖动选择。
-- 撤销/重做：Mod+Z、Mod+Shift+Z、Mod+Y，深度 100，连续输入合并；剪贴板见 [input.md](input.md)。
+- Properties: `text`, `placeholder` (`dg_node_set_text`), `max_length` (grapheme clusters, 0 = unlimited; does not truncate existing text). Read: `dg_node_get_text` (two-call sizing). `dg_node_set_text` clears the selection, composition and undo history, and produces no event.
+- Events: `text_changed` (user edit), `submit` (Enter in a single-line field), `blur`, `composition`.
+- Keyboard: Ctrl+Left/Right move by word, Ctrl+Backspace/Delete delete a word; in text_area Enter inserts a newline, Up/Down keep the column, Home/End use visual lines, Ctrl+Home/End go to start/end, PageUp/PageDown page. Tab always moves focus.
+- Mouse: double-click selects a word, triple-click selects all in a single-line field and a line in a multi-line one; drag to select.
+- Undo/redo: Mod+Z, Mod+Shift+Z, Mod+Y, depth 100, consecutive typing merged; for the clipboard see [input.md](input.md).
 
-## 输入法
+## Input method (IME)
 
-组字预览在编辑框内联显示并带下划线，候选窗跟随光标；上屏产生 `text_changed`。`DG_EVENT_COMPOSITION`（`clicks` 1 = 组字中、0 = 结束）配合 `dg_node_get_composition` 读取预览。组字期间所有按键归输入法。
+The composition preview is shown inline in the edit field with an underline, and the candidate window follows the caret; committing produces `text_changed`. `DG_EVENT_COMPOSITION` (`clicks` 1 = composing, 0 = ended) together with `dg_node_get_composition` reads the preview. While composing, all keys belong to the IME.
 
-## 边界
+## Limits
 
-- text_area 每次按键整段重新排版（O(n)），长文档会慢；撤销快照是整段拷贝。
-- 一个节点只有一种字号/颜色/字重，没有富文本；没有 RTL 界面镜像和竖排。
-- 逐帧变化的 wrap 文本每帧完整重排，放进高频路径前先量一下。
+- text_area relays out the whole text on every keystroke (O(n)), so long documents get slow; the undo snapshot is a full copy.
+- A node has one font size/color/weight; there is no rich text, no RTL UI mirroring and no vertical text.
+- Wrap text that changes every frame is fully relaid out every frame; measure before putting it in a hot path.
 
-示例：`examples/05_text`。
+Example: `examples/05_text`.

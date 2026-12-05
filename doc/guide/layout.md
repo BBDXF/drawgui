@@ -1,45 +1,47 @@
-# 布局
+# Layout
 
-Flexbox 风格的布局，用属性控制（C：`dg_node_set_prop`；JS：`node.set` / 创建时的 props）。每帧最多布局一次且只算脏节点；滚动、打字、拖滑块、列表回收、焦点变化、颜色 token 切换都不触发重排。
+[中文](layout.zh-CN.md)
 
-## 容器
+Flexbox-style layout, controlled through properties (C: `dg_node_set_prop`; JS: `node.set` / props at creation). Layout runs at most once per frame and only computes dirty nodes; scrolling, typing, dragging sliders, list recycling, focus changes and color token switches never trigger a relayout.
 
-`box` 默认是叶子（子节点叠放在左上角）。写 `direction`（`row`/`column`）变成容器，之后 `justify`、`align`、`gap`、`main_size` 生效；`wrap=true` 换行（再加 `run_gap`、`align_content`）。变成容器后不能变回叶子；`row_reverse`/`column_reverse`、`align: baseline` 未实现（`DG_ERR_UNSUPPORTED`）。
+## Containers
+
+`box` is a leaf by default (children are stacked at the top-left). Writing `direction` (`row`/`column`) turns it into a container, after which `justify`, `align`, `gap` and `main_size` take effect; `wrap=true` wraps lines (plus `run_gap`, `align_content`). Once a container it cannot go back to a leaf; `row_reverse`/`column_reverse` and `align: baseline` are not implemented (`DG_ERR_UNSUPPORTED`).
 
 ```js
 const bar = ui.box(root, { direction: "row", gap: 8, align: "center", padding_l: 12 });
-const grow = ui.box(bar, { grow: 1 });          // 吃掉剩余空间
+const grow = ui.box(bar, { grow: 1 });          // takes the remaining space
 const fixed = ui.button(bar, { text: "OK", width: 80 });
 ```
 
-| 任务 | 属性 |
+| Task | Properties |
 |---|---|
-| 分配剩余空间 | 子节点 `grow`（整数权重）、`shrink`、`basis`；父节点 `justify`（含 `space_between/around/evenly`） |
-| 单个子节点对齐 | `align_self` |
-| 换行 | `wrap` + `run_gap` + `align_content` |
-| 绝对定位 | 子节点写 `left`/`top`/`right`/`bottom`（相对父节点内容盒） |
-| 约束 | `min_*`/`max_*`、`aspect_ratio` |
-| 裁剪 | `overflow = clip`（同时裁剪命中测试） |
-| 整组透明 | `opacity`（子树整体） |
-| 滚动 | 用 `scroll` 控件，见 [widgets.md](widgets.md) |
-| 隐藏 | `visible = false` |
+| Distribute remaining space | child `grow` (integer weight), `shrink`, `basis`; parent `justify` (including `space_between/around/evenly`) |
+| Align a single child | `align_self` |
+| Wrapping | `wrap` + `run_gap` + `align_content` |
+| Absolute positioning | child `left`/`top`/`right`/`bottom` (relative to the parent's content box) |
+| Constraints | `min_*`/`max_*`, `aspect_ratio` |
+| Clipping | `overflow = clip` (also clips hit testing) |
+| Group transparency | `opacity` (whole subtree) |
+| Scrolling | use the `scroll` widget, see [widgets.md](widgets.md) |
+| Hiding | `visible = false` |
 
-## 尺寸单位
+## Size units
 
-`dg_value` 的 `DG_VALUE_LENGTH` 用 `bits` 区分单位：`DG_LENGTH_UNIT_PX`（0）、`PERCENT`（1，父节点该轴可用内容盒的百分比，50 = 一半）、`AUTO`（2，恢复为未设置：按内容尺寸，或由父容器 stretch/`grow` 决定）。百分比和 auto 只用于 `width`/`height`/`min_*`/`max_*`；参照轴无界（如滚动视口的滚动轴）时按 auto 处理。节点创建时带默认尺寸（`box` 240×120 等），写 `AUTO` 去掉。
+`DG_VALUE_LENGTH` in `dg_value` uses `bits` to distinguish units: `DG_LENGTH_UNIT_PX` (0), `PERCENT` (1, a percentage of the parent's available content box on that axis, 50 = half), `AUTO` (2, reverts to unset: sized by content, or decided by the parent container's stretch/`grow`). Percent and auto only apply to `width`/`height`/`min_*`/`max_*`; when the reference axis is unbounded (e.g. the scroll axis of a scroll viewport) they are treated as auto. Nodes are created with a default size (`box` 240×120, etc.); write `AUTO` to remove it.
 
-坐标是整数设备像素，百分比按 `floor` 取整，所以增量布局与完整布局逐矩形一致。
+Coordinates are integer device pixels and percentages are rounded with `floor`, so incremental layout and full layout agree rect by rect.
 
-## 文本尺寸
+## Text sizing
 
-无子节点、有文字的叶子按排版结果定尺寸，优先级：显式 `width`/`height` > flex/百分比分配 > 测量值（只用于 auto 轴，再被 `min_*`/`max_*` 夹取）。auto 宽度 = 最宽一行 + padding；开了 `wrap_text` 且宽度有界时按宽度折行；auto 高度是在最终宽度下排出的行高。固定高度小于文字时被裁剪，`text_overflow = ellipsis`（按钮、标签页、菜单项等默认）以 "…" 结尾。
+A leaf with no children and with text is sized by the typesetting result, with priority: explicit `width`/`height` > flex/percent allocation > measured value (only for auto axes, then clamped by `min_*`/`max_*`). Auto width = widest line + padding; with `wrap_text` on and a bounded width, lines wrap at that width; auto height is the line height laid out at the final width. A fixed height smaller than the text clips it, and `text_overflow = ellipsis` (the default for buttons, tabs, menu items, etc.) ends with "…".
 
-## 隐藏节点
+## Hidden nodes
 
-`visible=false` 是 `display:none`：节点及子树不占空间（不计 margin 与 `gap`）、不绘制、不命中、不可聚焦、不弹 tooltip，隐藏焦点所在子树会清除焦点。想保留空位就用 `opacity = 0` 加 `disabled`。
+`visible=false` is `display:none`: the node and its subtree take no space (margin and `gap` not counted), are not drawn, not hit-tested, not focusable and show no tooltip; hiding the subtree that holds focus clears focus. To keep the space, use `opacity = 0` plus `disabled`.
 
-## 局部重绘
+## Partial repaint
 
-引擎跟踪脏区只重绘脏矩形；脏矩形数有上限（默认 8），超过就合并成更大的一块——这是设计行为，不是 bug。整数型 token（`radius`/`space`/`size`）切换必然重排，颜色 token 不会。
+The engine tracks dirty regions and repaints only the dirty rectangles; the number of dirty rectangles is capped (default 8), and beyond that they are merged into a bigger one — this is by design, not a bug. Switching integer tokens (`radius`/`space`/`size`) always relayouts; color tokens do not.
 
-示例：`examples/03_gallery`、`examples/04_data`。
+Examples: `examples/03_gallery`, `examples/04_data`.

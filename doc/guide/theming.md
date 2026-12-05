@@ -1,39 +1,41 @@
-# 主题与样式
+# Theming and Styling
 
-## Token
+[中文](theming.zh-CN.md)
 
-主题是一张 token → 值的表，分颜色和整数两类，各有 light / dark 两个 variant（整数 token 与 variant 无关）。完整清单（颜色 `color.surface`、`color.primary`、`color.focus-ring`、`color.disabled`、`color.scrollbar-*`、`color.scrim`……；尺寸/圆角/间距 `size.control-height`、`radius.control`、`space.md`……）见 [theme-tokens.generated.md](../reference/theme-tokens.generated.md)。token id 追加式、永不复用，`DG_TOKEN_*` 常量可以硬编码。
+## Tokens
 
-控件的颜色、尺寸、圆角都取自 token；你写在节点上的属性总是优先于主题。节点属性也可以绑定 token：`dg_value` 的类型用 `DG_VALUE_TOKEN`（`bits` = token id），随主题切换自动更新。
+A theme is a token → value table, in two kinds, color and integer, each with light / dark variants (integer tokens are variant-independent). The full list (colors `color.surface`, `color.primary`, `color.focus-ring`, `color.disabled`, `color.scrollbar-*`, `color.scrim`…; size/radius/spacing `size.control-height`, `radius.control`, `space.md`…) is in [theme-tokens.generated.md](../reference/theme-tokens.generated.md). Token ids are append-only and never reused, so `DG_TOKEN_*` constants can be hard-coded.
 
-内置主题是 Fluent 2（浅/深）。预设 `fluent2`、`material3`、`ant`、`shadcn` 在发布包的 `share/drawgui/themes/<name>/theme.json`，也可从资源包加载。
+Widget colors, sizes and radii all come from tokens; properties you write on a node always take priority over the theme. Node properties can also be bound to a token: use the `DG_VALUE_TOKEN` type of `dg_value` (`bits` = token id), and it updates automatically on theme switch.
 
-## 加载与切换
+The built-in theme is Fluent 2 (light/dark). The presets `fluent2`, `material3`, `ant`, `shadcn` are in `share/drawgui/themes/<name>/theme.json` of the release package, and can also be loaded from a resource pack.
+
+## Loading and switching
 
 ```c
 dg_theme_err err = { .size = sizeof err };
-dg_theme_t* t = dg_theme_load_pack(app, "material3", &err);   // 资源包里的主题
-// 或 dg_theme_load_dir(app, dir, &err) / dg_theme_load_memory(app, json, len, base_dir, &err)
+dg_theme_t* t = dg_theme_load_pack(app, "material3", &err);   // a theme in a resource pack
+// or dg_theme_load_dir(app, dir, &err) / dg_theme_load_memory(app, json, len, base_dir, &err)
 dg_theme_set_variant(t, "dark");
-dg_app_set_theme(app, t);                                       // 立即对所有窗口重新应用
-dg_theme_override(t, DG_TOKEN_COLOR_PRIMARY, &value);            // 就地覆盖单个 token
-dg_app_set_tokens(app, "{...}", len);                           // app 层覆盖：default < theme < app，跨 set_theme 保留，多次调用累加
+dg_app_set_theme(app, t);                                       // re-applies to all windows immediately
+dg_theme_override(t, DG_TOKEN_COLOR_PRIMARY, &value);            // override a single token in place
+dg_app_set_tokens(app, "{...}", len);                           // app-level override: default < theme < app, kept across set_theme, accumulates over calls
 ```
 
-热重载：重新 `load_dir`/`load_memory`，再 `dg_app_set_theme`。尺寸类 token 在控件创建时读取，所以应先设主题再建 UI；整数 token 切换会重排，颜色 token 不会。弹层不随切换重绘（见 [popups.md](popups.md)）。
+Hot reload: `load_dir`/`load_memory` again, then `dg_app_set_theme`. Size tokens are read when a widget is created, so set the theme before building the UI; switching integer tokens relayouts, color tokens do not. Popups are not repainted on switch (see [popups.md](popups.md)).
 
-## 外部主题包
+## External theme packs
 
-主题目录或 zip 被当作不可信输入：路径规范化后不能落在包外（含符号链接绕行），`theme.json` ≤ 1 MiB，单资源 ≤ 4 MiB，最多 256 个资源、总计 32 MiB。主题资源只支持位图，不解析 SVG。未知 token 名或类型不匹配使加载失败，不会静默跳过。失败原因在 `dg_theme_err` 与 `dg_last_error()`。
+A theme directory or zip is treated as untrusted input: after path normalization it must not fall outside the pack (including via symlink detours), `theme.json` ≤ 1 MiB, a single resource ≤ 4 MiB, at most 256 resources and 32 MiB in total. Theme resources support bitmaps only; SVG is not parsed. An unknown token name or a type mismatch makes loading fail rather than being skipped silently. The failure reason is in `dg_theme_err` and `dg_last_error()`.
 
-## 样式表
+## Stylesheets
 
-节点有 class 与部件（part）。`dg_node_set_class` / `add_class` / `remove_class` 设 class；`dg_app_load_stylesheet(app, css, layer)` 加载样式（层：`DG_STYLE_LAYER_DEFAULT` < `THEME` < `APP`），选择器子集支持 kind 类、`.part`、`:hover` / `:active` / `:disabled` / `:checked` / `:selected` / `:focus`。滚动条：`.scrollbar`、`.scrollbar .thumb`。JS：`ui.loadStyle(app, css, layer)`；按状态写属性用 `ui.setProp(node, name, v, "hover")`（`dg_node_set_prop_state`）。示例：`examples/07_custom`。
+Nodes have classes and parts. `dg_node_set_class` / `add_class` / `remove_class` set classes; `dg_app_load_stylesheet(app, css, layer)` loads styles (layers: `DG_STYLE_LAYER_DEFAULT` < `THEME` < `APP`); the selector subset supports kind classes, `.part`, `:hover` / `:active` / `:disabled` / `:checked` / `:selected` / `:focus`. Scrollbars: `.scrollbar`, `.scrollbar .thumb`. JS: `ui.loadStyle(app, css, layer)`; to write a property per state use `ui.setProp(node, name, v, "hover")` (`dg_node_set_prop_state`). Example: `examples/07_custom`.
 
-## 窗口外观
+## Window appearance
 
-- 无边框窗口：`dg_window_opts.flags = DG_WINDOW_FLAG_BORDERLESS`。在节点上写 `window_drag` 使其空白处可拖动窗口；`ui.titlebar(parent, {text})`（`dg_titlebar_create`）提供带图标、标题、自定义按钮槽（`dg_titlebar_slot`）和最小化/最大化/关闭的内置标题栏。窗口有 1 px `color.window-border` 描边。
-- 按钮图标：`dg_node_set_icon(button, image_id)`，随文字色，大小取 `size.icon`；纯图标按钮请给宽度和 tooltip。
-- 菜单/标签/下拉项的图标：`dg_node_set_item_icon`、`dg_app_set_command_icon`。
+- Borderless window: `dg_window_opts.flags = DG_WINDOW_FLAG_BORDERLESS`. Write `window_drag` on a node to make its empty areas drag the window; `ui.titlebar(parent, {text})` (`dg_titlebar_create`) provides a built-in title bar with icon, title, custom button slots (`dg_titlebar_slot`) and minimize/maximize/close. The window has a 1 px `color.window-border` outline.
+- Button icon: `dg_node_set_icon(button, image_id)`, follows the text color, size from `size.icon`; give an icon-only button a width and a tooltip.
+- Icons for menu/tab/dropdown items: `dg_node_set_item_icon`, `dg_app_set_command_icon`.
 
-示例：`examples/03_gallery`（四套预设、浅/深切换）。
+Example: `examples/03_gallery` (four presets, light/dark switching).

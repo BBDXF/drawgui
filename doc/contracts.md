@@ -1,5 +1,7 @@
 # Contracts
 
+[中文](contracts.zh-CN.md)
+
 Rules callers must follow that the code does not enforce (no runtime validation by design; breaking one gives
 a visual symptom, not an error). Prefer copying the loop structure of `examples/`.
 

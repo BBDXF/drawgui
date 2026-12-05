@@ -1,5 +1,7 @@
 # Contributing
 
+[中文](contributing.zh-CN.md)
+
 ## Setup
 
 ```sh

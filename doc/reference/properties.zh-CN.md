@@ -1,0 +1,70 @@
+# 属性参考
+
+[English](properties.md)
+
+权威来源：`props/drawgui.props.toml`（节点属性，`DG_PROP_*` 1–79）和 `abi/drawgui.def.toml` 的 `component_prop` 组（组件属性，id ≥ 1024）。id 追加式、永不复用，可以硬编码。每个属性的一句话说明在 toml 的 `summary` 里，本页只列分组和需要注意的地方。
+
+## 写入
+
+`dg_node_set_prop(node, prop_id, &value)`，`dg_value` 带类型标签：
+
+| 类型 | 说明 |
+|---|---|
+| `DG_VALUE_FLOAT` | 普通数值 |
+| `DG_VALUE_LENGTH` | `number` + `bits` = `DG_LENGTH_UNIT_PX/PERCENT/AUTO`；百分比和 auto 只用于 `width`/`height`/`min_*`/`max_*` |
+| `DG_VALUE_COLOR` | `bits` = 0xAARRGGBB（非预乘） |
+| `DG_VALUE_ENUM` | `bits` = 取值序号（`DG_<PROP>_<VALUE>`） |
+| `DG_VALUE_BOOL` | `bits` 只能是 0/1 |
+| `DG_VALUE_TOKEN` | `bits` = 主题 token id，随主题切换更新（需要活动主题，否则 `DG_ERR_NO_ACTIVE_THEME`） |
+
+文字属性（`text`、`placeholder`、`font_family`、`expanded_keys`、`tooltip`、`body`、`selected_rows`、`item_text`）用 `dg_node_set_text(node, prop_id, utf8, len)`；读用 `dg_node_get_prop_text`。JS 里 `node.set(name, v)` 按名字自动选择。
+
+写入失败不会留下半配置的节点。返回码：`TYPE_MISMATCH`（类型不符，或把文字属性当标量写）、`VALUE_OUT_OF_RANGE`（非有限数、负长度、枚举序号越界、`grow`/`shrink` 非整数）、`NOT_APPLICABLE`（对这个节点不适用，如叶子上的 `gap`）、`UNSUPPORTED`（未实现，或该 kind 没声明这个属性）、`UNKNOWN_ID`。
+
+## 节点属性
+
+### 盒模型
+`width`、`height`、`min_width`/`max_width`/`min_height`/`max_height`、`aspect_ratio`、`padding_l/t/r/b`、`margin_l/t/r/b`。
+
+- `margin_*` 只支持非负值。
+- `padding_*` 同时移动节点自己的文字；在 `text_field`/`text_area` 上设置对称的文字内边距（默认 10）。
+
+### 视觉
+`background_color`、`background_gradient`（渐变，专用 setter，未导出）、`border_width_l/t/r/b`、`border_color`、`border_radius_tl/tr/br/bl`、`opacity`（子树整体，0..1，越界拒绝而非夹取）、`shadow`（专用 setter，未导出）、`overflow`（`visible|clip`）、`transform`（**未实现**，永远 `UNSUPPORTED`）、`visible`。
+
+### 文字与图片
+`text`、`text_color`、`font_size`、`font_weight`、`font_family`、`text_align`、`wrap_text`、`text_overflow`、`word_break`、`placeholder`（仅编辑框）、`image_source`（专用 setter）、`image_fit`（`fill|contain|cover|none`）、`image_placeholder_color`、`image_tint`（绘制时着色，可绑 token）。
+
+### 容器
+`direction`（`row|column`；`*_reverse` 未实现）、`justify`、`align`（`baseline` 未实现）、`gap`、`main_size`、`run_gap`、`align_content`、`wrap`、`scroll_axis`（`none|vertical|horizontal|both`）、`overflow_x`/`overflow_y`（`hidden|auto|scroll`）、`scrollbar`（`auto|always|never`）、`sticky`。
+
+### 子节点（由父容器消费）
+`grow`、`shrink`（非负整数权重；写入时不检查，布局时检查）、`basis`、`align_self`、`left`/`top`/`right`/`bottom`（写任一个即绝对定位）。
+
+### 交互与控件状态
+`disabled`、`cursor`、`tab_index`、`max_length`、`value`（progress 0..1 / slider / splitter / radio_group）、`indeterminate`、`min_value`/`max_value`/`step`、`radio_group`、`checked`（复选框、单选、切换按钮）、`row_height`（1..1024 的整数）、`window_drag`。
+
+`checked`/`value`/`min_value`/`max_value`/`step`/`radio_group`/`tab_index`/`max_length`/`row_height` 是控件状态，写到不适用的节点返回 `UNSUPPORTED`。
+
+## 组件属性（id ≥ 1024）
+
+| 属性 | kind | 说明 |
+|---|---|---|
+| `selected` | list/tree/table/grid | 行下标，可读可写，`-1` 清除；dropdown/tabs 的 `selected` 是 key |
+| `select_mode` | list/table | `single`（默认）/ `multi` |
+| `selected_rows` | list/table | 逗号分隔的行下标，可读可写，静默 |
+| `count` | list/tree/grid | 当前行数（只读） |
+| `expanded_keys` / `lazy` | tree | 展开的 key 集合 / 按需加载子行 |
+| `columns`、`cell_width`、`cell_height`、`min_cell_width`、`gap_cells` | grid | 网格布局 |
+| `orientation` | splitter | 0 左右并排 / 1 上下堆叠 |
+| `min` / `max` | progress | 空/满对应的值 |
+| `placement`、`offset`、`modal`、`dismiss`、`open`、`close_reason` | popup | 见 [popups.md](../guide/popups.zh-CN.md) |
+| `tooltip`、`delay` | 任何节点 / tooltip | 悬停提示文字；延迟 ms |
+| `body`、`item_text` | dialog / dropdown、tabs | 对话框正文；`ADD_ITEM` 给下一项的标签 |
+
+表格 `sort_by(col, asc)` 是方法，`sort_by(-1)` 清除排序。
+
+## 相关
+
+- 函数与常量地图：[c-abi.md](c-abi.zh-CN.md)
+- 复杂属性（渐变/阴影/变换）尚未经 C ABI 导出，见 `doc/limitations.zh-CN.md`。

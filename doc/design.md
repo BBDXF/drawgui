@@ -1,5 +1,7 @@
 # drawgui design
 
+[中文](design.zh-CN.md)
+
 Current architecture only. Reference for the API is `doc/reference/`; guides are in `doc/guide/`.
 The source of truth for the C ABI is `abi/drawgui.def.toml` (generated header, lock, `.d.ts`, QuickJS binding);
 properties live in `props/drawgui.props.toml`.

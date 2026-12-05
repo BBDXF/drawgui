@@ -1,38 +1,40 @@
-# 核心概念
+# Core Concepts
 
-几个不符合常规 GUI 框架直觉的设计。
+[中文](concepts.zh-CN.md)
 
-## 1. 没有 widget 树，只有节点
+A few designs that go against the intuition of conventional GUI frameworks.
 
-引擎只有一棵节点树（渲染树 + 布局树），控件是「节点 + 挂在节点上的控件状态」的组合；一个按钮不是独立的类。组件层（`dg_create` 的 kind）把「建节点、加默认样式、组合内部部件、处理输入」打包起来，内部部件可以用 `dg_component_part` 取到，也可以用样式表按部件名（`.label`、`.icon`、`.thumb`……）定制。设计细节见 `doc/design.md`。
+## 1. No widget tree, only nodes
 
-## 2. 属性是数字
+The engine has a single node tree (render tree + layout tree); a widget is the combination of "a node + widget state attached to the node", and a button is not a standalone class. The component layer (the kind of `dg_create`) packages "build the node, add default styles, compose internal parts, handle input"; internal parts can be obtained with `dg_component_part`, or customized by part name in a stylesheet (`.label`, `.icon`, `.thumb`…). For design details see `doc/design.md`.
 
-节点的视觉/布局属性通过一个 id（`DG_PROP_*`）寻址：`dg_node_set_prop(node, id, &value)`。id 来自 `props/drawgui.props.toml`，由 `props/prop_ids.lock` 钉死：发布后永不挪作他用，只追加。复杂类型（渐变、阴影、图片、变换）不走标量通道。见 [reference/properties.md](reference/properties.md)。
+## 2. Properties are numbers
 
-## 3. 一套 API，轮询事件
+A node's visual/layout properties are addressed by an id (`DG_PROP_*`): `dg_node_set_prop(node, id, &value)`. Ids come from `props/drawgui.props.toml` and are pinned by `props/prop_ids.lock`: once released they are never repurposed, only appended. Complex types (gradient, shadow, image, transform) do not go through the scalar channel. See [reference/properties.md](reference/properties.md).
 
-创建、属性、方法、事件对所有组件一致，组件声明自己支持的子集，未声明的一律 `DG_ERR_UNSUPPORTED`。事件不通过回调，而是进入队列，应用 `dg_wait_events` / `dg_poll_events`；唯一的同步回调是数据提供者（`dg_set_provider`），因为行内容必须在这一帧绘制前绑定好。
+## 3. One API, polled events
 
-## 4. 局部重绘
+Creation, properties, methods and events are uniform across all components; a component declares the subset it supports, and anything undeclared is always `DG_ERR_UNSUPPORTED`. Events do not use callbacks; they enter a queue that the app drains with `dg_wait_events` / `dg_poll_events`. The only synchronous callback is the data provider (`dg_set_provider`), because row content must be bound before this frame is drawn.
 
-引擎跟踪脏区，只重新光栅化脏矩形；矩形数有上限（默认 8），超过就合并成更大的一块——「只改了一个像素却重绘半屏」是设计行为。
+## 4. Partial repaint
 
-## 5. 布局每帧最多一次
+The engine tracks dirty regions and re-rasterizes only the dirty rectangles; the number of rectangles is capped (default 8), and beyond that they are merged into a bigger one — "changed one pixel but repainted half the screen" is by design.
 
-滚动、拖滑块、打字、列表回收、颜色 token 切换、焦点变化都不触发布局。例外：整数 token（`radius`/`space`/`size`）切换会影响盒子尺寸，必然重排。
+## 5. Layout at most once per frame
 
-## 6. 整数设备像素
+Scrolling, dragging a slider, typing, list recycling, color token switches and focus changes never trigger layout. Exception: switching integer tokens (`radius`/`space`/`size`) affects box sizes and necessarily relayouts.
 
-布局用整型设备像素，使脏矩形边界精确，不会因为浮点误差产生一像素缝隙。百分比按 `floor` 取整。非整数缩放要在进入布局之前折算。
+## 6. Integer device pixels
 
-## 7. 删除是整棵子树
+Layout uses integer device pixels, so dirty-rectangle boundaries are exact and floating-point error never produces a one-pixel gap. Percentages are rounded with `floor`. Non-integer scaling must be converted before entering layout.
 
-`dg_node_remove` 清理整棵子树的全部状态（控件、主题绑定、焦点、动画、快捷键作用域、交互状态），其所有后代句柄一并失效。句柄从不释放，失效后只会得到 `DG_ERR_INVALID_HANDLE`。
+## 7. Removal is a whole subtree
 
-## 下一步
+`dg_node_remove` cleans up all state of the whole subtree (widgets, theme bindings, focus, animations, shortcut scopes, interaction state), and the handles of all its descendants become stale together. Handles are never freed; once stale you only get `DG_ERR_INVALID_HANDLE`.
 
-- 一步步上手：[getting-started.md](getting-started.md)
-- 各主题的用法：[guide/](guide/)
-- 约定与设计：[design.md](design.md)、[contracts.md](contracts.md)
-- 完整清单：[reference/](reference/)；已知缺口：[limitations.md](limitations.md)
+## Next steps
+
+- Step-by-step start: [getting-started.md](getting-started.md)
+- Usage by topic: [guide/](guide/)
+- Conventions and design: [design.md](design.md), [contracts.md](contracts.md)
+- Full lists: [reference/](reference/); known gaps: [limitations.md](limitations.md)

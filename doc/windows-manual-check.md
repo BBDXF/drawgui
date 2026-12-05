@@ -1,32 +1,34 @@
-# Windows 手动验证清单（drawgui_platform + drawgui_qjs 示例）
+# Windows Manual Check List (drawgui_platform + drawgui_qjs examples)
 
-CI 只能证明「能编译、单测通过」，看不到真实桌面上的 DPI、输入法、多显示器。
-本清单用 `examples/08_platform`（`drawgui_platform.exe`，C）以及发布包里的 QuickJS 示例
-（`drawgui_qjs.exe share\drawgui\examples\<名>\main.js`）覆盖这些项目，约 10 分钟。
+[中文](windows-manual-check.zh-CN.md)
 
-## 获取程序
+CI can only prove "it compiles and unit tests pass"; it cannot see DPI, input methods or multiple monitors on a real desktop.
+This checklist uses `examples/08_platform` (`drawgui_platform.exe`, C) and the QuickJS examples in the release package
+(`drawgui_qjs.exe share\drawgui\examples\<name>\main.js`) to cover those items, in about 10 minutes.
 
-1. 打开 GitHub Actions 里对应的 CI 运行，下载 artifact **`drawgui-win-check-portable`**（内含 `drawgui-win-check.zip`）。
-2. 解压到任意目录（zip 内有 `drawgui_platform.exe`、`SDL3.dll`，以及本文档）。
-3. 双击或在 PowerShell 运行 `.\drawgui_platform.exe`。强制缩放：环境变量 `DRAWGUI_SCALE=1.5`。
+## Getting the program
 
-若闪退，请在 PowerShell 里运行并复制输出。
+1. Open the corresponding CI run in GitHub Actions and download the artifact **`drawgui-win-check-portable`** (containing `drawgui-win-check.zip`).
+2. Extract to any directory (the zip contains `drawgui_platform.exe`, `SDL3.dll`, and this document).
+3. Double-click, or run `.\drawgui_platform.exe` in PowerShell. To force a scale: environment variable `DRAWGUI_SCALE=1.5`.
 
-## 清单
+If it crashes immediately, run it in PowerShell and copy the output.
 
-| # | 做什么 | 期望 | 回报 |
+## Checklist
+
+| # | What to do | Expected | Report |
 |---|--------|------|------|
-| 1 HiDPI | 系统显示缩放分别试 100% / 150% / 200%（设置 → 显示），每次重启程序，看 `drawgui_platform` 第一行 | `HiDPI scale` 等于系统缩放；文字清晰不发虚；窗口物理大小随缩放变大，布局不变 | 每个缩放下截图 |
-| 2 自绘标题栏 | 拖标题栏移动窗口；双击最大化/还原；点最小化/最大化/关闭 | 与系统窗口行为一致；关闭按钮悬停变红 | 异常现象 + 截图 |
-| 3 多窗口 | 点 “New window”，关闭第二个窗口，再开 | 第二个窗口独立出现/关闭，主窗口不受影响 | 现象 |
-| 4 剪贴板 | 点 Copy，在记事本里粘贴；在别处复制文字后点 Paste | 内容双向一致（含中文） | 现象 |
-| 5 拖放 | 把文件从资源管理器拖进窗口 | `dropped:` 显示完整路径（含中文路径） | 现象 |
-| 6 输入法 | 运行（发布包里）`drawgui_qjs.exe share\drawgui\examples\…`（仓库里 `examples/05_text/main.js`），点输入框，切到微软拼音，输入 `nihao` 并上屏 | 组合期间能看到拼音；候选窗出现在输入框/光标附近；上屏后文字正确 | 候选窗位置截图；输入法名称 |
-| 7 字体 | 同一个窗口里看多行示例文本 | 中日韩、阿拉伯、emoji 都能显示（不是方框） | 显示为方框的字符 |
-| 8 大数据 | 运行 `…\examples\04_data\main.js`，滚动 10 万行表格、点表头排序、输入过滤 | 滚动顺滑，排序/过滤即时 | 是否卡顿 |
+| 1 HiDPI | Try system display scaling at 100% / 150% / 200% (Settings → Display), restart the program each time, and look at the first line of `drawgui_platform` | `HiDPI scale` equals the system scale; text is crisp, not blurry; the physical window size grows with the scale, layout unchanged | A screenshot at each scale |
+| 2 Custom title bar | Drag the title bar to move the window; double-click to maximize/restore; click minimize/maximize/close | Behaves like a system window; the close button turns red on hover | Anomalies + screenshot |
+| 3 Multiple windows | Click “New window”, close the second window, open again | The second window appears/closes independently, the main window is unaffected | Observations |
+| 4 Clipboard | Click Copy and paste in Notepad; copy text elsewhere and click Paste | Content matches both ways (including Chinese) | Observations |
+| 5 Drag and drop | Drag a file from Explorer into the window | `dropped:` shows the full path (including paths with Chinese) | Observations |
+| 6 Input method | Run (from the release package) `drawgui_qjs.exe share\drawgui\examples\…` (in the repo `examples/05_text/main.js`), click the input field, switch to Microsoft Pinyin, type `nihao` and commit | Pinyin is visible during composition; the candidate window appears near the field/caret; the text is correct after commit | Screenshot of the candidate window position; the IME name |
+| 7 Fonts | Look at the multi-line sample text in one window | CJK, Arabic and emoji all display (not boxes) | Characters shown as boxes |
+| 8 Big data | Run `…\examples\04_data\main.js`, scroll the 100,000-row table, click a header to sort, type a filter | Smooth scrolling; sort/filter are instant | Whether it stutters |
 
-## 回报格式
+## Report format
 
-- Windows 版本（`winver`）、显卡、显示器数量与各自缩放。
-- 每项：通过 / 不通过 + 现象 + 截图（Win+Shift+S）。
-- 如果崩溃：运行命令及控制台输出。
+- Windows version (`winver`), GPU, number of monitors and the scale of each.
+- Per item: pass / fail + observation + screenshot (Win+Shift+S).
+- If it crashes: the command run and the console output.

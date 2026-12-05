@@ -1,0 +1,47 @@
+# 布局
+
+[English](layout.md)
+
+Flexbox 风格的布局，用属性控制（C：`dg_node_set_prop`；JS：`node.set` / 创建时的 props）。每帧最多布局一次且只算脏节点；滚动、打字、拖滑块、列表回收、焦点变化、颜色 token 切换都不触发重排。
+
+## 容器
+
+`box` 默认是叶子（子节点叠放在左上角）。写 `direction`（`row`/`column`）变成容器，之后 `justify`、`align`、`gap`、`main_size` 生效；`wrap=true` 换行（再加 `run_gap`、`align_content`）。变成容器后不能变回叶子；`row_reverse`/`column_reverse`、`align: baseline` 未实现（`DG_ERR_UNSUPPORTED`）。
+
+```js
+const bar = ui.box(root, { direction: "row", gap: 8, align: "center", padding_l: 12 });
+const grow = ui.box(bar, { grow: 1 });          // 吃掉剩余空间
+const fixed = ui.button(bar, { text: "OK", width: 80 });
+```
+
+| 任务 | 属性 |
+|---|---|
+| 分配剩余空间 | 子节点 `grow`（整数权重）、`shrink`、`basis`；父节点 `justify`（含 `space_between/around/evenly`） |
+| 单个子节点对齐 | `align_self` |
+| 换行 | `wrap` + `run_gap` + `align_content` |
+| 绝对定位 | 子节点写 `left`/`top`/`right`/`bottom`（相对父节点内容盒） |
+| 约束 | `min_*`/`max_*`、`aspect_ratio` |
+| 裁剪 | `overflow = clip`（同时裁剪命中测试） |
+| 整组透明 | `opacity`（子树整体） |
+| 滚动 | 用 `scroll` 控件，见 [widgets.md](widgets.zh-CN.md) |
+| 隐藏 | `visible = false` |
+
+## 尺寸单位
+
+`dg_value` 的 `DG_VALUE_LENGTH` 用 `bits` 区分单位：`DG_LENGTH_UNIT_PX`（0）、`PERCENT`（1，父节点该轴可用内容盒的百分比，50 = 一半）、`AUTO`（2，恢复为未设置：按内容尺寸，或由父容器 stretch/`grow` 决定）。百分比和 auto 只用于 `width`/`height`/`min_*`/`max_*`；参照轴无界（如滚动视口的滚动轴）时按 auto 处理。节点创建时带默认尺寸（`box` 240×120 等），写 `AUTO` 去掉。
+
+坐标是整数设备像素，百分比按 `floor` 取整，所以增量布局与完整布局逐矩形一致。
+
+## 文本尺寸
+
+无子节点、有文字的叶子按排版结果定尺寸，优先级：显式 `width`/`height` > flex/百分比分配 > 测量值（只用于 auto 轴，再被 `min_*`/`max_*` 夹取）。auto 宽度 = 最宽一行 + padding；开了 `wrap_text` 且宽度有界时按宽度折行；auto 高度是在最终宽度下排出的行高。固定高度小于文字时被裁剪，`text_overflow = ellipsis`（按钮、标签页、菜单项等默认）以 "…" 结尾。
+
+## 隐藏节点
+
+`visible=false` 是 `display:none`：节点及子树不占空间（不计 margin 与 `gap`）、不绘制、不命中、不可聚焦、不弹 tooltip，隐藏焦点所在子树会清除焦点。想保留空位就用 `opacity = 0` 加 `disabled`。
+
+## 局部重绘
+
+引擎跟踪脏区只重绘脏矩形；脏矩形数有上限（默认 8），超过就合并成更大的一块——这是设计行为，不是 bug。整数型 token（`radius`/`space`/`size`）切换必然重排，颜色 token 不会。
+
+示例：`examples/03_gallery`、`examples/04_data`。

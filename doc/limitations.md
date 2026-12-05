@@ -1,53 +1,55 @@
-# 能力边界
+# Limitations
 
-分三类：**有代价的坑**、**未实现的缺口**、**明确不做**。第三类不要当 bug 报告。
+[中文](limitations.zh-CN.md)
 
-## 有代价的坑
+Three categories: **costly pitfalls**, **unimplemented gaps**, and **explicitly not done**. Do not report the third category as bugs.
 
-- **wrap 文本**每次内容或宽度变化都完整重排（O(n)）；text_area 每次按键重排整段，长文档会慢。静态段落随便用。
-- **整数 token**（`radius`/`space`/`size`）切换必然重排；颜色 token 不会。
-- **隐式过渡**只覆盖 7 个属性（`background_color`、`border_color`、`opacity`、`left`、`top`、`width`、`height`）；其它属性直接跳到目标值。对动画中的属性切主题，主题值只在一帧内可见。
-- **焦点环**在小于 8 px 的控件上会填满整个控件。
-- **滚动视图本身不可聚焦**：PageUp/PageDown/Home/End 滚动的是焦点节点最近的可滚动祖先。
-- **弹层不随主题切换重绘**；每个窗口同时最多一个菜单根和一个对话框（菜单可叠在对话框之上）。
-- **节点移动只能在同一窗口内**（`DG_ERR_ALREADY_ATTACHED`）。
-- **容器不能变回叶子**；`row_reverse`/`column_reverse`、`align: baseline`、wrap 容器内 `stretch`、负 margin 未实现。
-- **图片**：引用计数共享缓存，每次 `dg_app_load_image*` 要配一次 `dg_app_release_image`；图片 id 是 16 位（最多 65535 张同时存在）；SVG 视为可信资源，不显示 `<text>`、不加载外部引用，`tint` 只适合单色图标；位图只注册 PNG/JPEG/WebP，动图只取第一帧；无九宫格。
-- **未覆盖的字符**画成 `.notdef` 方框；系统字体回落（默认开）可缓解。
-- **定时器 id < 2^31**，放在 `int32_t x` 里；`USER` 事件的 64 位负载拆在 `x`/`y`。
-- **焦点事件只报新焦点**；焦点落在无句柄的节点上时 `node` 为 NULL。
-- **IME** 组字偏移换算只经合成事件测试，真机验证见下方配方。
-- **编辑框**的撤销快照是整段拷贝（深度 100）；分词是简单规则，没有词典；text_area 的 Tab 只切焦点，不能插入 `\t`；没有富文本，一个节点一种字号/颜色/字重。
+## Costly pitfalls
 
-## 平台
+- **Wrap text** relays out completely (O(n)) on every content or width change; text_area relays out the whole text on every keystroke, so long documents get slow. Static paragraphs are fine to use freely.
+- **Integer tokens** (`radius`/`space`/`size`) always relayout when switched; color tokens do not.
+- **Implicit transitions** cover only 7 properties (`background_color`, `border_color`, `opacity`, `left`, `top`, `width`, `height`); other properties jump straight to the target. If the theme is switched on a property that is animating, the theme value is visible for only one frame.
+- **The focus ring** fills the entire widget on widgets smaller than 8 px.
+- **A scroll view is not itself focusable**: PageUp/PageDown/Home/End scroll the nearest scrollable ancestor of the focused node.
+- **Popups are not repainted on theme switch**; each window has at most one menu root and one dialog at a time (a menu can stack above a dialog).
+- **Nodes can only be moved within the same window** (`DG_ERR_ALREADY_ATTACHED`).
+- **A container cannot turn back into a leaf**; `row_reverse`/`column_reverse`, `align: baseline`, `stretch` inside a wrap container, and negative margins are not implemented.
+- **Images**: a reference-counted shared cache; every `dg_app_load_image*` must be paired with one `dg_app_release_image`; image ids are 16-bit (at most 65535 alive at once); SVG is treated as a trusted resource, does not show `<text>`, does not load external references, and `tint` suits only single-color icons; only PNG/JPEG/WebP are registered as bitmaps, and animated images take only the first frame; no nine-patch.
+- **Uncovered characters** are drawn as a `.notdef` box; system font fallback (on by default) mitigates this.
+- **Timer ids < 2^31**, held in an `int32_t x`; the 64-bit payload of `USER` events is split across `x`/`y`.
+- **Focus events report only the new focus**; when focus lands on a node without a handle, `node` is NULL.
+- **IME** composition-offset conversion has only been tested with synthesized events; for real-device verification see the recipe below.
+- **Edit fields**: the undo snapshot is a full copy (depth 100); word segmentation uses simple rules, with no dictionary; Tab in text_area only moves focus and cannot insert `\t`; there is no rich text, one node has one font size/color/weight.
 
-- 只有 Linux/SDL3 经过完整验证；Windows 有手动清单（[windows-manual-check.md](windows-manual-check.md)）；macOS、移动端未做。
-- SDL dummy 驱动不支持最小化/最大化/图标（`DG_ERR_UNSUPPORTED`），没有光标。
-- 拖放的 BEGIN/POSITION 取决于窗口系统；dummy 驱动除合成事件外没有拖放。
-- 原生文件对话框用 SDL3：Linux 需要 xdg-desktop-portal 或 zenity，否则 `FILE_DIALOG` 报错；不能无显示运行（测试用 `dg_debug_post_file_dialog_result` 注入）；父窗口关闭不会取消对话框，结果带 NULL 窗口。
-- 剪贴板只有文本。
-- 渲染是 CPU 光栅，不需要 GPU。
+## Platforms
 
-### IME 真机验证配方（WSLg，手动）
+- Only Linux/SDL3 is fully verified; Windows has a manual checklist ([windows-manual-check.md](windows-manual-check.md)); macOS and mobile are not done.
+- The SDL dummy driver does not support minimize/maximize/icon (`DG_ERR_UNSUPPORTED`) and has no cursor.
+- BEGIN/POSITION of drag and drop depend on the window system; the dummy driver has no drag and drop apart from synthesized events.
+- The native file dialog uses SDL3: on Linux xdg-desktop-portal or zenity is required, otherwise `FILE_DIALOG` reports an error; it cannot run headless (tests inject with `dg_debug_post_file_dialog_result`); closing the parent window does not cancel the dialog, and the result carries a NULL window.
+- The clipboard is text only.
+- Rendering is CPU rasterization and needs no GPU.
 
-1. 运行 `examples/05_text`，配置 fcitx5/ibus 加中日韩输入法，并按需设 `SDL_IM_MODULE`/`GTK_IM_MODULE`。
-2. 聚焦输入框，输入拼音/假名：预览应内联显示并带下划线，候选窗贴着光标（text_area 滚动时也跟随）。
-3. 空格/Enter 上屏（`text_changed`），Esc、点别处或 Tab 取消且不上屏。
+### IME real-device verification recipe (WSLg, manual)
 
-## 测试覆盖
+1. Run `examples/05_text`, configure an fcitx5/ibus CJK input method, and set `SDL_IM_MODULE`/`GTK_IM_MODULE` as needed.
+2. Focus an input field and type pinyin/kana: the preview should show inline with an underline, and the candidate window sits next to the caret (following it when text_area scrolls too).
+3. Space/Enter commits (`text_changed`); Esc, clicking elsewhere or Tab cancels without committing.
 
-- golden 测试只有少量 baseline（裸画布原语和几个经 ABI 建的场景）。控件外观、主题应用、复杂布局没有像素级回归。
-- 结构上无法自动测：真实显示器观感、真实 IME、系统剪贴板互操作、窗口管理器上的最小化/图标、真实光标形状、真实 resize 手感。
+## Test coverage
 
-## 未实现 / 推迟
+- Golden tests have only a few baselines (bare canvas primitives and a few scenes built through the ABI). There is no pixel-level regression for widget appearance, theme application or complex layout.
+- Structurally not automatically testable: look and feel on a real monitor, real IME, system clipboard interop, minimize/icon on a window manager, real cursor shapes, real resize feel.
 
-- 布局：百分比只覆盖六个尺寸属性（padding/margin/gap 不支持）；分数 grow 权重；RTL 界面镜像；竖排文本。
-- 属性：`transform`；渐变/阴影的 C ABI setter。
-- 手势竞技场、惯性滚动/回弹。
-- 子菜单之外的菜单特性：菜单栏助记符。
-- 单元格编辑、自定义绘制节点、对外事件回调模式（`dg_set_event_callback`）——事件一律轮询。
-- JS 之外的语言绑定；移动端。
+## Unimplemented / deferred
 
-## 明确不做
+- Layout: percentages cover only the six size properties (padding/margin/gap not supported); fractional grow weights; RTL UI mirroring; vertical text.
+- Properties: `transform`; C ABI setters for gradient/shadow.
+- Gesture arena, inertial scrolling/bounce.
+- Menu features beyond submenus: menubar mnemonics.
+- Cell editing, custom-draw nodes, an outward event callback mode (`dg_set_event_callback`) — events are always polled.
+- Language bindings other than JS; mobile.
 
-- **无障碍**（UIA/NSAccessibility/AT-SPI）：只留架构挂点，库本身不提供。
+## Explicitly not done
+
+- **Accessibility** (UIA/NSAccessibility/AT-SPI): only architectural hooks are left; the library itself does not provide it.

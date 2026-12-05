@@ -1,0 +1,41 @@
+# 应用与窗口
+
+[English](app.md)
+
+## 生命周期
+
+```c
+dg_app_t* app = dg_app_create(NULL);
+dg_app_add_font(app, "", "system-ui");           // 先于第一个窗口
+dg_window_opts o = { .size = sizeof o, .title = "demo", .width = 800, .height = 600, .resizable = 1 };
+dg_window_t* win = dg_window_create(app, &o);
+dg_node_t* root = dg_node_create(app, DG_NODE_TYPE_BOX);   // 根节点：唯一的 pending 节点用法
+dg_window_set_root(win, root);
+/* 之后一律 dg_create(root, kind, …) / ui.<kind>(root, …) */
+for (;;) { dg_wait_events(app, -1); /* dg_poll_events(...) */ }
+dg_app_destroy(app);
+```
+
+JS：`ui.createApp()`、`ui.createWindow(app, opts)`、`ui.on(window, "window_closed", () => ui.quit(0))`、`ui.run(app)`。`ui.mount` / `ui.patch` 提供声明式的挂载与按 key 对比更新。
+
+窗口根节点用 `dg_node_create` 建好再 `dg_window_set_root`；其余节点都用 `dg_create` 建在 live 父节点下。`dg_node_insert_before(parent, child, ref)` 插入或在同一窗口内移动（保留身份和状态，跨窗口返回 `DG_ERR_ALREADY_ATTACHED`）；`dg_node_remove` 删除整棵子树，其所有后代句柄一并失效。句柄是只分配一次的包装，失效后得到 `DG_ERR_INVALID_HANDLE`，不会 use-after-free。
+
+## 窗口操作
+
+`dg_window_set_title/size/position/min_size/max_size/resizable/fullscreen/icon`、`minimize/maximize/restore`、`get_state`、`get_scale`。结果以 `DG_EVENT_WINDOW_*` 确认（真实显示服务器上最小化/最大化/全屏是异步的；Wayland 可能忽略位置）。dummy 驱动不支持最小化/最大化/图标，返回 `DG_ERR_UNSUPPORTED`。
+
+### 关闭确认
+
+默认关闭立即发生并产生 `WINDOW_CLOSED`。`dg_window_set_close_confirmation(win, 1)` 后用户关闭只产生 `DG_EVENT_CLOSE_REQUESTED`，窗口仍开着：接受就 `dg_window_close(win)`，不做什么即拒绝（常见做法是弹出对话框）。`dg_window_close` 与 `dg_app_destroy` 不经过确认。
+
+## 原生对话框与剪贴板
+
+`dg_window_show_open_file_dialog` / `_folder_` / `_save_file_dialog`（SDL3；Linux 需要 xdg-desktop-portal 或 zenity），结果为 `DG_EVENT_FILE_DIALOG`，路径用 `dg_event_get_text` 读。过滤器写 `"Name|*.mp3;*.flac"`。文本剪贴板 `dg_app_set/get_clipboard_text`。
+
+## 多窗口
+
+一个 app 可开多个窗口，各有独立焦点和弹层。窗口事件带 `window`；定时器/用户事件没有。
+
+## 示例
+
+`examples/01_hello_c`（C，最小）、`02_hello_js`、`08_platform`（多窗口、自定义标题栏、HiDPI、剪贴板、拖放）。每个都有无显示自检（C：`--verify`；JS：`DG_VERIFY=1`）。
