@@ -284,4 +284,11 @@ TEST_SUITE("abi popup") {
     e.click(u.x + 3, u.y + 3);
     CHECK(e.count(DG_EVENT_CLICK, e.under) >= 1);
   }
+
+  TEST_CASE("text_field focus via dg_call focuses the editor") {
+    Env e;
+    REQUIRE(dg_call(e.field, DG_METHOD_FOCUS, nullptr, 0, nullptr) == DG_ERR_OK);
+    e.pump();
+    CHECK(dg_window_get_focus(e.win) == e.field);
+  }
 }
