@@ -30,7 +30,9 @@ set(DRAWGUI_ABI_INCLUDE_DIR "${DRAWGUI_ABI_ROOT}/include")
 set(DRAWGUI_ABI_HEADER "${DRAWGUI_ABI_ROOT}/include/drawgui/abi/drawgui.h")
 set(DRAWGUI_ABI_IMPL "${DRAWGUI_ABI_ROOT}/src/abi/drawgui_abi.generated.cpp")
 set(DRAWGUI_ABI_DTS "${DRAWGUI_ABI_ROOT}/abi/drawgui.d.ts")
+set(DRAWGUI_ABI_COMPONENTS_INC "${DRAWGUI_ABI_ROOT}/src/abi/components.generated.inc")
 set(DRAWGUI_ABI_GENERATED_FILES
+    "${DRAWGUI_ABI_COMPONENTS_INC}"
     "${DRAWGUI_ABI_HEADER}"
     "${DRAWGUI_ABI_IMPL}"
     "${DRAWGUI_ABI_DTS}")

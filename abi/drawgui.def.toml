@@ -2331,3 +2331,326 @@ ret = "int32_t"
 impl = "model_scroll_to_key"
 params = [{ name = "model", type = "dg_model_t*" }, { name = "list", type = "dg_node_t*" }, { name = "key", type = "uint64_t" }, { name = "align", type = "int32_t" }]
 summary = "ABI 0.21: scrolls the attached list to row `key` (align as dg_lazy_scroll_to_row())."
+
+# ---------------------------------------------------------------------------
+# Component registry (single source of truth; T1). tools/gen_abi.py emits
+# src/abi/components.generated.inc from these tables. props/events/methods/kind/
+# node_type are lower-case names of DG_PROP_* (props/drawgui.props.toml, which
+# carries each prop's value type), DG_EVENT_*, DG_METHOD_* (signatures: the
+# DG_METHOD_ constant docs / dg_call), DG_COMPONENT_*, DG_NODE_TYPE_*.
+# A kind's full declaration = its base's lists + its own.
+# ---------------------------------------------------------------------------
+
+[[component_base]]
+name = "node"
+props = ["width", "height", "background_color", "disabled", "tooltip"]
+events = ["click", "focus_changed", "blur", "resized", "key"]
+methods = ["focus"]
+
+[[component]]
+name = "box"
+kind = "BOX"
+node_type = "BOX"
+base = "node"
+summary = "Primitive: plain box (DG_NODE_TYPE_BOX)."
+props = []
+events = []
+methods = []
+parts = []
+
+[[component]]
+name = "text"
+kind = "TEXT"
+node_type = "LABEL"
+base = "node"
+summary = "Primitive: static text (DG_NODE_TYPE_LABEL)."
+props = ["text"]
+events = []
+methods = []
+parts = []
+
+[[component]]
+name = "image"
+kind = "IMAGE"
+node_type = "IMAGE"
+base = "node"
+summary = "Primitive: image (DG_NODE_TYPE_IMAGE)."
+props = []
+events = []
+methods = []
+parts = []
+
+[[component]]
+name = "icon"
+kind = "ICON"
+node_type = "IMAGE"
+base = "node"
+summary = "Primitive: icon (an IMAGE node; set the icon with dg_node_set_icon())."
+props = []
+events = []
+methods = []
+parts = []
+
+[[component]]
+name = "scroll"
+kind = "SCROLL"
+node_type = "SCROLL_VIEW"
+base = "node"
+summary = "Primitive: scroll view (DG_NODE_TYPE_SCROLL_VIEW)."
+props = ["scroll_axis", "overflow_x", "overflow_y", "scrollbar"]
+events = ["scroll"]
+methods = ["scroll_to"]
+parts = ["scrollbar", "thumb"]
+
+[[component]]
+name = "lazy"
+kind = "LAZY"
+node_type = "LIST"
+base = "node"
+summary = "Primitive: lazy container (DG_NODE_TYPE_LIST; arm it with dg_lazy_set())."
+props = []
+events = ["scroll", "row_bind", "row_released", "select", "activate"]
+methods = ["scroll_to", "refresh"]
+parts = ["row"]
+
+[[component]]
+name = "table"
+kind = "TABLE"
+node_type = "SCROLL_VIEW"
+base = "node"
+summary = "ABI 0.22: scroll(h) + sticky header row + lazy body (a DG_NODE_TYPE_SCROLL_VIEW node composed by dg_create)."
+props = ["row_height", "selected", "select_mode", "selected_rows"]
+events = ["select", "activate", "sort", "resize", "scroll"]
+methods = ["sort_by", "scroll_to", "refresh", "set_column_width"]
+parts = ["header", "cell", "row", "resizer"]
+
+[[component]]
+name = "list"
+kind = "LIST"
+node_type = "LIST"
+base = "node"
+summary = "ABI 0.25: the lazy list as a component (DG_NODE_TYPE_LIST)."
+props = ["row_height", "count", "selected", "select_mode", "selected_rows"]
+events = ["select", "activate", "scroll"]
+methods = ["scroll_to", "refresh", "select"]
+parts = ["row"]
+
+[[component]]
+name = "tree"
+kind = "TREE"
+node_type = "LIST"
+base = "node"
+summary = "ABI 0.25: LIST over a DG_MODEL_TREE model (dg_model_attach rejects other models)."
+props = ["row_height", "expanded_keys", "lazy", "count", "selected"]
+events = ["select", "activate", "toggle", "scroll"]
+methods = ["scroll_to", "refresh", "select", "expand", "collapse"]
+parts = ["row", "chevron", "indent"]
+
+[[component]]
+name = "grid"
+kind = "GRID"
+node_type = "LIST"
+base = "node"
+summary = "ABI 0.25: virtual grid (a lazy list whose rows each hold N cells `.cell`, fixed size, the provider/model is indexed by cell)."
+props = ["row_height", "columns", "cell_width", "cell_height", "min_cell_width", "gap_cells", "count", "selected"]
+events = ["select", "activate", "scroll"]
+methods = ["scroll_to", "refresh", "select"]
+parts = ["cell"]
+
+[[component]]
+name = "checkbox"
+kind = "CHECKBOX"
+node_type = "BOX"
+base = "node"
+summary = "ABI 0.23: row = toggle box (`.box`, class dg-checkbox, :checked) + `.mark` + `.label` (DG_PROP_TEXT)."
+props = ["checked", "text"]
+events = ["toggle", "change"]
+methods = ["toggle", "get_value"]
+parts = ["box", "mark", "label"]
+
+[[component]]
+name = "radio"
+kind = "RADIO"
+node_type = "BOX"
+base = "node"
+summary = "ABI 0.23: like CHECKBOX with `.dot`; radios of one set are exclusive (the parent RADIO_GROUP, else DG_PROP_RADIO_GROUP id, default 0 per app)."
+props = ["checked", "text", "value", "radio_group"]
+events = ["change", "select"]
+methods = ["select", "get_value"]
+parts = ["box", "dot", "label"]
+
+[[component]]
+name = "radio_group"
+kind = "RADIO_GROUP"
+node_type = "BOX"
+base = "node"
+summary = "ABI 0.23: column container owning a radio set; child radios created with this parent join it, dg_set_items() (`text` or `key<TAB>text` lines) builds them."
+props = ["value"]
+events = ["change", "select"]
+methods = ["select", "get_value"]
+parts = ["radio"]
+
+[[component]]
+name = "switch"
+kind = "SWITCH"
+node_type = "BOX"
+base = "node"
+summary = "ABI 0.23: CHECKBOX behaviour with `.track` (class dg-switch) and `.thumb` parts."
+props = ["checked", "text"]
+events = ["toggle", "change"]
+methods = ["toggle", "get_value"]
+parts = ["track", "thumb", "label"]
+
+[[component]]
+name = "button"
+kind = "BUTTON"
+node_type = "BOX"
+base = "node"
+summary = "ABI 0.24: pressable BOX row (class dg-button) with `.label` (DG_PROP_TEXT) and `.icon` parts (created on first use); CLICK also queues ACTIVATE on this node."
+props = ["text", "checked"]
+events = ["activate"]
+methods = []
+parts = ["label", "icon"]
+
+[[component]]
+name = "slider"
+kind = "SLIDER"
+node_type = "SLIDER"
+base = "node"
+summary = "ABI 0.24: the native slider node (DG_NODE_TYPE_SLIDER) as a kind: MIN_VALUE/MAX_VALUE/STEP/VALUE; arrows, PageUp/PageDown, Home/End and drag are native; every user change queues CHANGE (value) next to"
+props = ["min_value", "max_value", "step", "value"]
+events = ["change"]
+methods = ["get_value"]
+parts = ["track", "fill", "thumb"]
+
+[[component]]
+name = "progress"
+kind = "PROGRESS"
+node_type = "PROGRESS"
+base = "node"
+summary = "ABI 0.24: the native progress node (DG_NODE_TYPE_PROGRESS) as a kind: VALUE 0..1, INDETERMINATE = endless sweep."
+props = ["value", "indeterminate", "min", "max"]
+events = []
+methods = ["get_value"]
+parts = ["track", "bar"]
+
+[[component]]
+name = "splitter"
+kind = "SPLITTER"
+node_type = "BOX"
+base = "node"
+summary = "ABI 0.24: BOX holding parts `first`, `handle`, `second` (put content into the panes)."
+props = ["value", "direction", "orientation"]
+events = ["change", "resize"]
+methods = ["get_value"]
+parts = ["first", "handle", "second"]
+
+[[component]]
+name = "titlebar"
+kind = "TITLEBAR"
+node_type = "BOX"
+base = "node"
+summary = "ABI 0.24: dg_create() builds the window's built-in title bar (dg_titlebar_create) under the parent; DG_PROP_TEXT = title; part `slot`."
+props = ["text"]
+events = []
+methods = []
+parts = ["slot"]
+
+[[component]]
+name = "popup"
+kind = "POPUP"
+node_type = "BOX"
+base = "node"
+summary = "ABI 0.27: a popup on the window's overlay layer: a column BOX (class dg-popup) whose children are the content; it takes no space where it was created (it hangs on the window root, out of flow) and is "
+props = ["placement", "modal", "offset", "dismiss", "open", "close_reason"]
+events = ["open", "close"]
+methods = ["open", "close"]
+parts = ["backdrop"]
+
+[[component]]
+name = "dropdown"
+kind = "DROPDOWN"
+node_type = "BOX"
+base = "node"
+summary = "ABI 0.28: field (`.field` label of the selected item, DG_PROP_TEXT = placeholder) + `.arrow` + a popup list (parts `popup`, `item:N`)."
+props = ["text", "placement", "open", "selected", "count", "item_text"]
+events = ["select", "change", "open", "close"]
+methods = ["open", "close", "select", "get_value", "add_item", "remove_item"]
+parts = ["field", "arrow", "popup", "item"]
+
+[[component]]
+name = "menu"
+kind = "MENU"
+node_type = "BOX"
+base = "node"
+summary = "ABI 0.28: a hidden host owning a popup per level."
+props = ["placement", "open", "count"]
+events = ["activate", "open", "close"]
+methods = ["open", "close"]
+parts = ["menu", "popup", "item"]
+
+[[component]]
+name = "menubar"
+kind = "MENUBAR"
+node_type = "BOX"
+base = "node"
+summary = "ABI 0.28: a row of `.bar-item` titles (the root items of a MENU-style model/ITEMS); a title opens its children as a menu popup under it (click, Down or Enter), Left/Right switch between titles (also f"
+props = ["open", "count"]
+events = ["activate", "open", "close"]
+methods = ["open", "close"]
+parts = ["title", "menu", "item"]
+
+[[component]]
+name = "tooltip"
+kind = "TOOLTIP"
+node_type = "BOX"
+base = "node"
+summary = "ABI 0.28: a non-modal popup (class dg-tooltip; DG_PROP_TEXT, DG_PROP_PLACEMENT default BOTTOM, DG_PROP_DELAY ms default 500) shown after the pointer rests over its PARENT node for the delay and hidden"
+props = ["text", "placement", "open", "delay"]
+events = ["open", "close"]
+methods = ["open", "close"]
+parts = ["tooltip", "text"]
+
+[[component]]
+name = "dialog"
+kind = "DIALOG"
+node_type = "BOX"
+base = "node"
+summary = "ABI 0.28: a modal popup centred in the window with parts `title` (DG_PROP_TEXT), `body` (a column: put content in it, or DG_PROP_BODY text), `buttons` (dg_set_items: `key<TAB>label` lines make buttons"
+props = ["text", "body", "open"]
+events = ["activate", "open", "close"]
+methods = ["open", "close"]
+parts = ["backdrop", "title", "body", "buttons", "button"]
+
+[[component]]
+name = "tabs"
+kind = "TABS"
+node_type = "BOX"
+base = "node"
+summary = "ABI 0.28: `.tab-bar` of `.tab` boxes (with an `.indicator` part under the selected one, class `selected`) + one `.panel` box per tab (part `panel:KEY` / `panel` = the selected one; only the selected p"
+props = ["selected", "count", "item_text"]
+events = ["select", "change"]
+methods = ["select", "get_value", "add_item", "remove_item"]
+parts = ["bar", "tab", "indicator", "panel"]
+
+[[component]]
+name = "text_field"
+kind = "TEXT_FIELD"
+node_type = "TEXT_FIELD"
+base = "node"
+summary = "Primitive: single-line editor."
+props = ["text", "placeholder", "max_length"]
+events = ["text_changed", "submit", "composition"]
+methods = []
+parts = ["caret", "selection", "placeholder"]
+
+[[component]]
+name = "text_area"
+kind = "TEXT_AREA"
+node_type = "TEXT_AREA"
+base = "node"
+summary = "Primitive: multi-line editor."
+props = ["text", "placeholder", "max_length"]
+events = ["text_changed", "composition", "scroll"]
+methods = ["scroll_to"]
+parts = ["caret", "selection", "placeholder", "scrollbar", "thumb"]
