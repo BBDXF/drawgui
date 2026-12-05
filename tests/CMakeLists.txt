@@ -70,30 +70,17 @@ add_executable(drawgui_unit_test
   unit/test_clip.cpp
   unit/test_opacity.cpp
   unit/test_opacity_damage.cpp
-  unit/test_interaction.cpp
   unit/test_widget_pipeline.cpp
   unit/test_layout.cpp
   unit/test_text.cpp
   unit/test_style_theme.cpp
   unit/test_scroll.cpp
-  unit/test_list.cpp
-  unit/test_scrollbar.cpp
-  unit/test_form_controls.cpp
-  unit/test_text_input.cpp
   unit/test_border_paint.cpp
   unit/test_complex_props.cpp
-  unit/test_image.cpp
   unit/test_image_formats.cpp
   unit/test_image_lifecycle.cpp
-  unit/test_animation.cpp
   unit/test_skia_textlayout_smoke.cpp
   unit/test_grapheme.cpp
-  unit/test_text_edit.cpp
-  unit/test_editor_polish.cpp
-  unit/test_focus.cpp
-  unit/test_disabled.cpp
-  unit/test_dropdown.cpp
-  unit/test_tooltip.cpp
   unit/test_shortcuts.cpp
   unit/test_shortcut_routing.cpp
   unit/test_node_removal.cpp
@@ -124,8 +111,11 @@ add_executable(drawgui_unit_test
 # src/abi/abi_impl.cpp) rather than assuming SDL3 is always present the way
 # every OTHER file in this list already gets to.
 if(DRAWGUI_HAVE_SDL3)
-  target_sources(drawgui_unit_test PRIVATE unit/test_clipboard.cpp
+  target_sources(drawgui_unit_test PRIVATE
+    unit/test_input_focus.cpp
     unit/test_popup.cpp
+    unit/test_components.cpp
+    unit/test_collections.cpp
     unit/test_first_frame_present.cpp
   unit/test_hidpi.cpp
     unit/test_expose_repaint.cpp
@@ -137,33 +127,17 @@ if(DRAWGUI_HAVE_SDL3)
     unit/test_abi_window_ops.cpp
     unit/test_abi_components_registry.cpp
     unit/test_abi_model.cpp
-    unit/test_abi_table.cpp
-    unit/test_abi_toggle.cpp
     unit/test_default_fill.cpp
-    unit/test_abi_controls.cpp
-    unit/test_abi_popup.cpp
-    unit/test_abi_overlays.cpp
-    unit/test_abi_collections.cpp
     unit/test_abi_res.cpp
-    unit/test_text_area.cpp
     unit/test_cursor.cpp
     unit/test_scrollbar_abi.cpp
     unit/test_scroll_both_axes.cpp
-    unit/test_ui_components.cpp
-    unit/test_data_controls.cpp
     unit/test_app_events.cpp
-    unit/test_runtime_input.cpp
-    unit/test_runtime_components.cpp
-    unit/test_runtime_polish.cpp
-    unit/test_runtime_form_controls.cpp
     unit/test_runtime_loop.cpp
-    unit/test_runtime_rows.cpp
     unit/test_abi_rows.cpp
     unit/test_abi_list_scale.cpp
     unit/test_runtime_loop2.cpp
     unit/test_abi_runtime_loop2.cpp
-    unit/test_runtime_menus.cpp
-    unit/test_runtime_focus_fixes.cpp
     unit/test_abi_menus.cpp
     unit/test_abi_image_lifecycle.cpp
     unit/test_abi_wake_stress.cpp

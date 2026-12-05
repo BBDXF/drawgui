@@ -1,16 +1,22 @@
-// ABI 0.25 LIST / TREE / GRID kinds; injected key + pointer events.
+// LIST/TABLE/TREE/GRID through the C ABI: models, sort, selection, lazy scroll.
+#include <algorithm>
+#include <chrono>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
-#include <chrono>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include <doctest/doctest.h>
 
 #include "drawgui/abi/drawgui.h"
 #include "drawgui/render/prop_ids.generated.h"
+#include "drawgui/ui/ui_context.h"
 #include "dg_test_env.h"
+
+
+namespace part0 {
 
 namespace {
 
@@ -297,45 +303,6 @@ TEST_SUITE("abi collections") {
     dg_model_destroy(m);
   }
 
-  TEST_CASE("list kind: items, SELECT by key, scroll_to") {
-    Env e;
-    dg_node_t* l = dg_create(e.root, DG_COMPONENT_LIST, nullptr, nullptr, 0);
-    REQUIRE(l != nullptr);
-    size(e, l, 200, 100);
-    REQUIRE(dg_set_items(l, "10\tone\n20\ttwo\n30\tthree") == DG_ERR_OK);
-    (void)e.pump();
-    dg_value k = f(20);
-    CHECK(dg_call(l, DG_METHOD_SELECT, &k, 1, nullptr) == DG_ERR_OK);
-    CHECK(dg_call(l, DG_METHOD_SCROLL_TO, &k, 1, nullptr) == DG_ERR_OK);
-    CHECK(dg_call(l, DG_METHOD_REFRESH, nullptr, 0, nullptr) == DG_ERR_OK);
-    CHECK(dg_call(l, DG_METHOD_EXPAND, &k, 1, nullptr) == DG_ERR_UNSUPPORTED);
-    CHECK(prop(l, DG_PROP_COUNT) >= 0);
-  }
-
-  TEST_CASE("grid bench: 20k cells, scroll") {
-    Env e;
-    const std::int32_t cols[1] = {DG_MODEL_COL_TEXT};
-    dg_model_t* m = dg_model_create(cols, 1, 0);
-    dg_model_batch(m, 1);
-    for (std::uint64_t k = 1; k <= 20000; ++k) { dg_model_add(m, k, 0); dg_model_set_text(m, k, 0, "cell"); }
-    dg_model_batch(m, 0);
-    dg_node_t* g = dg_create(e.root, DG_COMPONENT_GRID, nullptr, nullptr, 0);
-    size(e, g, 400, 200);
-    REQUIRE(setp(g, DG_PROP_CELL_WIDTH, 80) == DG_ERR_OK);
-    REQUIRE(setp(g, DG_PROP_CELL_HEIGHT, 40) == DG_ERR_OK);
-    REQUIRE(dg_model_attach(g, m) == DG_ERR_OK);
-    (void)e.pump();
-    const auto t0 = std::chrono::steady_clock::now();
-    const int steps = 60;
-    for (int i = 1; i <= steps; ++i) {
-      REQUIRE(dg_node_scroll_to(g, 0, i * 700, 0) == DG_ERR_OK);
-      REQUIRE(dg_wait_events(e.app, 0) >= 0);
-    }
-    const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count() / steps;
-    MESSAGE("grid 20k cells (5 cols, 4000 rows): " << ms << " ms per scroll step");
-    CHECK(ms < 50.0);
-    dg_model_destroy(m);
-  }
   TEST_CASE("component props: progress MIN/MAX, splitter ORIENTATION, unsupported kinds") {
     Env e;
     dg_node_t* p = dg_create(e.root, DG_COMPONENT_PROGRESS, nullptr, nullptr, 0);
@@ -359,3 +326,269 @@ TEST_SUITE("abi collections") {
     CHECK(setp(sp, DG_PROP_ORIENTATION, 1) == DG_ERR_TYPE_MISMATCH);
   }
 }
+
+}  // namespace part0
+
+namespace part1 {
+
+namespace {
+
+struct Env {
+  dg_app_t* app = nullptr;
+  dg_node_t* root = nullptr;
+  Env() {
+    dg::set_dummy_driver();
+    app = dg_app_create(nullptr);
+    REQUIRE(app != nullptr);
+    dg_window_opts o{};
+    o.size = sizeof(o);
+    o.title = "t";
+    o.width = 400;
+    o.height = 300;
+    dg_window_t* w = dg_window_create(app, &o);
+    REQUIRE(w != nullptr);
+    root = dg_node_create(app, DG_NODE_TYPE_BOX);
+    REQUIRE(dg_window_set_root(w, root) == DG_ERR_OK);
+  }
+  Env(const Env&) = delete;
+  Env& operator=(const Env&) = delete;
+  ~Env() { dg_app_destroy(app); }
+};
+
+std::uint64_t cells_seen = 0;
+std::uint64_t provider(dg_node_t*, std::int32_t op, std::int32_t index, dg_node_t* cell,
+                       std::int32_t built, void*) {
+  if (op == DG_PROVIDER_COUNT) return 5;
+  if (op == DG_PROVIDER_KEY) return static_cast<std::uint64_t>(index) + 1;
+  if (op == DG_PROVIDER_CELL && cell != nullptr && built >= 0) ++cells_seen;
+  return 0;
+}
+}  // namespace
+
+TEST_SUITE("abi table") {
+  TEST_CASE("model feed: table sorts the view; provider CELL") {
+    Env e;
+    dg_node_t* t = dg_create(e.root, DG_COMPONENT_TABLE, nullptr, nullptr, 0);
+    REQUIRE(t != nullptr);
+    REQUIRE(dg_set_columns(t, "Name\t100\t\t\t\tl\ts\nN\t60\t\t\t\tr\ts") == DG_ERR_OK);
+    const std::int32_t cols[] = {DG_MODEL_COL_TEXT, DG_MODEL_COL_NUMBER};
+    dg_model_t* m = dg_model_create(cols, 2, 0);
+    const char* names[] = {"b", "c", "a"};
+    for (std::uint64_t k = 1; k <= 3; ++k) {
+      dg_model_add(m, k, 0);
+      dg_model_set_text(m, k, 0, names[k - 1]);
+      dg_model_set_number(m, k, 1, static_cast<float>(k));
+    }
+    REQUIRE(dg_model_attach(t, m) == DG_ERR_OK);  // a table shows it in its body
+    CHECK(dg_model_count(m, t, 0) == 3);
+    dg_value v{};
+    v.size = sizeof v;
+    v.type = DG_VALUE_FLOAT;
+    v.number = 0;
+    REQUIRE(dg_call(t, DG_METHOD_SORT_BY, &v, 1, nullptr) == DG_ERR_OK);
+    std::uint64_t k = 0;
+    dg_model_key_at(m, t, 0, &k);
+    CHECK(k == 3);  // "a" first
+    dg_value dsc[2] = {};
+    dsc[0].size = dsc[1].size = sizeof(dg_value);
+    dsc[0].type = DG_VALUE_FLOAT;
+    dsc[1].type = DG_VALUE_BOOL;  // ascending = false
+    REQUIRE(dg_call(t, DG_METHOD_SORT_BY, dsc, 2, nullptr) == DG_ERR_OK);
+    dg_model_key_at(m, t, 0, &k);
+    CHECK(k == 2);  // "c"
+    v.number = 2;   // key 2 by SCROLL_TO
+    v.bits = 0;
+    v.number = 3;
+    CHECK(dg_call(t, DG_METHOD_SCROLL_TO, &v, 1, nullptr) == DG_ERR_OK);
+    v.number = 1;
+    CHECK(dg_node_set_prop(t, DG_PROP_SELECTED, &v) == DG_ERR_OK);
+    dg_value got{};
+    got.size = sizeof got;
+    CHECK(dg_node_get_prop(t, DG_PROP_SELECTED, &got) == DG_ERR_OK);
+    CHECK(got.number == 1);
+    dg_model_destroy(m);
+
+    dg_node_t* t2 = dg_create(e.root, DG_COMPONENT_TABLE, nullptr, nullptr, 0);
+    REQUIRE(dg_set_columns(t2, "A\t100\nB\t100") == DG_ERR_OK);
+    CHECK(dg_set_provider(t2, &provider, nullptr) == DG_ERR_OK);
+    CHECK(dg_set_items(t2, "x") == DG_ERR_UNSUPPORTED);
+    CHECK(dg_call(t2, DG_METHOD_REFRESH, nullptr, 0, nullptr) == DG_ERR_OK);
+  }
+}
+
+}  // namespace part1
+
+namespace part9 {
+namespace {
+struct Env {
+  dg_app_t* app = nullptr;
+  dg_window_t* win = nullptr;
+  dg_node_t* root = nullptr;
+  std::vector<dg_event> log;
+  Env() {
+    dg::set_dummy_driver();
+    app = dg_app_create(nullptr);
+    REQUIRE(app != nullptr);
+    dg_window_opts o{};
+    o.size = sizeof o;
+    o.title = "t";
+    o.width = 400;
+    o.height = 300;
+    win = dg_window_create(app, &o);
+    REQUIRE(win != nullptr);
+    root = dg_node_create(app, DG_NODE_TYPE_BOX);
+    REQUIRE(dg_window_set_root(win, root) == DG_ERR_OK);
+    pump();
+  }
+  Env(const Env&) = delete;
+  Env& operator=(const Env&) = delete;
+  ~Env() { dg_app_destroy(app); }
+  void pump(int rounds = 3) {
+    for (int i = 0; i < rounds; ++i) {
+      REQUIRE(dg_wait_events(app, 5) >= 0);
+      dg_event ev[64];
+      const std::int32_t n = dg_poll_events(app, ev, 64);
+      log.insert(log.end(), ev, ev + n);
+    }
+  }
+  void key(const char* k) {
+    REQUIRE(dg_debug_post_key(win, 1, k) == DG_ERR_OK);
+    REQUIRE(dg_debug_post_key(win, 0, k) == DG_ERR_OK);
+    pump();
+  }
+  void click_row(dg_node_t* list, int row) {
+    dg_node_t* r = dg_component_part(list, ("row:" + std::to_string(row)).c_str());
+    REQUIRE(r != nullptr);
+    std::int32_t x = 0, y = 0, w = 0, h = 0;
+    REQUIRE(dg_node_get_rect(r, &x, &y, &w, &h) == DG_ERR_OK);
+    REQUIRE(dg_debug_warp_pointer(win, x + 10, y + h / 2) == DG_ERR_OK);
+    pump(2);
+    REQUIRE(dg_debug_post_pointer_button(win, 1, x + 10, y + h / 2) == DG_ERR_OK);
+    REQUIRE(dg_debug_post_pointer_button(win, 0, x + 10, y + h / 2) == DG_ERR_OK);
+    pump();
+  }
+  dg_node_t* list(const char* items, int h = 200) {
+    dg_node_t* l = dg_create(root, DG_COMPONENT_LIST, nullptr, nullptr, 0);
+    REQUIRE(l != nullptr);
+    pump();
+    dg_value a{}, b{};
+    a.size = b.size = sizeof a;
+    a.type = b.type = DG_VALUE_LENGTH;
+    a.bits = b.bits = DG_LENGTH_UNIT_PX;
+    a.number = 300;
+    b.number = static_cast<float>(h);
+    dg_node_set_prop(l, DG_PROP_WIDTH, &a);
+    dg_node_set_prop(l, DG_PROP_HEIGHT, &b);
+    REQUIRE(dg_set_items(l, items) == DG_ERR_OK);
+    pump();
+    return l;
+  }
+};
+std::string rows_of(dg_node_t* n) {
+  std::uint32_t len = 0;
+  REQUIRE(dg_node_get_prop_text(n, DG_PROP_SELECTED_ROWS, nullptr, 0, &len) == DG_ERR_OK);
+  std::string s(len, '\0');
+  REQUIRE(dg_node_get_prop_text(n, DG_PROP_SELECTED_ROWS, s.data(), len, &len) == DG_ERR_OK);
+  return s;
+}
+void set_mode(dg_node_t* n, int m) {
+  dg_value v{};
+  v.size = sizeof v;
+  v.type = DG_VALUE_ENUM;
+  v.bits = static_cast<std::uint32_t>(m);
+  REQUIRE(dg_node_set_prop(n, DG_PROP_SELECT_MODE, &v) == DG_ERR_OK);
+}
+int count_ev(const std::vector<dg_event>& l, std::uint32_t k, dg_node_t* n) {
+  int c = 0;
+  for (const auto& e : l) c += (e.kind == k && e.node == n) ? 1 : 0;
+  return c;
+}
+
+}  // namespace
+
+TEST_SUITE("collections extra") {
+  TEST_CASE("list: single mode click selects one row and raises SELECT") {
+    Env e;
+    dg_node_t* l = e.list("1\ta\n2\tb\n3\tc\n4\td");
+    e.log.clear();
+    e.click_row(l, 1);
+    CHECK(rows_of(l) == "1");
+    CHECK(count_ev(e.log, DG_EVENT_SELECT, l) == 1);
+    e.click_row(l, 2);
+    CHECK(rows_of(l) == "2");
+  }
+
+  TEST_CASE("list: multi mode - Ctrl+A selects all, Down collapses to the focus row, mode switch keeps focus row") {
+    Env e;
+    dg_node_t* l = e.list("1\ta\n2\tb\n3\tc\n4\td");
+    set_mode(l, 1);
+    e.click_row(l, 1);
+    e.key("Mod+A");
+    CHECK(rows_of(l) == "0,1,2,3");
+    set_mode(l, 0);
+    CHECK(rows_of(l).find(',') == std::string::npos);
+  }
+
+  TEST_CASE("list: SELECTED_ROWS is settable and silent; single mode keeps at most one row") {
+    Env e;
+    dg_node_t* l = e.list("1\ta\n2\tb\n3\tc\n4\td");
+    set_mode(l, 1);
+    e.log.clear();
+    REQUIRE(dg_node_set_text(l, DG_PROP_SELECTED_ROWS, "0,2", 3) == DG_ERR_OK);
+    e.pump();
+    CHECK(rows_of(l) == "0,2");
+    CHECK(count_ev(e.log, DG_EVENT_SELECT, l) == 0);
+    set_mode(l, 0);
+    REQUIRE(dg_node_set_text(l, DG_PROP_SELECTED_ROWS, "1,3", 3) == DG_ERR_OK);
+    CHECK(rows_of(l).find(',') == std::string::npos);
+  }
+
+  TEST_CASE("table: SORT_BY a column, descending, then -1 clears the indicator") {
+    Env e;
+    dg_node_t* t = dg_create(e.root, DG_COMPONENT_TABLE, nullptr, nullptr, 0);
+    REQUIRE(t != nullptr);
+    REQUIRE(dg_set_columns(t, "Name\t100\t\t\t\tl\ts\nN\t60\t\t\t\tr\t") == DG_ERR_OK);
+    const std::int32_t cols[] = {DG_MODEL_COL_TEXT, DG_MODEL_COL_NUMBER};
+    dg_model_t* m = dg_model_create(cols, 2, 0);
+    const char* names[] = {"b", "c", "a"};
+    for (std::uint64_t k = 1; k <= 3; ++k) {
+      dg_model_add(m, k, 0);
+      dg_model_set_text(m, k, 0, names[k - 1]);
+    }
+    REQUIRE(dg_model_attach(t, m) == DG_ERR_OK);
+    dg_value v{};
+    v.size = sizeof v;
+    v.type = DG_VALUE_FLOAT;
+    v.number = 0;
+    std::uint64_t k = 0;
+    REQUIRE(dg_call(t, DG_METHOD_SORT_BY, &v, 1, nullptr) == DG_ERR_OK);
+    dg_model_key_at(m, t, 0, &k);
+    CHECK(k == 3);
+    dg_value two[2] = {v, v};
+    two[1].type = DG_VALUE_BOOL;
+    two[1].bits = 0;
+    REQUIRE(dg_call(t, DG_METHOD_SORT_BY, two, 2, nullptr) == DG_ERR_OK);
+    dg_model_key_at(m, t, 0, &k);
+    CHECK(k == 2);
+    v.number = 1;  // not sortable
+    CHECK(dg_call(t, DG_METHOD_SORT_BY, &v, 1, nullptr) == DG_ERR_NOT_APPLICABLE);
+    v.number = -1;
+    CHECK(dg_call(t, DG_METHOD_SORT_BY, &v, 1, nullptr) == DG_ERR_OK);
+    char buf[64];
+    std::uint32_t len = 0;
+    REQUIRE(dg_get_columns(t, buf, sizeof buf, &len) == DG_ERR_OK);
+    CHECK(std::string(buf, len).substr(0, 4) == "0\t-1");
+    dg_model_destroy(m);
+  }
+
+  TEST_CASE("table: multi-select mode and SELECTED_ROWS") {
+    Env e;
+    dg_node_t* t = dg_create(e.root, DG_COMPONENT_TABLE, nullptr, nullptr, 0);
+    REQUIRE(t != nullptr);
+    REQUIRE(dg_set_columns(t, "A\t100") == DG_ERR_OK);
+    set_mode(t, 1);
+    REQUIRE(dg_node_set_text(t, DG_PROP_SELECTED_ROWS, "", 0) == DG_ERR_OK);
+    CHECK(rows_of(t).empty());
+  }
+}
+}  // namespace part9
