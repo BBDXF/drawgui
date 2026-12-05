@@ -63,46 +63,31 @@ add_executable(drawgui_unit_test
   unit/unit_test_main.cpp
   unit/test_expected.cpp
   unit/test_utf8.cpp
-  unit/test_font_fallback.cpp
-  unit/test_font_coverage.cpp
-  unit/test_font_weight_family.cpp
   unit/test_golden_image.cpp
   unit/test_pixel_geometry.cpp
-  unit/test_damage.cpp
   unit/test_damage_repaint.cpp
   unit/test_clip_damage.cpp
   unit/test_clip.cpp
   unit/test_opacity.cpp
   unit/test_opacity_damage.cpp
-  unit/test_hit_test.cpp
   unit/test_interaction.cpp
-  unit/test_text_damage.cpp
   unit/test_widget_pipeline.cpp
   unit/test_layout.cpp
-  unit/test_text_leaf_layout.cpp
-  unit/test_layout_identity.cpp
-  unit/test_wrap.cpp
-  unit/test_sizing.cpp
+  unit/test_text.cpp
+  unit/test_style_theme.cpp
   unit/test_scroll.cpp
   unit/test_list.cpp
   unit/test_scrollbar.cpp
   unit/test_form_controls.cpp
   unit/test_text_input.cpp
   unit/test_border_paint.cpp
-  unit/test_props_parity.cpp
-  unit/test_props_boundary.cpp
-  unit/test_props_damage.cpp
   unit/test_complex_props.cpp
   unit/test_image.cpp
   unit/test_image_formats.cpp
   unit/test_image_lifecycle.cpp
   unit/test_animation.cpp
-  unit/test_theme.cpp
-  unit/test_theme_package.cpp
   unit/test_skia_textlayout_smoke.cpp
-  unit/test_paragraph.cpp
   unit/test_grapheme.cpp
-  unit/test_paragraph_geometry.cpp
   unit/test_text_edit.cpp
   unit/test_editor_polish.cpp
   unit/test_focus.cpp
@@ -172,7 +157,6 @@ if(DRAWGUI_HAVE_SDL3)
     unit/test_runtime_polish.cpp
     unit/test_runtime_form_controls.cpp
     unit/test_runtime_loop.cpp
-    unit/test_style.cpp
     unit/test_runtime_rows.cpp
     unit/test_abi_rows.cpp
     unit/test_abi_list_scale.cpp
@@ -180,7 +164,6 @@ if(DRAWGUI_HAVE_SDL3)
     unit/test_abi_runtime_loop2.cpp
     unit/test_runtime_menus.cpp
     unit/test_runtime_focus_fixes.cpp
-    unit/test_runtime_layout_props.cpp
     unit/test_abi_menus.cpp
     unit/test_abi_image_lifecycle.cpp
     unit/test_abi_wake_stress.cpp

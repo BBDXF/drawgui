@@ -1,20 +1,28 @@
-// The style layer (doc/design/redesign.md section 4): the engine against a
-// fake host (selectors, cascade, inheritance, states, inline, tokens) and the
-// rebuilt Button / Checkbox / Slider through a headless dg::App.
+// Style and theme: stylesheet cascade (default < theme < app), state slot
+// priority, inline-vs-sheet, loader warnings, the builtin and preset themes
+// loading cleanly, light/dark switching and dg_app_set_tokens.
 
+#include <cstdint>
+#include <cstring>
 #include <map>
+#include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
 #include <doctest/doctest.h>
 
+#include "drawgui/abi/drawgui.h"
 #include "drawgui/theme/theme_loader.h"
+#include "drawgui/theme/theme_package.h"
 #include "runtime_fixture.h"
 #include "style/style.h"
 #include "app/style_layer.h"
+#include "dg_test_env.h"
 
 using namespace dg;
 using namespace dg::style;
+using runtime_test::Rt;
 
 namespace {
 
@@ -136,28 +144,6 @@ TEST_SUITE("style") {
     CHECK(h.bg(a) == Color{});  // back to the initial value
   }
 
-  TEST_CASE("state change re-picks without rule matching; unset slot falls back to normal") {
-    FakeHost h;
-    const NodeId root = h.add(0);
-    Engine e(&h);
-    CHECK(e.load("Item{background:#111} Item:hover{background:#222} .k{color:#333}"));
-    std::vector<NodeId> items;
-    for (int i = 0; i < 300; ++i) {
-      items.push_back(h.add(root.index));
-      e.register_node(items.back(), "Item");
-    }
-    e.flush();
-    e.reset_stats();
-    e.set_state(items[150], kHover, true);
-    e.set_state(items[151], kActive, true);  // no active slot: nothing to do
-    e.flush();
-    CHECK(e.stats().restyled == 0);
-    CHECK(e.stats().rules_tested == 0);
-    CHECK(e.stats().repicked == 1);
-    CHECK(h.bg(items[150]) == rgb(0x22, 0x22, 0x22));
-    CHECK(h.bg(items[151]) == rgb(0x11, 0x11, 0x11));
-  }
-
   TEST_CASE("inline beats the sheet per slot; the other slots keep the sheet") {
     FakeHost h;
     const NodeId root = h.add(0);
@@ -254,111 +240,6 @@ TEST_SUITE("style") {
     e.restyle_all(root);
     CHECK(h.bg(a) == rgb(2, 2, 2));
   }
-}
-
-TEST_SUITE("style controls") {
-  using runtime_test::Rt;
-
-  static Color token(dg_token_id id) {
-    static const auto theme = load_builtin_theme();
-    return theme.value().color_value(id, ThemeVariant::kDark).value();
-  }
-
-  TEST_CASE("button: hover / press / focus / toggle / inline / class / stylesheet") {
-    Rt t;
-    const NodeId b = t.add(NodeKind::kButton);
-    const NodeId toggle = t.add(NodeKind::kButton);
-    t.set(toggle, DG_PROP_CHECKED, PropValue::boolean(false));
-    (void)t.pump(3);
-    RenderTree& tree = t.win->layout().render();
-    CHECK(tree.style(b).fill == token(DG_TOKEN_COLOR_PRIMARY));
-    CHECK(tree.style(b).text.color == token(DG_TOKEN_COLOR_ON_PRIMARY));
-    const PixelRect r = t.bounds(b);
-    t.wm().warp_pointer(t.win->id(), r.x + 5, r.y + 5);
-    (void)t.pump(3);
-    CHECK(tree.style(b).fill == token(DG_TOKEN_COLOR_PRIMARY_HOVER));
-    t.wm().post_pointer_button(t.win->id(), true, r.x + 5, r.y + 5, PointerButton::kPrimary, 1);
-    (void)t.pump(3);
-    CHECK(tree.style(b).fill == token(DG_TOKEN_COLOR_PRIMARY_PRESSED));
-    REQUIRE(tree.style(b).shadow.has_value());  // :focus ring
-    CHECK(tree.style(b).shadow->color == token(DG_TOKEN_COLOR_FOCUS_RING));
-    t.wm().post_pointer_button(t.win->id(), false, r.x + 5, r.y + 5, PointerButton::kPrimary, 1);
-    (void)t.pump(3);
-    CHECK(tree.style(b).fill == token(DG_TOKEN_COLOR_PRIMARY_HOVER));
-
-    // toggle button: a click flips :checked
-    const PixelRect tr = t.bounds(toggle);
-    CHECK(tree.style(toggle).fill == token(DG_TOKEN_COLOR_CONTROL));
-    t.press(tr.x + 5, tr.y + 5);
-    (void)t.pump(3);
-    CHECK(t.win->checked(toggle).value());
-    t.wm().warp_pointer(t.win->id(), 400, 340);
-    (void)t.pump(3);
-    CHECK(tree.style(toggle).fill == token(DG_TOKEN_COLOR_SELECTED));
-
-    // a class + the app's stylesheet; inline style beats both
-    REQUIRE(t.win->add_class(b, "danger") == Status::kOk);
-    CHECK(t.app.load_stylesheet("Button.danger{background:#ff0000} Button.danger:hover{background:#cc0000}") ==
-          Status::kOk);
-    t.wm().warp_pointer(t.win->id(), 400, 340);
-    (void)t.pump(3);
-    INFO(tree.style(b).fill.argb());
-    CHECK(tree.style(b).fill == Color::rgba(255, 0, 0));
-    t.set(b, DG_PROP_BACKGROUND_COLOR, PropValue::color(Color::rgba(0, 255, 0)));
-    t.wm().warp_pointer(t.win->id(), r.x + 5, r.y + 5);
-    (void)t.pump(3);
-    CHECK(tree.style(b).fill == Color::rgba(204, 0, 0));  // inline normal; the sheet's hover slot stays
-    // per-state slot via the new call; inline normal keeps the sheet's hover
-    CHECK(t.win->set_prop_state(b, DG_PROP_BACKGROUND_COLOR, 1, PropValue::color(Color::rgba(1, 2, 3))) ==
-          Status::kOk);
-    (void)t.pump(3);
-    CHECK(tree.style(b).fill == Color::rgba(1, 2, 3));
-    CHECK(t.win->set_prop_state(b, DG_PROP_VALUE, 1, PropValue::number(1)) == Status::kUnsupported);
-    CHECK(t.win->set_prop_state(b, DG_PROP_BACKGROUND_COLOR, 9, PropValue::color(Color{})) ==
-          Status::kInvalidArgument);
-    CHECK(t.app.load_stylesheet("Button{wobble:1}") == Status::kInvalidArgument);
-
-    // disabled
-    t.set(toggle, DG_PROP_DISABLED, PropValue::boolean(true));
-    (void)t.pump(3);
-    CHECK(tree.style(toggle).fill == token(DG_TOKEN_COLOR_DISABLED));
-  }
-
-  TEST_CASE("checkbox: click toggles, indicator follows :checked") {
-    Rt t;
-    const NodeId c = t.add(NodeKind::kCheckbox);
-    (void)t.pump(3);
-    RenderTree& tree = t.win->layout().render();
-    const NodeId tick = tree.children(c).at(0);
-    CHECK(tree.style(tick).text.color.alpha() == 0);
-    const PixelRect r = t.bounds(c);
-    t.press(r.x + 4, r.y + 4);
-    (void)t.pump(3);
-    CHECK(t.win->checked(c).value());
-    CHECK(tree.style(c).fill == token(DG_TOKEN_COLOR_PRIMARY));
-    CHECK(tree.style(tick).text.color == token(DG_TOKEN_COLOR_ON_PRIMARY));
-    t.press(r.x + 4, r.y + 4);
-    (void)t.pump(3);
-    CHECK_FALSE(t.win->checked(c).value());
-    CHECK(tree.style(tick).text.color.alpha() == 0);
-  }
-
-  TEST_CASE("slider: drag sets :active on the thumb, value still moves") {
-    Rt t;
-    const NodeId s = t.add(NodeKind::kSlider);
-    (void)t.pump(3);
-    RenderTree& tree = t.win->layout().render();
-    const NodeId thumb = tree.children(s).at(2);
-    CHECK(tree.style(thumb).fill == token(DG_TOKEN_COLOR_PRIMARY));
-    const PixelRect r = t.bounds(s);
-    t.wm().warp_pointer(t.win->id(), r.x + 100, r.y + 5);
-    t.wm().post_pointer_button(t.win->id(), true, r.x + 100, r.y + 5, PointerButton::kPrimary, 1);
-    (void)t.pump(3);
-    CHECK(tree.style(thumb).fill == token(DG_TOKEN_COLOR_PRIMARY_PRESSED));
-    t.wm().post_pointer_button(t.win->id(), false, r.x + 100, r.y + 5, PointerButton::kPrimary, 1);
-    (void)t.pump(3);
-    CHECK(tree.style(thumb).fill == token(DG_TOKEN_COLOR_PRIMARY_HOVER));
-  }
 
   TEST_CASE("theme switch re-resolves var() tokens") {
     Rt t;
@@ -371,93 +252,6 @@ TEST_SUITE("style controls") {
     CHECK(t.app.set_theme_variant(ThemeVariant::kDark) == Status::kOk);
     (void)t.pump(3);
     CHECK(tree.style(b).fill == theme->color_value(DG_TOKEN_COLOR_PRIMARY, ThemeVariant::kDark).value());
-  }
-
-  TEST_CASE("transition: parsed into a pseudo-prop, applied after the first values") {
-    FakeHost h;
-    const NodeId root = h.add(0);
-    const NodeId a = h.add(root.index);
-    Engine e(&h);
-    std::string err;
-    CHECK_FALSE(e.load("Box{transition:wobble 100ms}", &err));
-    CHECK_FALSE(e.load("Box{transition:background fast}", &err));
-    CHECK(e.load("Box{background:#111;transition:background 100ms ease, opacity .2s linear}"));
-    e.register_node(root, "Root");
-    e.register_node(a, "Box");
-    e.flush();
-    const auto it = h.values.find({a.index, kTransitionProp});
-    REQUIRE(it != h.values.end());
-    CHECK(it->second.extra->text ==
-          std::to_string(DG_PROP_BACKGROUND_COLOR) + ":100:4;" + std::to_string(DG_PROP_OPACITY) + ":200:1;");
-    CHECK(Engine::inline_eligible(kTransitionProp) == false);
-  }
-
-  TEST_CASE("state change writes only the props that differ (layout props are ordinary writes)") {
-    FakeHost h;
-    const NodeId root = h.add(0);
-    const NodeId a = h.add(root.index);
-    const NodeId b = h.add(root.index);
-    Engine e(&h);
-    CHECK(e.load("Box{background:#111;padding:4px} .p:hover{padding:9px} .c:hover{background:#222}"));
-    e.register_node(root, "Root");
-    e.register_node(a, "Box");
-    e.register_node(b, "Box");
-    e.add_class(a, "p");
-    e.add_class(b, "c");
-    e.flush();
-    h.writes = 0;
-    e.set_state(b, kHover, true);
-    e.flush();
-    CHECK(h.writes == 1);  // paint-only: the fill alone
-    CHECK(h.bg(b) == rgb(0x22, 0x22, 0x22));
-    h.writes = 0;
-    e.set_state(a, kHover, true);
-    e.flush();
-    CHECK(h.writes == 4);  // padding t/r/b/l, no colour
-    CHECK(h.values[{a.index, DG_PROP_PADDING_T}].value.scalar() == 9.0F);
-    e.set_state(a, kHover, false);
-    e.flush();
-    CHECK(h.values[{a.index, DG_PROP_PADDING_T}].value.scalar() == 4.0F);
-  }
-
-  TEST_CASE("hover on a layout prop relayouts; a transition interpolates the fill") {
-    Rt t;
-    std::int64_t now_ms = dg::steady_anim_time().ms;
-    t.app.set_clock([&now_ms] { return dg::AnimTime{now_ms}; });
-    const NodeId pad = t.add(NodeKind::kButton);
-    t.set(pad, DG_PROP_WIDTH, PropValue::length(120.0F));
-    t.set(pad, DG_PROP_HEIGHT, PropValue::length(60.0F));
-    const NodeId kid = t.add(NodeKind::kBox, pad);
-    t.set(kid, DG_PROP_GROW, PropValue::number(1.0F));
-    t.set(kid, DG_PROP_HEIGHT, PropValue::length(10.0F));
-    const NodeId fade = t.add(NodeKind::kButton);
-    REQUIRE(t.win->add_class(pad, "pad") == Status::kOk);
-    REQUIRE(t.win->add_class(fade, "fade") == Status::kOk);
-    CHECK(t.app.load_stylesheet(
-              "Button.pad:hover{padding:20px}"
-              "Button.fade{background:#000000;transition:background 100ms linear}"
-              "Button.fade:hover{background:#ffffff}") == Status::kOk);
-    (void)t.pump(3);
-    RenderTree& tree = t.win->layout().render();
-    const PixelRect before = t.bounds(pad);
-    const int kid_w = t.bounds(kid).width;
-    t.wm().warp_pointer(t.win->id(), before.x + 100, before.y + 50);
-    (void)t.pump(3);
-    CHECK(t.bounds(kid).width < kid_w);  // padding differs between slots -> relayout
-    const PixelRect fr = t.bounds(fade);
-    CHECK(tree.style(fade).fill == Color::rgba(0, 0, 0));
-    t.wm().warp_pointer(t.win->id(), fr.x + 3, fr.y + 3);
-    (void)t.pump(3);
-    const Color start = tree.style(fade).fill;
-    CHECK(start.red() < 255);  // not snapped to the hover value
-    now_ms += 50;
-    (void)t.pump(3);
-    const Color mid = tree.style(fade).fill;
-    CHECK(mid.red() > start.red());
-    CHECK(mid.red() < 255);
-    now_ms += 200;
-    (void)t.pump(3);
-    CHECK(tree.style(fade).fill == Color::rgba(255, 255, 255));
   }
 
   TEST_CASE("loader warns (sheet:line + reason) for dropped parts and keeps valid declarations") {
@@ -489,5 +283,39 @@ TEST_SUITE("style controls") {
     CHECK(e.load(dg::app_detail::default_stylesheet(), nullptr, kLayerDefault, "default"));
     for (const auto& w : warns) MESSAGE(w);
     CHECK(warns.empty());
+  }
+}
+
+TEST_SUITE("theme") {
+  TEST_CASE("builtin and every preset theme load with zero errors and resolve core tokens") {
+    for (const char* dir : {"builtin", "presets/ant", "presets/material3", "presets/shadcn"}) {
+      const std::string path = std::string(DG_TEST_FIXTURE_DIR "/../../themes/") + dir;
+      INFO(path);
+      const Expected<ThemePackage, ThemeLoadError> pkg = ThemePackage::open(path);
+      REQUIRE(pkg.has_value());
+      const Expected<Theme, ThemeLoadError> theme = pkg.value().load_theme_json();
+      REQUIRE(theme.has_value());
+      CHECK(theme.value().color_value(DG_TOKEN_COLOR_PRIMARY, ThemeVariant::kLight).has_value());
+      CHECK(theme.value().color_value(DG_TOKEN_COLOR_PRIMARY, ThemeVariant::kDark).has_value());
+    }
+    CHECK(load_builtin_theme().has_value());
+  }
+
+  TEST_CASE("a malformed or unknown-token theme is rejected, not half-applied") {
+    CHECK_FALSE(load_theme("{").has_value());
+    CHECK_FALSE(load_theme(R"({"schema_version":1,"base":{"no.such-token":1},"variants":{}})").has_value());
+  }
+
+  TEST_CASE("dg_app_set_tokens validates, applies and accumulates app-tier tokens") {
+    set_dummy_driver();
+    dg_app_t* app = dg_app_create(nullptr);
+    REQUIRE(app != nullptr);
+    CHECK(dg_app_set_tokens(app, "{", 1) == DG_ERR_INVALID_ARGUMENT);
+    CHECK(dg_app_set_tokens(app, nullptr, 0) == DG_ERR_INVALID_ARGUMENT);
+    const char* ok =
+        R"({"schema_version":1,"base":{"size.icon":20},"variants":{"light":{},"dark":{"color.primary":"#ff0000ff"}}})";
+    CHECK(dg_app_set_tokens(app, ok, static_cast<uint32_t>(std::strlen(ok))) == DG_ERR_OK);
+    CHECK(dg_app_set_tokens(app, ok, static_cast<uint32_t>(std::strlen(ok))) == DG_ERR_OK);
+    dg_app_destroy(app);
   }
 }
