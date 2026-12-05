@@ -3,156 +3,95 @@
 [中文](README.zh-CN.md)
 
 drawgui is a lightweight, self-drawn GUI framework written in C++20. It draws
-every pixel itself with Skia on the CPU, opens windows through SDL3, and also
+every pixel itself with Skia on the CPU, opens windows through SDL3, and
 exports a pure C ABI, so any language that can call C functions can use it.
+A QuickJS host (`drawgui_qjs`) runs JavaScript programs against the same API.
 
-There are two ways to use it:
+## One uniform API
 
-- **C++**: the `dg::App` / `dg::Window` runtime. You create nodes, set
-  properties, and read events. The runtime handles layout, painting, input,
-  focus, popups and animation.
-- **C**: a thin C ABI (`include/drawgui/abi/drawgui.h`) over the same runtime.
+Every component, popups included, is driven the same way:
 
-## What makes it different
+| | C | JS |
+| --- | --- | --- |
+| create | `dg_create(parent, kind, name, init, n)` | `ui.<kind>(parent, props)`, `ui.create` |
+| properties | `dg_node_set_prop` / `dg_node_get_prop` | `node.set(name, v)` / `node.get(name)` |
+| events | `dg_on(node, event)`, then `dg_poll_events` | `node.on("select", fn)` |
+| methods | `dg_call(node, method, args, n, &ret)` | `node.call("select", key)` |
+| data | `dg_set_items`, `dg_set_provider`, `dg_model_*` | `ui.model({columns})` |
+| custom kinds | `dg_register_component`, `dg_component_emit` | `ui.register`, `ui.emit` |
+| theming | `dg_app_set_tokens`, `dg_theme_*` | `ui.setTokens` |
 
-- **Embeddable from any language.** The whole framework is reachable through a
-  pure C ABI. A host language needs no Dart VM, no QML engine and no embedded
-  browser, only the ability to call C functions. The ABI is generated from one
-  definition file (`abi/drawgui.def.toml`) and locked, so accidental breaking
-  changes fail the build.
-- **One runtime, two front doors.** The C ABI is a thin shell over the same
-  C++ `dg::App` runtime, not a second implementation. C and C++ programs get
-  the same behaviour.
-- **Does only the work that changed.** Layout runs at most once per frame and
-  only for dirty nodes; scrolling, typing, slider drags, list recycling, focus
-  changes and theme switches cause no relayout at all. Repaint is limited to
-  the damaged rectangle.
-- **Sleeps when idle.** With nothing animating, the event loop blocks and uses
-  no CPU. Animations wake it only while they run.
-- **Large data on a fixed budget.** Lists, trees and tables recycle a small
-  pool of row nodes, so 10,000 rows cost about the same as 20.
-- **Small dependency footprint.** CPU rendering with Skia, so no GPU and no
-  libGL. Text shaping for CJK, BiDi and complex scripts works without ICU data
-  files.
-- **Built-in, not bolted on.** Keyboard navigation, focus traps in dialogs,
-  shortcuts, tooltips, disabled states, theming and close confirmation are part
-  of the components; the app does not write glue code for them.
-- **Skia rendering quality.** Everything is drawn by Skia, the 2D engine
-  behind Chrome and Flutter: anti-aliased shapes and rounded corners, smooth
-  gradients, soft shadows, group opacity, vector SVG and high-quality text, the
-  same on every machine. Lower-level C++ code can still reach the Skia canvas
-  directly (see `examples/03_gallery`); a custom-paint node inside the
-  runtime is not available yet.
-- **Flexbox layout.** A layout model close to CSS Flexbox: row and column
-  direction, wrapping into several lines, `justify` (start/end/center,
-  space-between/around/evenly), `align` and `align_self`, `align_content` for
-  wrapped lines, `gap` and `run_gap`, `grow`/`shrink`/`basis`, min/max sizes,
-  `aspect_ratio`, percent and `auto` sizes, and absolute positioning with
-  `left`/`top`/`right`/`bottom`. Window resizes re-run only the parts that
-  depend on the new size.
-- **CSS-like styling.** 71 properties with familiar CSS names and meanings:
-  margin and padding, borders and rounded corners, linear and
-  radial gradients, box shadows, group opacity, and `overflow` clipping that
-  also clips hit testing. Each property has a numeric id, and simple values are
-  set from any language through one function, `dg_node_set_prop()`
-  (gradients and shadows are C++ only for now).
-- **Chinese and emoji out of the box.** One font family name covers Chinese,
-  Japanese, Korean and 9 other scripts plus colour emoji through automatic
-  font fallback. A language tag picks the right Han glyphs (Simplified,
-  Traditional, Japanese). Chinese text wraps correctly without spaces, and
-  editing moves by whole characters, so an emoji or a combined character is
-  never split.
-- **SVG icons as vectors.** SVG files are drawn as vectors, so icons stay
-  sharp at any size, and they can be tinted with a theme colour so they follow
-  light and dark themes. PNG, JPEG and WebP are supported too, with
-  fill/contain/cover/none fit modes.
-- **Checked by tests.** Every example has a self-check mode, rendering is
-  compared against golden images pixel by pixel, and the suite runs under
-  AddressSanitizer.
+```js
+import * as ui from "drawgui";
+const app = ui.createApp();
+const win = ui.createWindow(app, { title: "hello", width: 360, height: 200 });
+// ... root box, then:
+const label = ui.text(root, { text: "Clicked 0 times" });
+const button = ui.button(root, { text: "Click me" });
+let n = 0;
+button.on("activate", () => label.set("text", `Clicked ${++n} times`));
+ui.on(win, "window_closed", () => ui.quit(0));
+ui.run(app);
+```
+
+## Features
+
+- **Embeddable from any language.** The ABI is generated from one definition
+  file (`abi/drawgui.def.toml`) and locked, so accidental breaking changes fail
+  the build. Events are polled; there are no callbacks.
+- **Does only the work that changed, sleeps when idle.** Layout runs at most
+  once per frame for dirty nodes; scrolling, typing, focus and colour-theme
+  switches cause no relayout. With nothing animating the event loop blocks.
+- **Large data on a fixed budget.** List, tree, table and grid are virtualised
+  over keyed models (own sort, filter and selection per view): 100,000 rows
+  cost about the same as 20.
+- **Built-in behaviour.** Keyboard navigation, focus traps, shortcuts,
+  tooltips, disabled states, theming, close confirmation.
+- **Skia rendering** on the CPU (no GPU, no libGL): anti-aliasing, gradients,
+  shadows, vector SVG, high-quality text.
+- **Flexbox layout and CSS-like styling**: row/column/wrap, `justify`/`align`,
+  `grow`/`shrink`/`basis`, percent and `auto` sizes, absolute positioning,
+  borders, radii, opacity, `overflow`, plus a small stylesheet with parts and
+  `:hover`/`:checked`/… states.
+- **Text**: CJK, emoji, BiDi and complex scripts via automatic font fallback,
+  IME, selection, undo/redo, word and multi-click selection.
+- **Themes**: design tokens with light/dark variants; presets Fluent 2 (default),
+  Material 3, Ant, shadcn; external theme packs reload at runtime.
+- **Resource packs**: zips of themes, icons, fonts, images and JS, mounted at
+  runtime or bundled into an executable.
+- **Animation**: explicit animations and implicit transitions with easing,
+  finished events, and a reduced-motion switch.
+- **Windows**: several per app; title, size, position, fullscreen, icon,
+  borderless with a built-in title bar, native file dialogs, drag and drop.
 
 ## Components
 
-| Component | Description |
-| --- | --- |
-| Box | Container that lays out children as a row, column, wrap or absolute stack |
-| Label | Text, single-line or wrapped, with ellipsis |
-| Image | PNG/JPEG/WebP/SVG with fit modes and theme-coloured tint |
-| Button | Push button; with `checked` it becomes a toggle button; icon and text centred |
-| Checkbox | Check box with label |
-| Radio | Radio buttons grouped by a shared group id |
-| Slider | Horizontal value slider, mouse and keyboard |
-| TextField | Single-line editor: selection, clipboard, undo/redo, placeholder, max length, IME |
-| TextArea | Multi-line editor with soft wrap and per-line navigation |
-| ScrollView | Scrollable area with scrollbars, wheel and drag |
-| List | Virtualized list; rows can have icons, secondary text, check boxes and action buttons |
-| Tree | Virtualized expandable tree with the same rich rows |
-| Table | Virtualized table with sortable columns and rich rows |
-| Dropdown | Selection popup, also usable inside dialogs |
-| ProgressBar | Determinate or indeterminate progress |
-| Tabs | Tab strip with pages and disabled tabs |
-| MenuBar | Application menu bar with shortcut labels and F10/Alt keyboard mode |
-| Menu | Context or popup menu, opened by mouse, Menu key or Shift+F10 |
-| Tooltip | Hover tooltip on any node |
-| Dialog | Modal dialog with buttons, optional form content and a focus trap |
-
-Every node also supports the common properties: size, margin, padding,
-colours, borders, rounded corners, gradients, shadows, opacity, `visible`,
-`disabled`, mouse cursor and per-node user data (71 properties in total).
-
-## Other features
-
-- **Text**: CJK, emoji, BiDi and complex scripts, word wrap, selection,
-  clipboard, undo/redo and IME input.
-- **Input**: focus and Tab order, app-defined shortcuts (app-wide or per area),
-  keyboard context menus, double and triple click.
-- **Animation**: explicit animations and implicit transitions with easing
-  curves, a finished event, and a reduced-motion switch.
-- **Themes**: 20 design tokens, light and dark, and external theme packages
-  that reload while the app runs.
-- **Windows**: several windows per app, with title, size, position,
-  minimize/maximize, fullscreen, icon and close confirmation.
-- **C ABI** (version 0.2): 116 functions, 17 node types, 71 properties and 32
-  event kinds. Events are polled; there are no callbacks.
-
-## Resource packs and bundling
-
-Resource packs (plain zips: themes, icons, fonts, images, JS) are mounted at runtime and searched
-by priority; a minimal builtin pack (fluent2 theme + common Fluent icons) is always available.
-`dg_app_load_icon(app, "add", "regular", 0)`, `dg_theme_load_pack(app, "fluent2", &err)`,
-`dg_res_read()`. `drawgui_pack build|bundle|embed` and CMake `drawgui_add_pack()` build a pack
-and bundle it (with JS, optionally as bytecode) into an executable; `dgjs_sandbox_*` runs plugin
-scripts in an isolated context. The release also ships `drawgui-resources-<ver>.zip` with all
-themes and the full Fluent icon set. See [doc/resource-packs.md](doc/resource-packs.md).
+`box`, `text`, `image`, `icon`, `button` (toggle with `checked`), `checkbox`,
+`switch`, `radio`, `radio_group`, `slider`, `progress`, `text_field`,
+`text_area`, `scroll`, `splitter`, `list`, `tree`, `table`, `grid`, `tabs`,
+`dropdown`, `menu`, `menubar`, `popup`, `tooltip`, `dialog`, `titlebar`, and
+your own through `register`.
 
 ## Examples
 
-All examples are in `examples/` and are built with the project. Most have a
-`--verify` style flag that runs a self-check without a window.
+All in `examples/`; each has a self-check mode (C: `--verify`; JS: `DG_VERIFY=1`).
 
-| # | Example | What it shows |
-| --- | --- | --- |
-| 25 | `showcase` | **Start here.** Every feature in one window, split into tabs |
-| 29 | `enterprise` | A full asset-management app: menu bar, toolbar, tree, table, detail form, dialogs, shortcuts, light/dark theme |
-| 11, 12, 15 | `form_controls`, `text_input`, `list` | Basic controls, text editing, a 1000-item list |
-| 20, 26 | `multiline_text`, `text_area` | Wrapping, mixed scripts, multi-line editing |
-| 22, 23 | `dropdown_menu`, `menu_tooltip_dialog` | Dropdowns, context menus, tooltips, dialogs |
-| 27 | `data_widgets` | Progress bars, tabs, a 10,000-item tree and table |
-| 13, 16, 17, 18, 24 | `image`, `complex_properties`, `animation`, `theme`, `theme_package` | Images, gradients and shadows, animation, themes |
-| 19, 28 | `c_client`, `c_components` | Pure C programs using only the C ABI |
-| 00–10, 14, 21 | low-level examples | Rendering, damage, layout, clipping, opacity, scrolling, popups and focus built directly on the engine layers |
+| Example | What it shows |
+| --- | --- |
+| `01_hello_c`, `02_hello_js` | Smallest program: window, button, event |
+| `03_gallery` | Every component, light/dark, four theme presets |
+| `04_data` | Table, list, tree and grid on one 100,000-row model |
+| `05_text` | Text fields and areas, IME, CJK and font fallback |
+| `06_popups` | Dropdown, menus, menu bar, dialog, tooltip, tabs |
+| `07_custom` | App stylesheet and custom components |
+| `08_platform` | Multiple windows, custom title bar, HiDPI, clipboard, drag and drop |
 
-## Progress
+## Status
 
-- Works on **Linux** only, with SDL3 as the window backend.
-- Rendering is CPU-only; no GPU is needed.
-- The runtime, the widgets, and the desktop-app features listed above are
-  done and covered by tests: 43 CTest entries, 865 unit test cases and 8
-  golden images, all passing.
-- The C ABI is at version 0.2 and is not released yet, so it may still change.
-- Not done yet: Windows, macOS and mobile, accessibility, submenus, multiple
-  selection, cell editing, a custom-paint node, and language bindings (JavaScript is planned next).
-
-See `doc/limitations.md` for the full list of known gaps.
+- Linux with SDL3 is the verified platform; Windows has a manual checklist.
+- The C ABI has not been released yet and may still change.
+- Known gaps: macOS and mobile, accessibility, cell editing, custom-paint
+  node, gradient/shadow setters over the ABI. See `doc/limitations.md`.
 
 ## Build
 
@@ -164,5 +103,6 @@ ctest --test-dir build --output-on-failure
 ```
 
 The first configure downloads a prebuilt Skia and doctest. See
-`doc/getting-started.md` for prerequisites and first programs, and `doc/` for
-the guides and references.
+[doc/getting-started.md](doc/getting-started.md) for prerequisites and first
+programs, [doc/resource-packs.md](doc/resource-packs.md) for packs, and `doc/`
+for the guides and references.
