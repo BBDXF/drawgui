@@ -346,6 +346,13 @@ jobs:
           cat > notes.md <<'EOF'
           ## drawgui ${{ github.ref_name }}（预览版 / Preview）
 
+          ### preview.13 (ABI 0.32, 破坏性 / BREAKING)
+          - 统一组件 API：`dg_create` / `dg_node_set_prop` / `dg_call` / `dg_on` / `dg_set_provider(_ex)` / `dg_model` / `dg_component_info`；自定义组件 `dg_register_component` + `dg_component_emit`（JS `ui.register` / `ui.emit`）；旧的按类型函数已移除
+          - 新增：`dg_app_set_tokens`（运行时覆盖主题 token，JS `ui.setTokens`）；LIST/TABLE 多选（`select_mode`、`selected_rows`）；`selected` 统一为行号、可设置；`table.sort_by(-1)` 清除排序
+          - 修复：文字测量与溢出规则、按钮/开关外观、样式表警告、无模型列表的 count/selected/scroll_to、异步图片完成时目标节点已销毁
+          - 测试精简为 113 个用例；文档精简并提供中英两版
+          - *English:* uniform component API (`dg_create`/`dg_node_set_prop`/`dg_call`/`dg_on`/providers/models/`dg_component_info`), custom kinds via `dg_register_component` + `dg_component_emit` (JS `ui.register`/`ui.emit`); old per-type functions removed. New: `dg_app_set_tokens` (JS `ui.setTokens`), LIST/TABLE multi-select (`select_mode`, `selected_rows`), `selected` is a settable row index, `table.sort_by(-1)` clears the sort. Fixes: text measurement/overflow, button/switch visuals, stylesheet warnings, count/selected/scroll_to on lists without a model, async image completion for destroyed nodes. Tests cut to 113 cases; docs slimmed, English + Chinese.
+
           ### preview.12 (ABI 0.15)
           - `dg_node_set_image_id`：IMAGE/BOX 节点可显示共享的已解码图片；`dg_lazy_scroll_to_row` / `dg_lazy_get_range` 在首次布局前也可安全调用（目标延迟到首次布局）
           - *English:* `dg_node_set_image_id` shows shared decoded images on IMAGE/BOX nodes (ABI 0.15); `dg_lazy_scroll_to_row` / `dg_lazy_get_range` are safe before first layout (target deferred).
