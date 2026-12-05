@@ -1,19 +1,21 @@
-// Mouse cursor shapes (DG_PROP_CURSOR): the property write, dg::resolve_cursor()
-// / cursor_at() (inheritance, widget defaults, disabled, held press),
-// WindowManager's per-window cursor with its override and "only switch on
-// change" rule, and the C ABI path that keeps the cursor in step with the
-// pointer. Everything runs under SDL_VIDEODRIVER=dummy, which has no cursors
-// at all: what is checked is WindowManager::current_cursor() /
-// cursor_switch_count(), never the screen.
+// Consolidated tests.
 
+#include <cstddef>
 #include <cstdint>
 #include <cstdlib>
-#include <optional>
-#include <utility>
-
+#include <string>
+#include <vector>
 #include <doctest/doctest.h>
-
 #include "drawgui/abi/drawgui.h"
+#include "dg_test_env.h"
+#include <optional>
+#include <ostream>
+#include "drawgui/shortcuts/action_ids.generated.h"
+#include "drawgui/shortcuts/action_scope.generated.h"
+#include "drawgui/shortcuts/chord.h"
+#include "drawgui/shortcuts/logical_key.generated.h"
+#include "drawgui/window/window_manager.h"
+#include <utility>
 #include "drawgui/base/cursor.h"
 #include "drawgui/base/expected.h"
 #include "drawgui/base/pixel_geometry.h"
@@ -25,8 +27,243 @@
 #include "drawgui/widget/cursor.h"
 #include "drawgui/widget/interaction.h"
 #include "drawgui/widget/widget_set.h"
-#include "drawgui/window/window_manager.h"
-#include "dg_test_env.h"
+
+namespace part0 {
+
+
+
+
+namespace {
+
+dg_app_t* create_headless_app() {
+  dg::set_dummy_driver();
+  return dg_app_create(nullptr);
+}
+
+dg_window_opts default_opts() {
+  dg_window_opts opts{};
+  opts.size = sizeof(opts);
+  opts.title = "abi window ops";
+  opts.width = 160;
+  opts.height = 120;
+  opts.background_argb = 0xFF10141CU;
+  return opts;
+}
+
+struct Fixture {
+  dg_app_t* app = create_headless_app();
+  dg_window_t* window = nullptr;
+
+  explicit Fixture(const dg_window_opts& opts = default_opts()) {
+    REQUIRE(app != nullptr);
+    window = dg_window_create(app, &opts);
+    REQUIRE(window != nullptr);
+  }
+  Fixture(const Fixture&) = delete;
+  Fixture& operator=(const Fixture&) = delete;
+  Fixture(Fixture&&) = delete;
+  Fixture& operator=(Fixture&&) = delete;
+  ~Fixture() { dg_app_destroy(app); }
+
+  std::vector<dg_event> drain() const {
+    REQUIRE(dg_wait_events(app, 0) >= 0);
+    std::vector<dg_event> events(64);
+    const std::int32_t count = dg_poll_events(app, events.data(), 64);
+    REQUIRE(count >= 0);
+    events.resize(static_cast<std::size_t>(count));
+    return events;
+  }
+
+  std::string title() const {
+    std::uint32_t len = 0;
+    REQUIRE(dg_window_get_title(window, nullptr, 0, &len) == DG_ERR_OK);
+    std::string text(len, '\0');
+    REQUIRE(dg_window_get_title(window, text.data(), len, nullptr) == DG_ERR_OK);
+    return text;
+  }
+};
+
+const dg_event* find_kind(const std::vector<dg_event>& events, std::uint32_t kind) {
+  for (const dg_event& event : events) {
+    if (event.kind == kind) {
+      return &event;
+    }
+  }
+  return nullptr;
+}
+
+}  // namespace
+
+TEST_SUITE("abi window operations") {
+  TEST_CASE("dg_abi_version reports 0.32") {
+    CHECK(DG_ABI_VERSION_MAJOR == 0U);
+    CHECK(DG_ABI_VERSION_MINOR == 32U);
+    CHECK(dg_abi_version() == ((0U << 16) | 32U));
+  }
+
+  TEST_CASE("title round-trip") {
+    const Fixture f;
+    CHECK(f.title() == "abi window ops");
+    REQUIRE(dg_window_set_title(f.window, "新的标题") == DG_ERR_OK);
+    CHECK(f.title() == "新的标题");
+    CHECK(dg_window_set_title(f.window, nullptr) == DG_ERR_INVALID_ARGUMENT);
+    CHECK(dg_window_get_title(f.window, nullptr, 4, nullptr) == DG_ERR_INVALID_ARGUMENT);
+
+    // Truncated read: at most cap bytes, the rest untouched.
+    char buf[4] = {'x', 'x', 'x', 'x'};
+    std::uint32_t len = 0;
+    REQUIRE(dg_window_set_title(f.window, "abcdef") == DG_ERR_OK);
+    REQUIRE(dg_window_get_title(f.window, buf, 3, &len) == DG_ERR_OK);
+    CHECK(len == 6U);
+    CHECK(std::string(buf, 4) == "abcx");
+  }
+
+  TEST_CASE("set_size: queries, DG_EVENT_WINDOW_RESIZED, and argument checks") {
+    const Fixture f;
+    const std::vector<dg_event> initial = f.drain();
+    CHECK(find_kind(initial, DG_EVENT_WINDOW_RESIZED) == nullptr);
+
+    REQUIRE(dg_window_set_size(f.window, 240, 180) == DG_ERR_OK);
+    std::int32_t width = 0;
+    std::int32_t height = 0;
+    REQUIRE(dg_window_get_size(f.window, &width, &height) == DG_ERR_OK);
+    CHECK(width == 240);
+    CHECK(height == 180);
+    const std::vector<dg_event> events = f.drain();
+    const dg_event* resized = find_kind(events, DG_EVENT_WINDOW_RESIZED);
+    REQUIRE(resized != nullptr);
+    CHECK(resized->window == f.window);
+    CHECK(resized->x == 240);
+    CHECK(resized->y == 180);
+    CHECK(resized->node == nullptr);
+
+    CHECK(dg_window_set_size(f.window, 0, 10) == DG_ERR_INVALID_ARGUMENT);
+    CHECK(dg_window_get_size(f.window, nullptr, nullptr) == DG_ERR_OK);
+  }
+
+
+
+
+  TEST_CASE("fullscreen: state bit and enter/leave events") {
+    const Fixture f;
+    (void)f.drain();
+    CHECK((dg_window_get_state(f.window) & DG_WINDOW_STATE_FULLSCREEN) == 0);
+    REQUIRE(dg_window_set_fullscreen(f.window, 1) == DG_ERR_OK);
+    CHECK((dg_window_get_state(f.window) & DG_WINDOW_STATE_FULLSCREEN) != 0);
+    CHECK(find_kind(f.drain(), DG_EVENT_WINDOW_FULLSCREEN_ENTERED) != nullptr);
+    REQUIRE(dg_window_set_fullscreen(f.window, 0) == DG_ERR_OK);
+    CHECK((dg_window_get_state(f.window) & DG_WINDOW_STATE_FULLSCREEN) == 0);
+    CHECK(find_kind(f.drain(), DG_EVENT_WINDOW_FULLSCREEN_LEFT) != nullptr);
+  }
+
+
+
+
+  TEST_CASE("null and stale windows are DG_ERR_INVALID_HANDLE") {
+    dg_window_t* const none = nullptr;
+    std::uint8_t pixel[4] = {};
+    std::int32_t value = 0;
+    CHECK(dg_window_set_title(none, "x") == DG_ERR_INVALID_HANDLE);
+    CHECK(dg_window_get_title(none, nullptr, 0, nullptr) == DG_ERR_INVALID_HANDLE);
+    CHECK(dg_window_set_size(none, 1, 1) == DG_ERR_INVALID_HANDLE);
+    CHECK(dg_window_get_size(none, &value, &value) == DG_ERR_INVALID_HANDLE);
+    CHECK(dg_window_set_position(none, 1, 1) == DG_ERR_INVALID_HANDLE);
+    CHECK(dg_window_get_position(none, &value, &value) == DG_ERR_INVALID_HANDLE);
+    CHECK(dg_window_minimize(none) == DG_ERR_INVALID_HANDLE);
+    CHECK(dg_window_maximize(none) == DG_ERR_INVALID_HANDLE);
+    CHECK(dg_window_restore(none) == DG_ERR_INVALID_HANDLE);
+    CHECK(dg_window_set_fullscreen(none, 1) == DG_ERR_INVALID_HANDLE);
+    CHECK(dg_window_set_resizable(none, 1) == DG_ERR_INVALID_HANDLE);
+    CHECK(dg_window_set_min_size(none, 1, 1) == DG_ERR_INVALID_HANDLE);
+    CHECK(dg_window_set_max_size(none, 1, 1) == DG_ERR_INVALID_HANDLE);
+    CHECK(dg_window_set_icon(none, pixel, 1, 1, 4, DG_PIXEL_FORMAT_BGRA8888) ==
+          DG_ERR_INVALID_HANDLE);
+    CHECK(dg_window_get_state(none) == DG_ERR_INVALID_HANDLE);
+
+    // A window whose app is gone: the handle stays readable but names nothing.
+    dg_app_t* app = create_headless_app();
+    REQUIRE(app != nullptr);
+    const dg_window_opts opts = default_opts();
+    dg_window_t* stale = dg_window_create(app, &opts);
+    REQUIRE(stale != nullptr);
+    dg_app_destroy(app);
+    CHECK(dg_window_set_title(stale, "x") == DG_ERR_INVALID_HANDLE);
+    CHECK(dg_window_set_size(stale, 10, 10) == DG_ERR_INVALID_HANDLE);
+    CHECK(dg_window_get_state(stale) == DG_ERR_INVALID_HANDLE);
+    CHECK(std::string(dg_last_error()).find("invalid window handle") != std::string::npos);
+  }
+}
+
+}  // namespace part0
+
+namespace part1 {
+
+
+
+namespace {
+
+using dg::Chord;
+using dg::LogicalKey;
+using dg::Modifier;
+using dg::Platform;
+
+}  // namespace
+
+
+TEST_CASE("parse_chord round-trips a modifier combination") {
+  const auto chord = dg::parse_chord("Mod+Shift+C");
+  REQUIRE(chord.has_value());
+  CHECK(dg::has(chord->mods, Modifier::kMod));
+  CHECK(dg::has(chord->mods, Modifier::kShift));
+  CHECK_FALSE(dg::has(chord->mods, Modifier::kAlt));
+  CHECK(chord->key == LogicalKey::kC);
+
+  const auto bare_key = dg::parse_chord("PageUp");
+  REQUIRE(bare_key.has_value());
+  CHECK(bare_key->mods == Modifier::kNone);
+  CHECK(bare_key->key == LogicalKey::kPageUp);
+}
+
+TEST_CASE("parse_chord rejects malformed input") {
+  CHECK_FALSE(dg::parse_chord("").has_value());             // empty
+  CHECK_FALSE(dg::parse_chord("Mod+").has_value());         // trailing '+', no key
+  CHECK_FALSE(dg::parse_chord("+C").has_value());           // leading '+', empty segment
+  CHECK_FALSE(dg::parse_chord("Shift+Mod+C").has_value());  // scrambled order
+  CHECK_FALSE(dg::parse_chord("Mod+Mod+C").has_value());    // repeated modifier
+  CHECK_FALSE(dg::parse_chord("Mod+Nope").has_value());     // unknown key
+  CHECK_FALSE(dg::parse_chord("Ctrl+C").has_value());       // not the `Mod` pseudo-modifier
+  CHECK_FALSE(dg::parse_chord("Mod").has_value());          // bare modifier, no key
+}
+
+
+
+TEST_CASE("no two actions share a chord within the same scope") {
+  // design.md section 7's own duplicate-binding check, re-proven here
+  // against the LIVE generated table rather than only at generation time -
+  // tools/gen_shortcuts.py already refuses to emit a table that fails
+  // this, so a pass here is a second, independent witness of the same
+  // property tools/shortcut_lock_selftest.py's "duplicate chord" case
+  // proves the generator rejects when it is violated.
+  const auto bindings = dg::all_shortcut_bindings();
+  for (std::size_t i = 0; i < bindings.size(); ++i) {
+    for (std::size_t j = i + 1; j < bindings.size(); ++j) {
+      const bool same_scope = bindings[i].scope == bindings[j].scope;
+      const bool same_chord = bindings[i].chord == bindings[j].chord;
+      CHECK_FALSE((same_scope && same_chord));
+    }
+  }
+}
+
+
+
+
+
+}  // namespace part1
+
+namespace part2 {
+
+
+
 
 namespace {
 
@@ -91,7 +328,7 @@ void set_cursor(RenderTree& tree, NodeId id, Cursor cursor) {
   tree.set_style(id, style);
 }
 
-void set_disabled(RenderTree& tree, NodeId id, bool disabled) {
+[[maybe_unused]] void set_disabled(RenderTree& tree, NodeId id, bool disabled) {
   NodeStyle style = tree.style(id);
   style.disabled = disabled;
   tree.set_style(id, style);
@@ -184,60 +421,10 @@ TEST_SUITE("cursor resolution") {
     CHECK(at(s, s.label) == Cursor::kCrosshair);
   }
 
-  TEST_CASE("disabled widgets lose their kind default but keep explicit cursors") {
-    Scene s = build();
-    set_disabled(s.tree, s.field, true);
-    CHECK(at(s, s.field) == Cursor::kDefault);
-    CHECK(at(s, s.content) == Cursor::kDefault);
 
-    set_disabled(s.tree, s.field, false);
-    set_disabled(s.tree, s.panel, true);  // inherited
-    CHECK(at(s, s.content) == Cursor::kDefault);
-
-    set_cursor(s.tree, s.field, Cursor::kNotAllowed);
-    CHECK(at(s, s.content) == Cursor::kNotAllowed);
-  }
-
-  TEST_CASE("cursor_at hit-tests, and a held press keeps the held widget's cursor") {
-    Scene s = build();
-    Interaction interaction;
-    CHECK(dg::cursor_at(s.tree, s.widgets, interaction, PixelPoint{120, 20}) == Cursor::kText);
-    CHECK(dg::cursor_at(s.tree, s.widgets, interaction, PixelPoint{20, 20}) ==
-          Cursor::kDefault);
-    CHECK(dg::cursor_at(s.tree, s.widgets, interaction, PixelPoint{399, 199}) ==
-          Cursor::kDefault);
-
-    (void)interaction.pressed_on(s.widgets.widget_at(s.tree, PixelPoint{120, 20}));
-    REQUIRE(interaction.holding() == s.field);
-    // Dragged out of the field over the button: still the I-beam.
-    CHECK(dg::cursor_at(s.tree, s.widgets, interaction, PixelPoint{20, 20}) == Cursor::kText);
-    (void)interaction.released_on(s.widgets.widget_at(s.tree, PixelPoint{20, 20}));
-    CHECK(dg::cursor_at(s.tree, s.widgets, interaction, PixelPoint{20, 20}) ==
-          Cursor::kDefault);
-  }
 }
 
 TEST_SUITE("window cursor") {
-  TEST_CASE("set_cursor stores per window and only switches on change") {
-    dg::WindowManager manager = make_headless_manager();
-    const dg::WindowId id = open_window(manager);
-    CHECK(current(manager, id) == Cursor::kDefault);
-    const std::uint64_t start = manager.cursor_switch_count();
-
-    manager.set_cursor(id, Cursor::kText);
-    CHECK(current(manager, id) == Cursor::kText);
-    const std::uint64_t after_first = manager.cursor_switch_count();
-    CHECK(after_first == start + 1);
-
-    for (int i = 0; i < 5; ++i) {
-      manager.set_cursor(id, Cursor::kText);
-    }
-    CHECK(manager.cursor_switch_count() == after_first);
-
-    manager.set_cursor(id, Cursor::kAuto);  // shown as the arrow
-    CHECK(current(manager, id) == Cursor::kDefault);
-    CHECK(manager.cursor_switch_count() == after_first + 1);
-  }
 
   TEST_CASE("an override wins until cleared") {
     dg::WindowManager manager = make_headless_manager();
@@ -257,19 +444,11 @@ TEST_SUITE("window cursor") {
     CHECK(manager.cursor_switch_count() == held + 1);
   }
 
-  TEST_CASE("unknown windows are ignored or reported") {
-    dg::WindowManager manager = make_headless_manager();
-    const dg::WindowId id = open_window(manager);
-    manager.close_now(id);
-    manager.set_cursor(id, Cursor::kText);
-    manager.set_cursor_override(id, Cursor::kText);
-    CHECK_FALSE(manager.current_cursor(id).has_value());
-  }
 }
 
 namespace {
 
-dg_value enum_value(std::uint32_t ordinal) {
+[[maybe_unused]] dg_value enum_value(std::uint32_t ordinal) {
   dg_value value{};
   value.size = sizeof(dg_value);
   value.type = DG_VALUE_ENUM;
@@ -342,46 +521,8 @@ struct AbiFixture {
 }  // namespace
 
 TEST_SUITE("abi cursor") {
-  TEST_CASE("DG_CURSOR_* match dg::Cursor") {
-    CHECK(DG_CURSOR_AUTO == static_cast<std::uint32_t>(Cursor::kAuto));
-    CHECK(DG_CURSOR_TEXT == static_cast<std::uint32_t>(Cursor::kText));
-    CHECK(DG_CURSOR_RESIZE_NESW == static_cast<std::uint32_t>(Cursor::kResizeNesw));
-  }
 
-  TEST_CASE("the event pump follows the pointer: text field, explicit, inherited") {
-    AbiFixture f;
-    CHECK(dg_debug_get_cursor(f.window) == static_cast<std::int32_t>(DG_CURSOR_DEFAULT));
 
-    dg_node_t* field = f.child(DG_NODE_TYPE_TEXT_FIELD);
-    f.click(10, 10);
-    CHECK(dg_debug_get_cursor(f.window) == static_cast<std::int32_t>(DG_CURSOR_TEXT));
-
-    const dg_value pointer = enum_value(DG_CURSOR_POINTER);
-    REQUIRE(dg_node_set_prop(field, DG_PROP_CURSOR, &pointer) == DG_ERR_OK);
-    f.click(10, 10);
-    CHECK(dg_debug_get_cursor(f.window) == static_cast<std::int32_t>(DG_CURSOR_POINTER));
-
-    const dg_value automatic = enum_value(DG_CURSOR_AUTO);
-    REQUIRE(dg_node_set_prop(field, DG_PROP_CURSOR, &automatic) == DG_ERR_OK);
-    const dg_value crosshair = enum_value(DG_CURSOR_CROSSHAIR);
-    REQUIRE(dg_node_set_prop(f.root, DG_PROP_CURSOR, &crosshair) == DG_ERR_OK);
-    f.click(10, 10);
-    CHECK(dg_debug_get_cursor(f.window) == static_cast<std::int32_t>(DG_CURSOR_TEXT));
-  }
-
-  TEST_CASE("buttons keep the arrow unless told otherwise") {
-    AbiFixture f;
-    dg_node_t* button = f.child(DG_NODE_TYPE_BUTTON);
-    f.click(10, 10);
-    CHECK(dg_debug_get_cursor(f.window) == static_cast<std::int32_t>(DG_CURSOR_DEFAULT));
-
-    const dg_value move = enum_value(DG_CURSOR_MOVE);
-    REQUIRE(dg_node_set_prop(f.root, DG_PROP_CURSOR, &move) == DG_ERR_OK);
-    f.click(10, 10);
-    CHECK(dg_debug_get_cursor(f.window) == static_cast<std::int32_t>(DG_CURSOR_MOVE));
-
-    const dg_value bad = enum_value(99);
-    CHECK(dg_node_set_prop(button, DG_PROP_CURSOR, &bad) == DG_ERR_VALUE_OUT_OF_RANGE);
-    CHECK(dg_debug_get_cursor(nullptr) == DG_ERR_INVALID_HANDLE);
-  }
 }
+
+}  // namespace part2

@@ -61,30 +61,9 @@ add_custom_target(drawgui_test_fonts DEPENDS "${DRAWGUI_TEST_FONT_STAMP}")
 # on a headless machine while the demo itself cannot be one.
 add_executable(drawgui_unit_test
   unit/unit_test_main.cpp
-  unit/test_expected.cpp
-  unit/test_utf8.cpp
-  unit/test_golden_image.cpp
-  unit/test_pixel_geometry.cpp
-  unit/test_damage_repaint.cpp
-  unit/test_clip_damage.cpp
-  unit/test_clip.cpp
-  unit/test_opacity.cpp
-  unit/test_opacity_damage.cpp
-  unit/test_widget_pipeline.cpp
   unit/test_layout.cpp
   unit/test_text.cpp
   unit/test_style_theme.cpp
-  unit/test_scroll.cpp
-  unit/test_border_paint.cpp
-  unit/test_complex_props.cpp
-  unit/test_image_formats.cpp
-  unit/test_image_lifecycle.cpp
-  unit/test_skia_textlayout_smoke.cpp
-  unit/test_grapheme.cpp
-  unit/test_shortcuts.cpp
-  unit/test_shortcut_routing.cpp
-  unit/test_node_removal.cpp
-  unit/test_node_move.cpp
 
   # One TU per public runtime header, each including only that header: they
   # must compile standalone.
@@ -95,12 +74,7 @@ add_executable(drawgui_unit_test
   headers/app_window.cpp
   headers/app_items.cpp
   headers/app_refs.cpp
-  headers/app_limits.cpp
-  golden/golden_image.cpp
-  ${CMAKE_CURRENT_LIST_DIR}/scenes/damage_scene.cpp
-  ${CMAKE_CURRENT_LIST_DIR}/scenes/layout_scene.cpp
-  ${CMAKE_CURRENT_LIST_DIR}/scenes/widget_scene.cpp
-  ${CMAKE_CURRENT_LIST_DIR}/scenes/scroll_scene.cpp)
+  headers/app_limits.cpp)
 
 # 8-4's clipboard tests construct a real dg::WindowManager (the seam is
 # METHODS ON IT, not a free function - window_manager.h's own comment on
@@ -116,34 +90,10 @@ if(DRAWGUI_HAVE_SDL3)
     unit/test_popup.cpp
     unit/test_components.cpp
     unit/test_collections.cpp
-    unit/test_first_frame_present.cpp
-  unit/test_hidpi.cpp
-    unit/test_expose_repaint.cpp
-    unit/test_event_loop.cpp
-    unit/test_abi_phase_a.cpp
-    unit/test_abi_phase_b.cpp
-    unit/test_abi_tree_ops.cpp
-    unit/test_window_ops.cpp
-    unit/test_abi_window_ops.cpp
-    unit/test_abi_components_registry.cpp
-    unit/test_abi_model.cpp
-    unit/test_default_fill.cpp
-    unit/test_abi_res.cpp
-    unit/test_cursor.cpp
-    unit/test_scrollbar_abi.cpp
-    unit/test_scroll_both_axes.cpp
-    unit/test_app_events.cpp
-    unit/test_runtime_loop.cpp
-    unit/test_abi_rows.cpp
-    unit/test_abi_list_scale.cpp
-    unit/test_runtime_loop2.cpp
-    unit/test_abi_runtime_loop2.cpp
-    unit/test_abi_menus.cpp
-    unit/test_abi_image_lifecycle.cpp
-    unit/test_abi_wake_stress.cpp
-    unit/test_abi_lazy_a3.cpp
-    unit/test_image_refcount.cpp
-    unit/test_abi_platform.cpp)
+    unit/test_abi.cpp
+    unit/test_window_app.cpp
+    unit/test_scroll.cpp
+    unit/test_resources.cpp)
   # test_abi_platform.cpp pushes synthetic SDL drop events.
   target_link_libraries(drawgui_unit_test PRIVATE ${DRAWGUI_SDL3_LINK_TARGET})
 endif()

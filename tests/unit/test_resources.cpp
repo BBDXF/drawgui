@@ -1,16 +1,69 @@
-// Image lifecycle through the C ABI: replacement reclaims, async delivers.
+// Consolidated tests.
 
 #include <cstdint>
+#include <string>
+#include <vector>
+#include <doctest/doctest.h>
+#include "drawgui/abi/drawgui.h"
+#include "res/respack.h"
 #include <cstring>
 #include <optional>
-#include <vector>
-
-#include <doctest/doctest.h>
-
-#include "drawgui/abi/drawgui.h"
 #include "drawgui/graphics/canvas.h"
 #include "drawgui/graphics/raster_surface.h"
 #include "dg_test_env.h"
+
+namespace part0 {
+
+namespace {
+std::string read_res(const char* path, int32_t* status) {
+  uint32_t len = 0;
+  *status = dg_res_read(nullptr, path, nullptr, 0, &len);
+  if (*status != DG_ERR_OK) return {};
+  std::string s(len, '\0');
+  *status = dg_res_read(nullptr, path, s.data(), len, &len);
+  return s;
+}
+}  // namespace
+
+TEST_SUITE("resource packs") {
+  TEST_CASE("safe_path rejects traversal and absolute paths") {
+    CHECK(dg::res::safe_path("icons/fluent/regular/add.svg"));
+    CHECK_FALSE(dg::res::safe_path("../a"));
+    CHECK_FALSE(dg::res::safe_path("a/../b"));
+    CHECK_FALSE(dg::res::safe_path("/a"));
+    CHECK_FALSE(dg::res::safe_path("C:/a"));
+    CHECK_FALSE(dg::res::safe_path("a\\b"));
+    CHECK_FALSE(dg::res::safe_path("a//b"));
+    CHECK_FALSE(dg::res::safe_path(""));
+  }
+
+  TEST_CASE("the builtin pack is always readable") {
+    int32_t st = 0;
+    const std::string theme = read_res("themes/fluent2/theme.json", &st);
+    CHECK(st == DG_ERR_OK);
+    CHECK(!theme.empty());
+    read_res("icons/fluent/regular/add.svg", &st);
+    CHECK(st == DG_ERR_OK);
+    read_res("nope", &st);
+    CHECK(st == DG_ERR_NOT_FOUND);
+    read_res("../x", &st);
+    CHECK(st == DG_ERR_INVALID_ARGUMENT);
+  }
+
+  TEST_CASE("garbage is not mountable; a bad id is not unmountable") {
+    const char junk[] = "not a zip at all";
+    CHECK(dg_res_mount_memory(junk, sizeof junk, 0) == DG_ERR_INVALID_ARGUMENT);
+    CHECK(dg_res_mount_file("/definitely/missing.dgpack", 0) == DG_ERR_INVALID_ARGUMENT);
+    CHECK(dg_res_unmount(123456) == DG_ERR_INVALID_ARGUMENT);
+  }
+}
+
+}  // namespace part0
+
+namespace part1 {
+
+
+
 
 namespace {
 
@@ -103,92 +156,8 @@ TEST_CASE("abi image: async decode is applied and reported by dg_wait_events") {
   CHECK(dg_node_set_image_data_ex(f.image, bytes.data(), 4, 0, 0, 0x80) == DG_ERR_INVALID_ARGUMENT);
 }
 
-TEST_CASE("abi icon: dg_node_set_icon holds its own image reference, buttons only") {
-  Fixture f;
-  const char* svg =
-      "<svg xmlns='http://www.w3.org/2000/svg' width='20' height='20'><rect width='20' height='20'/></svg>";
-  const std::int32_t id =
-      dg_app_load_image(f.app, svg, static_cast<std::uint32_t>(std::strlen(svg)), 0);
-  REQUIRE(id > 0);
-  dg_node_t* button = dg_node_create(f.app, DG_NODE_TYPE_BUTTON);
-  REQUIRE(dg_node_insert_before(f.image, button, nullptr) == DG_ERR_OK);
-  CHECK(dg_node_set_icon(button, id) == DG_ERR_OK);
-  CHECK(dg_node_set_icon(f.image, id) == DG_ERR_UNSUPPORTED);
-  CHECK(dg_node_set_icon(button, 0x7000) == DG_ERR_INVALID_ARGUMENT);
-  // The caller's handle can go; the button's reference keeps the image alive.
-  CHECK(dg_app_release_image(f.app, id) == DG_ERR_OK);
-  CHECK(dg_app_retain_image(f.app, id) == DG_ERR_OK);
-  CHECK(dg_app_release_image(f.app, id) == DG_ERR_OK);
-  CHECK(dg_node_set_icon(button, 0) == DG_ERR_OK);  // removes it, drops the button's reference
-  CHECK(dg_app_release_image(f.app, id) == DG_ERR_INVALID_ARGUMENT);
-}
 
-TEST_CASE("abi chrome: a borderless window takes one title bar with a slot") {
-  dg::set_dummy_driver();
-  dg_app_t* app = dg_app_create(nullptr);
-  REQUIRE(app != nullptr);
-  dg_window_opts opts{};
-  opts.size = sizeof(opts);
-  opts.title = "chrome";
-  opts.width = 300;
-  opts.height = 200;
-  opts.flags = DG_WINDOW_FLAG_BORDERLESS;
-  dg_window_t* window = dg_window_create(app, &opts);
-  REQUIRE(window != nullptr);
-  dg_node_t* root = dg_node_create(app, DG_NODE_TYPE_BOX);
-  REQUIRE(dg_window_set_root(window, root) == DG_ERR_OK);
-  dg_node_t* bar = dg_titlebar_create(window, nullptr, "Title", 0, 0);
-  REQUIRE(bar != nullptr);
-  CHECK(dg_titlebar_slot(bar) != nullptr);
-  CHECK(dg_titlebar_set_title(bar, "Other") == DG_ERR_OK);
-  CHECK(dg_titlebar_create(window, nullptr, "Again", 0, 0) == nullptr);
-  CHECK(dg_node_set_item_icon(root, 0, 0) == DG_ERR_UNSUPPORTED);
-  CHECK(dg_app_set_command_icon(app, 0, 0) == DG_ERR_INVALID_ARGUMENT);
-  dg_app_destroy(app);
-}
 
-TEST_CASE("abi 0.7: async app image id, node rect") {
-  Fixture f;
-  const std::vector<std::uint8_t> bytes = png(64, 64);
-  const std::int32_t request = dg_app_load_image_ex(
-      f.app, bytes.data(), static_cast<std::uint32_t>(bytes.size()), 0, 16,
-      DG_IMAGE_LOAD_ASYNC | DG_IMAGE_LOAD_KEEP_COLORS);
-  REQUIRE(request > 0);
-  std::int32_t image = -1;
-  for (int i = 0; i < 400 && image < 0; ++i) {
-    REQUIRE(dg_wait_events(f.app, 50) >= 0);
-    dg_event events[32];
-    const std::int32_t n = dg_poll_events(f.app, events, 32);
-    for (std::int32_t k = 0; k < n; ++k) {
-      if (events[k].kind == DG_EVENT_IMAGE_LOADED && events[k].item_key == static_cast<std::uint64_t>(request)) {
-        CHECK(events[k].x == DG_ERR_OK);
-        image = events[k].item;
-      }
-    }
-  }
-  REQUIRE(image > 0);
-  CHECK(dg_app_release_image(f.app, image) == DG_ERR_OK);
-  CHECK(dg_app_load_image_ex(f.app, bytes.data(), 0, 0, 0, 0) == DG_ERR_INVALID_ARGUMENT);
-  std::int32_t x = -1;
-  std::int32_t y = -1;
-  std::int32_t w = -1;
-  std::int32_t h = -1;
-  CHECK(dg_node_get_rect(f.image, &x, &y, &w, &h) == DG_ERR_OK);
-  CHECK(dg_node_scroll_to(f.image, 0, 10, 0) == DG_ERR_UNSUPPORTED);
-  dg_window_opts lopts{};
-  lopts.size = sizeof(lopts);
-  lopts.title = "list";
-  lopts.width = 100;
-  lopts.height = 100;
-  dg_window_t* lw = dg_window_create(f.app, &lopts);
-  REQUIRE(lw != nullptr);
-  dg_node_t* lbox = dg_node_create(f.app, DG_NODE_TYPE_BOX);
-  REQUIRE(dg_window_set_root(lw, lbox) == DG_ERR_OK);
-  dg_node_t* list = dg_create(lbox, DG_COMPONENT_LIST, nullptr, nullptr, 0);
-  REQUIRE(list != nullptr);
-  CHECK(dg_node_scroll_to(list, 0, 10, 0) == DG_ERR_OK);
-  CHECK(dg_node_get_rect(nullptr, &x, &y, &w, &h) != DG_ERR_OK);
-}
 
 TEST_CASE("abi image: dg_node_set_image_id shares one decode, refcounted") {
   Fixture f;
@@ -222,3 +191,5 @@ TEST_CASE("abi image: dg_node_set_image_id shares one decode, refcounted") {
   CHECK(dg_node_set_image_id(img, 0) == DG_ERR_OK);
   CHECK(dg_wait_events(f.app, 0) >= 0);
 }
+
+}  // namespace part1

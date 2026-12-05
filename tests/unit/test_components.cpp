@@ -215,6 +215,19 @@ TEST_SUITE("abi controls") {
     CHECK(dg_component_part(tb, "slot") != nullptr);
     CHECK(dg_create(e.root, DG_COMPONENT_TITLEBAR, nullptr, nullptr, 0) == nullptr);  // one per window
   }
+  TEST_CASE("tabs: SELECT by key emits SELECT, unknown key refused") {
+    Env e;
+    dg_node_t* t = dg_create(e.root, DG_COMPONENT_TABS, nullptr, nullptr, 0);
+    REQUIRE(t != nullptr);
+    REQUIRE(dg_set_items(t, "10\tAlpha\n20\tBeta\n30\tGamma") == DG_ERR_OK);
+    (void)e.pump();
+    CHECK(dg_component_part(t, "panel:20") != nullptr);
+    dg_value k = f(20);
+    CHECK(dg_call(t, DG_METHOD_SELECT, &k, 1, nullptr) == DG_ERR_OK);
+    CHECK(count(e.pump(), DG_EVENT_SELECT, t) == 1);
+    dg_value bad = f(99);
+    CHECK(dg_call(t, DG_METHOD_SELECT, &bad, 1, nullptr) == DG_ERR_NOT_FOUND);
+  }
 }
 
 }  // namespace part0

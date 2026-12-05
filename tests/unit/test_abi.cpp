@@ -1,0 +1,426 @@
+// Consolidated tests.
+
+#include <cstdint>
+#include <cstring>
+#include <string>
+#include <doctest/doctest.h>
+#include "drawgui/abi/drawgui.h"
+#include "drawgui/render/prop_ids.generated.h"
+#include "dg_test_env.h"
+#include <chrono>
+#include <cstdlib>
+#include <thread>
+#include <vector>
+#include "drawgui/theme/theme_loader.h"
+#include "drawgui/theme/token_ids.generated.h"
+#include "drawgui/ui/ui_context.h"
+
+namespace part0 {
+
+
+
+namespace {
+
+struct Reg {
+  dg_app_t* app = nullptr;
+  dg_window_t* window = nullptr;
+  dg_node_t* root = nullptr;
+  Reg() {
+    dg::set_dummy_driver();
+    app = dg_app_create(nullptr);
+    REQUIRE(app != nullptr);
+    dg_window_opts o{};
+    o.size = sizeof(o);
+    o.title = "reg";
+    o.width = 200;
+    o.height = 160;
+    window = dg_window_create(app, &o);
+    REQUIRE(window != nullptr);
+    root = dg_node_create(app, DG_NODE_TYPE_BOX);
+    REQUIRE(dg_window_set_root(window, root) == DG_ERR_OK);
+  }
+  Reg(const Reg&) = delete;
+  Reg& operator=(const Reg&) = delete;
+  ~Reg() { dg_app_destroy(app); }
+};
+
+}  // namespace
+
+TEST_SUITE("abi component registry") {
+  TEST_CASE("create by enum and by name, with init props") {
+    const Reg r;
+    dg_prop_kv kv{};
+    kv.size = sizeof(kv);
+    kv.prop_id = DG_PROP_WIDTH;
+    kv.type = DG_VALUE_LENGTH;
+    kv.number = 77.0F;
+    dg_node_t* a = dg_create(r.root, DG_COMPONENT_SCROLL, nullptr, &kv, 1);
+    CHECK(a != nullptr);
+    dg_node_t* b = dg_create(r.root, DG_COMPONENT_BY_NAME, "text_field", nullptr, 0);
+    CHECK(b != nullptr);
+    // kind != 0 wins over a bogus name
+    CHECK(dg_create(r.root, DG_COMPONENT_BOX, "nonsense", nullptr, 0) != nullptr);
+    CHECK(dg_kind_by_name("lazy") == DG_COMPONENT_LAZY);
+    CHECK(std::strcmp(dg_kind_name(DG_COMPONENT_TEXT_AREA), "text_area") == 0);
+  }
+
+  TEST_CASE("unknown name/kind and bad parent fail") {
+    const Reg r;
+    CHECK(dg_create(r.root, DG_COMPONENT_BY_NAME, "no-such", nullptr, 0) == nullptr);
+    CHECK(dg_create(r.root, DG_COMPONENT_USER_BASE, nullptr, nullptr, 0) == nullptr);
+    CHECK(dg_create(nullptr, DG_COMPONENT_BOX, nullptr, nullptr, 0) == nullptr);
+    CHECK(dg_kind_by_name("no-such") == DG_ERR_NOT_FOUND);
+    CHECK(dg_kind_name(999) == nullptr);
+  }
+
+  TEST_CASE("introspection incl. inherited members") {
+    dg_component_desc d{};
+    REQUIRE(dg_component_info(DG_COMPONENT_SCROLL, &d) == DG_ERR_OK);
+    CHECK(d.node_type == DG_NODE_TYPE_SCROLL_VIEW);
+    CHECK(d.n_methods == 2);  // scroll_to + inherited focus
+    CHECK(d.n_parts == 2);
+    CHECK(dg_component_supports(DG_COMPONENT_SCROLL, DG_MEMBER_METHOD, DG_METHOD_SCROLL_TO) == 1);
+    CHECK(dg_component_supports(DG_COMPONENT_SCROLL, DG_MEMBER_METHOD, DG_METHOD_FOCUS) == 1);
+    CHECK(dg_component_supports(DG_COMPONENT_BOX, DG_MEMBER_METHOD, DG_METHOD_SCROLL_TO) == 0);
+    CHECK(dg_component_supports(DG_COMPONENT_BOX, DG_MEMBER_METHOD, 9999) == 0);
+    CHECK(dg_component_supports(DG_COMPONENT_BOX, DG_MEMBER_EVENT, DG_EVENT_CLICK) == 1);
+    CHECK(dg_component_supports(12345, DG_MEMBER_EVENT, 1) == DG_ERR_NOT_FOUND);
+    std::int32_t id = 0;
+    char buf[16] = {};
+    std::uint32_t len = 0;
+    REQUIRE(dg_component_decl(DG_COMPONENT_SCROLL, DG_MEMBER_PART, 1, &id, buf, 16, &len) == DG_ERR_OK);
+    CHECK(std::string(buf, len) == "thumb");
+    CHECK(dg_component_decl(DG_COMPONENT_BOX, DG_MEMBER_METHOD, 5, &id, nullptr, 0, nullptr) ==
+          DG_ERR_VALUE_OUT_OF_RANGE);
+    CHECK(dg_method_by_name("scroll_to") == DG_METHOD_SCROLL_TO);
+    CHECK(dg_event_by_name("text_changed") == DG_EVENT_TEXT_CHANGED);
+    CHECK(std::strcmp(dg_event_name(DG_EVENT_CLICK), "click") == 0);
+    dg_method_desc m{};
+    REQUIRE(dg_method_info(DG_METHOD_SCROLL_TO, &m) == DG_ERR_OK);
+    CHECK(m.max_args == 3);
+    CHECK(m.arg0_type == DG_VALUE_FLOAT);
+    CHECK(dg_method_info(9999, &m) == DG_ERR_UNSUPPORTED);
+  }
+
+  TEST_CASE("dg_call and dg_on honour declarations") {
+    const Reg r;
+    dg_node_t* box = dg_create(r.root, DG_COMPONENT_BOX, nullptr, nullptr, 0);
+    dg_node_t* scroll = dg_create(r.root, DG_COMPONENT_SCROLL, nullptr, nullptr, 0);
+    REQUIRE(box != nullptr);
+    REQUIRE(scroll != nullptr);
+    dg_value a[2]{};
+    a[0].size = a[1].size = sizeof(dg_value);
+    a[0].type = a[1].type = DG_VALUE_FLOAT;
+    CHECK(dg_call(box, DG_METHOD_SCROLL_TO, a, 2, nullptr) == DG_ERR_UNSUPPORTED);
+    CHECK(dg_call(box, 9999, nullptr, 0, nullptr) == DG_ERR_UNSUPPORTED);
+    CHECK(dg_call(scroll, DG_METHOD_SCROLL_TO, a, 2, nullptr) == DG_ERR_OK);
+    CHECK(dg_call(scroll, DG_METHOD_SCROLL_TO, nullptr, 0, nullptr) == DG_ERR_INVALID_ARGUMENT);
+    CHECK(dg_call(scroll, DG_METHOD_OPEN, nullptr, 0, nullptr) == DG_ERR_UNSUPPORTED);
+    CHECK(dg_on(box, DG_EVENT_CLICK) == DG_ERR_OK);
+    CHECK(dg_on(box, DG_EVENT_TEXT_CHANGED) == DG_ERR_UNSUPPORTED);
+    CHECK(dg_on(scroll, DG_EVENT_SCROLL) == DG_ERR_OK);
+    CHECK(dg_on(scroll, 99999) == DG_ERR_UNSUPPORTED);
+  }
+
+
+
+  TEST_CASE("dg_register_component: register/create/prop/call/emit/unsupported") {
+    struct St {
+      int created = 0;
+      float last = -1;
+      int bumps = 0;
+    };
+    static St st;
+    st = St{};
+    const dg_prop_decl props[] = {{sizeof(dg_prop_decl), "stars", DG_VALUE_FLOAT}};
+    const char* const events[] = {"rated"};
+    const dg_method_decl methods[] = {{sizeof(dg_method_decl), "bump", 0, 1, DG_VALUE_FLOAT}};
+    dg_component_def def{};
+    def.size = sizeof(def);
+    def.name = "c_rating";
+    def.props = props;
+    def.n_props = 1;
+    def.events = events;
+    def.n_events = 1;
+    def.methods = methods;
+    def.n_methods = 1;
+    def.create = [](dg_node_t*, void* u) -> int32_t { ++static_cast<St*>(u)->created; return DG_ERR_OK; };
+    def.set_prop = [](dg_node_t* n, int32_t, const dg_value* v, const char*, uint32_t, void* u) -> int32_t {
+      static_cast<St*>(u)->last = v->number;
+      return dg_component_emit(n, dg_event_by_name("rated"), static_cast<int32_t>(v->number), 0, v->number);
+    };
+    def.call = [](dg_node_t*, int32_t, const dg_value*, int32_t, dg_value* ret, void* u) -> int32_t {
+      ret->type = DG_VALUE_FLOAT;
+      ret->number = static_cast<float>(++static_cast<St*>(u)->bumps);
+      return DG_ERR_OK;
+    };
+    def.user = &st;
+    int32_t kind = 0;
+    REQUIRE(dg_register_component(&def, &kind) == DG_ERR_OK);
+    CHECK(kind >= DG_COMPONENT_USER_BASE);
+    CHECK(dg_register_component(&def, nullptr) == DG_ERR_INVALID_ARGUMENT);
+    CHECK(dg_kind_by_name("c_rating") == kind);
+
+    const Reg r;
+    dg_node_t* n = dg_create(r.root, kind, nullptr, nullptr, 0);
+    REQUIRE(n != nullptr);
+    CHECK(st.created == 1);
+    const int32_t pid = dg_prop_by_name("stars");
+    REQUIRE(pid >= DG_PROP_CUSTOM_BASE);
+    REQUIRE(dg_on(n, dg_event_by_name("rated")) == DG_ERR_OK);
+    dg_value v{};
+    v.size = sizeof(v);
+    v.type = DG_VALUE_FLOAT;
+    v.number = 4.0F;
+    CHECK(dg_node_set_prop(n, static_cast<uint16_t>(pid), &v) == DG_ERR_OK);
+    CHECK(st.last == 4.0F);
+    dg_value out{};
+    out.size = sizeof(out);
+    CHECK(dg_node_get_prop(n, pid, &out) == DG_ERR_OK);
+    CHECK(out.number == 4.0F);
+    dg_value ret{};
+    ret.size = sizeof(ret);
+    CHECK(dg_call(n, dg_method_by_name("bump"), nullptr, 0, &ret) == DG_ERR_OK);
+    CHECK(ret.number == 1.0F);
+    dg_event ev[8];
+    for (auto& e : ev) e.size = sizeof(dg_event);
+    const int32_t got = dg_poll_events(r.app, ev, 8);
+    bool seen = false;
+    for (int32_t i = 0; i < got; ++i) {
+      if (ev[i].node == n && ev[i].kind == static_cast<uint32_t>(dg_event_by_name("rated"))) {
+        seen = ev[i].index == 4;
+      }
+    }
+    CHECK(seen);
+    CHECK(dg_call(n, DG_METHOD_SCROLL_TO, nullptr, 0, nullptr) == DG_ERR_UNSUPPORTED);
+  }
+}
+
+}  // namespace part0
+
+namespace part1 {
+
+
+
+
+namespace {
+
+dg_value number(float value) {
+  dg_value out{};
+  out.size = sizeof(dg_value);
+  out.type = DG_VALUE_FLOAT;
+  out.number = value;
+  return out;
+}
+
+dg_value length(float value, std::uint32_t unit = DG_LENGTH_UNIT_PX) {
+  dg_value out{};
+  out.size = sizeof(dg_value);
+  out.type = DG_VALUE_LENGTH;
+  out.number = value;
+  out.bits = unit;
+  return out;
+}
+
+dg_value option(std::uint32_t ordinal, std::uint32_t type = DG_VALUE_ENUM) {
+  dg_value out{};
+  out.size = sizeof(dg_value);
+  out.type = type;
+  out.bits = ordinal;
+  return out;
+}
+
+struct App {
+  dg_app_t* app = nullptr;
+  dg_window_t* window = nullptr;
+  dg_node_t* root = nullptr;
+
+  explicit App(bool fonts = false) {
+    dg::set_dummy_driver();
+    app = dg_app_create(nullptr);
+    REQUIRE(app != nullptr);
+    if (fonts) {
+      REQUIRE(dg_app_add_font(app, DG_TEST_FONT_DIR, "DgTest Latin") == DG_ERR_OK);
+    }
+    dg_window_opts opts{};
+    opts.size = sizeof(opts);
+    opts.title = "abi phase a";
+    opts.width = 400;
+    opts.height = 300;
+    window = dg_window_create(app, &opts);
+    REQUIRE(window != nullptr);
+    root = node(DG_NODE_TYPE_BOX);
+    REQUIRE(dg_window_set_root(window, root) == DG_ERR_OK);
+    set(root, DG_PROP_WIDTH, length(400));
+    set(root, DG_PROP_HEIGHT, length(300));
+    set(root, DG_PROP_DIRECTION, option(DG_DIRECTION_COLUMN));
+  }
+  App(const App&) = delete;
+  App& operator=(const App&) = delete;
+  App(App&&) = delete;
+  App& operator=(App&&) = delete;
+  ~App() { dg_app_destroy(app); }
+
+  dg_node_t* node(std::uint16_t type) const {
+    dg_node_t* created = dg_node_create(app, type);
+    REQUIRE(created != nullptr);
+    return created;
+  }
+
+  dg_node_t* add(dg_node_t* parent, std::uint16_t type) const {
+    dg_node_t* created = node(type);
+    REQUIRE(dg_node_insert_before(parent, created, nullptr) == DG_ERR_OK);
+    return created;
+  }
+
+  static void set(dg_node_t* target, std::uint16_t prop, const dg_value& value) {
+    REQUIRE(dg_node_set_prop(target, prop, &value) == DG_ERR_OK);
+  }
+
+  // Pumps a few times and returns every event that arrived.
+  std::vector<dg_event> pump(int rounds = 3, int timeout_ms = 5) const {
+    std::vector<dg_event> all;
+    for (int i = 0; i < rounds; ++i) {
+      REQUIRE(dg_wait_events(app, timeout_ms) >= 0);
+      dg_event events[32];
+      const std::int32_t n = dg_poll_events(app, events, 32);
+      all.insert(all.end(), events, events + n);
+    }
+    return all;
+  }
+
+  void press(std::int32_t x, std::int32_t y, std::int32_t button = DG_POINTER_BUTTON_PRIMARY,
+             std::int32_t clicks = 0) const {
+    REQUIRE(dg_debug_warp_pointer(window, x, y) == DG_ERR_OK);
+    REQUIRE(dg_debug_post_pointer_button_ex(window, 1, x, y, button, clicks) == DG_ERR_OK);
+    REQUIRE(dg_debug_post_pointer_button_ex(window, 0, x, y, button, clicks) == DG_ERR_OK);
+  }
+};
+
+std::vector<dg_event> of_kind(const std::vector<dg_event>& events, std::uint32_t kind) {
+  std::vector<dg_event> out;
+  for (const dg_event& event : events) {
+    if (event.kind == kind) {
+      out.push_back(event);
+    }
+  }
+  return out;
+}
+
+// "x":N of the index-th child object in dg_dump_layout_tree(parent).
+[[maybe_unused]] int child_field(dg_node_t* parent, int index, const char* field) {
+  const std::string dump = dg_dump_layout_tree(parent);
+  std::size_t at = dump.find("\"children\":[");
+  REQUIRE(at != std::string::npos);
+  at += 12;
+  int depth = 0;
+  int seen = -1;
+  for (std::size_t i = at; i < dump.size(); ++i) {
+    if (dump[i] == '{') {
+      if (depth == 0 && ++seen == index) {
+        const std::string key = std::string("\"") + field + "\":";
+        return std::atoi(dump.c_str() + dump.find(key, i) + key.size());
+      }
+      ++depth;
+    } else if (dump[i] == '}') {
+      --depth;
+    }
+  }
+  FAIL("no such child");
+  return 0;
+}
+
+}  // namespace
+
+TEST_SUITE("abi phase a") {
+
+
+
+
+
+  TEST_CASE("focus: dg_node_focus, Tab order, tab_index, clear, and removal") {
+    App a(true);
+    dg_node_t* first = a.add(a.root, DG_NODE_TYPE_BUTTON);
+    dg_node_t* field = a.add(a.root, DG_NODE_TYPE_TEXT_FIELD);
+    dg_node_t* label = a.add(a.root, DG_NODE_TYPE_LABEL);
+    (void)a.pump(1);
+    CHECK(dg_window_get_focus(a.window) == nullptr);
+
+    REQUIRE(dg_node_focus(field) == DG_ERR_OK);
+    CHECK(dg_window_get_focus(a.window) == field);
+    std::vector<dg_event> focus = of_kind(a.pump(1), DG_EVENT_FOCUS_CHANGED);
+    REQUIRE(focus.size() == 1);
+    CHECK(focus[0].node == field);
+    CHECK(dg_node_focus(label) == DG_ERR_UNSUPPORTED);
+
+    REQUIRE(dg_debug_post_text_field_key(a.window, 1, "Tab", 0) == DG_ERR_OK);
+    focus = of_kind(a.pump(), DG_EVENT_FOCUS_CHANGED);
+    REQUIRE(focus.size() == 1);
+    CHECK(focus[0].node == first);  // wrapped around
+    REQUIRE(dg_debug_post_text_field_key(a.window, 1, "Tab", 1) == DG_ERR_OK);
+    (void)a.pump();
+    CHECK(dg_window_get_focus(a.window) == field);
+
+    // A positive tab_index goes first.
+    App::set(field, DG_PROP_TAB_INDEX, number(1));
+    REQUIRE(dg_window_clear_focus(a.window) == DG_ERR_OK);
+    focus = of_kind(a.pump(1), DG_EVENT_FOCUS_CHANGED);
+    REQUIRE(focus.size() == 1);
+    CHECK(focus[0].node == nullptr);
+    REQUIRE(dg_debug_post_text_field_key(a.window, 1, "Tab", 0) == DG_ERR_OK);
+    (void)a.pump();
+    CHECK(dg_window_get_focus(a.window) == field);
+    const dg_value fraction = number(1.5F);
+    CHECK(dg_node_set_prop(field, DG_PROP_TAB_INDEX, &fraction) == DG_ERR_VALUE_OUT_OF_RANGE);
+    CHECK(dg_node_set_prop(label, DG_PROP_TAB_INDEX, &fraction) == DG_ERR_VALUE_OUT_OF_RANGE);
+    const dg_value one = number(1);
+    CHECK(dg_node_set_prop(label, DG_PROP_TAB_INDEX, &one) == DG_ERR_NOT_APPLICABLE);
+    const dg_value wrong_type = option(1);
+    CHECK(dg_node_set_prop(field, DG_PROP_TAB_INDEX, &wrong_type) == DG_ERR_TYPE_MISMATCH);
+
+    REQUIRE(dg_node_remove(field) == DG_ERR_OK);
+    focus = of_kind(a.pump(1), DG_EVENT_FOCUS_CHANGED);
+    REQUIRE(focus.size() == 1);
+    CHECK(focus[0].node == nullptr);
+    CHECK(dg_window_get_focus(a.window) == nullptr);
+  }
+
+
+
+
+
+
+  TEST_CASE("images decode from bytes into an IMAGE node; bad data and types are refused") {
+    App a;
+    dg_node_t* image = a.add(a.root, DG_NODE_TYPE_IMAGE);
+    const char* svg =
+        "<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16'>"
+        "<rect width='16' height='16' fill='black'/></svg>";
+    CHECK(dg_node_set_image_data(image, svg, static_cast<std::uint32_t>(std::strlen(svg)),
+                                 0xFFFF0000U) == DG_ERR_OK);
+    (void)a.pump(1);
+    const char* png = dg_debug_capture_png(a.window);
+    CHECK(png != nullptr);
+    const char junk[] = "not an image";
+    CHECK(dg_node_set_image_data(image, junk, sizeof(junk), 0) == DG_ERR_INVALID_ARGUMENT);
+    CHECK(dg_node_set_image_data(image, nullptr, 0, 0) == DG_ERR_INVALID_ARGUMENT);
+    CHECK(dg_node_set_image_file(image, "/nonexistent/x.png", 0) == DG_ERR_INVALID_ARGUMENT);
+    dg_node_t* button = a.add(a.root, DG_NODE_TYPE_BUTTON);
+    CHECK(dg_node_set_image_data(button, svg, 4, 0) == DG_ERR_UNSUPPORTED);
+    const dg_value fit = option(DG_IMAGE_FIT_COVER);
+    CHECK(dg_node_set_prop(image, DG_PROP_IMAGE_FIT, &fit) == DG_ERR_OK);
+  }
+
+  TEST_CASE("color.scrim is a theme token PopupStyle reads") {
+    CHECK(DG_TOKEN_COLOR_SCRIM == 20);
+    const auto theme = dg::load_builtin_theme();
+    REQUIRE(theme.has_value());
+    CHECK(dg::popup_style_from_theme(theme.value(), dg::ThemeVariant::kDark).scrim.argb() ==
+          0x99000000U);
+    CHECK(dg::popup_style_from_theme(theme.value(), dg::ThemeVariant::kLight).scrim.argb() ==
+          0x660F141AU);
+  }
+
+}
+
+}  // namespace part1
