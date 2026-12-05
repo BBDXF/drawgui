@@ -438,7 +438,6 @@ std::int32_t table_call(dg_node_t* node, std::int32_t method, const dg_value* ar
     paint_titles(*t);
     const std::int32_t rc = model_sort_view(t->body, col, asc ? 0 : 1);
     if (rc != DG_ERR_OK && rc != DG_ERR_NOT_APPLICABLE) return rc;
-    push_event(impl, node, DG_EVENT_SORT, col, asc ? 1 : 0);
     return DG_ERR_OK;
   }
   if (method == DG_METHOD_SCROLL_TO) {

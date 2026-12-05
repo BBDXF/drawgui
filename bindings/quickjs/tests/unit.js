@@ -506,7 +506,7 @@ test("kind table: columns, JS provider cells, sort_by + sort event", async () =>
   ok(seen.has("0:0") && seen.has("0:1"), `table JS cells bound (${seen.size})`);
   t.sort_by(0, true);
   await settle();
-  ok(got.length >= 1, "sort event");
+  eq(got.length, 0, "programmatic sort_by is silent");
   t.remove();
 });
 
@@ -574,7 +574,7 @@ test("kind dropdown: items, select by key, select event", async () => {
   dd.select(20);
   eq(dd.get("selected"), 20, "select by key");
   await settle();
-  eq(picks[0], 20, "select event key");
+  eq(picks.length, 0, "programmatic select is silent");
   dd.remove();
 });
 
@@ -617,7 +617,7 @@ test("kind tabs: items, selected, add/remove item", async () => {
   const got = collect(tb, "select");
   tb.select(2);
   await settle();
-  ok(got.length >= 1, "select event");
+  eq(got.length, 0, "programmatic select is silent");
   tb.set("item_text", "Three");
   tb.add_item(3);
   ok(tb.part("panel:3") !== null, "added tab has a panel");

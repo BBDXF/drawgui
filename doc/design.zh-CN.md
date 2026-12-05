@@ -122,3 +122,5 @@ int dg_register_component(const dg_component_def*, int* out_kind);
 - 非模态弹层的 Tab 陷阱（只有模态弹层困住 Tab）。
 - macOS CoreText 文本路径未编译。
 - TREE/GRID 多选（仅 LIST 和 TABLE）。
+
+**事件规则：** 程序化调用和属性写入（`sort_by`、`select`、`selected`、`expand`/`collapse` 等）不触发事件；只有用户输入才触发事件。

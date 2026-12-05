@@ -922,7 +922,7 @@ std::int32_t ovl_call(dg_node_t* node, std::int32_t method, const dg_value* args
       return DG_ERR_OK;
     case DG_METHOD_SELECT:
       if (n < 1) return DG_ERR_INVALID_ARGUMENT;
-      return select_key(impl, *o, static_cast<std::uint64_t>(args[0].number), true) ? DG_ERR_OK : DG_ERR_NOT_FOUND;
+      return select_key(impl, *o, static_cast<std::uint64_t>(args[0].number), false) ? DG_ERR_OK : DG_ERR_NOT_FOUND;
     case DG_METHOD_GET_VALUE:
       if (ret != nullptr) {
         ret->type = DG_VALUE_FLOAT;

@@ -200,3 +200,5 @@ The stylesheet resolves selectors and writes computed values into the prop store
 - Non-modal popup Tab trap (only modal popups trap Tab).
 - macOS CoreText text path is not compiled.
 - TREE/GRID multi-select (LIST and TABLE only).
+
+**Event rule:** programmatic calls and property writes (`sort_by`, `select`, `selected`, `expand`/`collapse`, ...) are silent; only user input emits events.

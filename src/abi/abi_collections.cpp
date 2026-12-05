@@ -132,13 +132,13 @@ bool is_press_down(const dg_event& e) { return e.clicks == 1 && e.y == 0; }
 
 std::int32_t selected_view_index(dg_node_t* list) { return list_get_selected(list); }
 
-std::int32_t tree_toggle(AppImpl& impl, dg_node_t* node, std::uint64_t key, std::int32_t mode) {
+std::int32_t tree_toggle(AppImpl& impl, dg_node_t* node, std::uint64_t key, std::int32_t mode, bool emit = true) {
   CollState* t = cs_of(node);
   if (t == nullptr) return DG_ERR_UNSUPPORTED;
   bool exp = false, fresh = false;
   const std::int32_t rc = model_view_expand(node, key, mode, t->lazy, &exp, &fresh);
   if (rc != DG_ERR_OK) return rc;
-  push(impl, node, DG_EVENT_TOGGLE, model_view_index_of(node, key), key, exp ? 1.0 : 0.0, false);
+  if (emit || (fresh && t->lazy)) push(impl, node, DG_EVENT_TOGGLE, model_view_index_of(node, key), key, exp ? 1.0 : 0.0, false);
   return DG_ERR_OK;
 }
 
@@ -388,14 +388,14 @@ std::int32_t coll_call(dg_node_t* node, std::int32_t kind, std::int32_t method, 
     std::int32_t idx = model_view_index_of(node, static_cast<std::uint64_t>(args[0].number));
     if (idx < 0 && !provider_is_model(node)) idx = static_cast<std::int32_t>(args[0].number);  // no model: row index
     if (idx < 0) return DG_ERR_NOT_FOUND;
-    if (kind == DG_COMPONENT_GRID) return grid_select_index(node, idx, true);
+    if (kind == DG_COMPONENT_GRID) return grid_select_index(node, idx, false);
     return list_set_selected(node, idx);
   }
   if ((method == DG_METHOD_EXPAND || method == DG_METHOD_COLLAPSE) && kind == DG_COMPONENT_TREE) {
     std::uint64_t key = n > 0 ? static_cast<std::uint64_t>(args[0].number) : 0;
     if (n == 0) key = model_view_key_at(node, list_get_selected(node));
     if (key == 0) return DG_ERR_NOT_FOUND;
-    const std::int32_t rc = tree_toggle(impl, node, key, method == DG_METHOD_EXPAND ? 1 : 0);
+    const std::int32_t rc = tree_toggle(impl, node, key, method == DG_METHOD_EXPAND ? 1 : 0, false);
     return rc == DG_ERR_NOT_APPLICABLE ? DG_ERR_OK : rc;
   }
   return DG_ERR_UNSUPPORTED;

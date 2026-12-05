@@ -152,6 +152,7 @@ const STATES = ["normal", "hover", "active", "focus", "checked", "selected", "di
  */
 export function setProp(node, name, v, state) {
   node = unwrap(node);
+  if (state === undefined && compProp(name) >= 0) return setNamed(node, name, v);
   const info = dg.prop_info[name];
   if (!info) throw new Error(`unknown property '${name}'`);
   const slot = state === undefined ? 0 : typeof state === "string" ? STATES.indexOf(state) : state;
