@@ -523,7 +523,7 @@ test("kind lazy/list/tree/grid: items, model, provider, select event, expand", a
   await settle();
   l.select(20);
   await settle();
-  eq(l.get("selected"), 20, "list selected key");
+  eq(l.get("selected"), 1, "list selected index");
   l.call("focus");
   dg.dg_debug_post_key(win2, 1, "Up"); dg.dg_debug_post_key(win2, 0, "Up");
   await settle();
