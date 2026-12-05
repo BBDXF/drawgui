@@ -240,6 +240,9 @@ struct PointerEvent {
 
   // kWheel only: Shift was held (vertical wheel then scrolls horizontally).
   bool shift = false;
+
+  // kDown/kUp: keyboard modifiers held at the time (multi-select lists).
+  Modifier mods = Modifier::kNone;
 };
 
 // Which key changed. Not a full keyboard map - only the editing intents

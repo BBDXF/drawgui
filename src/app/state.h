@@ -17,6 +17,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <unordered_map>
 #include <variant>
@@ -240,6 +241,14 @@ struct ListState {
   mutable std::vector<int> bound_row;
   mutable TemplateStats stats;
   int selected = -1;
+  // select_mode multi: every selected row (`selected` stays the focus row and
+  // is in the set); empty and unused in single mode.
+  bool multi = false;
+  std::set<int> multi_sel;
+  int anchor = -1;
+  [[nodiscard]] bool is_selected(int row) const {
+    return multi ? multi_sel.count(row) != 0 : row == selected;
+  }
   // dg_lazy_scroll_to_row() on a list with no viewport yet (extent 0): the
   // target waits here and is applied by the first lazy_sync() that has one.
   int pending_scroll_row = -1;

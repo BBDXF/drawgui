@@ -37,13 +37,13 @@
 extern "C" {
 #endif
 
-/* MAJOR<<16 | MINOR. Current build: 0.31
+/* MAJOR<<16 | MINOR. Current build: 0.32
  * (design.md section 5.8 decision 4). Compare dg_abi_version() against
  * this at link time if the two might disagree (a plugin scenario);
  * this project's own examples do not, because they always link the
  * library they were built against. */
 #define DG_ABI_VERSION_MAJOR 0u
-#define DG_ABI_VERSION_MINOR 31u
+#define DG_ABI_VERSION_MINOR 32u
 
 /* -- Opaque handle types --------------------------------------------------- */
 
@@ -1249,6 +1249,14 @@ struct dg_theme_err {
 #define DG_PROP_DELAY 1044
 /* DIALOG, text: the message in the `body` part. */
 #define DG_PROP_BODY 1045
+/* LIST/TABLE, DG_VALUE_ENUM: 0 single (default), 1 multi (Ctrl+click toggles, */
+/* Shift+click selects a range, Ctrl+A all; rows show :selected). Leaving multi */
+/* keeps only the focus row. */
+#define DG_PROP_SELECT_MODE 1047
+/* LIST/TABLE, text: comma separated selected row indices (view order, */
+/* ascending); settable, silent (no SELECT event). In single mode at most one */
+/* row. */
+#define DG_PROP_SELECTED_ROWS 1048
 /* DROPDOWN/TABS, text: the label ADD_ITEM gives the next added item. */
 #define DG_PROP_ITEM_TEXT 1046
 

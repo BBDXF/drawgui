@@ -203,7 +203,7 @@ void paint_list_rows(WinState& window, const NodeRecord& record,
     if (list.lazy) {
       // Lazy rows: the provider/app owns the row's content; only the
       // selection fill is ours.
-      tree.set_fill(row.node, in_range && row.logical_index == list.selected ? palette.selection
+      tree.set_fill(row.node, in_range && list.is_selected(row.logical_index) ? palette.selection
                                                                              : dg::Color{});
       continue;
     }
@@ -218,7 +218,7 @@ void paint_list_rows(WinState& window, const NodeRecord& record,
       text.pad_right = right;
     }
     tree.set_text(row.node, text);
-    tree.set_fill(row.node, in_range && row.logical_index == list.selected ? palette.selection
+    tree.set_fill(row.node, in_range && list.is_selected(row.logical_index) ? palette.selection
                                                                            : dg::Color{});
   }
 }
@@ -327,7 +327,7 @@ std::optional<dg::NodeId> list_at(WinState& window, dg::PixelPoint at) {
 // then a ClickEvent naming the row. A press on a row's check box or action
 // button reports RowPartEvent instead and leaves the selection alone. True
 // when `at` hit a row of an enabled list.
-bool press_list_row(WinState& window, dg::PixelPoint at, int clicks) {
+bool press_list_row(WinState& window, dg::PixelPoint at, int clicks, dg::Modifier mods) {
   const ListRowAt row = list_row_at(window, at);
   if (row.record == nullptr) {
     return false;
@@ -350,6 +350,18 @@ bool press_list_row(WinState& window, dg::PixelPoint at, int clicks) {
     emit(window.app, dg::events::RowPartEvent{window.sdl_window, record.id, row.index, -1,
                                               Part::kAction, action, item->key});
     return true;
+  }
+  if (state.multi && dg::has(mods, dg::Modifier::kMod)) {
+    if (!state.multi_sel.erase(row.index)) state.multi_sel.insert(row.index);
+    state.anchor = row.index;
+  } else if (state.multi && dg::has(mods, dg::Modifier::kShift) && state.anchor >= 0) {
+    state.multi_sel.clear();
+    for (int i = std::min(state.anchor, row.index); i <= std::max(state.anchor, row.index); ++i) {
+      state.multi_sel.insert(i);
+    }
+  } else if (state.multi) {
+    state.multi_sel = {row.index};
+    state.anchor = row.index;
   }
   state.selected = row.index;
   repaint_list(window, record);
@@ -578,10 +590,8 @@ std::uint8_t row_state_bits(const WinState& window, const NodeRecord& record, co
                             int row) {
   std::uint8_t bits = 0;
   if (row == st.hover_row) bits |= dg::style::kHover;
-  if (row == st.selected) {
-    bits |= dg::style::kSelected;
-    if (window.focus.current() == record.id) bits |= dg::style::kFocus;
-  }
+  if (st.is_selected(row)) bits |= dg::style::kSelected;
+  if (row == st.selected && window.focus.current() == record.id) bits |= dg::style::kFocus;
   return bits;
 }
 
@@ -1019,7 +1029,18 @@ bool toggle_list_selected(WinState& window, NodeRecord& record, ListState& state
 bool control_key(WinState& window, NodeRecord& record, ListState& state,
                  const dg::KeyEvent& event) {
   if (event.action != dg::KeyAction::kDown || window.focus.current() != record.id ||
-      dg::is_disabled(window.tree.render(), record.id) || event.mods != dg::Modifier::kNone) {
+      dg::is_disabled(window.tree.render(), record.id)) {
+    return false;
+  }
+  if (state.multi && event.mods == dg::Modifier::kMod && event.logical_key == dg::LogicalKey::kA) {
+    state.multi_sel.clear();
+    for (int i = 0; i < state.count(); ++i) state.multi_sel.insert(i);
+    if (state.selected < 0 && state.count() > 0) state.selected = 0;
+    repaint_list(window, record);
+    emit(window.app, dg::events::ListSelectEvent{window.sdl_window, record.id, state.selected, 0});
+    return true;
+  }
+  if (event.mods != dg::Modifier::kNone) {
     return false;
   }
   if (event.logical_key == dg::LogicalKey::kSpace) {
@@ -1041,6 +1062,10 @@ bool control_key(WinState& window, NodeRecord& record, ListState& state,
   }
   if (*target != state.selected) {
     state.selected = *target;
+    if (state.multi) {
+      state.multi_sel = {*target};
+      state.anchor = *target;
+    }
     repaint_list(window, record);
     emit(window.app,
          dg::events::ListSelectEvent{window.sdl_window, record.id, *target, 0});
@@ -1074,6 +1099,8 @@ Status ListRef::set_items(std::vector<std::string> items, int item_height) {
   state.items = std::move(items);
   state.rows.clear();
   state.selected = -1;
+  state.multi_sel.clear();
+  state.anchor = -1;
   dg::RenderTree& tree = win.tree.render();
   dg::Widget updated = win.widgets.at(record.id);
   if (item_height > 0 && item_height != updated.list_item_extent) {
@@ -1128,6 +1155,8 @@ Status ListRef::update_items(int first, std::vector<std::string> items, int tota
   }
   if (state.selected >= total) {
     state.selected = -1;
+  state.multi_sel.clear();
+  state.anchor = -1;
   }
   if (resized) {
     dg::RenderTree& tree = win.tree.render();
@@ -1161,6 +1190,63 @@ Status ListRef::select(int index) {
     return Status::kValueOutOfRange;
   }
   found.state->selected = index;
+  app_detail::repaint_list(win, *found.record);
+  return Status::kOk;
+}
+
+Status ListRef::set_multi(bool multi) {
+  app_detail::WinState& win = window();
+  const auto found = component_of<ListState>(win, node());
+  if (found.status != Status::kOk) {
+    return found.status;
+  }
+  ListState& st = *found.state;
+  if (st.multi != multi) {
+    st.multi = multi;
+    st.multi_sel.clear();
+    st.anchor = st.selected;
+    if (multi && st.selected >= 0) st.multi_sel.insert(st.selected);
+    app_detail::repaint_list(win, *found.record);
+  }
+  return Status::kOk;
+}
+
+Expected<bool, Status> ListRef::multi() const {
+  const auto found = component_of<ListState>(std::as_const(window()), node());
+  if (found.status != Status::kOk) {
+    return Unexpected(found.status);
+  }
+  return found.state->multi;
+}
+
+Expected<std::vector<int>, Status> ListRef::selected_rows() const {
+  const auto found = component_of<ListState>(std::as_const(window()), node());
+  if (found.status != Status::kOk) {
+    return Unexpected(found.status);
+  }
+  if (!found.state->multi) {
+    return found.state->selected >= 0 ? std::vector<int>{found.state->selected} : std::vector<int>{};
+  }
+  return std::vector<int>(found.state->multi_sel.begin(), found.state->multi_sel.end());
+}
+
+Status ListRef::select_rows(const std::vector<int>& rows) {
+  app_detail::WinState& win = window();
+  const auto found = component_of<ListState>(win, node());
+  if (found.status != Status::kOk) {
+    return found.status;
+  }
+  ListState& st = *found.state;
+  for (const int r : rows) {
+    if (r < 0 || r >= st.count()) return Status::kValueOutOfRange;
+  }
+  if (!st.multi) {
+    st.selected = rows.empty() ? -1 : rows.back();
+  } else {
+    st.multi_sel = std::set<int>(rows.begin(), rows.end());
+    st.selected = rows.empty() ? -1 : rows.back();
+    st.anchor = st.selected;
+  }
   app_detail::repaint_list(win, *found.record);
   return Status::kOk;
 }
@@ -1381,6 +1467,8 @@ Status ListRef::set_lazy(int row_height, int count, RowProvider provider) {
   state.lazy_count = count;
   state.keys.clear();
   state.selected = -1;
+  state.multi_sel.clear();
+  state.anchor = -1;
   dg::Widget& widget = *win.widgets.mutable_widget(record.id);
   widget.list_lazy = true;
   widget.list_item_extent = row_height;
@@ -1413,6 +1501,8 @@ Status ListRef::set_row_count(int count) {
   }
   if (state.selected >= count) {
     state.selected = -1;
+  state.multi_sel.clear();
+  state.anchor = -1;
   }
   return rebind_rows();
 }
@@ -1437,6 +1527,14 @@ void lazy_apply(WinState& win, const NodeRecord& record, int fallback_anchor,
   st.lazy_count = st.offsets->count();
   if (st.selected >= 0) {
     st.selected = map(st.selected);
+  }
+  if (!st.multi_sel.empty()) {
+    std::set<int> moved;
+    for (const int r : st.multi_sel) {
+      const int m = map(r);
+      if (m >= 0) moved.insert(m);
+    }
+    st.multi_sel = std::move(moved);
   }
   dg::Widget& widget = *win.widgets.mutable_widget(record.id);
   widget.list_assigned.resize(widget.list_pool.size(), -1);

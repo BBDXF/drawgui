@@ -345,7 +345,7 @@ schema_version = 1
 #        hand-written dg_exp_* experimental header (no compatibility kept).
 [meta]
 abi_major = 0
-abi_minor = 31
+abi_minor = 32
 
 # --- Opaque handle types -----------------------------------------------------
 #
@@ -883,6 +883,8 @@ values = [
   { name = "TOOLTIP", id = 1043, summary = "Every node, text (dg_node_set_text/dg_node_set_prop): hover tooltip (creates a TOOLTIP kind child on first use; empty removes it)." },
   { name = "DELAY", id = 1044, summary = "TOOLTIP, DG_VALUE_FLOAT ms: hover delay before it shows (default 500)." },
   { name = "BODY", id = 1045, summary = "DIALOG, text: the message in the `body` part." },
+  { name = "SELECT_MODE", id = 1047, summary = "LIST/TABLE, DG_VALUE_ENUM: 0 single (default), 1 multi (Ctrl+click toggles, Shift+click selects a range, Ctrl+A all; rows show :selected). Leaving multi keeps only the focus row." },
+  { name = "SELECTED_ROWS", id = 1048, summary = "LIST/TABLE, text: comma separated selected row indices (view order, ascending); settable, silent (no SELECT event). In single mode at most one row." },
   { name = "ITEM_TEXT", id = 1046, summary = "DROPDOWN/TABS, text: the label ADD_ITEM gives the next added item." },
 ]
 

@@ -67,6 +67,14 @@ class ListRef : public ComponentRef {
   [[nodiscard]] Expected<int, Status> selected() const;
   // -1 deselects. Reports no event.
   Status select(int index);
+  // Multi-select mode (Ctrl+click toggles, Shift+click ranges, Ctrl+A all).
+  // Leaving it keeps only the focus row selected. Reports no event.
+  Status set_multi(bool multi);
+  [[nodiscard]] Expected<bool, Status> multi() const;
+  // Every selected row, ascending (just `selected()` in single mode).
+  [[nodiscard]] Expected<std::vector<int>, Status> selected_rows() const;
+  // Replaces the selection (single mode keeps the last). Reports no event.
+  Status select_rows(const std::vector<int>& rows);
   // Rich rows (text, secondary text, icon, check box, trailing actions);
   // replaces every row like set_items(). kValueOutOfRange for
   // trailing_actions above 8.

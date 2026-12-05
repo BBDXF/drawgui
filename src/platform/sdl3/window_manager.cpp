@@ -862,6 +862,7 @@ struct WindowManager::Impl {
           event.button.down ? PointerAction::kDown : PointerAction::kUp;
       PointerEvent pointer_event{WindowId{entry->sdl_id}, action, at.x, at.y};
       pointer_event.button = *button;
+      pointer_event.mods = to_modifier(SDL_GetModState());
       pointer_event.clicks = click_count(*button, event.button.down, event.button.clicks, at);
       result.pointer.push_back(pointer_event);
     }

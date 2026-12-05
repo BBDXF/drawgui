@@ -2331,7 +2331,7 @@ const size_t kFunctionCount = sizeof(kFunctions) / sizeof(kFunctions[0]);
 
 const ConstEntry kConstants[] = {
     {"DG_ABI_VERSION_MAJOR", 0.0},
-    {"DG_ABI_VERSION_MINOR", 31.0},
+    {"DG_ABI_VERSION_MINOR", 32.0},
     {"DG_NODE_TYPE_BOX", 1.0},
     {"DG_NODE_TYPE_BUTTON", 2.0},
     {"DG_NODE_TYPE_LABEL", 3.0},
@@ -2528,6 +2528,8 @@ const ConstEntry kConstants[] = {
     {"DG_PROP_TOOLTIP", 1043.0},
     {"DG_PROP_DELAY", 1044.0},
     {"DG_PROP_BODY", 1045.0},
+    {"DG_PROP_SELECT_MODE", 1047.0},
+    {"DG_PROP_SELECTED_ROWS", 1048.0},
     {"DG_PROP_ITEM_TEXT", 1046.0},
     {"DG_PLACEMENT_BOTTOM_START", 0.0},
     {"DG_PLACEMENT_BOTTOM", 1.0},

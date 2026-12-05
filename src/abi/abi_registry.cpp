@@ -52,12 +52,12 @@ const std::vector<Component>& registry() {
         DG_EVENT_ACTIVATE},
        {DG_METHOD_SCROLL_TO, DG_METHOD_REFRESH}, {"row"}},
       {DG_COMPONENT_TABLE, "table", DG_NODE_TYPE_SCROLL_VIEW, &node_base(),
-       {DG_PROP_ROW_HEIGHT, DG_PROP_SELECTED},
+       {DG_PROP_ROW_HEIGHT, DG_PROP_SELECTED, DG_PROP_SELECT_MODE, DG_PROP_SELECTED_ROWS},
        {DG_EVENT_SELECT, DG_EVENT_ACTIVATE, DG_EVENT_SORT, DG_EVENT_RESIZE, DG_EVENT_SCROLL},
        {DG_METHOD_SORT_BY, DG_METHOD_SCROLL_TO, DG_METHOD_REFRESH, DG_METHOD_SET_COLUMN_WIDTH},
        {"header", "cell", "row", "resizer"}},
       {DG_COMPONENT_LIST, "list", DG_NODE_TYPE_LIST, &node_base(),
-       {DG_PROP_ROW_HEIGHT, DG_PROP_COUNT, DG_PROP_SELECTED},
+       {DG_PROP_ROW_HEIGHT, DG_PROP_COUNT, DG_PROP_SELECTED, DG_PROP_SELECT_MODE, DG_PROP_SELECTED_ROWS},
        {DG_EVENT_SELECT, DG_EVENT_ACTIVATE, DG_EVENT_SCROLL},
        {DG_METHOD_SCROLL_TO, DG_METHOD_REFRESH, DG_METHOD_SELECT}, {"row"}},
       {DG_COMPONENT_TREE, "tree", DG_NODE_TYPE_LIST, &node_base(),
@@ -371,6 +371,8 @@ const CompProp kCompProps[] = {
     {"delay", DG_PROP_DELAY, DG_VALUE_FLOAT, false},
     {"body", DG_PROP_BODY, DG_VALUE_TEXT, false},
     {"item_text", DG_PROP_ITEM_TEXT, DG_VALUE_TEXT, false},
+    {"select_mode", DG_PROP_SELECT_MODE, DG_VALUE_ENUM, false},
+    {"selected_rows", DG_PROP_SELECTED_ROWS, DG_VALUE_TEXT, false},
 };
 const CompProp* comp_prop(std::int32_t id) {
   for (const CompProp& p : kCompProps) {
@@ -875,6 +877,19 @@ static std::int32_t dispatch_set(const Component& c, dg_node_t* node, std::int32
                                  const std::string& text) {
   if (id == DG_PROP_TOOLTIP) return ovl_prop_set(node, id, num, text);
   if (ovl_is_kind(c.kind)) return ovl_prop_set(node, id, num, text);
+  if (id == DG_PROP_SELECT_MODE || id == DG_PROP_SELECTED_ROWS) {
+    dg_node_t* body = table_body_of(node);
+    if (id == DG_PROP_SELECT_MODE) return list_set_multi(body, num != 0);
+    std::vector<std::int32_t> rows;
+    for (std::size_t p = 0; p < text.size();) {
+      char* end = nullptr;
+      const long v = std::strtol(text.c_str() + p, &end, 10);
+      if (end == text.c_str() + p) { ++p; continue; }
+      rows.push_back(static_cast<std::int32_t>(v));
+      p = static_cast<std::size_t>(end - text.c_str());
+    }
+    return list_set_selected_rows(body, rows);
+  }
   if (c.kind == DG_COMPONENT_TABLE && id == DG_PROP_SELECTED)
     return list_set_selected(table_body_of(node), static_cast<std::int32_t>(num));
   if (collection_kind(&c)) return coll_prop_set(node, id, num, text);
@@ -1087,6 +1102,7 @@ std::int32_t node_get_prop(dg_node_t* node, std::int32_t id, dg_value* out) {
   std::string unused;
   if (ovl_is_kind(c->kind)) rc = ovl_prop_get(node, id, &num, &unused);
   else if (c->kind == DG_COMPONENT_POPUP) rc = popup_prop_get(node, id, &num) ? DG_ERR_OK : DG_ERR_UNSUPPORTED;
+  else if (id == DG_PROP_SELECT_MODE) { num = list_get_multi(table_body_of(node)) ? 1 : 0; rc = DG_ERR_OK; }
   else if (c->kind == DG_COMPONENT_TABLE && id == DG_PROP_SELECTED) { num = list_get_selected(table_body_of(node)); rc = DG_ERR_OK; }
   else rc = collection_kind(c) ? coll_prop_get(node, id, &num, &unused) : ctl_prop_get(node, id, &num);
   if (rc != DG_ERR_OK) return rc;
@@ -1115,7 +1131,13 @@ std::int32_t node_get_prop_text(dg_node_t* node, std::int32_t id, char* buf, std
   if (comp_prop(id)->vtype != DG_VALUE_TEXT) return DG_ERR_TYPE_MISMATCH;
   double num = 0;
   std::string o;
-  rc = coll_prop_get(node, id, &num, &o);
+  if (id == DG_PROP_SELECTED_ROWS) {
+    std::vector<std::int32_t> rows;
+    rc = list_get_selected_rows(table_body_of(node), rows);
+    for (std::size_t i = 0; i < rows.size(); ++i) o += (i ? "," : "") + std::to_string(rows[i]);
+  } else {
+    rc = coll_prop_get(node, id, &num, &o);
+  }
   if (rc != DG_ERR_OK) return rc;
   if (out_len != nullptr) *out_len = static_cast<std::uint32_t>(o.size());
   if (cap > 0) std::memcpy(buf, o.data(), std::min<std::size_t>(cap, o.size()));

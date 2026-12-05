@@ -2516,6 +2516,45 @@ std::int32_t list_set_selected(dg_node_t* node_h, std::int32_t index) {
   return to_error_code(live.window->list(live.slot->node_id).value().select(index));
 }
 
+std::int32_t list_set_multi(dg_node_t* node_h, bool multi) {
+  const LiveNode live = resolve_typed(node_h, DG_NODE_TYPE_LIST);
+  if (live.status != DG_ERR_OK) {
+    return live.status;
+  }
+  return to_error_code(live.window->list(live.slot->node_id).value().set_multi(multi));
+}
+
+bool list_get_multi(dg_node_t* node_h) {
+  const LiveNode live = resolve_typed(node_h, DG_NODE_TYPE_LIST);
+  if (live.status != DG_ERR_OK) {
+    return false;
+  }
+  const auto m = live.window->list(live.slot->node_id).value().multi();
+  return m && m.value();
+}
+
+std::int32_t list_get_selected_rows(dg_node_t* node_h, std::vector<std::int32_t>& out) {
+  const LiveNode live = resolve_typed(node_h, DG_NODE_TYPE_LIST);
+  if (live.status != DG_ERR_OK) {
+    return live.status;
+  }
+  const auto rows = live.window->list(live.slot->node_id).value().selected_rows();
+  if (!rows) {
+    return to_error_code(rows.error());
+  }
+  out.assign(rows.value().begin(), rows.value().end());
+  return DG_ERR_OK;
+}
+
+std::int32_t list_set_selected_rows(dg_node_t* node_h, const std::vector<std::int32_t>& rows) {
+  const LiveNode live = resolve_typed(node_h, DG_NODE_TYPE_LIST);
+  if (live.status != DG_ERR_OK) {
+    return live.status;
+  }
+  return to_error_code(live.window->list(live.slot->node_id).value().select_rows(
+      std::vector<int>(rows.begin(), rows.end())));
+}
+
 std::int32_t node_set_image_data(dg_node_t* node_h, const void* bytes, std::uint32_t len,
                                  std::uint32_t svg_tint_argb) {
   LiveNode live = resolve_image_target(node_h);

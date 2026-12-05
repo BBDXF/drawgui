@@ -174,6 +174,18 @@ TEST_SUITE("runtime rows") {
     CHECK(t.count() == before);
   }
 
+  TEST_CASE("list: multi-select set is settable and silent") {
+    Rt t;
+    const dg::NodeId node = t.add(dg::NodeKind::kList);
+    dg::ListRef list = t.win->list(node).value();
+    REQUIRE(list.set_items({"a", "b", "c", "d"}, kRow) == dg::Status::kOk);
+    REQUIRE(list.set_multi(true) == dg::Status::kOk);
+    REQUIRE(list.select_rows({3, 1}) == dg::Status::kOk);
+    CHECK(list.selected_rows().value() == std::vector<int>{1, 3});
+    CHECK(list.select_rows({9}) == dg::Status::kValueOutOfRange);
+    CHECK(of<ev::ListSelectEvent>(t.pump()).empty());
+  }
+
   TEST_CASE("list: a right-click selects the row before the context click") {
     Rt t;
     const dg::NodeId node = t.add(dg::NodeKind::kList);

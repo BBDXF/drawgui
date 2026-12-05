@@ -331,6 +331,10 @@ std::int32_t list_update_items(dg_node_t* node, std::uint32_t first, const char*
                                std::uint32_t count, std::int32_t total);
 std::int32_t list_get_selected(dg_node_t* node);
 std::int32_t list_set_selected(dg_node_t* node, std::int32_t index);
+std::int32_t list_set_multi(dg_node_t* node, bool multi);
+bool list_get_multi(dg_node_t* node);
+std::int32_t list_get_selected_rows(dg_node_t* node, std::vector<std::int32_t>& out);
+std::int32_t list_set_selected_rows(dg_node_t* node, const std::vector<std::int32_t>& rows);
 std::int32_t node_set_image_data(dg_node_t* node, const void* bytes, std::uint32_t len,
                                  std::uint32_t svg_tint_argb);
 std::int32_t node_set_image_data_ex(dg_node_t* node, const void* bytes, std::uint32_t len,

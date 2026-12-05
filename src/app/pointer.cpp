@@ -308,7 +308,7 @@ void process_pointer_event(WinState& window, const dg::PointerEvent& event) {
       if (press_scrollbar(window, hit, at)) {
         break;
       }
-      if (!hit.has_value() && press_list_row(window, at, window.last_press_clicks)) {
+      if (!hit.has_value() && press_list_row(window, at, window.last_press_clicks, event.mods)) {
         break;
       }
       std::optional<dg::NodeId> new_focus = hit_is_focusable ? hit : std::nullopt;

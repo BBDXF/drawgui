@@ -509,6 +509,8 @@ export const component_prop = {
   TOOLTIP: 1043,
   DELAY: 1044,
   BODY: 1045,
+  SELECT_MODE: 1047,
+  SELECTED_ROWS: 1048,
   ITEM_TEXT: 1046,
 } as const;
 
