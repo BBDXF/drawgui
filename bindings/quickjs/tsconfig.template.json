@@ -1,0 +1,18 @@
+{
+  // Copy next to your sources (or `extends` it); drawgui.d.ts / dg.d.ts live beside this file
+  // in <prefix>/share/drawgui/types. Adjust the paths if you copy it elsewhere.
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "noEmit": true,
+    "allowJs": true,
+    "checkJs": false,
+    "paths": {
+      "drawgui": ["./drawgui.d.ts"],
+      "dg": ["./dg.d.ts"]
+    }
+  },
+  "include": ["*.ts", "*.js", "*.d.ts"]
+}

@@ -583,6 +583,11 @@ if(DRAWGUI_HAVE_SDL3 AND DRAWGUI_IS_TOP_LEVEL)
       DESTINATION ${CMAKE_INSTALL_DATADIR}/drawgui/examples/02_hello_js)
     install(FILES bindings/quickjs/dg.d.ts bindings/quickjs/README.md
       DESTINATION ${CMAKE_INSTALL_DATADIR}/drawgui/quickjs)
+    # TypeScript / // @ts-check types of the `drawgui` and `dg` modules + a tsconfig template.
+    install(FILES bindings/quickjs/drawgui.d.ts bindings/quickjs/dg.d.ts
+      DESTINATION ${CMAKE_INSTALL_DATADIR}/drawgui/types)
+    install(FILES bindings/quickjs/tsconfig.template.json
+      DESTINATION ${CMAKE_INSTALL_DATADIR}/drawgui/types RENAME tsconfig.json)
   endif()
 
   if(DRAWGUI_INSTALL_SDL3_RUNTIME)

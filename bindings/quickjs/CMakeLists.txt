@@ -126,6 +126,14 @@ if(DRAWGUI_BUILD_TESTS)
   add_test(NAME qjs.no_drift
     COMMAND "${Python3_EXECUTABLE}" "${_dgq_root}/tools/gen_qjs.py" --root "${_dgq_root}" --check)
 
+  # Optional: the generated drawgui.d.ts type-checks a small TS file (needs node + network/cached typescript).
+  find_program(DRAWGUI_NPX npx)
+  if(DRAWGUI_NPX)
+    add_test(NAME qjs.dts_tsc
+      COMMAND "${CMAKE_COMMAND}" -DROOT=${_dgq_root} -DNPX=${DRAWGUI_NPX} -DWORK=${CMAKE_CURRENT_BINARY_DIR}/dts_check
+              -P "${_dgq_root}/bindings/quickjs/types-test/run_tsc.cmake")
+  endif()
+
   # Deterministic test fonts (same generator tests/ and examples/19 use).
   set(DRAWGUI_QJS_FONT_DIR "${CMAKE_CURRENT_BINARY_DIR}/test-fonts")
   set(_dgq_font_stamp "${CMAKE_CURRENT_BINARY_DIR}/test-fonts.stamp")

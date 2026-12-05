@@ -51,6 +51,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gen_abi  # noqa: E402
+import gen_dts  # noqa: E402
 
 TOOL_NAME = "tools/gen_qjs.py"
 SOURCE_NAME = "abi/drawgui.def.toml"
@@ -595,7 +596,8 @@ def render_dts(defs):
 
 
 def build_outputs(defs, root):
-    return [(root / CPP_RELPATH, render_cpp(defs)), (root / DTS_RELPATH, render_dts(defs))]
+    return [(root / CPP_RELPATH, render_cpp(defs)), (root / DTS_RELPATH, render_dts(defs)),
+            (root / gen_dts.OUT_RELPATH, gen_dts.render(defs, root))]
 
 
 def main(argv):
