@@ -124,6 +124,12 @@ TEST_SUITE("abi table") {
     v.bits = 0;
     v.number = 3;
     CHECK(dg_call(t, DG_METHOD_SCROLL_TO, &v, 1, nullptr) == DG_ERR_OK);
+    v.number = 1;
+    CHECK(dg_node_set_prop(t, DG_PROP_SELECTED, &v) == DG_ERR_OK);
+    dg_value got{};
+    got.size = sizeof got;
+    CHECK(dg_node_get_prop(t, DG_PROP_SELECTED, &got) == DG_ERR_OK);
+    CHECK(got.number == 1);
     dg_model_destroy(m);
 
     dg_node_t* t2 = dg_create(e.root, DG_COMPONENT_TABLE, nullptr, nullptr, 0);

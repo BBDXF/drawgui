@@ -52,7 +52,7 @@ const std::vector<Component>& registry() {
         DG_EVENT_ACTIVATE},
        {DG_METHOD_SCROLL_TO, DG_METHOD_REFRESH}, {"row"}},
       {DG_COMPONENT_TABLE, "table", DG_NODE_TYPE_SCROLL_VIEW, &node_base(),
-       {DG_PROP_ROW_HEIGHT},
+       {DG_PROP_ROW_HEIGHT, DG_PROP_SELECTED},
        {DG_EVENT_SELECT, DG_EVENT_ACTIVATE, DG_EVENT_SORT, DG_EVENT_RESIZE, DG_EVENT_SCROLL},
        {DG_METHOD_SORT_BY, DG_METHOD_SCROLL_TO, DG_METHOD_REFRESH, DG_METHOD_SET_COLUMN_WIDTH},
        {"header", "cell", "row", "resizer"}},
@@ -875,6 +875,8 @@ static std::int32_t dispatch_set(const Component& c, dg_node_t* node, std::int32
                                  const std::string& text) {
   if (id == DG_PROP_TOOLTIP) return ovl_prop_set(node, id, num, text);
   if (ovl_is_kind(c.kind)) return ovl_prop_set(node, id, num, text);
+  if (c.kind == DG_COMPONENT_TABLE && id == DG_PROP_SELECTED)
+    return list_set_selected(table_body_of(node), static_cast<std::int32_t>(num));
   if (collection_kind(&c)) return coll_prop_set(node, id, num, text);
   if (c.kind == DG_COMPONENT_POPUP) return popup_prop_set(node, id, num) ? DG_ERR_OK : DG_ERR_UNSUPPORTED;
   return ctl_prop_set(node, id, num);
@@ -1051,7 +1053,7 @@ std::int32_t comp_prop_set(dg_node_t* node, std::int32_t id, const dg_value* v, 
   const Component* c = declared_comp(node, id, &rc);
   if (c == nullptr) return rc;
   const CompProp* p = comp_prop(id);
-  if (p->read_only) return DG_ERR_UNSUPPORTED;
+  if (p->read_only && !(id == DG_PROP_SELECTED && c->kind == DG_COMPONENT_TABLE)) return DG_ERR_UNSUPPORTED;
   if (p->vtype == DG_VALUE_TEXT) {
     if (v != nullptr) return DG_ERR_TYPE_MISMATCH;
     return dispatch_set(*c, node, id, 0, std::string(text != nullptr ? text : "", len));
@@ -1085,6 +1087,7 @@ std::int32_t node_get_prop(dg_node_t* node, std::int32_t id, dg_value* out) {
   std::string unused;
   if (ovl_is_kind(c->kind)) rc = ovl_prop_get(node, id, &num, &unused);
   else if (c->kind == DG_COMPONENT_POPUP) rc = popup_prop_get(node, id, &num) ? DG_ERR_OK : DG_ERR_UNSUPPORTED;
+  else if (c->kind == DG_COMPONENT_TABLE && id == DG_PROP_SELECTED) { num = list_get_selected(table_body_of(node)); rc = DG_ERR_OK; }
   else rc = collection_kind(c) ? coll_prop_get(node, id, &num, &unused) : ctl_prop_get(node, id, &num);
   if (rc != DG_ERR_OK) return rc;
   *out = dg_value{};
