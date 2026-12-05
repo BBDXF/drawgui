@@ -425,6 +425,12 @@ std::int32_t table_call(dg_node_t* node, std::int32_t method, const dg_value* ar
   if (method == DG_METHOD_SORT_BY) {
     const int col = static_cast<int>(args[0].number);
     const bool asc = n < 2 || args[1].bits != 0;
+    if (col == -1) {  // sort_by(-1): clear the sort indicator (row order is left as is)
+      t->sort_col = -1;
+      t->sort_asc = true;
+      paint_titles(*t);
+      return DG_ERR_OK;
+    }
     if (col < 0 || static_cast<std::size_t>(col) >= t->cols.size()) return DG_ERR_VALUE_OUT_OF_RANGE;
     if (!t->cols[static_cast<std::size_t>(col)].sortable) return DG_ERR_NOT_APPLICABLE;
     t->sort_col = col;

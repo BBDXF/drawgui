@@ -71,6 +71,13 @@ TEST_SUITE("abi table") {
     CHECK(dg_call(t, DG_METHOD_SORT_BY, &v, 1, nullptr) == DG_ERR_OK);  // sortable col 0
     v.number = 1;
     CHECK(dg_call(t, DG_METHOD_SORT_BY, &v, 1, nullptr) == DG_ERR_NOT_APPLICABLE);  // col 1 not sortable
+    v.number = 0;
+    REQUIRE(dg_call(t, DG_METHOD_SORT_BY, &v, 1, nullptr) == DG_ERR_OK);
+    v.number = -1;  // clear the sort indicator
+    CHECK(dg_call(t, DG_METHOD_SORT_BY, &v, 1, nullptr) == DG_ERR_OK);
+    REQUIRE(dg_get_columns(t, buf, sizeof buf, &len) == DG_ERR_OK);
+    CHECK(std::string(buf, len).substr(0, 4) == "0\t-1");
+    v.number = 1;
     dg_value two[2] = {};
     two[0].size = two[1].size = sizeof(dg_value);
     two[0].type = two[1].type = DG_VALUE_FLOAT;
