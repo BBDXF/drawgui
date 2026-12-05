@@ -65,7 +65,7 @@
 #                               thread, bindings/quickjs/js/drawgui.js).
 #                               ABI 0.9 REVERSES the old blanket "no C
 #                               callbacks" rule for ONE case, decided in
-#                               doc/design/redesign.md: a synchronous PROVIDER
+#                               doc/design.md: a synchronous PROVIDER
 #                               callback (dg_lazy_provider_fn,
 #                               dg_lazy_set()). Lazy
 #                               containers must bind row content before the

@@ -427,13 +427,13 @@ if(TARGET drawgui_shared)
   endif()
 endif()
 
-# P0 prototype measurement (doc/design/redesign.md, "Cache strategy"): SkPicture
+# P0 prototype measurement (doc/design.md, section 5): SkPicture
 # vs raster-tile caching of scrolled content. Not a test; built on demand
 # (`ninja drawgui_cache_bench`).
 add_executable(drawgui_cache_bench EXCLUDE_FROM_ALL bench/cache_bench.cpp)
 target_link_libraries(drawgui_cache_bench PRIVATE skia2::skia2 drawgui_sanitizers)
 
-# Style layer measurement (doc/design/redesign.md sec 4 findings): restyle cost
+# Style layer measurement (doc/design.md section 4): restyle cost
 # of a hover in a ~5k node tree with ~200 rules, and a full restyle / theme
 # switch. Built on demand (`ninja drawgui_style_bench`), run with
 # SDL_VIDEODRIVER=dummy.
