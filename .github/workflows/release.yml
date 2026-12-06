@@ -346,6 +346,12 @@ jobs:
           cat > notes.md <<'EOF'
           ## drawgui ${{ github.ref_name }}（预览版 / Preview）
 
+          ### preview.15 (ABI 0.32)
+          - 响应式：`drawgui/reactive`（signal / computed / effect / batch / untrack / onCleanup / createRoot / mutate，可选 equals）；`ui.<kind>` 与 `node.set` 中函数形式的属性自动更新
+          - JSX：`drawgui/jsx`（render / Show / For / onMount / ref），esbuild `--jsx=automatic`，支持 `.tsx` 入口；JSX 标签类型由 def.toml 生成
+          - 所有节点都可读 `text`；`drawgui_add_pack` 正确解析 `ENTRY` / `EXTERNAL`；示例 09_todo_ts 改为 JSX
+          - *English:* fine-grained reactivity `drawgui/reactive` (signal/computed/effect/batch/untrack/onCleanup/createRoot/mutate, optional equals); function-valued props in `ui.<kind>`/`node.set` are reactive. JSX via `drawgui/jsx` (render/Show/For/onMount/ref), esbuild automatic runtime, `.tsx` entries, generated JSX element types. `text` readable on every node; `drawgui_add_pack` parses `ENTRY`/`EXTERNAL`; 09_todo_ts uses JSX.
+
           ### preview.14 (ABI 0.32)
           - TypeScript 支持：生成的类型 `share/drawgui/types/`（drawgui.d.ts、dg.d.ts、tsconfig.json），每个组件的属性/事件/方法都有类型；`drawgui_add_pack`、`drawgui_pack build`、`drawgui_qjs main.ts [--watch]` 用用户自行安装的 esbuild 编译 TS；纯 JS 不需要 esbuild
           - 组件的属性、事件、方法签名、事件字段统一写在 `abi/drawgui.def.toml`，C++ 与类型文件都由它生成
