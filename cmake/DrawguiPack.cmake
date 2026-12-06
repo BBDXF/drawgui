@@ -24,7 +24,7 @@
 # The custom target <target>_pack rebuilds whenever a file under DIR changes.
 set(_DRAWGUI_PACK_CMAKE_DIR "${CMAKE_CURRENT_LIST_DIR}")
 function(drawgui_add_pack target)
-  cmake_parse_arguments(P "BYTECODE;EMBED" "DIR;OUTPUT" "" ${ARGN})
+  cmake_parse_arguments(P "BYTECODE;EMBED" "DIR;OUTPUT;ENTRY" "EXTERNAL" ${ARGN})
   if(NOT TARGET ${target})
     message(FATAL_ERROR "drawgui_add_pack: '${target}' is not a target")
   endif()
@@ -63,7 +63,7 @@ function(drawgui_add_pack target)
     endif()
     set(_stage "${CMAKE_CURRENT_BINARY_DIR}/${target}_pack_stage")
     set(_stamp "${_stage}.stamp")
-    string(REPLACE ";" "\\;" _ext "${P_EXTERNAL}")
+    string(REPLACE ";" "," _ext "${P_EXTERNAL}")
     add_custom_command(OUTPUT "${_stamp}"
       COMMAND "${CMAKE_COMMAND}" "-DSRC=${_dir}" "-DSTAGE=${_stage}" "-DENTRY=${_entry}"
               "-DESBUILD=${DRAWGUI_ESBUILD}" "-DEXTERNALS=${_ext}"

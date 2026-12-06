@@ -13,6 +13,7 @@ endforeach()
 string(REGEX REPLACE "\\.[mc]?tsx?$" ".js" _outjs "${ENTRY}")
 set(_args --bundle --format=esm --platform=neutral --target=es2023 --keep-names
   --legal-comments=none --log-level=warning --external:drawgui --external:dg)
+string(REPLACE "," ";" EXTERNALS "${EXTERNALS}")
 foreach(_e IN LISTS EXTERNALS)
   list(APPEND _args "--external:${_e}")
 endforeach()
