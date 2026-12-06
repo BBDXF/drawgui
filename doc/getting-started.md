@@ -100,6 +100,9 @@ drawgui_qjs --watch app_dir               # rebuild and restart the app on every
 drawgui_pack build app_dir -o app.dgpack  # bundles .ts main first; add --bytecode as usual
 ```
 
+See `examples/09_todo_ts` (TypeScript, with a `tsconfig.json` pointing at the types) and `examples/09_todo_js` (plain JS checked with `// @ts-check`).
+
+
 Plain `.js` apps never need esbuild.
 
 ## 4. Next steps

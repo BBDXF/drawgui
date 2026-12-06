@@ -1,0 +1,17 @@
+{
+  // Source-tree paths; for an installed library use <prefix>/share/drawgui/types/tsconfig.json instead.
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "noEmit": true,
+    "allowJs": true,
+    "checkJs": true,
+    "paths": {
+      "drawgui": ["../../bindings/quickjs/drawgui.d.ts"],
+      "dg": ["../../bindings/quickjs/dg.d.ts"]
+    }
+  },
+  "include": ["*.ts", "*.js"]
+}

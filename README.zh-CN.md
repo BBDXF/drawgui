@@ -62,6 +62,11 @@ ui.run(app);
 | `06_popups` | 下拉框、菜单、菜单栏、对话框、tooltip、页签 |
 | `07_custom` | 应用样式表与自定义组件 |
 | `08_platform` | 多窗口、自定义标题栏、HiDPI、剪贴板、拖放 |
+| `09_todo_ts`, `09_todo_js` | 同一个待办应用的 TypeScript 版与 `// @ts-check` 的 JS 版 |
+
+## JS 或 TS
+
+可以用纯 JavaScript，也可以用 TypeScript（每个组件、属性、事件载荷都有类型）。TS 由用户自行安装的 esbuild 打包，纯 `.js` 无需额外工具。详见[入门](doc/getting-started.zh-CN.md)与 `examples/09_todo_ts` / `examples/09_todo_js`。
 
 ## 状态
 

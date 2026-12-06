@@ -156,7 +156,7 @@ if(DRAWGUI_BUILD_TESTS)
     COMMAND "${CMAKE_COMMAND}" "-DQJS=$<TARGET_FILE:drawgui_qjs>"
             "-DDIR=${CMAKE_CURRENT_LIST_DIR}/tests" -P "${CMAKE_CURRENT_LIST_DIR}/tests/exit_codes.cmake")
   # The JS examples (examples/): each self-checks under `drawgui_qjs --verify` (DG_VERIFY=1) with injected input.
-  set(_dgq_examples 02_hello_js 03_gallery 04_data 05_text 06_popups 07_custom)
+  set(_dgq_examples 02_hello_js 03_gallery 04_data 05_text 06_popups 07_custom 09_todo_js)
   set(_dgq_example_tests "")
   foreach(_ex IN LISTS _dgq_examples)
     add_test(NAME qjs.example_${_ex}
@@ -173,6 +173,21 @@ if(DRAWGUI_BUILD_TESTS)
             "-DEXE_SUFFIX=${CMAKE_EXECUTABLE_SUFFIX}" "-DSRC=${_dgq_root}/tests/packs" "-DREPO=${_dgq_root}" "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/pack_test"
             -P "${_dgq_root}/tests/packs/bundle_test.cmake")
   set_tests_properties(qjs.pack_bundle PROPERTIES ENVIRONMENT "${_dgq_env}" TIMEOUT 180)
+  # TypeScript example: verify needs esbuild; tsc type-check of both todo examples needs npx (skipped if absent).
+  find_program(DRAWGUI_ESBUILD_EXE esbuild)
+  if(DRAWGUI_ESBUILD_EXE)
+    add_test(NAME qjs.example_09_todo_ts
+      COMMAND drawgui_qjs --verify "${_dgq_root}/examples/09_todo_ts/main.ts")
+    set_tests_properties(qjs.example_09_todo_ts PROPERTIES
+      ENVIRONMENT "${_dgq_env};DRAWGUI_ESBUILD=${DRAWGUI_ESBUILD_EXE}" TIMEOUT 120)
+  endif()
+  if(DRAWGUI_NPX)
+    foreach(_ex 09_todo_ts 09_todo_js)
+      add_test(NAME qjs.tsc_${_ex}
+        COMMAND "${DRAWGUI_NPX}" -y -p typescript tsc --noEmit -p "${_dgq_root}/examples/${_ex}")
+      set_tests_properties(qjs.tsc_${_ex} PROPERTIES TIMEOUT 180)
+    endforeach()
+  endif()
   set_tests_properties(qjs.unit qjs.exit_codes ${_dgq_example_tests} PROPERTIES
     ENVIRONMENT "${_dgq_env}" TIMEOUT 120)
 endif()

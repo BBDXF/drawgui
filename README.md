@@ -85,6 +85,11 @@ All in `examples/`; each has a self-check mode (C: `--verify`; JS: `DG_VERIFY=1`
 | `06_popups` | Dropdown, menus, menu bar, dialog, tooltip, tabs |
 | `07_custom` | App stylesheet and custom components |
 | `08_platform` | Multiple windows, custom title bar, HiDPI, clipboard, drag and drop |
+| `09_todo_ts`, `09_todo_js` | The same todo app in TypeScript and in type-checked JS (`// @ts-check`) |
+
+## JS or TS
+
+Write apps in plain JavaScript, or in TypeScript with full types for every component, prop and event payload. TS is bundled by a user-installed esbuild; plain `.js` needs nothing extra. See [Getting started](doc/getting-started.md) and `examples/09_todo_ts` / `examples/09_todo_js`.
 
 ## Status
 

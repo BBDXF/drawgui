@@ -23,7 +23,9 @@ const P = (n, o) => Object.entries(o).forEach(([k, v]) => ui.setProp(n, k, v));
 P(root, { direction: "column", width: 1120, height: 740, gap: 8 });
 
 // --- themes ------------------------------------------------------------------------------------------------------------
-const scriptDir = (ui.argv[ui.argv.length - 1] || ".").replace(/[\\/][^\\/]*$/, "");
+const scriptPath = ui.argv[ui.argv.length - 1] || ".";
+const slash = Math.max(scriptPath.lastIndexOf("/"), scriptPath.lastIndexOf("\\"));
+const scriptDir = slash < 0 ? "." : slash === 0 ? "/" : scriptPath.slice(0, slash); // bare "main.js" -> "."
 const loaded = new Map();
 function themeOf(name) {
   if (loaded.has(name)) return loaded.get(name);
