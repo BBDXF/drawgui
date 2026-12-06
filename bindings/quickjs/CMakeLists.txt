@@ -127,7 +127,7 @@ if(DRAWGUI_BUILD_TESTS)
     COMMAND "${Python3_EXECUTABLE}" "${_dgq_root}/tools/gen_qjs.py" --root "${_dgq_root}" --check)
 
   # Optional: the generated drawgui.d.ts type-checks a small TS file (needs node + network/cached typescript).
-  find_program(DRAWGUI_NPX npx)
+  find_program(DRAWGUI_NPX NAMES npx.cmd npx)
   if(DRAWGUI_NPX)
     add_test(NAME qjs.dts_tsc
       COMMAND "${CMAKE_COMMAND}" -DROOT=${_dgq_root} -DNPX=${DRAWGUI_NPX} -DWORK=${CMAKE_CURRENT_BINARY_DIR}/dts_check
@@ -174,7 +174,7 @@ if(DRAWGUI_BUILD_TESTS)
             -P "${_dgq_root}/tests/packs/bundle_test.cmake")
   set_tests_properties(qjs.pack_bundle PROPERTIES ENVIRONMENT "${_dgq_env}" TIMEOUT 180)
   # TypeScript example: verify needs esbuild; tsc type-check of both todo examples needs npx (skipped if absent).
-  find_program(DRAWGUI_ESBUILD_EXE esbuild)
+  find_program(DRAWGUI_ESBUILD_EXE NAMES esbuild.cmd esbuild)
   if(DRAWGUI_ESBUILD_EXE)
     add_test(NAME qjs.example_09_todo_ts
       COMMAND drawgui_qjs --verify "${_dgq_root}/examples/09_todo_ts/main.ts")
