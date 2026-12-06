@@ -12,7 +12,7 @@ let flushing = false;
 function link(sub, src) { src.subs.add(sub); sub.deps.add(src); }
 function unlinkDeps(sub) { for (const d of sub.deps) d.subs.delete(sub); sub.deps.clear(); }
 
-function notify(src) {
+function notify(src, forced) {
   for (const s of [...src.subs]) {
     if (s.isEffect) { if (!s.queued && !s.dead) { s.queued = true; queue.push(s); } }
     else if (!s.stale) {
@@ -20,8 +20,8 @@ function notify(src) {
       if (s.subs.size === 0) continue; // unobserved: stay lazy
       // observed: recompute now so unchanged values (per equals) stop propagating
       const old = s.value;
-      try { s.pull(); } catch (_) { notify(s); continue; }
-      if (s.equals === false || !s.equals(old, s.value)) notify(s);
+      try { s.pull(); } catch (_) { notify(s, forced); continue; }
+      if (forced || s.equals === false || !s.equals(old, s.value)) notify(s, forced);
     }
   }
 }
@@ -88,7 +88,7 @@ export function signal(v, opts) {
   };
   g.update = (fn) => g.set(fn(s.value));
   /** Mutate the value in place (array push, object field...) then notify regardless of identity/equals. */
-  g.mutate = (fn) => { const r = fn(s.value); notify(s); flush(); return r; };
+  g.mutate = (fn) => { const r = fn(s.value); notify(s, true); flush(); return r; };
   return g;
 }
 

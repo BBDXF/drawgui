@@ -424,11 +424,13 @@ function isReactive(a, b) {
   return typeof b === "function" && !/^on[A-Z]/.test(a);
 }
 const ORDER = ["rowHeight", "headerHeight", "columns", "model", "provider", "items", "buttons"];
-function applyNodeProps(node, props) {
+function sortedKeys(props) {
   const keys = Object.keys(props).filter((k) => props[k] !== undefined);
   const rank = (k) => (ORDER.includes(k) ? ORDER.indexOf(k) : /^on[A-Z]/.test(k) ? 98 : k === "selected" || k === "expanded" ? 99 : 50);
-  keys.sort((a, b) => rank(a) - rank(b));
-  for (const k of keys) applyProp(node, k, props[k]);
+  return keys.sort((a, b) => rank(a) - rank(b));
+}
+function applyNodeProps(node, props) {
+  for (const k of sortedKeys(props)) applyProp(node, k, props[k]);
 }
 
 function tableSpec(node) {
@@ -489,7 +491,7 @@ export function create(parent, nameOrKind, props = {}) {
   const node = new (ctorOf(k0 || dg.dg_kind_by_name(name)))(h, k0 || dg.dg_kind_by_name(name));
   if (Object.keys(props).some((k) => isReactive(k, props[k]))) {
     if (parent instanceof Node) { nodeScope(parent); nodeScope(node, parent); }
-    bind(node, props);
+    for (const k of sortedKeys(props)) bind(node, { [k]: props[k] });
   } else applyNodeProps(node, props);
   return node;
 }

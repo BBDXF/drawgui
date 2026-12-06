@@ -47,7 +47,7 @@ ui.button(parent, { text: label, onClick: () => n.update((v) => v + 1) });
 
 细粒度响应式，无虚拟 DOM：`ui.<kind>(parent, props)`、`node.set({...})` 或 `bind(node, props)` 中值为函数的属性（`onXxx` 事件处理除外）会成为 effect，依赖的 signal 变化时调用 `node.set(name, value())`。更新同步传播、无 glitch（菱形依赖只执行一次），`batch(fn)` 内合并更新，循环依赖会抛错。`effect(fn)` 返回 dispose 函数（`fn` 可返回清理函数）；`untrack`、`onCleanup`、`createRoot(fn(dispose))` 管理所有者作用域。节点绑定的 effect 在 `node.remove()` 时（连同其父节点移除时）自动释放。
 
-`signal(v, {equals})` / `computed(fn, {equals})` 可传相等判断（默认 `Object.is`；`equals: false` = 总是通知），computed 值未变时不会重跑下游。原地修改数组/对象用 `sig.mutate((v) => v.push(x))`：执行回调后无论引用是否变化都会通知。`onMount(fn)` 在所在 render（或 `Show`/`For` 分支）挂载完成后执行，晚于所有 `ref` 回调（可返回清理函数）。`node.get("text")` 可读取任何支持 `text` 的控件的文本。
+`signal(v, {equals})` / `computed(fn, {equals})` 可传相等判断（默认 `Object.is`；`equals: false` = 总是通知），computed 值未变时不会重跑下游。原地修改数组/对象用 `sig.mutate((v) => v.push(x))`：执行回调后无论引用是否变化都会通知，并穿过返回同一引用的 computed 继续传播（普通 `set` 仍按相等判断）。`ui.<kind>` 接受的所有属性（`provider`、`model`、`items`、`columns`…）同样是带类型的 JSX 属性，应用顺序一致。`onMount(fn)` 在所在 render（或 `Show`/`For` 分支）挂载完成后执行，晚于所有 `ref` 回调（可返回清理函数）。`node.get("text")` 可读取任何支持 `text` 的控件的文本。
 
 ## JSX（`drawgui/jsx`）
 

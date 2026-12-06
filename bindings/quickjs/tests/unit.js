@@ -161,6 +161,13 @@ test("reactive/jsx: equals, mutate, onMount order, text readable on buttons", ()
   arr.mutate((v) => v.push(2));
   always.set(0);
   ok(m === 2 && k === 2 && arr.peek().length === 2, "mutate / equals:false notify");
+  const objS = rx.signal({ n: 1 }), same = rx.computed(() => objS());
+  let om = 0;
+  rx.effect(() => { same(); om++; });
+  objS.mutate((o) => { o.n = 2; });
+  eq(om, 2, "mutate propagates through computed returning same ref");
+  objS.set(objS.peek());
+  eq(om, 2, "set with same ref stays suppressed");
   const order = [];
   let btn = null;
   const dispose = render(() => {
@@ -169,6 +176,12 @@ test("reactive/jsx: equals, mutate, onMount order, text readable on buttons", ()
   }, S);
   eq(order.join(), "ref,mount", "ref fires before onMount");
   eq(btn.get("text"), "hi", "button text readable");
+  dispose();
+});
+test("jsx: list accepts provider/model/items props (reactive items after plain provider)", () => {
+  let lst = null;
+  const dispose = render(() => jsx("list", { ref: (nd) => { lst = nd; }, height: 100, provider: { count: () => 5, bind() {} }, selected: () => 1 }), S);
+  ok(lst && lst.handle, "list with provider prop mounted");
   dispose();
 });
 test("model: ui.model rows, sort/filter per list, string keys, tree", () => {
