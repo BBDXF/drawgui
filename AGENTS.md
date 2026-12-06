@@ -21,3 +21,8 @@ If the maps are missing or stale, regenerate with the `codemap` skill.
 - Two tiers: smoke tests (a few cases per module, seconds) run on every commit and gate CI; golden/scenes/bench are manual or pre-release only.
 - Lanes run only the test file(s) of the module they touched. The full suite and CI run once at the end, by the orchestrator.
 - Keep unit tests small: about 10-20 cases and under 500 lines per module file.
+
+## Local First
+
+- Build, install and test locally (build dir + `cmake --install` to a local prefix). Commit locally; do NOT push.
+- The orchestrator pushes, waits for CI and tags a release once, after the local work is done.
