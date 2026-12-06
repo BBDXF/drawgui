@@ -346,6 +346,13 @@ jobs:
           cat > notes.md <<'EOF'
           ## drawgui ${{ github.ref_name }}（预览版 / Preview）
 
+          ### preview.14 (ABI 0.32)
+          - TypeScript 支持：生成的类型 `share/drawgui/types/`（drawgui.d.ts、dg.d.ts、tsconfig.json），每个组件的属性/事件/方法都有类型；`drawgui_add_pack`、`drawgui_pack build`、`drawgui_qjs main.ts [--watch]` 用用户自行安装的 esbuild 编译 TS；纯 JS 不需要 esbuild
+          - 组件的属性、事件、方法签名、事件字段统一写在 `abi/drawgui.def.toml`，C++ 与类型文件都由它生成
+          - 行为变化：程序调用（sort_by、select、设置 selected、expand/collapse 等）不再发事件，只有用户操作发事件；`ui.setProp` 与 `node.set` 统一
+          - 示例 09_todo（JS 与 TS 两版）；图库示例主题目录修复
+          - *English:* TypeScript support: generated types in `share/drawgui/types/` (per-component props/events/methods), TS bundling via user-installed esbuild in `drawgui_add_pack`, `drawgui_pack build` and `drawgui_qjs main.ts [--watch]`; pure JS needs no esbuild. Component props/events/method signatures/event fields live in `abi/drawgui.def.toml` and generate both C++ and types. Behaviour change: programmatic calls (sort_by, select, setting selected, expand/collapse…) no longer emit events; only user input does. `ui.setProp` and `node.set` share one path. Example 09_todo in JS and TS.
+
           ### preview.13 (ABI 0.32, 破坏性 / BREAKING)
           - 统一组件 API：`dg_create` / `dg_node_set_prop` / `dg_call` / `dg_on` / `dg_set_provider(_ex)` / `dg_model` / `dg_component_info`；自定义组件 `dg_register_component` + `dg_component_emit`（JS `ui.register` / `ui.emit`）；旧的按类型函数已移除
           - 新增：`dg_app_set_tokens`（运行时覆盖主题 token，JS `ui.setTokens`）；LIST/TABLE 多选（`select_mode`、`selected_rows`）；`selected` 统一为行号、可设置；`table.sort_by(-1)` 清除排序
