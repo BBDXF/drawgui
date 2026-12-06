@@ -90,6 +90,18 @@ dg_node_set_prop(button, (uint16_t)dg_prop_by_name("width"), &v);
 
 On failure a function returns a negative `DG_ERR_*` (pointers return NULL), and `dg_last_error()` gives the reason. Full example: `examples/01_hello_c`.
 
+### TypeScript (optional)
+
+QuickJS runs JS only; TypeScript is bundled by a user-installed [esbuild](https://esbuild.github.io) (`npm i -g esbuild`, or point `DRAWGUI_ESBUILD` at the binary). For types, copy `tsconfig` from `share/drawgui/types` (installed with the library) and extend it in your project's `tsconfig.json`.
+
+```sh
+drawgui_qjs main.ts                       # bundle to a temp dir and run (a pack dir whose manifest main is .ts works too)
+drawgui_qjs --watch app_dir               # rebuild and restart the app on every file change (POSIX)
+drawgui_pack build app_dir -o app.dgpack  # bundles .ts main first; add --bytecode as usual
+```
+
+Plain `.js` apps never need esbuild.
+
 ## 4. Next steps
 
 - Concepts: [concepts.md](concepts.md)

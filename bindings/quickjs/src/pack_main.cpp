@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "miniz.h"
+#include "ts_bundle.h"
 
 namespace fs = std::filesystem;
 
@@ -97,6 +98,18 @@ int cmd_build(const std::vector<std::string>& a) {
   if (!fs::is_directory(dir)) return fail("not a directory: " + dir);
   if (!fs::is_regular_file(fs::path(dir) / "manifest.json")) return fail("missing manifest.json in " + dir);
 
+  fs::path stage;
+  {
+    const std::string main_rel = dgts::manifest_main(fs::path(dir) / "manifest.json");
+    if (dgts::is_ts(main_rel)) {
+      std::string err;
+      const std::string esb = dgts::find_esbuild(&err);
+      if (esb.empty()) return fail(err);
+      stage = fs::temp_directory_path() / ("drawgui_pack_stage_" + std::to_string(std::hash<std::string>{}(fs::absolute(dir).string())));
+      if (!dgts::stage_dir(esb, dir, main_rel, stage, &err)) return fail(err);
+      dir = stage.string();
+    }
+  }
   std::vector<std::pair<std::string, fs::path>> files;
   for (auto it = fs::recursive_directory_iterator(dir); it != fs::recursive_directory_iterator(); ++it) {
     if (!it->is_regular_file()) continue;
@@ -149,6 +162,7 @@ int cmd_build(const std::vector<std::string>& a) {
   std::error_code ec;
   fs::rename(tmp, out, ec);
   if (ec) return fail("cannot rename to " + out);
+  if (!stage.empty()) fs::remove_all(stage, ec);
   std::printf("%s: %zu files, %ju bytes%s\n", out.c_str(), files.size(),
               static_cast<uintmax_t>(fs::file_size(out)), bytecode ? " (bytecode)" : "");
   return 0;

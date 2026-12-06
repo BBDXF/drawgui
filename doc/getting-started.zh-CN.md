@@ -90,6 +90,18 @@ dg_node_set_prop(button, (uint16_t)dg_prop_by_name("width"), &v);
 
 失败时函数返回负的 `DG_ERR_*`（指针返回 NULL），`dg_last_error()` 给出原因。完整示例：`examples/01_hello_c`。
 
+### TypeScript（可选）
+
+QuickJS 只运行 JS；TypeScript 由用户自行安装的 [esbuild](https://esbuild.github.io) 打包（`npm i -g esbuild`，或用 `DRAWGUI_ESBUILD` 指向其可执行文件）。类型声明请从随库安装的 `share/drawgui/types` 取 tsconfig，并在项目的 `tsconfig.json` 中 extends。
+
+```sh
+drawgui_qjs main.ts                       # 打包到临时目录并运行（manifest 的 main 为 .ts 的包目录同样可用）
+drawgui_qjs --watch app_dir               # 文件变化时自动重新打包并重启应用（POSIX）
+drawgui_pack build app_dir -o app.dgpack  # main 为 .ts 时先打包；可照常加 --bytecode
+```
+
+纯 `.js` 应用不需要 esbuild。
+
 ## 4. 下一步
 
 - 概念：[concepts.md](concepts.zh-CN.md)
