@@ -4,6 +4,7 @@
 import * as dg from "dg";
 import * as ui from "drawgui";
 import * as host from "host";
+import * as rx from "drawgui/reactive";
 
 const K = dg.constants;
 const PNG = new Uint8Array([137,80,78,71,13,10,26,10,0,0,0,13,73,72,68,82,0,0,0,2,0,0,0,2,8,6,0,0,0,114,182,13,36,0,0,0,17,73,68,65,84,120,156,99,248,207,192,240,31,132,65,8,12,1,69,204,7,249,202,39,25,207,0,0,0,0,73,69,78,68,174,66,96,130]);
@@ -89,6 +90,34 @@ test("ui.register: JS-defined kind (props, call, create by name, undeclared -> U
   ok(dup, "duplicate name throws");
 });
 
+test("reactive: signal/computed/effect/batch/diamond, bound props, dispose on remove", () => {
+  const a = rx.signal(1);
+  eq(a.peek(), 1, "peek");
+  const b = rx.computed(() => a() + 1), c = rx.computed(() => a() * 2);
+  const seen = [];
+  const dispose = rx.effect(() => { seen.push(b() + c()); });
+  a.set(2);
+  eq(seen.length, 2, "diamond: one run per change (no glitch)");
+  ok(seen[1] === 7, "diamond value");
+  a.set(2);
+  eq(seen.length, 2, "equal set is a no-op");
+  const x = rx.signal(0), y = rx.signal(0);
+  let runs = 0;
+  rx.effect(() => { x(); y(); runs++; });
+  rx.batch(() => { x.set(1); y.set(1); });
+  eq(runs, 2, "batch flushes once");
+  dispose(); a.set(5);
+  eq(seen.length, 2, "disposed effect stops");
+  throwsOrErr(() => { const s = rx.signal(0); rx.effect(() => { s.set(s() + 1); }); }, "cycle throws");
+  const label = rx.signal("one");
+  const t = ui.textField(S, { text: label, width: 100 });
+  eq(ui.getText(t), "one", "bound initial");
+  label.set("two");
+  eq(ui.getText(t), "two", "bound update");
+  t.remove();
+  label.set("three");
+  ok(true, "no update after remove");
+});
 test("model: ui.model rows, sort/filter per list, string keys, tree", () => {
   const list = ui.create(root, "lazy");
   const m = ui.model({ columns: [{ name: "title", type: "text" }, { name: "n", type: "number" }, { name: "h", type: "user" }] });

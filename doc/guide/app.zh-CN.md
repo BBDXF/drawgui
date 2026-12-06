@@ -36,6 +36,17 @@ JS：`ui.createApp()`、`ui.createWindow(app, opts)`、`ui.on(window, "window_cl
 
 一个 app 可开多个窗口，各有独立焦点和弹层。窗口事件带 `window`；定时器/用户事件没有。
 
+## 响应式（`drawgui/reactive`）
+
+```js
+import { signal, computed, effect, batch, bind } from "drawgui/reactive";
+const n = signal(0);
+const label = computed(() => `clicks: ${n()}`);
+ui.button(parent, { text: label, onClick: () => n.update((v) => v + 1) });
+```
+
+细粒度响应式，无虚拟 DOM：`ui.<kind>(parent, props)`、`node.set({...})` 或 `bind(node, props)` 中值为函数的属性（`onXxx` 事件处理除外）会成为 effect，依赖的 signal 变化时调用 `node.set(name, value())`。更新同步传播、无 glitch（菱形依赖只执行一次），`batch(fn)` 内合并更新，循环依赖会抛错。`effect(fn)` 返回 dispose 函数（`fn` 可返回清理函数）；`untrack`、`onCleanup`、`createRoot(fn(dispose))` 管理所有者作用域。节点绑定的 effect 在 `node.remove()` 时（连同其父节点移除时）自动释放。
+
 ## 示例
 
 `examples/01_hello_c`（C，最小）、`02_hello_js`、`08_platform`（多窗口、自定义标题栏、HiDPI、剪贴板、拖放）。每个都有无显示自检（C：`--verify`；JS：`DG_VERIFY=1`）。

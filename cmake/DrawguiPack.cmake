@@ -7,7 +7,7 @@
 #   ENTRY     TypeScript entry (default: manifest "main"). If it is a .ts file the
 #             pack is bundled by esbuild at build time (user-installed; found via
 #             find_program or DRAWGUI_ESBUILD cache/env var) into a staging dir.
-#             `drawgui` and `dg` are always external; EXTERNAL adds more.
+#             `drawgui`, `drawgui/*` and `dg` are always external; EXTERNAL adds more.
 #
 #   <target>  an existing executable/library target of the app.
 #   DIR       pack source directory (manifest.json at its root).

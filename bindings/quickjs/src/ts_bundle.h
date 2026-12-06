@@ -38,7 +38,7 @@ inline std::string js_name(const std::string& ts) {
 inline bool bundle(const std::string& esbuild, const std::string& entry, const std::string& outfile, std::string* err) {
   const std::string cmd = quote(esbuild) + " " + quote(entry) +
       " --bundle --format=esm --platform=neutral --target=es2023 --keep-names --legal-comments=none"
-      " --log-level=warning --external:drawgui --external:dg --outfile=" + quote(outfile);
+      " --log-level=warning --external:drawgui --external:drawgui/* --external:dg --outfile=" + quote(outfile);
 #ifdef _WIN32
   const std::string full = "\"" + cmd + "\"";
 #else

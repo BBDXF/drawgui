@@ -36,6 +36,17 @@ By default closing happens immediately and produces `WINDOW_CLOSED`. After `dg_w
 
 One app can open several windows, each with its own focus and popups. Window events carry `window`; timer/user events do not.
 
+## Reactivity (`drawgui/reactive`)
+
+```js
+import { signal, computed, effect, batch, bind } from "drawgui/reactive";
+const n = signal(0);
+const label = computed(() => `clicks: ${n()}`);
+ui.button(parent, { text: label, onClick: () => n.update((v) => v + 1) });
+```
+
+Fine-grained, no virtual DOM: a function-valued prop (except `onXxx` handlers) in `ui.<kind>(parent, props)`, `node.set({...})` or `bind(node, props)` becomes an effect that calls `node.set(name, value())` when its signals change. Updates propagate synchronously, are glitch-free (diamond dependencies run once) and coalesce inside `batch(fn)`; a cycle throws. `effect(fn)` returns a dispose function (`fn` may return a cleanup); `untrack`, `onCleanup` and `createRoot(fn(dispose))` manage owner scopes. A node's bound effects are disposed by `node.remove()` (and with its parent's).
+
 ## Examples
 
 `examples/01_hello_c` (C, minimal), `02_hello_js`, `08_platform` (multi-window, custom title bar, HiDPI, clipboard, drag and drop). Each has a headless self-check (C: `--verify`; JS: `DG_VERIFY=1`).

@@ -11,6 +11,7 @@
     "checkJs": false,
     "paths": {
       "drawgui": ["./drawgui.d.ts"],
+      "drawgui/reactive": ["./reactive.d.ts"],
       "dg": ["./dg.d.ts"]
     }
   },

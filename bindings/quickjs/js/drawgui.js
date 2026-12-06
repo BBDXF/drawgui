@@ -11,6 +11,7 @@
 import * as dg from "dg";
 import * as host from "host";
 
+import { bind, nodeScope, disposeNodeScope } from "drawgui/reactive";
 export { dg, host };
 
 const K = dg.constants;
@@ -394,8 +395,11 @@ export class Node {
   }
   /** set("text", "x") or set({text: "x", rowHeight: 40, onSelect: fn}) */
   set(name, v) {
-    if (typeof name === "object") { applyNodeProps(this, name); return this; }
-    applyProp(this, name, v);
+    if (typeof name === "object") {
+      if (Object.keys(name).some((k) => isReactive(k, name[k]))) bind(this, name); else applyNodeProps(this, name);
+      return this;
+    }
+    if (isReactive(name, v)) bind(this, { [name]: v }); else applyProp(this, name, v);
     return this;
   }
   get(name) { return getNamed(this.handle, name); }
@@ -407,7 +411,7 @@ export class Node {
     const p = dg.dg_component_part(this.handle, name);
     return p === null || p === undefined ? null : new Node(p, 0);
   }
-  remove() { return check(dg.dg_node_remove(this.handle), "dg_node_remove"); }
+  remove() { disposeNodeScope(this); return check(dg.dg_node_remove(this.handle), "dg_node_remove"); }
   get kindName() { return dg.dg_kind_name(this.kind); }
 }
 
@@ -416,6 +420,9 @@ export function wrap(handle) {
   return handle === null || handle === undefined ? null : handle instanceof Node ? handle : new Node(handle, 0);
 }
 
+function isReactive(a, b) {
+  return typeof b === "function" && !/^on[A-Z]/.test(a);
+}
 const ORDER = ["rowHeight", "headerHeight", "columns", "model", "provider", "items", "buttons"];
 function applyNodeProps(node, props) {
   const keys = Object.keys(props).filter((k) => props[k] !== undefined);
@@ -480,7 +487,10 @@ export function create(parent, nameOrKind, props = {}) {
   const h = dg.dg_create(unwrap(parent), k0, name, null, 0);
   if (h === null) throw new Error(`dg_create(${nameOrKind}) failed: ${dg.dg_last_error()}`);
   const node = new (ctorOf(k0 || dg.dg_kind_by_name(name)))(h, k0 || dg.dg_kind_by_name(name));
-  applyNodeProps(node, props);
+  if (Object.keys(props).some((k) => isReactive(k, props[k]))) {
+    if (parent instanceof Node) { nodeScope(parent); nodeScope(node, parent); }
+    bind(node, props);
+  } else applyNodeProps(node, props);
   return node;
 }
 
