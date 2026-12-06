@@ -47,6 +47,23 @@ ui.button(parent, { text: label, onClick: () => n.update((v) => v + 1) });
 
 细粒度响应式，无虚拟 DOM：`ui.<kind>(parent, props)`、`node.set({...})` 或 `bind(node, props)` 中值为函数的属性（`onXxx` 事件处理除外）会成为 effect，依赖的 signal 变化时调用 `node.set(name, value())`。更新同步传播、无 glitch（菱形依赖只执行一次），`batch(fn)` 内合并更新，循环依赖会抛错。`effect(fn)` 返回 dispose 函数（`fn` 可返回清理函数）；`untrack`、`onCleanup`、`createRoot(fn(dispose))` 管理所有者作用域。节点绑定的 effect 在 `node.remove()` 时（连同其父节点移除时）自动释放。
 
+## JSX（`drawgui/jsx`）
+
+```tsx
+import { signal } from "drawgui/reactive";
+import { render, Show, For } from "drawgui/jsx";
+const n = signal(0), todos = signal(["a", "b"]);
+render(() => (
+  <box direction="column" gap={8}>
+    <button onClick={() => n.update((v) => v + 1)}>{() => `clicks: ${n()}`}</button>
+    <Show when={() => n() > 2} fallback={<text>keep clicking</text>}><text>enough!</text></Show>
+    <For each={todos}>{(t) => <checkbox text={t} />}</For>
+  </box>
+), rootNode);
+```
+
+类 SolidJS 写法，无虚拟 DOM：`.tsx`/`.jsx` 入口由 esbuild 以 `--jsx=automatic --jsx-import-source=drawgui` 打包（tsconfig 模板已设 `"jsx": "react-jsx"`、`"jsxImportSource": "drawgui"`）。`jsx()` 只生成描述符；`render(() => <App/>, parent)` 一次性创建节点并挂接 effect。标签即组件 kind 名（`<box>`、`<text_field>` / `<textField>`、`<table>` 等）。函数值属性为响应式，`onXxx` 为事件处理，`ref={(node) => ...}` 取得节点。字符串子节点对 text/button/checkbox/radio/switch/tooltip 设置 `text`，其他情况生成 `<text>` 节点；`{() => ...}` 子节点是动态区域（整体替换）。函数组件 `(props) => <.../>` 只执行一次。`<Show when fallback>` 与 `<For each key>`（按 key 复用，key 须唯一）原位插入/删除节点；大集合请用 `list`/`table` 配 `items={() => ...}` 或 provider。`render` 返回 dispose 函数。
+
 ## 示例
 
 `examples/01_hello_c`（C，最小）、`02_hello_js`、`08_platform`（多窗口、自定义标题栏、HiDPI、剪贴板、拖放）。每个都有无显示自检（C：`--verify`；JS：`DG_VERIFY=1`）。

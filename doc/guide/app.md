@@ -47,6 +47,23 @@ ui.button(parent, { text: label, onClick: () => n.update((v) => v + 1) });
 
 Fine-grained, no virtual DOM: a function-valued prop (except `onXxx` handlers) in `ui.<kind>(parent, props)`, `node.set({...})` or `bind(node, props)` becomes an effect that calls `node.set(name, value())` when its signals change. Updates propagate synchronously, are glitch-free (diamond dependencies run once) and coalesce inside `batch(fn)`; a cycle throws. `effect(fn)` returns a dispose function (`fn` may return a cleanup); `untrack`, `onCleanup` and `createRoot(fn(dispose))` manage owner scopes. A node's bound effects are disposed by `node.remove()` (and with its parent's).
 
+## JSX (`drawgui/jsx`)
+
+```tsx
+import { signal } from "drawgui/reactive";
+import { render, Show, For } from "drawgui/jsx";
+const n = signal(0), todos = signal(["a", "b"]);
+render(() => (
+  <box direction="column" gap={8}>
+    <button onClick={() => n.update((v) => v + 1)}>{() => `clicks: ${n()}`}</button>
+    <Show when={() => n() > 2} fallback={<text>keep clicking</text>}><text>enough!</text></Show>
+    <For each={todos}>{(t) => <checkbox text={t} />}</For>
+  </box>
+), rootNode);
+```
+
+SolidJS-style, no virtual DOM: `.tsx`/`.jsx` entries are bundled by esbuild with `--jsx=automatic --jsx-import-source=drawgui` (the `tsconfig.json` template sets `"jsx": "react-jsx"`, `"jsxImportSource": "drawgui"`). `jsx()` only builds descriptors; `render(() => <App/>, parent)` creates each node once and wires effects. Tags are component kind names (`<box>`, `<text_field>` / `<textField>`, `<table>`, ...). Function-valued props are reactive, `onXxx` are event handlers, `ref={(node) => ...}` receives the node. String children set `text` on text/button/checkbox/radio/switch/tooltip, otherwise they become `<text>` nodes; `{() => ...}` children are dynamic regions (replaced wholesale). Function components `(props) => <.../>` run once. `<Show when fallback>` and `<For each key>` (keyed reuse, unique keys) insert/remove nodes in place; for large collections use `list`/`table` with `items={() => ...}` or a provider instead. `render` returns a dispose function.
+
 ## Examples
 
 `examples/01_hello_c` (C, minimal), `02_hello_js`, `08_platform` (multi-window, custom title bar, HiDPI, clipboard, drag and drop). Each has a headless self-check (C: `--verify`; JS: `DG_VERIFY=1`).

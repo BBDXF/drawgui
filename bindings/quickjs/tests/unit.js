@@ -5,6 +5,7 @@ import * as dg from "dg";
 import * as ui from "drawgui";
 import * as host from "host";
 import * as rx from "drawgui/reactive";
+import { jsx, render, Show, For } from "drawgui/jsx-runtime";
 
 const K = dg.constants;
 const PNG = new Uint8Array([137,80,78,71,13,10,26,10,0,0,0,13,73,72,68,82,0,0,0,2,0,0,0,2,8,6,0,0,0,114,182,13,36,0,0,0,17,73,68,65,84,120,156,99,248,207,192,240,31,132,65,8,12,1,69,204,7,249,202,39,25,207,0,0,0,0,73,69,78,68,174,66,96,130]);
@@ -117,6 +118,33 @@ test("reactive: signal/computed/effect/batch/diamond, bound props, dispose on re
   t.remove();
   label.set("three");
   ok(true, "no update after remove");
+});
+test("jsx: tree builds, reactive props, Show toggles, For keyed insert/remove", () => {
+  const n = rx.signal(0), on = rx.signal(false), items = rx.signal(["a", "b"]);
+  const refs = {}, clicks = [];
+  const row = (k) => jsx("checkbox", { text: k, ref: (nd) => { refs[k] = nd; } });
+  const dispose = render(() => jsx("box", { width: 200, height: 100, children: [
+    jsx("text_field", { ref: (nd) => { refs.t = nd; }, text: () => `n=${n()}` }),
+    jsx("button", { ref: (nd) => { refs.b = nd; }, onClick: () => clicks.push(1), children: "Go" }),
+    jsx(Show, { when: on, fallback: jsx("text", { text: "off", ref: (nd) => { refs.off = nd; } }),
+      children: jsx("text", { text: "on", ref: (nd) => { refs.on = nd; } }) }),
+    jsx(For, { each: items, children: (k) => row(k) }),
+  ] }), S);
+  eq(ui.getText(refs.t), "n=0", "child fn initial");
+  ok(refs.b && clicks.length === 0, "button with string child built");
+  n.set(2);
+  eq(ui.getText(refs.t), "n=2", "reactive text updates");
+  ok(refs.off && !refs.on, "Show fallback first");
+  on.set(true);
+  ok(refs.on, "Show children mounted");
+  const first = refs.a;
+  items.set(["c", "a"]);
+  ok(refs.c && refs.a === first, "For: insert, keyed node reused");
+  items.set(["c"]);
+  ok(refs.c && refs.c.handle, "For: survivor kept after remove");
+  dispose();
+  n.set(9);
+  ok(true, "disposed render ignores updates");
 });
 test("model: ui.model rows, sort/filter per list, string keys, tree", () => {
   const list = ui.create(root, "lazy");

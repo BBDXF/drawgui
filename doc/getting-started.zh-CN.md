@@ -100,7 +100,9 @@ drawgui_qjs --watch app_dir               # 文件变化时自动重新打包并
 drawgui_pack build app_dir -o app.dgpack  # main 为 .ts 时先打包；可照常加 --bytecode
 ```
 
-示例见 `examples/09_todo_ts`（TypeScript，tsconfig.json 指向类型声明）与 `examples/09_todo_js`（纯 JS + `// @ts-check`）。
+也支持 JSX（`.tsx` 入口，类 SolidJS 信号、无虚拟 DOM，见 `doc/guide/app.zh-CN.md` 的 “JSX”）。
+
+示例见 `examples/09_todo_ts`（TSX，tsconfig.json 指向类型声明）与 `examples/09_todo_js`（纯 JS + `// @ts-check`）。
 
 
 纯 `.js` 应用不需要 esbuild。

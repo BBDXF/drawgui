@@ -597,7 +597,8 @@ def render_dts(defs):
 
 def build_outputs(defs, root):
     return [(root / CPP_RELPATH, render_cpp(defs)), (root / DTS_RELPATH, render_dts(defs)),
-            (root / gen_dts.OUT_RELPATH, gen_dts.render(defs, root))]
+            (root / gen_dts.OUT_RELPATH, gen_dts.render(defs, root)),
+            (root / gen_dts.JSX_OUT_RELPATH, gen_dts.render_jsx(defs, root))]
 
 
 def main(argv):

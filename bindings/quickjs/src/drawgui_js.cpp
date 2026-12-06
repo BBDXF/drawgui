@@ -51,6 +51,8 @@ extern const unsigned char dgq_drawgui_js[];
 extern const unsigned long dgq_drawgui_js_len;
 extern const unsigned char dgq_reactive_js[];
 extern const unsigned long dgq_reactive_js_len;
+extern const unsigned char dgq_jsx_runtime_js[];
+extern const unsigned long dgq_jsx_runtime_js_len;
 }
 
 namespace {
@@ -487,6 +489,10 @@ JSModuleDef* loader(JSContext* ctx, const char* name, void*) {
   if (std::strcmp(name, "drawgui/reactive") == 0) {
     std::string src(reinterpret_cast<const char*>(dgq_reactive_js), dgq_reactive_js_len);
     return compile_module(ctx, src, "drawgui/reactive");
+  }
+  if (std::strcmp(name, "drawgui/jsx-runtime") == 0 || std::strcmp(name, "drawgui/jsx") == 0) {
+    std::string src(reinterpret_cast<const char*>(dgq_jsx_runtime_js), dgq_jsx_runtime_js_len);
+    return compile_module(ctx, src, name);
   }
   {
     std::string bytes, found;

@@ -8,10 +8,15 @@
     "noEmit": true,
     "allowJs": true,
     "checkJs": true,
+    "jsx": "react-jsx",
+    "jsxImportSource": "drawgui",
     "paths": {
       "drawgui": ["../../bindings/quickjs/drawgui.d.ts"],
+      "drawgui/jsx-runtime": ["../../bindings/quickjs/jsx-runtime.d.ts"],
+      "drawgui/jsx": ["../../bindings/quickjs/jsx-runtime.d.ts"],
+      "drawgui/reactive": ["../../bindings/quickjs/js/reactive.d.ts"],
       "dg": ["../../bindings/quickjs/dg.d.ts"]
     }
   },
-  "include": ["*.ts", "*.js"]
+  "include": ["*.ts", "*.tsx", "*.js"]
 }

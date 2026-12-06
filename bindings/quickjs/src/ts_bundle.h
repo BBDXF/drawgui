@@ -12,7 +12,7 @@ namespace fs = std::filesystem;
 
 inline bool is_ts(const std::string& p) {
   const std::string e = fs::path(p).extension().string();
-  return e == ".ts" || e == ".mts" || e == ".cts" || e == ".tsx";
+  return e == ".ts" || e == ".mts" || e == ".cts" || e == ".tsx" || e == ".jsx";
 }
 inline std::string quote(const std::string& s) { return "\"" + s + "\""; }
 
@@ -38,7 +38,7 @@ inline std::string js_name(const std::string& ts) {
 inline bool bundle(const std::string& esbuild, const std::string& entry, const std::string& outfile, std::string* err) {
   const std::string cmd = quote(esbuild) + " " + quote(entry) +
       " --bundle --format=esm --platform=neutral --target=es2023 --keep-names --legal-comments=none"
-      " --log-level=warning --external:drawgui --external:drawgui/* --external:dg --outfile=" + quote(outfile);
+      " --log-level=warning --jsx=automatic --jsx-import-source=drawgui --external:drawgui --external:drawgui/* --external:dg --outfile=" + quote(outfile);
 #ifdef _WIN32
   const std::string full = "\"" + cmd + "\"";
 #else
