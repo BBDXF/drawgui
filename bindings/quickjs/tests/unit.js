@@ -5,7 +5,7 @@ import * as dg from "dg";
 import * as ui from "drawgui";
 import * as host from "host";
 import * as rx from "drawgui/reactive";
-import { jsx, render, Show, For } from "drawgui/jsx-runtime";
+import { jsx, render, Show, For, onMount } from "drawgui/jsx-runtime";
 
 const K = dg.constants;
 const PNG = new Uint8Array([137,80,78,71,13,10,26,10,0,0,0,13,73,72,68,82,0,0,0,2,0,0,0,2,8,6,0,0,0,114,182,13,36,0,0,0,17,73,68,65,84,120,156,99,248,207,192,240,31,132,65,8,12,1,69,204,7,249,202,39,25,207,0,0,0,0,73,69,78,68,174,66,96,130]);
@@ -146,6 +146,31 @@ test("jsx: tree builds, reactive props, Show toggles, For keyed insert/remove", 
   n.set(9);
   ok(true, "disposed render ignores updates");
 });
+test("reactive/jsx: equals, mutate, onMount order, text readable on buttons", () => {
+  const a = rx.signal(1), parity = rx.computed(() => a() % 2);
+  let runs = 0;
+  rx.effect(() => { parity(); runs++; });
+  a.set(3);
+  eq(runs, 1, "computed unchanged: dependents do not rerun");
+  a.set(4);
+  eq(runs, 2, "computed changed: dependents rerun");
+  const arr = rx.signal([1]), always = rx.signal(0, { equals: false });
+  let m = 0, k = 0;
+  rx.effect(() => { arr(); m++; });
+  rx.effect(() => { always(); k++; });
+  arr.mutate((v) => v.push(2));
+  always.set(0);
+  ok(m === 2 && k === 2 && arr.peek().length === 2, "mutate / equals:false notify");
+  const order = [];
+  let btn = null;
+  const dispose = render(() => {
+    onMount(() => { order.push("mount"); ok(btn !== null, "node exists in onMount"); });
+    return jsx("button", { text: "hi", ref: (nd) => { btn = nd; order.push("ref"); } });
+  }, S);
+  eq(order.join(), "ref,mount", "ref fires before onMount");
+  eq(btn.get("text"), "hi", "button text readable");
+  dispose();
+});
 test("model: ui.model rows, sort/filter per list, string keys, tree", () => {
   const list = ui.create(root, "lazy");
   const m = ui.model({ columns: [{ name: "title", type: "text" }, { name: "n", type: "number" }, { name: "h", type: "user" }] });
@@ -258,9 +283,9 @@ test("out-params: returned as {status, ...} objects", () => {
   eq(bad.value, null, "theme_load_memory value null on bad json");
   ok(bad.err.status !== 0, "theme err.status set");
   ok(typeof dg.dg_last_error() === "string", "dg_last_error string");
-  // text out-param on a node that has no text
+  // text out-param on a label: readable (empty until set)
   const lbl = live(K.DG_NODE_TYPE_LABEL);
-  ok(dg.dg_node_get_text(lbl).status < 0, "get_text on a label is an error status");
+  ok(dg.dg_node_get_text(lbl).status === 0, "get_text on a label is readable");
   eq(dg.dg_node_get_text(lbl).text, "", "text empty on error");
 });
 

@@ -1435,8 +1435,8 @@ std::int32_t node_set_prop_state(dg_node_t* node_h, std::uint16_t prop_id, std::
                                                    static_cast<int>(state), *prop_value));
 }
 
-std::int32_t node_set_text(dg_node_t* node_h, std::uint16_t prop_id, const char* utf8,
-                           std::uint32_t len) {
+static std::int32_t node_set_text_impl(dg_node_t* node_h, std::uint16_t prop_id, const char* utf8,
+                                       std::uint32_t len) {
   if (node_h == nullptr || (utf8 == nullptr && len != 0)) {
     return DG_ERR_INVALID_ARGUMENT;
   }
@@ -1460,6 +1460,16 @@ std::int32_t node_set_text(dg_node_t* node_h, std::uint16_t prop_id, const char*
   }
   const std::string_view text(utf8 == nullptr ? "" : utf8, len);
   return to_error_code(live.window->set_text(live.slot->node_id, prop_id, text));
+}
+
+std::int32_t node_set_text(dg_node_t* node_h, std::uint16_t prop_id, const char* utf8,
+                           std::uint32_t len) {
+  const std::int32_t rc = node_set_text_impl(node_h, prop_id, utf8, len);
+  if (rc == DG_ERR_OK && prop_id == DG_PROP_TEXT) {
+    const LiveNode live = resolve_live(node_h);
+    if (live.status == DG_ERR_OK) live.slot->text_cache.assign(utf8 == nullptr ? "" : utf8, len);
+  }
+  return rc;
 }
 
 std::int32_t node_insert_before(dg_node_t* parent_h, dg_node_t* child_h, dg_node_t* ref_h) {
@@ -1614,7 +1624,12 @@ std::int32_t node_get_text(dg_node_t* node_h, char* buf, std::uint32_t cap,
   }
   if (live.slot->type_id != DG_NODE_TYPE_TEXT_FIELD &&
       live.slot->type_id != DG_NODE_TYPE_TEXT_AREA) {
-    return DG_ERR_UNSUPPORTED;
+    // Any other kind: the text last written with dg_node_set_text(DG_PROP_TEXT) (empty if never set).
+    if (cap > 0 && buf == nullptr) return DG_ERR_INVALID_ARGUMENT;
+    const std::string& t = live.slot->text_cache;
+    if (out_len != nullptr) *out_len = static_cast<std::uint32_t>(t.size());
+    if (cap > 0) std::copy_n(t.data(), std::min<std::size_t>(cap, t.size()), buf);
+    return DG_ERR_OK;
   }
   if (cap > 0 && buf == nullptr) {
     return DG_ERR_INVALID_ARGUMENT;

@@ -111,6 +111,7 @@ struct NodeSlot {
   dg_node_t* ovl_owner = nullptr;
   // ABI 0.31: state of a dg_register_component() node (abi_registry.cpp).
   std::shared_ptr<void> custom;
+  std::string text_cache;  // last DG_PROP_TEXT written (read back by dg_node_get_text on non-editable kinds)
   std::uint32_t gen = 0;  // see dg_node_s::gen
 
   // Meaningful only when state == kLive.

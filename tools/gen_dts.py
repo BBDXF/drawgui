@@ -231,6 +231,8 @@ def render_jsx(defs, root):
     L.append("export function Fragment(props: { children?: Child }): Child;")
     L.append("/** Mounts `fn()` into `parent`; returns a dispose function that removes what was created. */")
     L.append("export function render(fn: () => Child, parent: NodeLike): () => void;")
+    L.append("/** Runs `fn` after the enclosing render / Show / For branch is attached (`ref` callbacks fire first); may return a cleanup. */")
+    L.append("export function onMount(fn: () => void | (() => void)): void;")
     L.append("export function Show(props: { when: unknown | (() => unknown); fallback?: Child; children?: Child }): Child;")
     L.append("/** Keyed list of children (small, static-ish lists; use list/table + provider for big data). Keys must be unique. */")
     L.append("export function For<T>(props: { each: readonly T[] | (() => readonly T[] | undefined); key?: (item: T, index: number) => unknown;")

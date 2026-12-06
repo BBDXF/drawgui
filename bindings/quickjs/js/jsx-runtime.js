@@ -13,7 +13,8 @@
 // unique; regions inside an element you node.remove() by hand are only released with their owner scope.
 import * as dg from "dg";
 import { create, wrap } from "drawgui";
-import { effect, untrack, onCleanup, createRoot, signal } from "drawgui/reactive";
+import { effect, untrack, onCleanup, createRoot, signal, runMounting, onMount } from "drawgui/reactive";
+export { onMount };
 
 const TEXT_KINDS = new Set(["text", "button", "checkbox", "radio", "switch", "tooltip"]);
 const isDesc = (v) => v !== null && typeof v === "object" && v.$$dg === 1;
@@ -100,12 +101,12 @@ function mountDynamic(parent, fn, refFn) {
   let inner = null, isText = false;
   const stop = effect(() => {
     const v = fn();
-    untrack(() => {
+    runMounting(() => untrack(() => {
       if (isText && isPrim(v)) { inner.node.set("text", String(v)); return; }
       if (inner) inner.remove();
       inner = mountItem(parent, v, refFn);
       isText = isPrim(v);
-    });
+    }));
   });
   return {
     first: () => (inner ? inner.first() : null),
@@ -121,7 +122,7 @@ function mountFor(parent, props, refFn) {
   let order = []; // keys in current DOM order
   const stop = effect(() => {
     const list = read(props.each) || [];
-    untrack(() => {
+    runMounting(() => untrack(() => {
       const next = new Map(), keys = [];
       list.forEach((item, i) => { const k = keyFn(item, i); keys.push(k); next.set(k, item); });
       for (const [k, e] of cache) if (!next.has(k)) { e.part.remove(); e.dispose(); cache.delete(k); }
@@ -146,7 +147,7 @@ function mountFor(parent, props, refFn) {
         }
       }
       order = keys;
-    });
+    }));
   });
   const parts = () => order.map((k) => cache.get(k).part);
   const release = () => { stop(); for (const e of cache.values()) e.dispose(); };
@@ -162,7 +163,7 @@ function mountFor(parent, props, refFn) {
 export function render(fn, parent) {
   const p = wrap(parent);
   return createRoot((dispose) => {
-    const part = mountItem(p, untrack(fn), () => null);
+    const part = runMounting(() => mountItem(p, untrack(fn), () => null));
     return () => { part.remove(); dispose(); };
   });
 }

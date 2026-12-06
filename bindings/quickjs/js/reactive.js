@@ -15,7 +15,14 @@ function unlinkDeps(sub) { for (const d of sub.deps) d.subs.delete(sub); sub.dep
 function notify(src) {
   for (const s of [...src.subs]) {
     if (s.isEffect) { if (!s.queued && !s.dead) { s.queued = true; queue.push(s); } }
-    else if (!s.stale) { s.stale = true; notify(s); }
+    else if (!s.stale) {
+      s.stale = true;
+      if (s.subs.size === 0) continue; // unobserved: stay lazy
+      // observed: recompute now so unchanged values (per equals) stop propagating
+      const old = s.value;
+      try { s.pull(); } catch (_) { notify(s); continue; }
+      if (s.equals === false || !s.equals(old, s.value)) notify(s);
+    }
   }
 }
 function flush() {
@@ -64,30 +71,40 @@ function runEffect(e) {
   } finally { current = pc; owner = po; }
 }
 
-export function signal(v) {
+const isEq = (o) => (o && o.equals !== undefined ? o.equals : Object.is);
+
+/** signal(v, {equals}) - equals defaults to Object.is; `equals: false` always notifies. */
+export function signal(v, opts) {
   const s = { value: v, subs: new Set() };
+  const eq = isEq(opts);
   const g = () => { if (current) link(current, s); return s.value; };
   g.peek = () => s.value;
   g.set = (nv) => {
-    if (Object.is(nv, s.value)) return nv;
+    if (eq !== false && eq(nv, s.value)) return nv;
     s.value = nv;
     notify(s);
     flush();
     return nv;
   };
   g.update = (fn) => g.set(fn(s.value));
+  /** Mutate the value in place (array push, object field...) then notify regardless of identity/equals. */
+  g.mutate = (fn) => { const r = fn(s.value); notify(s); flush(); return r; };
   return g;
 }
 
-export function computed(fn) {
-  const c = { stale: true, running: false, value: undefined, deps: new Set(), subs: new Set(), isEffect: false };
-  const g = () => {
+/** computed(fn, {equals}) - downstream only reruns when the value changes per equals (default Object.is). */
+export function computed(fn, opts) {
+  const c = { stale: true, running: false, value: undefined, deps: new Set(), subs: new Set(), isEffect: false, equals: isEq(opts) };
+  c.pull = () => {
     if (c.running) throw new Error("drawgui/reactive: cycle detected in computed");
     if (c.stale) {
       unlinkDeps(c);
       const pc = current; current = c; c.running = true;
       try { c.value = fn(); c.stale = false; } finally { current = pc; c.running = false; }
     }
+  };
+  const g = () => {
+    c.pull();
     if (current) link(current, c);
     return c.value;
   };
@@ -150,4 +167,25 @@ export function bind(node, props) {
   const po = owner; owner = sc;
   try { for (const k of fns) { const f = props[k]; effect(() => { node.set(k, f()); }); } } finally { owner = po; }
   return node;
+}
+
+// onMount support: render()/dynamic regions collect callbacks and flush them once the subtree is attached.
+let mountQueue = null;
+/** Runs fn(), then every onMount callback registered during it (after fn returned, i.e. nodes exist). */
+export function runMounting(fn) {
+  if (mountQueue) return fn();
+  const q = mountQueue = [];
+  let r;
+  try { r = fn(); } finally { mountQueue = null; }
+  for (let i = 0; i < q.length; i++) {
+    const m = q[i], po = owner, pc = current;
+    owner = m.owner; current = null;
+    try { const c = m.fn(); if (typeof c === "function" && owner) owner.cleanups.push(c); } finally { owner = po; current = pc; }
+  }
+  return r;
+}
+/** onMount(fn) - runs untracked after the enclosing render / Show / For branch is mounted; may return a cleanup. */
+export function onMount(fn) {
+  if (mountQueue) mountQueue.push({ fn, owner });
+  else untrack(() => { const c = fn(); if (typeof c === "function" && owner) owner.cleanups.push(c); });
 }

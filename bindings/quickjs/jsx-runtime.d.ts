@@ -15,6 +15,8 @@ export const jsxDEV: typeof jsx;
 export function Fragment(props: { children?: Child }): Child;
 /** Mounts `fn()` into `parent`; returns a dispose function that removes what was created. */
 export function render(fn: () => Child, parent: NodeLike): () => void;
+/** Runs `fn` after the enclosing render / Show / For branch is attached (`ref` callbacks fire first); may return a cleanup. */
+export function onMount(fn: () => void | (() => void)): void;
 export function Show(props: { when: unknown | (() => unknown); fallback?: Child; children?: Child }): Child;
 /** Keyed list of children (small, static-ish lists; use list/table + provider for big data). Keys must be unique. */
 export function For<T>(props: { each: readonly T[] | (() => readonly T[] | undefined); key?: (item: T, index: number) => unknown;
