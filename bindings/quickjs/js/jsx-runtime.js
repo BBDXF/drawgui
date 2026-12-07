@@ -52,6 +52,9 @@ function firstOf(parts, from) {
 
 function mountItem(parent, item, refFn) {
   if (item === undefined || item === null || typeof item === "boolean") return EMPTY;
+  // Whitespace-only text between sibling elements (`<a/> {/* c */}`) is JSX formatting, not content: mounting
+  // it would add a visible empty label to the flow (and eat height from a 100% column).
+  if (typeof item === "string" && item.trim() === "") return EMPTY;
   if (Array.isArray(item)) {
     const parts = [];
     item.forEach((it, i) => { parts.push(EMPTY); parts[i] = mountItem(parent, it, () => firstOf(parts, i + 1) || refFn()); });

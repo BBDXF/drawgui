@@ -92,6 +92,7 @@ if(DRAWGUI_HAVE_SDL3)
     unit/test_collections.cpp
     unit/test_abi.cpp
     unit/test_window_app.cpp
+    unit/test_window_fill.cpp
     unit/test_scroll.cpp
     unit/test_resources.cpp)
   # test_abi_platform.cpp pushes synthetic SDL drop events.
