@@ -90,7 +90,7 @@ The stylesheet resolves selectors and writes computed values into the prop store
   only**. Compound pseudos and pseudos on ancestors are parse errors; to style a cell of a selected row,
   style `.cell:selected` (state propagates down to row descendants).
 - **Sparse state slots**: each (node, prop) holds slots per state; a state change re-picks a slot with no rule
-  matching. Priority: `disabled > active > hover > focus > selected > checked > normal`; unset falls back to
+  matching. Priority: `disabled > active > hover > focus > focus-visible > selected > checked > normal`; unset falls back to
   normal. Only class/name/sheet/theme changes re-match rules. Caller colours get hover/press shades derived
   from tokens `size.hover-lighten` / `size.press-darken`.
 - **Cascade** per slot: layer (default < theme < app), then specificity, then source order; inline beats the

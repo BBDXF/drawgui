@@ -327,7 +327,9 @@ void process_pointer_event(WinState& window, const dg::PointerEvent& event) {
       // Inside a modal dialog's content a press on nothing focusable (a
       // disabled control, a label) keeps focus, like the dialog's own panel.
       if (new_focus.has_value() || !window.dialog.is_open()) {
+        window.focus_by_pointer = true;
         apply_focus_change(window, window.focus.set(new_focus));
+        window.focus_by_pointer = false;
       }
       place_editor_caret(window, hit, at, window.last_press_clicks);
       break;

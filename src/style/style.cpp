@@ -817,6 +817,7 @@ std::uint8_t slot_of_bit(std::uint8_t bit) {
     case kHover: return kSlotHover;
     case kActive: return kSlotActive;
     case kFocus: return kSlotFocus;
+    case kFocusVisible: return kSlotFocusVisible;
     case kChecked: return kSlotChecked;
     case kSelected: return kSlotSelected;
     default: return kSlotDisabled;
@@ -999,6 +1000,8 @@ bool Engine::parse_selector(std::string_view text, Rule& rule) {
         slot = kSlotHover;
       } else if (n == "active") {
         slot = kSlotActive;
+      } else if (n == "focus-visible") {
+        slot = kSlotFocusVisible;
       } else if (n == "focus") {
         slot = kSlotFocus;
       } else if (n == "checked") {
@@ -1425,7 +1428,7 @@ void Engine::merge(NodeInfo& n) {
 }
 
 // Picks one slot per prop for the node's current state (priority disabled >
-// active > hover > focus > selected > checked; unset -> normal), inherits the
+// active > hover > focus > focus-visible > selected > checked; unset -> normal), inherits the
 // text props nobody set and writes what changed.
 void Engine::apply(NodeId id, const Resolved* already) {
   NodeInfo& n = info(id);
@@ -1433,9 +1436,9 @@ void Engine::apply(NodeId id, const Resolved* already) {
   if ((n.slot_mask & (1U << kSlotDisabled)) != 0 && host_->disabled(id)) {
     state = static_cast<std::uint8_t>(state | kDisabled);
   }
-  static constexpr std::array<std::pair<std::uint8_t, std::uint8_t>, 6> kPriority{{
+  static constexpr std::array<std::pair<std::uint8_t, std::uint8_t>, 7> kPriority{{
       {kDisabled, kSlotDisabled}, {kActive, kSlotActive}, {kHover, kSlotHover},
-      {kFocus, kSlotFocus}, {kSelected, kSlotSelected}, {kChecked, kSlotChecked}}};
+      {kFocus, kSlotFocus}, {kFocusVisible, kSlotFocusVisible}, {kSelected, kSlotSelected}, {kChecked, kSlotChecked}}};
   std::vector<Resolved> next;
   const std::vector<NodeInfo::Entry>& src = n.merged ? n.slots : n.sheet;
   next.reserve(src.size() + 2);

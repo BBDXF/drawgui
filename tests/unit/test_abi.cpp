@@ -367,6 +367,85 @@ TEST_SUITE("abi component registry") {
     CHECK(seen);
     CHECK(dg_call(n, DG_METHOD_SCROLL_TO, nullptr, 0, nullptr) == DG_ERR_UNSUPPORTED);
   }
+
+  TEST_CASE("focus ring: outer shadow stays outside a transparent button; pointer focus shows no ring") {
+    const Reg r;
+    REQUIRE(dg_app_load_stylesheet(r.app,
+        ".ring { background-color: transparent; border-width: 0; }"
+        ".ring:focus { box-shadow: 0 0 0 4px #ff0000; }"
+        ".vis { background-color: transparent; border-width: 0; }"
+        ".vis:focus-visible { box-shadow: 0 0 0 4px #ff0000; }",
+        DG_STYLE_LAYER_APP) >= 0);
+    dg_node_t* a = dg_create(r.root, DG_COMPONENT_BUTTON, nullptr, nullptr, 0);
+    dg_node_t* b = dg_create(r.root, DG_COMPONENT_BUTTON, nullptr, nullptr, 0);
+    REQUIRE(a != nullptr);
+    REQUIRE(b != nullptr);
+    REQUIRE(dg_node_set_class(a, "ring") == DG_ERR_OK);
+    REQUIRE(dg_node_set_class(b, "vis") == DG_ERR_OK);
+    for (dg_node_t* n : {a, b}) {
+      dg_value v{};
+      v.size = sizeof(v);
+      v.type = DG_VALUE_LENGTH;
+      v.bits = DG_LENGTH_UNIT_PX;
+      v.number = 40;
+      REQUIRE(dg_node_set_prop(n, DG_PROP_WIDTH, &v) == DG_ERR_OK);
+      v.number = 30;
+      REQUIRE(dg_node_set_prop(n, DG_PROP_HEIGHT, &v) == DG_ERR_OK);
+      v.type = DG_VALUE_FLOAT;
+      v.number = 20;
+      REQUIRE(dg_node_set_prop(n, DG_PROP_MARGIN_L, &v) == DG_ERR_OK);
+      REQUIRE(dg_node_set_prop(n, DG_PROP_MARGIN_T, &v) == DG_ERR_OK);
+    }
+    const auto pump = [&] {
+      for (int i = 0; i < 12; ++i) {
+        REQUIRE(dg_wait_events(r.app, 20) >= 0);
+        dg_event events[32];
+        (void)dg_poll_events(r.app, events, 32);
+      }
+    };
+    const auto shot = [&] {
+      const char* png = dg_debug_capture_png(r.window);
+      REQUIRE(png != nullptr);
+      const std::vector<std::uint8_t> bytes(png, png + dg_debug_capture_png_len());
+      auto img = dg::testing::decode_png(bytes);
+      REQUIRE(img.has_value());
+      return *img;
+    };
+    const auto at = [](const auto& img, int x, int y) {
+      const std::uint8_t* p = &img.pixels[(static_cast<std::size_t>(y) * static_cast<std::size_t>(img.width) + static_cast<std::size_t>(x)) * 4];
+      return std::array<int, 3>{p[0], p[1], p[2]};
+    };
+    const auto red = [](const std::array<int, 3>& c) { return c[0] > 180 && c[1] < 80 && c[2] < 80; };
+    pump();
+    const auto base = shot();
+    std::int32_t ax = 0, ay = 0, aw = 0, ah = 0, bx = 0, by = 0, bw = 0, bh = 0;
+    REQUIRE(dg_node_get_rect(a, &ax, &ay, &aw, &ah) == DG_ERR_OK);
+    REQUIRE(dg_node_get_rect(b, &bx, &by, &bw, &bh) == DG_ERR_OK);
+    REQUIRE(aw > 0);
+    REQUIRE(bw > 0);
+    // (1) programmatic focus: ring pixels outside the box, interior == unfocused look.
+    REQUIRE(dg_node_focus(a) == DG_ERR_OK);
+    pump();
+    const auto f = shot();
+    CHECK(at(f, ax + aw / 2, ay + ah / 2) == at(base, ax + aw / 2, ay + ah / 2));
+    CHECK_FALSE(red(at(f, ax + aw / 2, ay + ah / 2)));
+    CHECK(red(at(f, ax - 2, ay + ah / 2)));
+    CHECK(red(at(f, ax + aw / 2, ay - 2)));
+    // (2) pointer press focus: :focus-visible does not apply; keyboard focus does.
+    REQUIRE(dg_debug_warp_pointer(r.window, bx + bw / 2, by + bh / 2) == DG_ERR_OK);
+    pump();
+    REQUIRE(dg_debug_post_pointer_button(r.window, 1, bx + bw / 2, by + bh / 2) == DG_ERR_OK);
+    REQUIRE(dg_debug_post_pointer_button(r.window, 0, bx + bw / 2, by + bh / 2) == DG_ERR_OK);
+    REQUIRE(dg_debug_warp_pointer(r.window, 190, 150) == DG_ERR_OK);
+    pump();
+    REQUIRE(dg_window_get_focus(r.window) == b);
+    CHECK_FALSE(red(at(shot(), bx - 2, by + bh / 2)));
+    REQUIRE(dg_node_focus(a) == DG_ERR_OK);
+    REQUIRE(dg_node_focus(b) == DG_ERR_OK);  // programmatic: ring shown
+    pump();
+    CHECK(red(at(shot(), bx - 2, by + bh / 2)));
+  }
+
 }
 
 }  // namespace part0

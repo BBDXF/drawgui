@@ -509,6 +509,7 @@ struct WinState {
   // focus themselves, the pump reports the difference.
   std::optional<dg::PixelPoint> pointer;
   std::optional<dg::NodeId> reported_focus;
+  bool focus_by_pointer = false;  // a pointer press is moving focus (no :focus-visible)
 
   // Window chrome (chrome.cpp). `borderless`: the app draws the frame, so the
   // runtime outlines the window; `native_rounded`: DWM rounds its corners.

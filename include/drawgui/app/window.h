@@ -103,7 +103,7 @@ class Window {
   Status set_prop(NodeId node, std::uint16_t prop_id, const PropValue& value);
   // Inline value of `prop_id` in one state slot (0 normal = set_prop(), 1 hover,
   // 2 active, 3 focus, 4 checked, 5 selected, 6 disabled - DG_STATE_*). Shown
-  // while the node is in that state (priority disabled > active > hover > focus
+  // while the node is in that state (priority disabled > active > hover > focus > focus-visible
   // > selected > checked > normal); beats the stylesheet in that slot. Visual
   // props only (colours, borders, spacing, sizes, text) -> kUnsupported else.
   Status set_prop_state(NodeId node, std::uint16_t prop_id, int state, const PropValue& value);

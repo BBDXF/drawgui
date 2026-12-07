@@ -62,7 +62,7 @@ int dg_register_component(const dg_component_def*, int* out_kind);
 叠加在现有属性存储（`DG_PROP_*`）之上的 CSS 子集；存储和布局不变。样式表解析选择器并把计算值写入属性存储；节点自己设置的值（`dg_set_prop`）是**内联**的，优先级最高。
 
 - **选择器**：类型、`.class`、`#name`、后代、子代、逗号列表。最多一个结尾伪类（`:hover :active :focus :checked :selected :disabled`），它只选中**目标节点自己的状态槽**。复合伪类和祖先上的伪类是解析错误；要给选中行的单元格设样式，请写 `.cell:selected`（状态向下传播到行的后代）。
-- **稀疏状态槽**：每个 (node, prop) 按状态持有槽；状态变化时重新挑选槽，没有规则匹配的则不选。优先级：`disabled > active > hover > focus > selected > checked > normal`；未设置则回落到 normal。只有 class/name/sheet/theme 变化才会重新匹配规则。调用方给的颜色，其 hover/press 色调由 token `size.hover-lighten` / `size.press-darken` 推导。
+- **稀疏状态槽**：每个 (node, prop) 按状态持有槽；状态变化时重新挑选槽，没有规则匹配的则不选。优先级：`disabled > active > hover > focus > focus-visible > selected > checked > normal`；未设置则回落到 normal。只有 class/name/sheet/theme 变化才会重新匹配规则。调用方给的颜色，其 hover/press 色调由 token `size.hover-lighten` / `size.press-darken` 推导。
 - 每个槽的**层叠**：先看层（default < theme < app），再看特异性，再看源顺序；内联优先于样式表。层：`dg_app_load_stylesheet(app, css, DG_STYLE_LAYER_*)`。
 - **警告**：未知属性/选择器和解析错误通过样式警告处理器上报（行号 + 消息），而不是静默忽略；该规则被跳过。
 - 继承：仅文本属性（`color`、`font-*`、`text-align`、`line-height`）。

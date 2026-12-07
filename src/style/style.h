@@ -11,7 +11,7 @@
 // state: a trailing pseudo-class (`Button:hover`) only chooses the target
 // slot, specificity / layer / order decide per slot, and an inline write beats
 // the sheet in its slot. A state change just re-picks a slot per prop
-// (priority disabled > active > hover > focus > selected > checked > normal,
+// (priority disabled > active > hover > focus > focus-visible > selected > checked > normal,
 // unset falls back to normal) - no rule matching. Only a class / name / sheet
 // / theme change re-matches (queue + flush); descendants only when the sheet
 // has combinator rules. Layout props that differ between slots relayout
@@ -49,6 +49,7 @@ enum State : std::uint8_t {
   kChecked = 8,
   kSelected = 16,
   kDisabled = 32,
+  kFocusVisible = 64,  // focus NOT gained by a pointer press (keyboard / programmatic)
 };
 
 // Non-scalar payloads (shadow / font family).
@@ -71,6 +72,7 @@ enum Slot : std::uint8_t {
   kSlotChecked,
   kSlotSelected,
   kSlotDisabled,
+  kSlotFocusVisible,  // :focus-visible; priority sits just below :focus
   kSlotCount
 };
 

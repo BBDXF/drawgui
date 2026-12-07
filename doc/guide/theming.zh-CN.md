@@ -30,7 +30,7 @@ dg_app_set_tokens(app, "{...}", len);                           // app 层覆盖
 
 ## 样式表
 
-节点有 class 与部件（part）。`dg_node_set_class` / `add_class` / `remove_class` 设 class；`dg_app_load_stylesheet(app, css, layer)` 加载样式（层：`DG_STYLE_LAYER_DEFAULT` < `THEME` < `APP`），选择器子集支持 kind 类、`.part`、`:hover` / `:active` / `:disabled` / `:checked` / `:selected` / `:focus`。滚动条：`.scrollbar`、`.scrollbar .thumb`。JS：`ui.loadStyle(app, css, layer)`；按状态写属性用 `ui.setProp(node, name, v, "hover")`（`dg_node_set_prop_state`）。示例：`examples/07_custom`。
+节点有 class 与部件（part）。`dg_node_set_class` / `add_class` / `remove_class` 设 class；`dg_app_load_stylesheet(app, css, layer)` 加载样式（层：`DG_STYLE_LAYER_DEFAULT` < `THEME` < `APP`），选择器子集支持 kind 类、`.part`、`:hover` / `:active` / `:disabled` / `:checked` / `:selected` / `:focus` / `:focus-visible`（非指针按下获得的焦点）。滚动条：`.scrollbar`、`.scrollbar .thumb`。JS：`ui.loadStyle(app, css, layer)`；按状态写属性用 `ui.setProp(node, name, v, "hover")`（`dg_node_set_prop_state`）。示例：`examples/07_custom`。
 
 ## 窗口外观
 

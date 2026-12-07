@@ -72,7 +72,7 @@ Button.toggle, .dg-button.toggle { background: var(--color-control); color: var(
 Button.toggle:hover, .dg-button.toggle:hover { background: var(--color-hover); }
 Button.toggle:active, .dg-button.toggle:active { background: var(--color-pressed); }
 Button.toggle:checked, .dg-button.toggle:checked { background: var(--color-selected); border-color: var(--color-primary); }
-Button:focus, .dg-button:focus, Button.toggle:focus, .dg-button.toggle:focus { box-shadow: 0 0 0 2px var(--color-focus-ring); }
+Button:focus-visible, .dg-button:focus-visible, Button.toggle:focus-visible, .dg-button.toggle:focus-visible { box-shadow: 0 0 0 2px var(--color-focus-ring); }
 Button:disabled, .dg-button:disabled, Button.toggle:disabled, .dg-button.toggle:disabled { background: var(--color-disabled);
          color: var(--color-on-disabled); }
 
@@ -82,7 +82,7 @@ Checkbox, .dg-checkbox { background: var(--color-control); border: var(--size-bo
 Checkbox:hover, .dg-checkbox:hover { border-color: var(--color-primary); }
 Checkbox:active, .dg-checkbox:active { border-color: var(--color-primary-pressed); }
 Checkbox:checked, .dg-checkbox:checked { background: var(--color-primary); border-color: var(--color-primary); }
-Checkbox:focus, .dg-checkbox:focus { border-color: var(--color-focus-ring); }
+Checkbox:focus-visible, .dg-checkbox:focus-visible { border-color: var(--color-focus-ring); }
 Checkbox:disabled, .dg-checkbox:disabled { background: var(--color-disabled); border-color: var(--color-disabled); }
 Checkbox .indicator, .dg-checkbox .indicator { color: transparent; font-size: 12px; border-radius: 3px; }
 Checkbox .indicator:checked, .dg-checkbox .indicator:checked { color: var(--color-on-primary); }
@@ -97,7 +97,7 @@ Checkbox .indicator:disabled, .dg-checkbox .indicator:disabled { color: var(--co
             border-radius: 100px; }
 .dg-radio:hover { border-color: var(--color-primary); }
 .dg-radio:checked { border-color: var(--color-primary); }
-.dg-radio:focus { border-color: var(--color-focus-ring); }
+.dg-radio:focus-visible { border-color: var(--color-focus-ring); }
 .dg-radio:disabled { background: var(--color-disabled); border-color: var(--color-disabled); }
 .dg-radio .dot { width: 8px; height: 8px; border-radius: 100px; background: transparent; }
 .dg-radio .dot.checked { background: var(--color-primary); }
@@ -106,7 +106,7 @@ Checkbox .indicator:disabled, .dg-checkbox .indicator:disabled { color: var(--co
              border-radius: 100px; padding: 0 3px; }
 .dg-switch:hover { border-color: var(--color-primary); }
 .dg-switch:checked { background: var(--color-primary); border-color: var(--color-primary); }
-.dg-switch:focus { box-shadow: 0 0 0 2px var(--color-focus-ring); }
+.dg-switch:focus-visible { box-shadow: 0 0 0 2px var(--color-focus-ring); }
 .dg-switch:disabled { background: var(--color-disabled); border-color: var(--color-disabled); }
 .dg-switch .thumb { width: 12px; height: 12px; border-radius: 100px; background: var(--color-on-surface);
                     margin-left: 0; }
@@ -123,7 +123,7 @@ Slider .thumb { background: var(--color-primary); border-radius: 100px;
 /* Composed parts mirror their owner's state, so a part's own pseudo works. */
 Slider .thumb:hover  { background: var(--color-primary-hover); }
 Slider .thumb:active { background: var(--color-primary-pressed); }
-Slider .thumb:focus  { border-color: var(--color-focus-ring); }
+Slider .thumb:focus-visible  { border-color: var(--color-focus-ring); }
 Slider .track:disabled { background: var(--color-disabled); }
 Slider .fill:disabled  { background: var(--color-on-disabled); }
 Slider .thumb:disabled { background: var(--color-on-disabled); }
@@ -346,9 +346,12 @@ void style_focus_change(WinState& window, const dg::FocusChange& change) {
   }
   if (change.blurred.has_value() && window.tree.render().is_valid(*change.blurred)) {
     window.style->set_state(*change.blurred, dg::style::kFocus, false);
+    window.style->set_state(*change.blurred, dg::style::kFocusVisible, false);
   }
   if (change.focused.has_value()) {
     window.style->set_state(*change.focused, dg::style::kFocus, true);
+    window.style->set_state(*change.focused, dg::style::kFocusVisible,
+                            !window.focus_by_pointer);
   }
 }
 

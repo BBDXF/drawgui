@@ -124,7 +124,20 @@ void paint_shadow(SkCanvas& canvas, const SkRect& rect, const Radii& radii,
   paint.setImageFilter(SkImageFilters::DropShadowOnly(shadow->offset_x, shadow->offset_y,
                                                       shadow->blur_radius, shadow->blur_radius,
                                                       to_sk_color(shadow->color), nullptr));
+  // CSS: an outer box-shadow is never painted inside the element's own border
+  // box (it would show through a transparent background). Clip it out.
+  canvas.save();
+  const Radii fitted = fit_radii(PixelRect{static_cast<int>(rect.x()), static_cast<int>(rect.y()),
+                                           static_cast<int>(rect.width()),
+                                           static_cast<int>(rect.height())},
+                                 radii);
+  if (fitted.is_zero()) {
+    canvas.clipRect(rect, SkClipOp::kDifference, true);
+  } else {
+    canvas.clipRRect(to_sk_rrect(rect, fitted), SkClipOp::kDifference, true);
+  }
   fill_shape(canvas, spread_rect, radii, paint);
+  canvas.restore();
 }
 
 // The gradient AXIS: CSS's own `linear-gradient(<angle>, ...)` convention

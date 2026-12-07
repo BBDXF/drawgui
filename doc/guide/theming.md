@@ -30,7 +30,7 @@ A theme directory or zip is treated as untrusted input: after path normalization
 
 ## Stylesheets
 
-Nodes have classes and parts. `dg_node_set_class` / `add_class` / `remove_class` set classes; `dg_app_load_stylesheet(app, css, layer)` loads styles (layers: `DG_STYLE_LAYER_DEFAULT` < `THEME` < `APP`); the selector subset supports kind classes, `.part`, `:hover` / `:active` / `:disabled` / `:checked` / `:selected` / `:focus`. Scrollbars: `.scrollbar`, `.scrollbar .thumb`. JS: `ui.loadStyle(app, css, layer)`; to write a property per state use `ui.setProp(node, name, v, "hover")` (`dg_node_set_prop_state`). Example: `examples/07_custom`.
+Nodes have classes and parts. `dg_node_set_class` / `add_class` / `remove_class` set classes; `dg_app_load_stylesheet(app, css, layer)` loads styles (layers: `DG_STYLE_LAYER_DEFAULT` < `THEME` < `APP`); the selector subset supports kind classes, `.part`, `:hover` / `:active` / `:disabled` / `:checked` / `:selected` / `:focus` / `:focus-visible` (focus not gained by a pointer press). Scrollbars: `.scrollbar`, `.scrollbar .thumb`. JS: `ui.loadStyle(app, css, layer)`; to write a property per state use `ui.setProp(node, name, v, "hover")` (`dg_node_set_prop_state`). Example: `examples/07_custom`.
 
 ## Window appearance
 
