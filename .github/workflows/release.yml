@@ -346,6 +346,13 @@ jobs:
           cat > notes.md <<'EOF'
           ## drawgui ${{ github.ref_name }}（预览版 / Preview）
 
+          ### preview.20 (ABI 0.32)
+          - 修复：隐藏（`visible=false`）的视图里的节点被当成"禁用"画成灰色，再显示时部分行文字、封面一直发灰（例如进入"正在播放"页再回到歌曲列表）；现在隐藏不再等于禁用，隐藏节点仍不响应点击
+          - 修复：外阴影（含焦点环）不再画在元素自己的边框内，透明按钮获得焦点后不再出现实心方块
+          - 新增：`:focus-visible` 伪类（`DG_STATE_FOCUS_VISIBLE`），内置按钮/开关/复选框/单选/滑块的焦点环只在键盘或程序聚焦时显示，鼠标点击不再留下焦点环；文本框、下拉、菜单、标签页仍用 `:focus`
+          - 新增：`dg_node_get_prop` 可读 `background_color` / `border_color` / `text_color` / `image_tint`（当前实际 ARGB，含过渡中间值）和 `opacity`；测试用 `dg_debug_anim_active`
+          - *English:* Fixes: nodes inside a hidden (`visible=false`) view were painted as disabled (grey text/covers that stayed grey after showing the view again); hiding no longer means disabled (hit-testing still skips hidden nodes). Outer box-shadows (focus rings included) are no longer painted inside the element's own border box, so a focused transparent button is no longer a solid square. New: `:focus-visible` pseudo-class (`DG_STATE_FOCUS_VISIBLE`): built-in button/switch/checkbox/radio/slider focus rings show only for keyboard/programmatic focus, not after a mouse click (text fields, dropdowns, menus, tabs keep `:focus`). New: `dg_node_get_prop` reads `background_color`/`border_color`/`text_color`/`image_tint` (current ARGB, mid-transition values included) and `opacity`; test-only `dg_debug_anim_active`.
+
           ### preview.19 (ABI 0.32)
           - 修复：颜色过渡（transition）现在在预乘 alpha 空间里插值；之前从 `transparent` 渐变到某个颜色时会经过一段发灰的中间色（列表行悬停/选中时出现灰色闪烁，慢机器上很明显）
           - *English:* Fix: colour transitions now interpolate in premultiplied space; fading from `transparent` used to pass through a dark grey (grey flashes on row hover/select, very visible on slow machines).
