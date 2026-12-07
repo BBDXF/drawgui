@@ -346,6 +346,10 @@ jobs:
           cat > notes.md <<'EOF'
           ## drawgui ${{ github.ref_name }}（预览版 / Preview）
 
+          ### preview.19 (ABI 0.32)
+          - 修复：颜色过渡（transition）现在在预乘 alpha 空间里插值；之前从 `transparent` 渐变到某个颜色时会经过一段发灰的中间色（列表行悬停/选中时出现灰色闪烁，慢机器上很明显）
+          - *English:* Fix: colour transitions now interpolate in premultiplied space; fading from `transparent` used to pass through a dark grey (grey flashes on row hover/select, very visible on slow machines).
+
           ### preview.18 (ABI 0.32)
           - 修复：标题栏槽（slot）里的自定义按钮在 Linux（Wayland）上被当成窗口拖动区域，点击会变成移动窗口、按钮收不到点击（例如标题栏里的主题切换）；现在槽里带行为的控件都按可点击处理
           - 新增：环境变量 `DRAWGUI_DEBUG_WINDOW=1` 在 stderr 输出窗口事件、尺寸/缩放/画面大小和标题栏命中测试，用于排查平台相关的窗口问题（见 doc/windows-manual-check.md）
