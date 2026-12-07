@@ -517,6 +517,33 @@ Expected<SDL_Window*, WindowError> create_sdl_window(const WindowSpec& spec) {
   return window;
 }
 
+// DRAWGUI_DEBUG_WINDOW=1: stderr trace of window events, sizes, scales and
+// hit tests (see doc/guide/debugging window diagnostics).
+bool debug_window() {
+  static const bool on = [] {
+    const char* v = std::getenv("DRAWGUI_DEBUG_WINDOW");
+    return v != nullptr && *v != '\0' && *v != '0';
+  }();
+  return on;
+}
+
+void log_window(SDL_Window* window, const char* what) {
+  int w = 0;
+  int h = 0;
+  int pw = 0;
+  int ph = 0;
+  SDL_GetWindowSize(window, &w, &h);
+  SDL_GetWindowSizeInPixels(window, &pw, &ph);
+  const SDL_Surface* surface = SDL_GetWindowSurface(window);
+  std::fprintf(stderr,
+               "drawgui window: %s size=%dx%d px=%dx%d density=%.3f display_scale=%.3f "
+               "surface=%dx%d flags=0x%llx\n",
+               what, w, h, pw, ph, static_cast<double>(SDL_GetWindowPixelDensity(window)),
+               static_cast<double>(SDL_GetWindowDisplayScale(window)), surface != nullptr ? surface->w : -1,
+               surface != nullptr ? surface->h : -1,
+               static_cast<unsigned long long>(SDL_GetWindowFlags(window)));
+}
+
 PixelSize pixel_size_of(SDL_Window* window) {
   int width = 0;
   int height = 0;
@@ -712,6 +739,16 @@ struct WindowManager::Impl {
     if (user_event_type != 0 && event.type == user_event_type) {
       dispatch_user(event, result);
       return;
+    }
+    if (debug_window() && event.type >= SDL_EVENT_WINDOW_FIRST &&
+        event.type <= SDL_EVENT_WINDOW_LAST) {
+      SDL_Window* w = SDL_GetWindowFromID(event.window.windowID);
+      if (w != nullptr) {
+        char what[64];
+        std::snprintf(what, sizeof what, "event=%u d1=%d d2=%d", static_cast<unsigned>(event.type),
+                      event.window.data1, event.window.data2);
+        log_window(w, what);
+      }
     }
     switch (event.type) {
       case SDL_EVENT_WINDOW_CLOSE_REQUESTED: {
@@ -1292,6 +1329,10 @@ void WindowManager::post_pointer_button(WindowId id, bool down, int x, int y,
   const float density = SDL_GetWindowPixelDensity(entry->window);
   const float scale = density > 0.0F ? density : 1.0F;
 
+  if (debug_window() && entry->hit_test) {
+    std::fprintf(stderr, "drawgui injected button down=%d at px=(%d,%d) hit-test=%d\n", down ? 1 : 0, x, y,
+                 static_cast<int>(entry->hit_test(x, y)));
+  }
   SDL_Event event{};
   event.button.type = down ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
   event.button.windowID = id.value;
@@ -1868,8 +1909,14 @@ Expected<void, WindowError> WindowManager::set_hit_test(WindowId id, WindowHitTe
     }
     // SDL gives window coordinates; the tree wants device pixels.
     const float density = density_of(window);
-    return to_sdl_hit(found->hit_test(static_cast<int>(std::lround(static_cast<float>(area->x) * density)),
-                                      static_cast<int>(std::lround(static_cast<float>(area->y) * density))));
+    const int px = static_cast<int>(std::lround(static_cast<float>(area->x) * density));
+    const int py = static_cast<int>(std::lround(static_cast<float>(area->y) * density));
+    const WindowHit hit = found->hit_test(px, py);
+    if (debug_window()) {
+      std::fprintf(stderr, "drawgui hittest: logical=(%d,%d) density=%.3f -> px=(%d,%d) hit=%d\n",
+                   area->x, area->y, static_cast<double>(density), px, py, static_cast<int>(hit));
+    }
+    return to_sdl_hit(hit);
   };
   return sdl_result(SDL_SetWindowHitTest(entry->window, callback, impl_.get()),
                     "SDL_SetWindowHitTest");
@@ -2030,6 +2077,12 @@ Expected<void, WindowError> WindowManager::present(WindowId id, const ImageView&
     return Unexpected{WindowError{"window surface has no pixels"}};
   }
 
+  if (debug_window()) {
+    std::fprintf(stderr, "drawgui present: image=%dx%d surface=%dx%d rects=%zu first=(%d,%d %dx%d)\n",
+                 image.width, image.height, surface->w, surface->h, dirty.size(),
+                 dirty.empty() ? 0 : dirty[0].x, dirty.empty() ? 0 : dirty[0].y,
+                 dirty.empty() ? 0 : dirty[0].width, dirty.empty() ? 0 : dirty[0].height);
+  }
   std::vector<SDL_Rect> updated;
   updated.reserve(dirty.size());
 

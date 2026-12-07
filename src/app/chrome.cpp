@@ -209,7 +209,11 @@ bool chrome_is_drag_point(WinState& window, dg::PixelPoint logical) {
       if (record->drag) {
         return true;
       }
-      if (interactive_kind(record->kind)) {
+      // A Box with behaviours (the styled-component button, checkbox, ...) is
+      // interactive too: its kind is kBox, so the kind alone would let a click
+      // on the title bar's own buttons fall through to the drag region, where
+      // the compositor starts a window move and swallows the press.
+      if (interactive_kind(record->kind) || record->behaviours != 0) {
         return false;
       }
     }

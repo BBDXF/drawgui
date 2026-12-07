@@ -32,3 +32,7 @@ If it crashes immediately, run it in PowerShell and copy the output.
 - Windows version (`winver`), GPU, number of monitors and the scale of each.
 - Per item: pass / fail + observation + screenshot (Win+Shift+S).
 - If it crashes: the command run and the console output.
+
+## Window diagnostics
+
+`DRAWGUI_DEBUG_WINDOW=1` prints to stderr every SDL window event (with window size, size in pixels, pixel density, display scale, surface size and flags), every present (image/surface size, first dirty rect) and every OS hit-test query (logical point, converted device pixels, result: 0 normal, 1 draggable, 2+ resize edges). Use it to compare what a real compositor reports (e.g. WSLg) with the dummy driver.
