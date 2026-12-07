@@ -346,6 +346,10 @@ jobs:
           cat > notes.md <<'EOF'
           ## drawgui ${{ github.ref_name }}（预览版 / Preview）
 
+          ### preview.21 (ABI 0.32, 行为变化 / behaviour change)
+          - 行为变化：没写尺寸的普通 BOX 和 LABEL/文字现在按内容自动撑开（空盒子为 0×0），不再默认 240×120 和高度 32；已经写了明确尺寸的不受影响。列表/树的模型行保持原来的行高。文档新增 "Sizing" 说明
+          - *English:* Behaviour change: a plain BOX and a LABEL/text with no explicit size are now content-sized (auto; an empty box is 0x0) instead of defaulting to 240x120 and height 32. Explicit sizes are unchanged; list/tree model rows keep their row height. Docs gain a "Sizing" paragraph.
+
           ### preview.20 (ABI 0.32)
           - 修复：隐藏（`visible=false`）的视图里的节点被当成"禁用"画成灰色，再显示时部分行文字、封面一直发灰（例如进入"正在播放"页再回到歌曲列表）；现在隐藏不再等于禁用，隐藏节点仍不响应点击
           - 修复：外阴影（含焦点环）不再画在元素自己的边框内，透明按钮获得焦点后不再出现实心方块
