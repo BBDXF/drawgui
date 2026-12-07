@@ -141,6 +141,61 @@ TEST_SUITE("abi component registry") {
     CHECK(px(72, 78) == empty_selected);      // the button (transparent look) is not turned solid
   }
 
+  TEST_CASE("a background transition from transparent keeps the target hue (no dark grey midway)") {
+    const Reg r;
+    REQUIRE(dg_app_load_stylesheet(r.app, ".fade { background-color: transparent; transition: background 600ms linear; } .fade.on { background-color: #ff0000; }", DG_STYLE_LAYER_APP) >= 0);
+    dg_node_t* backdrop = dg_create(r.root, DG_COMPONENT_BOX, nullptr, nullptr, 0);
+    REQUIRE(backdrop != nullptr);
+    const auto setp = [](dg_node_t* n, std::uint16_t prop, std::uint32_t type, float num, std::uint32_t bits) {
+      dg_value v{};
+      v.size = sizeof(v);
+      v.type = type;
+      v.number = num;
+      v.bits = bits;
+      REQUIRE(dg_node_set_prop(n, prop, &v) == DG_ERR_OK);
+    };
+    setp(backdrop, DG_PROP_WIDTH, DG_VALUE_LENGTH, 200, DG_LENGTH_UNIT_PX);
+    setp(backdrop, DG_PROP_HEIGHT, DG_VALUE_LENGTH, 200, DG_LENGTH_UNIT_PX);
+    setp(backdrop, DG_PROP_BACKGROUND_COLOR, DG_VALUE_COLOR, 0, 0xFFFFFFFFU);
+    dg_node_t* box = dg_create(backdrop, DG_COMPONENT_BOX, nullptr, nullptr, 0);
+    REQUIRE(box != nullptr);
+    setp(box, DG_PROP_WIDTH, DG_VALUE_LENGTH, 100, DG_LENGTH_UNIT_PX);
+    setp(box, DG_PROP_HEIGHT, DG_VALUE_LENGTH, 100, DG_LENGTH_UNIT_PX);
+    REQUIRE(dg_node_set_class(box, "fade") == DG_ERR_OK);
+    const auto pump = [&](int n) {
+      for (int i = 0; i < n; ++i) {
+        REQUIRE(dg_wait_events(r.app, 20) >= 0);
+        dg_event events[32];
+        (void)dg_poll_events(r.app, events, 32);
+      }
+    };
+    const auto sample = [&]() {
+      const char* png = dg_debug_capture_png(r.window);
+      REQUIRE(png != nullptr);
+      const std::vector<std::uint8_t> bytes(png, png + dg_debug_capture_png_len());
+      const auto img = dg::testing::decode_png(bytes);
+      REQUIRE(img.has_value());
+      const auto px = [&](int x, int y) {
+        const std::uint8_t* p = &img->pixels[(static_cast<std::size_t>(y) * static_cast<std::size_t>(img->width) + static_cast<std::size_t>(x)) * 4];
+        return std::array<int, 3>{p[0], p[1], p[2]};
+      };
+      return std::array<std::array<int, 3>, 2>{px(50, 50), px(img->width - 5, img->height - 5)};
+    };
+    pump(4);
+    const auto before = sample();
+    REQUIRE(dg_node_set_class(box, "fade on") == DG_ERR_OK);
+    for (int i = 0; i < 8; ++i) {
+      pump(2);
+      const auto now = sample();
+      // red over the backdrop: the red channel never drops below the backdrop's (premultiplied blend)
+      CHECK(now[0][0] >= before[0][0] - 3);
+    }
+    pump(40);
+    const auto after = sample();
+    CHECK(after[0][1] < before[0][1] - 50);  // reached the target fill
+    CHECK(after[0][0] >= before[0][0] - 3);
+  }
+
   TEST_CASE("a clipping node's border stays visible next to overflowing child fills") {
     const Reg r;
     const auto set = [](dg_node_t* n, std::uint16_t prop, std::uint32_t type, float num,

@@ -42,14 +42,24 @@ void warn_non_interpolatable(dg_prop_id prop_id, const char* why) {
 #endif
 }
 
+// Interpolates in premultiplied space: a fade from `transparent` (0,0,0,0) to a
+// colour must keep that colour's hue, not pass through dark grey.
 Color lerp_color(Color from, Color to, float t) {
-  const auto mix = [t](std::uint8_t a, std::uint8_t b) {
-    const float blended =
-        static_cast<float>(a) + ((static_cast<float>(b) - static_cast<float>(a)) * t);
-    return static_cast<std::uint8_t>(std::clamp(std::lround(blended), 0L, 255L));
+  const auto lerp = [t](float a, float b) { return a + ((b - a) * t); };
+  const auto byte = [](float v) {
+    return static_cast<std::uint8_t>(std::clamp(std::lround(v), 0L, 255L));
   };
-  return Color::rgba(mix(from.red(), to.red()), mix(from.green(), to.green()),
-                     mix(from.blue(), to.blue()), mix(from.alpha(), to.alpha()));
+  const float fa = static_cast<float>(from.alpha()) / 255.0F;
+  const float ta = static_cast<float>(to.alpha()) / 255.0F;
+  const float alpha = lerp(fa, ta);
+  if (alpha <= 0.0F) {
+    return Color::rgba(0, 0, 0, 0);
+  }
+  const auto channel = [&](std::uint8_t a, std::uint8_t b) {
+    return byte(lerp(static_cast<float>(a) * fa, static_cast<float>(b) * ta) / alpha);
+  };
+  return Color::rgba(channel(from.red(), to.red()), channel(from.green(), to.green()),
+                     channel(from.blue(), to.blue()), byte(alpha * 255.0F));
 }
 
 }  // namespace
