@@ -28,7 +28,9 @@ const fixed = ui.button(bar, { text: "OK", width: 80 });
 
 ## 尺寸单位
 
-`dg_value` 的 `DG_VALUE_LENGTH` 用 `bits` 区分单位：`DG_LENGTH_UNIT_PX`（0）、`PERCENT`（1，父节点该轴可用内容盒的百分比，50 = 一半）、`AUTO`（2，恢复为未设置：按内容尺寸，或由父容器 stretch/`grow` 决定）。百分比和 auto 只用于 `width`/`height`/`min_*`/`max_*`；参照轴无界（如滚动视口的滚动轴）时按 auto 处理。节点创建时带默认尺寸（`box` 240×120 等），写 `AUTO` 去掉。
+`dg_value` 的 `DG_VALUE_LENGTH` 用 `bits` 区分单位：`DG_LENGTH_UNIT_PX`（0）、`PERCENT`（1，父节点该轴可用内容盒的百分比，50 = 一半）、`AUTO`（2，恢复为未设置：按内容尺寸，或由父容器 stretch/`grow` 决定）。百分比和 auto 只用于 `width`/`height`/`min_*`/`max_*`；参照轴无界（如滚动视口的滚动轴）时按 auto 处理。
+
+**尺寸默认值。** 未显式设置 `width`/`height` 的节点即为 `auto`（与 CSS 一致）：普通 `box` 的大小是其子节点（沿布局方向）加 padding 和 border（空 box 为 0×0）；`label`/文本叶子的宽度为文本宽度（除非开启 `wrap_text`，否则单行），高度为行高加 padding。交叉轴拉伸仍由 `align` 决定，与之前一致。带固有尺寸的类型保持原有默认：`image`、`button`、`text_field`、`dropdown`、`slider`、`progress`、`checkbox`、`radio` 以及滚动类控件（`list`、`tree`、`table`、`scroll`、`tabs`）使用控件/主题 token 尺寸；写 `AUTO` 可去掉。显式的 px / 百分比 / auto 行为不变。
 
 坐标是整数设备像素，百分比按 `floor` 取整，所以增量布局与完整布局逐矩形一致。
 

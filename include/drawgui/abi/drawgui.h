@@ -423,7 +423,9 @@ struct dg_theme_err {
 
 /* dg_node_create()'s type_id - the minimum vocabulary the acceptance criterion */
 /* needs. */
-/* A plain, non-interactive leaf (WidgetKind::kPanel). */
+/* A plain, non-interactive box (WidgetKind::kPanel). With no explicit */
+/* width/height it is content-sized (auto), like a CSS block: an empty BOX is */
+/* 0x0 plus padding/border. */
 #define DG_NODE_TYPE_BOX 1u
 /* A clickable leaf (WidgetKind::kButton): hover/press/click, three fills. ABI */
 /* 0.2: the fills and text colour come from the theme */
@@ -434,8 +436,9 @@ struct dg_theme_err {
 /* P6 sub-step a1: static text (WidgetKind::kLabel), not interactive - a click */
 /* inside it belongs to whatever ancestor accepts it. Carries an engine-chosen */
 /* default font (the app's dg_app_add_font() primary family) and size the */
-/* instant it is created; dg_node_set_text(DG_PROP_TEXT) sets its string, */
-/* dg_node_set_prop(DG_PROP_TEXT_COLOR) its colour. */
+/* instant it is created; with no explicit width/height it is sized by its text */
+/* (auto: measured width, line height); dg_node_set_text(DG_PROP_TEXT) sets its */
+/* string, dg_node_set_prop(DG_PROP_TEXT_COLOR) its colour. */
 #define DG_NODE_TYPE_LABEL 3u
 /* P6 sub-step a2: a clickable toggle (WidgetKind::kCheckbox) - unchecked by */
 /* default, DG_EVENT_CLICK fires on a completed press+release exactly like */
@@ -856,8 +859,9 @@ struct dg_theme_err {
 /* ABI 0.2: no size of its own - `number` is ignored and the field goes back to */
 /* unset: DG_PROP_WIDTH/HEIGHT size the node to its content (or let the parent */
 /* stretch/grow it), MIN_* become 0 and MAX_* unbounded. Accepted by the same */
-/* six properties as PERCENT. A node's creation-time default size (e.g. a BOX's */
-/* 240x120) is unchanged; write AUTO to drop it. */
+/* six properties as PERCENT. Plain BOX and LABEL nodes have no creation-time */
+/* size (they are auto); kinds with an intrinsic size (IMAGE, BUTTON, controls, */
+/* scrollers) keep theirs, and writing AUTO drops it. */
 #define DG_LENGTH_UNIT_AUTO 2u
 
 /* dg_node_set_prop_state(): which state slot a value belongs to. */

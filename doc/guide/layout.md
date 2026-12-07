@@ -28,7 +28,9 @@ const fixed = ui.button(bar, { text: "OK", width: 80 });
 
 ## Size units
 
-`DG_VALUE_LENGTH` in `dg_value` uses `bits` to distinguish units: `DG_LENGTH_UNIT_PX` (0), `PERCENT` (1, a percentage of the parent's available content box on that axis, 50 = half), `AUTO` (2, reverts to unset: sized by content, or decided by the parent container's stretch/`grow`). Percent and auto only apply to `width`/`height`/`min_*`/`max_*`; when the reference axis is unbounded (e.g. the scroll axis of a scroll viewport) they are treated as auto. Nodes are created with a default size (`box` 240×120, etc.); write `AUTO` to remove it.
+`DG_VALUE_LENGTH` in `dg_value` uses `bits` to distinguish units: `DG_LENGTH_UNIT_PX` (0), `PERCENT` (1, a percentage of the parent's available content box on that axis, 50 = half), `AUTO` (2, reverts to unset: sized by content, or decided by the parent container's stretch/`grow`). Percent and auto only apply to `width`/`height`/`min_*`/`max_*`; when the reference axis is unbounded (e.g. the scroll axis of a scroll viewport) they are treated as auto. 
+
+**Sizing.** A node with no explicit `width`/`height` is `auto`, like CSS: a plain `box` is as large as its children in the layout direction plus padding and border (an empty box is 0×0), and a `label`/text leaf is as wide as its text (one line unless `wrap_text` is on) and as high as its line height plus padding. Cross-axis stretching follows `align` exactly as before. Kinds with an intrinsic size keep it: `image`, `button`, `text_field`, `dropdown`, `slider`, `progress`, `checkbox`, `radio` and the scrollers (`list`, `tree`, `table`, `grid`-like views, `scroll`, `tabs`) have their control/theme-token sizes; write `AUTO` to drop those. Explicit px / percent / auto values behave as written.
 
 Coordinates are integer device pixels and percentages are rounded with `floor`, so incremental layout and full layout agree rect by rect.
 
