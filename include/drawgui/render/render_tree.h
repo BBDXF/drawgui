@@ -345,14 +345,9 @@ struct ShadowStyle {
 // property that closes the decision hit_test() below records: painting and hit
 // testing must honour ONE rule, and this is it.
 //
-// WHICH RECTANGLE: the node's own bounds - the border box - together with its
-// `radii`. That is a deliberate deviation from CSS, which clips at the padding
-// box, and the reason is the invariant the rest of this layer already rests
-// on: the rectangle a node declares is exactly the rectangle it paints, and
-// the render tree is the layer that does not know what padding is. Clipping at
-// the padding box would put a second copy of layout's insets in NodeStyle and
-// make a clipping container look different from a non-clipping one along its
-// own border, which has nothing to do with overflow.
+// WHICH RECTANGLE: the node's bounds inset by its border widths (the padding
+// box, as in CSS), with the radii shrunk by the border width, so descendants
+// such as full-width row fills never paint over the node's own border.
 //
 // WHAT IS CLIPPED: the descendants, not the node itself. Everything the node
 // paints is inside its bounds by construction - the fill and border are drawn

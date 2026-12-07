@@ -93,8 +93,8 @@ void RenderTree::Impl::reposition(std::uint32_t root_index) {
       node.clip_bounds = parent.clip_bounds;
       if (clips_subtree(parent.style)) {
         node.clip_bounds = node.clip_bounds.has_value()
-                               ? intersect(*node.clip_bounds, parent.absolute)
-                               : parent.absolute;
+                               ? intersect(*node.clip_bounds, clip_box(parent.absolute, parent.style))
+                               : clip_box(parent.absolute, parent.style);
       }
     }
     for (const std::uint32_t child : node.children) {

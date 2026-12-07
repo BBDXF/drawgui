@@ -69,7 +69,7 @@ std::uint32_t descend(const std::vector<Node>& nodes, std::uint32_t index, Pixel
   // empty case behave: a clipping node with no area removes its whole subtree
   // and remains hittable nowhere, because its own bounds are empty too.
   const bool descendable = !clips_subtree(node.style) ||
-                           detail::clip_contains(node.absolute, node.style.radii, point);
+                           detail::clip_contains(clip_box(node.absolute, node.style), clip_radii(node.style), point);
   if (descendable) {
     // Sticky children paint last, so they are hit first.
     for (auto child = node.children.rbegin(); child != node.children.rend(); ++child) {

@@ -11,6 +11,8 @@
 
 #pragma once
 
+#include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -135,6 +137,28 @@ struct Node {
 // point of the slice.
 [[nodiscard]] constexpr bool clips_subtree(const NodeStyle& style) {
   return style.overflow == Overflow::kClip;
+}
+
+// The rectangle descendants are confined to: the border box inset by the
+// border widths, so children never paint over the node's own border.
+[[nodiscard]] inline PixelRect clip_box(const PixelRect& absolute, const NodeStyle& style) {
+  const BorderWidths& w = style.border_width;
+  const auto px = [](float v) { return v > 0 ? static_cast<int>(std::ceil(v)) : 0; };
+  return PixelRect::from_edges(absolute.left() + px(w.left), absolute.top() + px(w.top),
+                               absolute.right() - px(w.right), absolute.bottom() - px(w.bottom));
+}
+
+// Radii of the inner (padding-box) edge: outer radii shrunk by the larger
+// adjacent border width.
+[[nodiscard]] inline Radii clip_radii(const NodeStyle& style) {
+  const BorderWidths& w = style.border_width;
+  const auto shrink = [](float r, float a, float b) {
+    return std::max(0.0f, r - std::max(a, b));
+  };
+  const Radii& r = style.radii;
+  return Radii{shrink(r.top_left, w.top, w.left), shrink(r.top_right, w.top, w.right),
+               shrink(r.bottom_right, w.bottom, w.right),
+               shrink(r.bottom_left, w.bottom, w.left)};
 }
 
 // Whether this node's shadow forces it to be repainted whole or not at all -

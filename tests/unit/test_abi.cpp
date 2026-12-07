@@ -1,5 +1,6 @@
 // Consolidated tests.
 
+#include <array>
 #include <cstdint>
 #include <cstring>
 #include <string>
@@ -7,6 +8,7 @@
 #include "drawgui/abi/drawgui.h"
 #include "drawgui/render/prop_ids.generated.h"
 #include "dg_test_env.h"
+#include "golden_image.h"
 #include <chrono>
 #include <cstdlib>
 #include <thread>
@@ -71,6 +73,56 @@ TEST_SUITE("abi component registry") {
     CHECK(dg_create(nullptr, DG_COMPONENT_BOX, nullptr, nullptr, 0) == nullptr);
     CHECK(dg_kind_by_name("no-such") == DG_ERR_NOT_FOUND);
     CHECK(dg_kind_name(999) == nullptr);
+  }
+
+  TEST_CASE("a clipping node's border stays visible next to overflowing child fills") {
+    const Reg r;
+    const auto set = [](dg_node_t* n, std::uint16_t prop, std::uint32_t type, float num,
+                        std::uint32_t bits) {
+      dg_value v{};
+      v.size = sizeof(v);
+      v.type = type;
+      v.number = num;
+      v.bits = bits;
+      REQUIRE(dg_node_set_prop(n, prop, &v) == DG_ERR_OK);
+    };
+    dg_node_t* frame = dg_create(r.root, DG_COMPONENT_BOX, nullptr, nullptr, 0);
+    REQUIRE(frame != nullptr);
+    set(frame, DG_PROP_WIDTH, DG_VALUE_LENGTH, 100, 0);
+    set(frame, DG_PROP_HEIGHT, DG_VALUE_LENGTH, 100, 0);
+    for (const std::uint16_t side : {DG_PROP_BORDER_WIDTH_L, DG_PROP_BORDER_WIDTH_T,
+                                     DG_PROP_BORDER_WIDTH_R, DG_PROP_BORDER_WIDTH_B}) {
+      set(frame, side, DG_VALUE_FLOAT, 4, 0);
+    }
+    set(frame, DG_PROP_BORDER_COLOR, DG_VALUE_COLOR, 0, 0xFFFF0000U);
+    set(frame, DG_PROP_OVERFLOW, DG_VALUE_ENUM, 0, 1);
+    dg_node_t* fill = dg_create(frame, DG_COMPONENT_BOX, nullptr, nullptr, 0);
+    REQUIRE(fill != nullptr);
+    set(fill, DG_PROP_WIDTH, DG_VALUE_LENGTH, 300, 0);
+    set(fill, DG_PROP_HEIGHT, DG_VALUE_LENGTH, 300, 0);
+    set(fill, DG_PROP_MIN_WIDTH, DG_VALUE_LENGTH, 300, 0);
+    set(fill, DG_PROP_BACKGROUND_COLOR, DG_VALUE_COLOR, 0, 0xFF0000FFU);
+    for (int i = 0; i < 3; ++i) {
+      REQUIRE(dg_wait_events(r.app, 5) >= 0);
+      dg_event events[32];
+      (void)dg_poll_events(r.app, events, 32);
+    }
+    const char* png = dg_debug_capture_png(r.window);
+    REQUIRE(png != nullptr);
+    const std::vector<std::uint8_t> bytes(png, png + dg_debug_capture_png_len());
+    const auto img = dg::testing::decode_png(bytes);
+    REQUIRE(img.has_value());
+    const auto px = [&](int x, int y) {
+      const std::uint8_t* p = &img->pixels[(static_cast<std::size_t>(y) * static_cast<std::size_t>(img->width) + static_cast<std::size_t>(x)) * 4];
+      return std::array<int, 3>{p[0], p[1], p[2]};
+    };
+    const auto red = [](const std::array<int, 3>& c) { return c[0] > 200 && c[2] < 60; };
+    const auto blue = [](const std::array<int, 3>& c) { return c[2] > 200 && c[0] < 60; };
+    CHECK(blue(px(50, 50)));
+    CHECK(red(px(1, 50)));
+    CHECK(red(px(98, 50)));
+    CHECK(red(px(50, 1)));
+    CHECK(red(px(50, 98)));
   }
 
   TEST_CASE("introspection incl. inherited members") {

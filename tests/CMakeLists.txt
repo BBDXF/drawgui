@@ -64,6 +64,7 @@ add_executable(drawgui_unit_test
   unit/test_layout.cpp
   unit/test_text.cpp
   unit/test_style_theme.cpp
+  golden/golden_image.cpp
 
   # One TU per public runtime header, each including only that header: they
   # must compile standalone.

@@ -144,14 +144,15 @@ void RenderTree::Impl::paint_node_and_children(const PaintPass& pass,
     // will still be true when a clip shape arrives that is not derived from a
     // PixelRect. tests/unit/test_clip.cpp asserts the guarantee at its real
     // source instead - fit_radii of an empty rectangle is zero.
-    if (node.absolute.is_empty() || visible.is_empty()) {
+    if (clip_box(node.absolute, node.style).is_empty() || visible.is_empty()) {
       return;
     }
     if (pass.region.has_value() && !intersects(visible, *pass.region)) {
       return;
     }
     pass.canvas->save();
-    detail::apply_clip(*pass.canvas, node.absolute, node.style.radii);
+    detail::apply_clip(*pass.canvas, clip_box(node.absolute, node.style),
+                       clip_radii(node.style));
   }
 
   for (const std::uint32_t child : node.children) {
