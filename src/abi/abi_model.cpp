@@ -286,9 +286,9 @@ std::uint64_t model_provider(dg_node_t* list, std::int32_t op, std::int32_t inde
     d.type = DG_VALUE_ENUM;
     d.bits = DG_DIRECTION_ROW;
     node_set_prop(cell, DG_PROP_DIRECTION, &d);
-    if (m->tree && coll_is_tree(list)) {
-      // Compact tree rows: the row box is exactly one row high and centres its
-      // parts vertically (the text is left-aligned below).
+    {
+      // A row box is exactly one row high (DG_PROP_ROW_HEIGHT) and centres its
+      // parts vertically; its text parts are content-sized, not row-sized.
       NodeSlot* lslot = slot_of_unrestricted(list);
       const std::int32_t rh = lslot != nullptr && lslot->row_height > 0 ? lslot->row_height : 24;
       dg_value h{};
@@ -330,6 +330,12 @@ std::uint64_t model_provider(dg_node_t* list, std::int32_t op, std::int32_t inde
           if (chev != nullptr) {
             node_set_class(chev, "chevron");
             set_width(chev, 18);
+            dg_value full{};  // the whole row height is the hit target
+            full.size = sizeof(dg_value);
+            full.type = DG_VALUE_LENGTH;
+            full.bits = DG_LENGTH_UNIT_PERCENT;
+            full.number = 100;
+            node_set_prop(chev, DG_PROP_HEIGHT, &full);
             node_set_drag_events(chev, 1);
           }
           m->tree_parts.back() = {ind, chev};

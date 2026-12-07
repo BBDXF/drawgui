@@ -348,6 +348,16 @@ struct Env {
     dg_window_t* w = dg_window_create(app, &o);
     REQUIRE(w != nullptr);
     root = dg_node_create(app, DG_NODE_TYPE_BOX);
+    {  // a plain box is content-sized now: give the root the window's size
+      dg_value sz{};
+      sz.size = sizeof sz;
+      sz.type = DG_VALUE_LENGTH;
+      sz.bits = DG_LENGTH_UNIT_PX;
+      sz.number = 400;
+      dg_node_set_prop(root, DG_PROP_WIDTH, &sz);
+      sz.number = 300;
+      dg_node_set_prop(root, DG_PROP_HEIGHT, &sz);
+    }
     REQUIRE(dg_window_set_root(w, root) == DG_ERR_OK);
   }
   Env(const Env&) = delete;
@@ -437,6 +447,16 @@ struct Env {
     win = dg_window_create(app, &o);
     REQUIRE(win != nullptr);
     root = dg_node_create(app, DG_NODE_TYPE_BOX);
+    {  // a plain box is content-sized now: give the root the window's size
+      dg_value sz{};
+      sz.size = sizeof sz;
+      sz.type = DG_VALUE_LENGTH;
+      sz.bits = DG_LENGTH_UNIT_PX;
+      sz.number = 400;
+      dg_node_set_prop(root, DG_PROP_WIDTH, &sz);
+      sz.number = 300;
+      dg_node_set_prop(root, DG_PROP_HEIGHT, &sz);
+    }
     REQUIRE(dg_window_set_root(win, root) == DG_ERR_OK);
     pump();
   }

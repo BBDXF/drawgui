@@ -85,8 +85,7 @@ void basic_defaults(const AppState& app, NodeKind kind, dg::BoxStyle& box,
     // A label's own box carries NO fill - only the text paints. Text size and
     // colour come from the theme (size.font, color.on-surface); a theme
     // switch re-colours it unless the caller set DG_PROP_TEXT_COLOR.
-    box.width = 240;
-    box.height = cs.control_height;
+    // No explicit size: auto = the measured text (width and line height).
     style.text.font = app.default_font;
     style.text.size = cs.font_size;
     style.text.color = cs.on_surface;
@@ -114,11 +113,9 @@ void basic_defaults(const AppState& app, NodeKind kind, dg::BoxStyle& box,
     style.text.font = app.default_font;
     style.text.size = cs.font_size;
   } else {
-    // A plain box: 240x120 (DG_LENGTH_UNIT_AUTO / dg::prop::width_auto()
-    // drops it, back to content-sized), painted color.surface.
+    // A plain box: no explicit size = auto, content-sized like CSS (an empty
+    // box is 0x0 plus padding); painted color.surface.
     style.fill = cs.surface;
-    box.width = 240;
-    box.height = 120;
   }
 }
 
