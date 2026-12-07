@@ -346,6 +346,13 @@ jobs:
           cat > notes.md <<'EOF'
           ## drawgui ${{ github.ref_name }}（预览版 / Preview）
 
+          ### preview.16 (ABI 0.32)
+          - 修复：按钮图标跟随按钮文字颜色（新增样式值 `image-tint: currentColor`），浅色背景下不再是白色图标；只有图标的按钮保持 `size.icon` 大小并居中；标题栏最小化/最大化/关闭按钮有独立样式（透明，悬停用 caption 颜色），不再被默认蓝色按钮样式覆盖
+          - 修复：样式表里的 `justify-content` / `align-items` / `gap` / `padding` 现在可以覆盖按钮默认布局，对叶子 BOX 也生效；按钮默认布局移到内置样式表
+          - 修复：JSX 不再把元素之间的空白文本挂成空标签（会多占一行高度）
+          - 新增：窗口缩放后根节点铺满窗口的测试
+          - *English:* Fixes: button icons follow the button's text colour (new style value `image-tint: currentColor`), no more white icons on light backgrounds; icon-only buttons keep `size.icon` and are centred; title-bar caption buttons have their own style (transparent, caption hover colours) and no longer pick up the default blue button; app stylesheet `justify-content`/`align-items`/`gap`/`padding` now override button defaults (also on leaf BOX), button defaults moved into the built-in sheet; JSX no longer mounts whitespace-only text between elements as an empty label. New test: root fills the window after resize.
+
           ### preview.15 (ABI 0.32)
           - 响应式：`drawgui/reactive`（signal / computed / effect / batch / untrack / onCleanup / createRoot / mutate，可选 equals）；`ui.<kind>` 与 `node.set` 中函数形式的属性自动更新
           - JSX：`drawgui/jsx`（render / Show / For / onMount / ref），esbuild `--jsx=automatic`，支持 `.tsx` 入口；JSX 标签类型由 def.toml 生成
