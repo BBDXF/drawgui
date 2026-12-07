@@ -116,8 +116,7 @@ void ctl_build(dg_node_t* node, std::int32_t kind) {
     static_cast<CS*>(slot->ctl.get())->kind = kind;
     node_set_class(node, "dg-button");
     node_set_behaviors(node, DG_BEHAVIOR_PRESSABLE);
-    // Direction / alignment come from the button's native defaults (a centred row);
-    // gap / padding live in the default stylesheet
+    // Direction / alignment / gap / padding live in the default stylesheet
     // (`.dg-button`), so an app rule such as `justify-content: flex-start` wins.
     autol(node, DG_PROP_WIDTH);
     autol(node, DG_PROP_HEIGHT);

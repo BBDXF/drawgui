@@ -56,7 +56,8 @@ Button, .dg-button { background: var(--color-primary); color: var(--color-on-pri
          text-overflow: ellipsis;
          font-size: var(--size-font);
          border-radius: var(--radius-control); }
-.dg-button { gap: var(--space-icon-gap); padding: 6px 14px; }
+.dg-button { flex-direction: row; align-items: center; justify-content: center;
+             gap: var(--space-icon-gap); padding: 6px 14px; }
 .dg-button.dg-icon-only { padding: 0; gap: 0; }
 .dg-button .icon { image-tint: currentColor; }
 /* ---- Titlebar caption buttons (Caption type: app rules on Button do not match) ---- */
@@ -231,6 +232,17 @@ class WindowStyleHost final : public dg::style::Host {
       // retargets/cancels the same way.
       (void)transition_write(window_, id, value.prop, value.value);
     } else {
+      // A rule's flex-direction on a plain (leaf) BOX makes it a container, like
+      // the inline write path does (Window::set_prop).
+      if (value.prop == DG_PROP_DIRECTION) {
+        const NodeRecord* record = record_of(window_, id);
+        dg::BoxStyle box = window_.tree.box(id);
+        if (record != nullptr && record->kind == NodeKind::kBox &&
+            box.kind == dg::LayoutKind::kLeaf && box.scroll_axis == dg::ScrollAxis::kNone) {
+          box.kind = dg::LayoutKind::kColumn;
+          window_.tree.set_box(id, box);
+        }
+      }
       (void)dg::set_prop(window_.tree, id, value.prop, value.value);
     }
   }

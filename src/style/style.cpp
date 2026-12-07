@@ -303,6 +303,12 @@ constexpr std::uint16_t kInheritedProps[] = {DG_PROP_TEXT_COLOR, DG_PROP_FONT_SI
                                              DG_PROP_FONT_WEIGHT, DG_PROP_FONT_FAMILY,
                                              DG_PROP_TEXT_ALIGN};
 
+// Write order: flex-direction first, because justify / align / gap are only
+// accepted on a node that is already a container, which a direction write makes.
+std::uint32_t write_key(std::uint16_t prop) {
+  return prop == DG_PROP_DIRECTION ? 0U : static_cast<std::uint32_t>(prop) + 1U;
+}
+
 // What a prop goes back to when no rule declares it any more.
 Resolved initial_value(std::uint16_t prop) {
   Resolved r;
@@ -1491,7 +1497,7 @@ void Engine::apply(NodeId id, const Resolved* already) {
     }
   }
   std::sort(next.begin(), next.end(),
-            [](const Resolved& a, const Resolved& b) { return a.prop < b.prop; });
+            [](const Resolved& a, const Resolved& b) { return write_key(a.prop) < write_key(b.prop); });
 
   // Diff against what this node already has and write only the changes.
   NodeInfo& self = info(id);
@@ -1509,7 +1515,7 @@ void Engine::apply(NodeId id, const Resolved* already) {
   };
   std::size_t oi = 0;
   for (const Resolved& r : next) {
-    while (oi < self.applied.size() && self.applied[oi].prop < r.prop) {
+    while (oi < self.applied.size() && write_key(self.applied[oi].prop) < write_key(r.prop)) {
       put(initial_value(self.applied[oi].prop));
       inherited_changed = inherited_changed || inherited(self.applied[oi].prop);
       ++oi;
