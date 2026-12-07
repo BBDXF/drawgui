@@ -297,6 +297,8 @@ std::int32_t debug_post_key(dg_window_t* window, std::int32_t down,
 std::int32_t debug_trigger_exception(std::int32_t kind);
 
 const char* debug_capture_png(dg_window_t* window);
+std::int32_t render_prop_get(dg_node_t* node, std::int32_t id, dg_value* out);
+std::int32_t debug_anim_active(dg_window_t* window);
 std::uint32_t debug_capture_png_len();
 std::int32_t debug_post_text_input(dg_window_t* window, const char* utf8);
 std::int32_t debug_post_text_field_key(dg_window_t* window, std::int32_t down,

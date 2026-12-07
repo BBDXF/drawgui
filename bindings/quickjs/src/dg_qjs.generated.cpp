@@ -552,6 +552,14 @@ JSValue js_dg_debug_trigger_exception(JSContext* ctx, JSValueConst, int argc, JS
 
 // dg_debug_capture_png: hand-written (returns the PNG bytes as an ArrayBuffer (pairs with dg_debug_capture_png_len)), see dgq_manual.cpp
 
+JSValue js_dg_debug_anim_active(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_debug_anim_active");
+  dg_window_t* window = nullptr;
+  if (!c.handle(0, "window", dgq::kWindow, reinterpret_cast<void**>(&window))) return JS_EXCEPTION;
+  const auto r_ = dg_debug_anim_active(window);
+  return JS_NewInt32(ctx, r_);
+}
+
 JSValue js_dg_debug_capture_png_len(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   dgq::Call c(ctx, argc, argv, "dg_debug_capture_png_len");
   const auto r_ = dg_debug_capture_png_len();
@@ -2195,6 +2203,7 @@ const FunctionEntry kFunctions[] = {
     {"dg_debug_post_key", js_dg_debug_post_key, 3},
     {"dg_debug_trigger_exception", js_dg_debug_trigger_exception, 1},
     {"dg_debug_capture_png", dgq::manual_dg_debug_capture_png, 1},
+    {"dg_debug_anim_active", js_dg_debug_anim_active, 1},
     {"dg_debug_capture_png_len", js_dg_debug_capture_png_len, 0},
     {"dg_debug_post_text_input", js_dg_debug_post_text_input, 2},
     {"dg_debug_post_text_field_key", js_dg_debug_post_text_field_key, 4},

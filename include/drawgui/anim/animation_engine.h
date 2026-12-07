@@ -323,6 +323,8 @@ class AnimationEngine {
   // WindowManager::pump() while this is true, and passes a timeout that
   // blocks once it goes false again.
   [[nodiscard]] bool has_active() const;
+  // Live slots (running animations and implicit transitions).
+  [[nodiscard]] std::size_t active_count() const;
 
   // Drains and returns every event queued by tick()/cancel() since the last
   // call - the §5.8 polling queue's C++ shape (dg_poll_events is 6-3), and

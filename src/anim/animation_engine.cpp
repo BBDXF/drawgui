@@ -428,6 +428,11 @@ void AnimationEngine::tick(LayoutTree& tree, AnimTime now) {
   }
 }
 
+std::size_t AnimationEngine::active_count() const {
+  return static_cast<std::size_t>(
+      std::ranges::count_if(slots_, [](const AnimSlot& slot) { return slot.alive; }));
+}
+
 bool AnimationEngine::has_active() const {
   return std::ranges::any_of(slots_,
                              [](const AnimSlot& slot) { return slot.alive && !slot.paused; });

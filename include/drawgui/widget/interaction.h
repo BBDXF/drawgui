@@ -86,6 +86,10 @@ struct PointerState {
 // focused or tooltipped, and hiding the focused widget blurs it through the
 // same Focus::blur_if_disabled() a DG_PROP_DISABLED write uses.
 [[nodiscard]] bool is_disabled(const RenderTree& tree, NodeId id);
+// The same walk for the disabled LOOK only: a node or ancestor with the
+// `disabled` bit. A hidden (visible=false) subtree is not dimmed - it cannot be
+// hit, but hiding must never leave a remembered "disabled" colour behind.
+[[nodiscard]] bool is_dimmed(const RenderTree& tree, NodeId id);
 
 class Interaction {
  public:

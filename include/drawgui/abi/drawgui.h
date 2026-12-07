@@ -2250,6 +2250,10 @@ DG_EXPORT int32_t dg_debug_trigger_exception(int32_t kind);
 /* thread, matching dg_last_error()'s own lifetime rule. */
 DG_EXPORT const char* dg_debug_capture_png(dg_window_t* window);
 
+/* TEST-ONLY. The number of live animation / implicit transition slots of this */
+/* window (0 = everything settled), or a negative DG_ERR_* for a bad handle. */
+DG_EXPORT int32_t dg_debug_anim_active(dg_window_t* window);
+
 /* TEST-ONLY. The byte length of the buffer dg_debug_capture_png() most recently */
 /* returned on this thread. 0 before the first call, or after one that returned */
 /* NULL. */
@@ -3019,8 +3023,11 @@ DG_EXPORT int32_t dg_get_columns(dg_node_t* node, char* buf, uint32_t cap, uint3
 
 /* ABI 0.26: reads a component-level prop (DG_PROP_COMPONENT_BASE and up; text */
 /* ones via dg_node_get_prop_text()) into *out. DG_ERR_UNSUPPORTED when the */
-/* node's kind does not declare it or the id is a render prop, */
-/* DG_ERR_TYPE_MISMATCH for a text prop. */
+/* node's kind does not declare it, DG_ERR_TYPE_MISMATCH for a text prop. Render */
+/* props: DG_PROP_BACKGROUND_COLOR / TEXT_COLOR / BORDER_COLOR / IMAGE_TINT */
+/* answer the CURRENT resolved colour (a mid-transition value included) as */
+/* DG_VALUE_COLOR (bits = ARGB), DG_PROP_OPACITY as DG_VALUE_FLOAT; any other */
+/* render prop is DG_ERR_UNSUPPORTED. */
 DG_EXPORT int32_t dg_node_get_prop(dg_node_t* node, int32_t prop_id, dg_value* out);
 
 /* ABI 0.26: reads a text component-level prop (DG_PROP_EXPANDED_KEYS) like */

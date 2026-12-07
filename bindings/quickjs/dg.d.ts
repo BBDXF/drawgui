@@ -153,6 +153,7 @@ export function dg_debug_post_pointer_button(window: dg_window_t | null, down: n
 export function dg_debug_post_key(window: dg_window_t | null, down: number, logical_key_name: string | null): number;
 export function dg_debug_trigger_exception(kind: number): number;
 export function dg_debug_capture_png(window: dg_window_t): ArrayBuffer | null;
+export function dg_debug_anim_active(window: dg_window_t | null): number;
 export function dg_debug_capture_png_len(): number;
 export function dg_debug_post_text_input(window: dg_window_t | null, utf8: string | null): number;
 export function dg_debug_post_text_field_key(window: dg_window_t | null, down: number, key_name: string | null, shift: number): number;

@@ -942,6 +942,7 @@ std::int32_t comp_prop_set(dg_node_t* node, std::int32_t id, const dg_value* v, 
 }
 
 std::int32_t node_get_prop(dg_node_t* node, std::int32_t id, dg_value* out) {
+  if (id > 0 && id < DG_PROP_COMPONENT_BASE) return render_prop_get(node, id, out);
   if (const CustomProp* d = custom_decl(custom_state(node), id)) {
     if (out == nullptr) return DG_ERR_INVALID_ARGUMENT;
     if (d->type == DG_VALUE_TEXT) return DG_ERR_TYPE_MISMATCH;

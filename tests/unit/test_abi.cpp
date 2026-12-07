@@ -196,6 +196,69 @@ TEST_SUITE("abi component registry") {
     CHECK(after[0][0] >= before[0][0] - 3);
   }
 
+  TEST_CASE("dg_node_get_prop reads resolved colours; hiding then showing a subtree leaves no disabled look") {
+    const Reg r;
+    REQUIRE(dg_app_load_stylesheet(r.app, ".cellx { color: #112233; } .cellx2 { background-color: #445566; }", DG_STYLE_LAYER_APP) >= 0);
+    const auto setv = [](dg_node_t* n, std::uint16_t prop, std::uint32_t type, float num, std::uint32_t bits) {
+      dg_value v{};
+      v.size = sizeof(v);
+      v.type = type;
+      v.number = num;
+      v.bits = bits;
+      REQUIRE(dg_node_set_prop(n, prop, &v) == DG_ERR_OK);
+    };
+    const auto colour = [](dg_node_t* n, std::uint16_t prop) {
+      dg_value out{};
+      out.size = sizeof(out);
+      REQUIRE(dg_node_get_prop(n, prop, &out) == DG_ERR_OK);
+      CHECK(out.type == DG_VALUE_COLOR);
+      return out.bits;
+    };
+    dg_node_t* host = dg_create(r.root, DG_COMPONENT_BOX, nullptr, nullptr, 0);
+    REQUIRE(host != nullptr);
+    dg_node_t* cell = dg_create(host, DG_COMPONENT_BOX, nullptr, nullptr, 0);
+    dg_node_t* label = dg_create(cell, DG_COMPONENT_TEXT, nullptr, nullptr, 0);
+    REQUIRE(cell != nullptr);
+    REQUIRE(label != nullptr);
+    REQUIRE(dg_node_set_text(label, DG_PROP_TEXT, "hello", 5) == DG_ERR_OK);
+    REQUIRE(dg_node_set_class(label, "cellx") == DG_ERR_OK);
+    REQUIRE(dg_node_set_class(cell, "cellx2") == DG_ERR_OK);
+    const auto pump = [&](int n) {
+      for (int i = 0; i < n; ++i) {
+        REQUIRE(dg_wait_events(r.app, 20) >= 0);
+        dg_event events[32];
+        (void)dg_poll_events(r.app, events, 32);
+      }
+    };
+    pump(3);
+    const std::uint32_t text0 = colour(label, DG_PROP_TEXT_COLOR);
+    const std::uint32_t fill0 = colour(cell, DG_PROP_BACKGROUND_COLOR);
+    CHECK((text0 & 0xFFFFFFU) == 0x112233U);
+    CHECK((fill0 & 0xFFFFFFU) == 0x445566U);
+    dg_value opacity{};
+    opacity.size = sizeof(opacity);
+    CHECK(dg_node_get_prop(cell, DG_PROP_OPACITY, &opacity) == DG_ERR_OK);
+    CHECK(opacity.number > 0.99F);
+    CHECK(dg_node_get_prop(cell, DG_PROP_WIDTH, &opacity) == DG_ERR_UNSUPPORTED);
+    CHECK(dg_debug_anim_active(r.window) == 0);
+    setv(host, DG_PROP_VISIBLE, DG_VALUE_BOOL, 0, 0);
+    pump(2);
+    CHECK(colour(label, DG_PROP_TEXT_COLOR) == text0);  // hidden is not "disabled"
+    CHECK(colour(cell, DG_PROP_BACKGROUND_COLOR) == fill0);
+    setv(host, DG_PROP_VISIBLE, DG_VALUE_BOOL, 0, 1);
+    pump(2);
+    CHECK(colour(label, DG_PROP_TEXT_COLOR) == text0);
+    CHECK(colour(cell, DG_PROP_BACKGROUND_COLOR) == fill0);
+    // a class change on a cell while its host is hidden resolves the new colour at once
+    setv(host, DG_PROP_VISIBLE, DG_VALUE_BOOL, 0, 0);
+    REQUIRE(dg_node_set_class(label, "") == DG_ERR_OK);
+    pump(2);
+    REQUIRE(dg_node_set_class(label, "cellx") == DG_ERR_OK);
+    setv(host, DG_PROP_VISIBLE, DG_VALUE_BOOL, 0, 1);
+    pump(3);
+    CHECK(colour(label, DG_PROP_TEXT_COLOR) == text0);
+  }
+
   TEST_CASE("a clipping node's border stays visible next to overflowing child fills") {
     const Reg r;
     const auto set = [](dg_node_t* n, std::uint16_t prop, std::uint32_t type, float num,

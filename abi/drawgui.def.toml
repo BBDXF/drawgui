@@ -1356,6 +1356,13 @@ params = [{ name = "window", type = "dg_window_t*" }]
 summary = "TEST-ONLY. P6 sub-step a1's golden-image oracle: encodes this window's CURRENT RasterSurface (whatever dg_wait_events()/dg_poll_events()'s internal pump most recently painted - call one of them at least once first) as PNG into a thread-local buffer and returns a pointer to its first byte. BINARY, not C-string-safe - a PNG may contain an embedded NUL - so a caller must pair this with dg_debug_capture_png_len() rather than strlen(). Returns NULL (and dg_last_error() names why) if the window has never painted a frame, or if PNG encoding failed. Valid until the next dg_debug_capture_png() call on this thread, matching dg_last_error()'s own lifetime rule."
 
 [[function]]
+name = "dg_debug_anim_active"
+ret = "int32_t"
+impl = "debug_anim_active"
+params = [{ name = "window", type = "dg_window_t*" }]
+summary = "TEST-ONLY. The number of live animation / implicit transition slots of this window (0 = everything settled), or a negative DG_ERR_* for a bad handle."
+
+[[function]]
 name = "dg_debug_capture_png_len"
 ret = "uint32_t"
 impl = "debug_capture_png_len"
@@ -2102,7 +2109,7 @@ name = "dg_node_get_prop"
 ret = "int32_t"
 impl = "node_get_prop"
 params = [{ name = "node", type = "dg_node_t*" }, { name = "prop_id", type = "int32_t" }, { name = "out", type = "dg_value*" }]
-summary = "ABI 0.26: reads a component-level prop (DG_PROP_COMPONENT_BASE and up; text ones via dg_node_get_prop_text()) into *out. DG_ERR_UNSUPPORTED when the node's kind does not declare it or the id is a render prop, DG_ERR_TYPE_MISMATCH for a text prop."
+summary = "ABI 0.26: reads a component-level prop (DG_PROP_COMPONENT_BASE and up; text ones via dg_node_get_prop_text()) into *out. DG_ERR_UNSUPPORTED when the node's kind does not declare it, DG_ERR_TYPE_MISMATCH for a text prop. Render props: DG_PROP_BACKGROUND_COLOR / TEXT_COLOR / BORDER_COLOR / IMAGE_TINT answer the CURRENT resolved colour (a mid-transition value included) as DG_VALUE_COLOR (bits = ARGB), DG_PROP_OPACITY as DG_VALUE_FLOAT; any other render prop is DG_ERR_UNSUPPORTED."
 
 [[function]]
 name = "dg_node_get_prop_text"

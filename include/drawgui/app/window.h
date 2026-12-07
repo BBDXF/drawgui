@@ -194,6 +194,13 @@ class Window {
   // layout pass; zero before the first).
   [[nodiscard]] Expected<PixelRect, Status> node_bounds(NodeId node) const;
 
+  // The node's CURRENT resolved value of a colour / opacity render prop
+  // (background_color, border_color, text_color, image_tint, opacity),
+  // including a mid-transition value. nullopt for any other prop.
+  [[nodiscard]] std::optional<PropValue> resolved_prop(NodeId node, std::uint16_t prop_id) const;
+  // Number of live animation / transition slots (debugging).
+  [[nodiscard]] std::size_t active_animations() const;
+
   // -- Focus -------------------------------------------------------------
   Status focus(NodeId node);
   void clear_focus();

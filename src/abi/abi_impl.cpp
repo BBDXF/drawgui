@@ -2186,6 +2186,39 @@ std::int32_t debug_post_key(dg_window_t* window_h, std::int32_t down,
   return DG_ERR_OK;
 }
 
+std::int32_t render_prop_get(dg_node_t* node_h, std::int32_t id, dg_value* out) {
+  if (out == nullptr) {
+    return DG_ERR_INVALID_ARGUMENT;
+  }
+  const LiveNode live = resolve_live(node_h);
+  if (live.status != DG_ERR_OK) {
+    return live.status;
+  }
+  const std::optional<dg::PropValue> v =
+      live.window->resolved_prop(live.slot->node_id, static_cast<std::uint16_t>(id));
+  if (!v.has_value()) {
+    return DG_ERR_UNSUPPORTED;
+  }
+  *out = dg_value{};
+  out->size = sizeof(dg_value);
+  if (v->type() == dg::PropType::k_color) {
+    out->type = DG_VALUE_COLOR;
+    out->bits = v->ordinal();
+  } else {
+    out->type = DG_VALUE_FLOAT;
+    out->number = v->scalar();
+  }
+  return DG_ERR_OK;
+}
+
+std::int32_t debug_anim_active(dg_window_t* window_h) {
+  WindowImpl* window = resolve_window(window_h);
+  if (window == nullptr) {
+    return DG_ERR_INVALID_HANDLE;
+  }
+  return static_cast<std::int32_t>(window->window->active_animations());
+}
+
 std::int32_t debug_trigger_exception(std::int32_t kind) {
   // The exception-boundary test's own fault injector (design.md section
   // 5.17.1's risk-register mitigation). Three distinct throw shapes so the

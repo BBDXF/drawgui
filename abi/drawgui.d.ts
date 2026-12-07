@@ -1145,6 +1145,9 @@ export declare namespace DrawguiAbi {
   // encoding failed. Valid until the next dg_debug_capture_png() call on this
   // thread, matching dg_last_error()'s own lifetime rule.
   function dg_debug_capture_png(window: dg_window_t | null): string | null;
+  // TEST-ONLY. The number of live animation / implicit transition slots of this
+  // window (0 = everything settled), or a negative DG_ERR_* for a bad handle.
+  function dg_debug_anim_active(window: dg_window_t | null): number;
   // TEST-ONLY. The byte length of the buffer dg_debug_capture_png() most recently
   // returned on this thread. 0 before the first call, or after one that returned
   // NULL.
@@ -1774,8 +1777,11 @@ export declare namespace DrawguiAbi {
   function dg_get_columns(node: dg_node_t | null, buf: Uint8Array | null, cap: number, out_len: Uint32Array | null): number;
   // ABI 0.26: reads a component-level prop (DG_PROP_COMPONENT_BASE and up; text
   // ones via dg_node_get_prop_text()) into *out. DG_ERR_UNSUPPORTED when the
-  // node's kind does not declare it or the id is a render prop,
-  // DG_ERR_TYPE_MISMATCH for a text prop.
+  // node's kind does not declare it, DG_ERR_TYPE_MISMATCH for a text prop. Render
+  // props: DG_PROP_BACKGROUND_COLOR / TEXT_COLOR / BORDER_COLOR / IMAGE_TINT
+  // answer the CURRENT resolved colour (a mid-transition value included) as
+  // DG_VALUE_COLOR (bits = ARGB), DG_PROP_OPACITY as DG_VALUE_FLOAT; any other
+  // render prop is DG_ERR_UNSUPPORTED.
   function dg_node_get_prop(node: dg_node_t | null, prop_id: number, out: dg_value): number;
   // ABI 0.26: reads a text component-level prop (DG_PROP_EXPANDED_KEYS) like
   // dg_node_get_text() (two-trip: out_len, then a buffer). DG_ERR_UNSUPPORTED

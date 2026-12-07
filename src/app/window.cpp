@@ -983,6 +983,24 @@ Expected<PixelRect, Status> Window::node_bounds(NodeId node) const {
   return state_->tree.render().absolute_bounds(record->id);
 }
 
+std::optional<PropValue> Window::resolved_prop(NodeId node, std::uint16_t prop_id) const {
+  const NodeRecord* record = app_detail::record_of(*state_, node);
+  if (record == nullptr) {
+    return std::nullopt;
+  }
+  const dg::NodeStyle& style = state_->tree.render().style(record->id);
+  switch (prop_id) {
+    case DG_PROP_BACKGROUND_COLOR: return PropValue::color(style.fill);
+    case DG_PROP_BORDER_COLOR: return PropValue::color(style.border_color);
+    case DG_PROP_TEXT_COLOR: return PropValue::color(style.text.color);
+    case DG_PROP_IMAGE_TINT: return PropValue::color(style.image.tint);
+    case DG_PROP_OPACITY: return PropValue::number(style.opacity);
+    default: return std::nullopt;
+  }
+}
+
+std::size_t Window::active_animations() const { return state_->animation.active_count(); }
+
 // -- The OS window ------------------------------------------------------------
 
 Expected<void, WindowError> Window::set_title(const std::string& title) {

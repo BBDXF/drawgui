@@ -1021,7 +1021,7 @@ void WidgetSet::refresh(RenderTree& tree, NodeId id, PointerState state) const {
     const bool is_thumb = widget.scrollbar_thumb == RenderTree::root();
     Color track_fill = scrollbar_style_.track.value_or(Color{});
     Color fill = is_thumb ? scrollbar_style_.thumb.value_or(Color{}) : track_fill;
-    const bool disabled = is_disabled(tree, id);
+    const bool disabled = is_dimmed(tree, id);
     const bool active = is_thumb && !disabled && (state.pressed || state.hovered);
     if (disabled) {
       // The slider's disabled split, reused: the strip recedes into the
@@ -1058,7 +1058,7 @@ void WidgetSet::refresh(RenderTree& tree, NodeId id, PointerState state) const {
   // Pressed beats hovered: a widget the pointer is held down on is always
   // hovered too, and reporting it as merely hovered would drop the press
   // feedback exactly while the user is asking for it.
-  const bool off = is_disabled(tree, id);
+  const bool off = is_dimmed(tree, id);
   const bool lit = widget.kind == WidgetKind::kCheckbox && widget.checked &&
                    widget.fill_checked.has_value();
   Color fill = widget.fill_normal;
@@ -1134,7 +1134,7 @@ void WidgetSet::refresh_subtree(RenderTree& tree, NodeId root,
     }
   }
   if (widget == nullptr || !widget->styled) {
-    apply_disabled_look(tree, root, is_disabled(tree, root), fill_target);
+    apply_disabled_look(tree, root, is_dimmed(tree, root), fill_target);
   }
 
   for (const NodeId child : tree.children(root)) {

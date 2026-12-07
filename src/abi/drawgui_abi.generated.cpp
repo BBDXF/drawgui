@@ -619,6 +619,21 @@ extern "C" DG_EXPORT const char* dg_debug_capture_png(dg_window_t* window) {
   }
 }
 
+extern "C" DG_EXPORT int32_t dg_debug_anim_active(dg_window_t* window) {
+  try {
+    return dg::abi::debug_anim_active(window);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_debug_anim_active: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_debug_anim_active: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_debug_anim_active: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
 extern "C" DG_EXPORT uint32_t dg_debug_capture_png_len(void) {
   try {
     return dg::abi::debug_capture_png_len();
