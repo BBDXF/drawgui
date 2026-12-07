@@ -26,3 +26,4 @@ If the maps are missing or stale, regenerate with the `codemap` skill.
 
 - Build, install and test locally (build dir + `cmake --install` to a local prefix). Commit locally; do NOT push.
 - The orchestrator pushes, waits for CI and tags a release once, after the local work is done.
+- A test that is obsolete or no longer applicable is deleted (with its golden baseline), never adapted or ported.
