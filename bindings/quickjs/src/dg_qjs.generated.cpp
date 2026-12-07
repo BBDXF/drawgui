@@ -2425,6 +2425,7 @@ const ConstEntry kConstants[] = {
     {"DG_STATE_CHECKED", 4.0},
     {"DG_STATE_SELECTED", 5.0},
     {"DG_STATE_DISABLED", 6.0},
+    {"DG_STATE_FOCUS_VISIBLE", 7.0},
     {"DG_STYLE_LAYER_DEFAULT", 0.0},
     {"DG_STYLE_LAYER_THEME", 1.0},
     {"DG_STYLE_LAYER_APP", 2.0},

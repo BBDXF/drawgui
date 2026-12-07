@@ -351,6 +351,7 @@ export const node_state = {
   CHECKED: 4,
   SELECTED: 5,
   DISABLED: 6,
+  FOCUS_VISIBLE: 7,
 } as const;
 
 // ABI 0.11: dg_app_load_stylesheet()'s cascade layer. A higher layer wins over
@@ -942,10 +943,10 @@ export declare namespace DrawguiAbi {
   // padding/margin, sizes, opacity, text props) for ONE state slot `state` (a
   // DG_STATE_*). DG_STATE_NORMAL is exactly dg_node_set_prop(). The slot's value
   // is shown while the node is in that state (priority disabled > active > hover
-  // > focus > selected > checked > normal; an unset slot falls back to normal)
-  // and beats stylesheet rules in that slot. Only literal values (not
-  // DG_VALUE_TOKEN). A Button/Checkbox whose normal background is set but has no
-  // hover/active slot gets them derived (theme tokens size.hover-lighten /
+  // > focus > focus-visible > selected > checked > normal; an unset slot falls
+  // back to normal) and beats stylesheet rules in that slot. Only literal values
+  // (not DG_VALUE_TOKEN). A Button/Checkbox whose normal background is set but
+  // has no hover/active slot gets them derived (theme tokens size.hover-lighten /
   // size.press-darken). DG_ERR_UNSUPPORTED for a non-visual property,
   // DG_ERR_TYPE_MISMATCH for a wrong value type, DG_ERR_INVALID_ARGUMENT for an
   // unknown state; otherwise as dg_node_set_prop().

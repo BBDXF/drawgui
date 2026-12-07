@@ -126,6 +126,7 @@ node_state.FOCUS=3
 node_state.CHECKED=4
 node_state.SELECTED=5
 node_state.DISABLED=6
+node_state.FOCUS_VISIBLE=7
 style_layer.DEFAULT=0
 style_layer.THEME=1
 style_layer.APP=2

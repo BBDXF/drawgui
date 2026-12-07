@@ -444,6 +444,17 @@ TEST_SUITE("abi component registry") {
     REQUIRE(dg_node_focus(b) == DG_ERR_OK);  // programmatic: ring shown
     pump();
     CHECK(red(at(shot(), bx - 2, by + bh / 2)));
+    // (3) Tab moves focus with the ring; a pointer click elsewhere hides it again.
+    REQUIRE(dg_node_focus(a) == DG_ERR_OK);
+    REQUIRE(dg_debug_post_text_field_key(r.window, 1, "Tab", 0) == DG_ERR_OK);
+    REQUIRE(dg_debug_post_text_field_key(r.window, 0, "Tab", 0) == DG_ERR_OK);
+    pump();
+    REQUIRE(dg_window_get_focus(r.window) == b);
+    CHECK(red(at(shot(), bx - 2, by + bh / 2)));
+    REQUIRE(dg_debug_post_pointer_button(r.window, 1, 190, 150) == DG_ERR_OK);
+    REQUIRE(dg_debug_post_pointer_button(r.window, 0, 190, 150) == DG_ERR_OK);
+    pump();
+    CHECK_FALSE(red(at(shot(), bx - 2, by + bh / 2)));
   }
 
 }

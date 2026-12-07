@@ -692,6 +692,7 @@ values = [
   { name = "CHECKED", id = 4, summary = "Checked / toggled on." },
   { name = "SELECTED", id = 5, summary = "Selected row / item." },
   { name = "DISABLED", id = 6, summary = "Disabled (own flag or an ancestor's)." },
+  { name = "FOCUS_VISIBLE", id = 7, summary = "Keyboard focus NOT gained by a pointer press (CSS :focus-visible); used for focus rings." },
 ]
 
 [[constant_group]]
@@ -1143,7 +1144,7 @@ name = "dg_node_set_prop_state"
 ret = "int32_t"
 impl = "node_set_prop_state"
 params = [{ name = "node", type = "dg_node_t*" }, { name = "prop_id", type = "uint16_t" }, { name = "state", type = "uint32_t" }, { name = "value", type = "const dg_value*" }]
-summary = "Style layer: inline value of a visual property (colours, borders, radii, padding/margin, sizes, opacity, text props) for ONE state slot `state` (a DG_STATE_*). DG_STATE_NORMAL is exactly dg_node_set_prop(). The slot's value is shown while the node is in that state (priority disabled > active > hover > focus > selected > checked > normal; an unset slot falls back to normal) and beats stylesheet rules in that slot. Only literal values (not DG_VALUE_TOKEN). A Button/Checkbox whose normal background is set but has no hover/active slot gets them derived (theme tokens size.hover-lighten / size.press-darken). DG_ERR_UNSUPPORTED for a non-visual property, DG_ERR_TYPE_MISMATCH for a wrong value type, DG_ERR_INVALID_ARGUMENT for an unknown state; otherwise as dg_node_set_prop()."
+summary = "Style layer: inline value of a visual property (colours, borders, radii, padding/margin, sizes, opacity, text props) for ONE state slot `state` (a DG_STATE_*). DG_STATE_NORMAL is exactly dg_node_set_prop(). The slot's value is shown while the node is in that state (priority disabled > active > hover > focus > focus-visible > selected > checked > normal; an unset slot falls back to normal) and beats stylesheet rules in that slot. Only literal values (not DG_VALUE_TOKEN). A Button/Checkbox whose normal background is set but has no hover/active slot gets them derived (theme tokens size.hover-lighten / size.press-darken). DG_ERR_UNSUPPORTED for a non-visual property, DG_ERR_TYPE_MISMATCH for a wrong value type, DG_ERR_INVALID_ARGUMENT for an unknown state; otherwise as dg_node_set_prop()."
 
 [[function]]
 name = "dg_node_set_text"
