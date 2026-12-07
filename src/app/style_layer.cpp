@@ -56,9 +56,14 @@ Button, .dg-button { background: var(--color-primary); color: var(--color-on-pri
          text-overflow: ellipsis;
          font-size: var(--size-font);
          border-radius: var(--radius-control); }
-.dg-button .icon { image-tint: var(--color-on-primary); }
-.dg-button.toggle .icon { image-tint: var(--color-on-surface); }
-.dg-button .icon:disabled { image-tint: var(--color-on-disabled); }
+.dg-button { gap: var(--space-icon-gap); padding: 6px 14px; }
+.dg-button.dg-icon-only { padding: 0; gap: 0; }
+.dg-button .icon { image-tint: currentColor; }
+/* ---- Titlebar caption buttons (Caption type: app rules on Button do not match) ---- */
+Caption { background: transparent; color: var(--color-on-surface); border-width: 0; border-radius: 0; }
+Caption:hover { background: var(--color-caption-hover); }
+Caption:active { background: var(--color-caption-pressed); }
+Caption.dg-caption-close:hover, Caption.dg-caption-close:active { background: var(--color-caption-close-hover); }
 Button:hover, .dg-button:hover { background: var(--color-primary-hover); }
 Button:active, .dg-button:active { background: var(--color-primary-pressed); }
 Button.toggle, .dg-button.toggle { background: var(--color-control); color: var(--color-on-surface);

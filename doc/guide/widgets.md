@@ -29,7 +29,7 @@ ok.on("activate", () => console.log(ui.getText(name)));
 |---|---|---|
 | `box` | Container; write `direction` to make it a row/column (see [layout.md](layout.md)) | — |
 | `text` / `image` / `icon` | Text; image (PNG/JPEG/WebP/SVG, `image_fit`, `image_tint`); icon | — |
-| `button` | `text`, can carry `.icon`; writing `checked` makes it a toggle button | `activate`, `click` |
+| `button` | `text`, can carry `.icon` (tinted with the button's text colour via `image-tint: currentColor`, drawn at `size.icon`; an icon-only button is centred with no padding). Direction/gap/padding are defaults in the built-in `.dg-button` rule, so app rules such as `justify-content: flex-start` apply. Title-bar caption buttons are a separate `Caption` type (transparent, `color.caption-*` hover/press fills); writing `checked` makes it a toggle button | `activate`, `click` |
 | `checkbox` / `switch` | `checked`, `text` | `toggle`, `change`; `GET_VALUE` |
 | `radio` / `radio_group` | Mutually exclusive within a group; `radio_group` builds a group with `dg_set_items`, `value` selects by key | `select`, `change`; `SELECT`, `GET_VALUE` |
 | `slider` | `value`/`min_value`/`max_value`/`step`, arrows, PageUp/Down, Home/End, drag | `change` |

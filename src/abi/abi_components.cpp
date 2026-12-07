@@ -217,8 +217,12 @@ std::int32_t node_set_class(dg_node_t* node_h, const char* classes) {
     return DG_ERR_NO_WINDOW;
   }
   AppImpl& impl = *app_of(node_h->app);
-  return to_error_code(impl.windows[slot->window_index]->window->set_class(
+  const std::int32_t rc = to_error_code(impl.windows[slot->window_index]->window->set_class(
       slot->node_id, text_or_empty(classes)));
+  if (rc == DG_ERR_OK) {
+    ctl_class_changed(node_h);
+  }
+  return rc;
 }
 
 std::int32_t node_add_class(dg_node_t* node_h, const char* cls) {

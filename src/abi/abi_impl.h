@@ -158,6 +158,8 @@ std::int32_t ctl_prop_get(dg_node_t* node, std::int32_t id, double* num);
 // PROGRESS with a MIN/MAX range: rewrites DG_PROP_VALUE into the 0..1 fraction the bar draws.
 bool ctl_map_value(dg_node_t* node, std::uint16_t prop, const dg_value* in, dg_value* out);
 bool ctl_set_text(dg_node_t* node, const char* utf8, std::uint32_t len, std::int32_t* rc);
+// After the node's classes were replaced: re-applies the state classes a control keeps (icon-only button).
+void ctl_class_changed(dg_node_t* node);
 std::int32_t ctl_call(dg_node_t* node, std::int32_t kind, std::int32_t method, dg_value* ret);
 dg_node_t* ctl_part(dg_node_t* node, const char* name);
 bool ctl_filter_event(AppImpl& impl, std::size_t index);

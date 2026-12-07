@@ -19,7 +19,9 @@ namespace {
 
 struct CS {
   std::int32_t kind = 0;
-  dg_node_t *label = nullptr, *icon = nullptr;                        // button
+  dg_node_t *label = nullptr, *icon = nullptr;
+  bool icon_only = false;
+  std::uint32_t has_text = 0;                        // button
   dg_node_t *first = nullptr, *handle = nullptr, *second = nullptr;  // splitter
   double size = 200;
   double pmin = 0, pmax = 1, praw = 0;  // progress range and the last DG_PROP_VALUE (in that range)
@@ -114,14 +116,9 @@ void ctl_build(dg_node_t* node, std::int32_t kind) {
     static_cast<CS*>(slot->ctl.get())->kind = kind;
     node_set_class(node, "dg-button");
     node_set_behaviors(node, DG_BEHAVIOR_PRESSABLE);
-    en(node, DG_PROP_DIRECTION, DG_DIRECTION_ROW);
-    en(node, DG_PROP_ALIGN, DG_ALIGN_CENTER);
-    en(node, DG_PROP_JUSTIFY, DG_JUSTIFY_CENTER);
-    put(node, DG_PROP_GAP, DG_VALUE_FLOAT, 6);
-    put(node, DG_PROP_PADDING_L, DG_VALUE_FLOAT, 14);
-    put(node, DG_PROP_PADDING_R, DG_VALUE_FLOAT, 14);
-    put(node, DG_PROP_PADDING_T, DG_VALUE_FLOAT, 6);
-    put(node, DG_PROP_PADDING_B, DG_VALUE_FLOAT, 6);
+    // Direction / alignment come from the button's native defaults (a centred row);
+    // gap / padding live in the default stylesheet
+    // (`.dg-button`), so an app rule such as `justify-content: flex-start` wins.
     autol(node, DG_PROP_WIDTH);
     autol(node, DG_PROP_HEIGHT);
   } else if (kind == DG_COMPONENT_PROGRESS) {
@@ -221,6 +218,20 @@ std::int32_t ctl_prop_get(dg_node_t* node, std::int32_t id, double* num) {
   return DG_ERR_UNSUPPORTED;
 }
 
+// A button whose only content is its icon drops the label padding / gap
+// (`.dg-button.dg-icon-only`), so the glyph is centred at size.icon.
+void sync_icon_only(dg_node_t* node, CS& c) {
+  const bool only = c.icon != nullptr && (c.label == nullptr || c.has_text == 0);
+  if (only == c.icon_only) return;
+  c.icon_only = only;
+  if (only) node_add_class(node, "dg-icon-only"); else node_remove_class(node, "dg-icon-only");
+}
+
+void ctl_class_changed(dg_node_t* node) {
+  CS* c = cs_of(node);
+  if (c != nullptr && c->icon_only) node_add_class(node, "dg-icon-only");
+}
+
 bool ctl_set_text(dg_node_t* node, const char* utf8, std::uint32_t n, std::int32_t* rc) {
   CS* c = cs_of(node);
   if (c == nullptr) return false;
@@ -232,7 +243,9 @@ bool ctl_set_text(dg_node_t* node, const char* utf8, std::uint32_t n, std::int32
   if (c->label == nullptr) {
     c->label = child(node, DG_NODE_TYPE_LABEL, "label");
   }
+  c->has_text = (n != 0 || (utf8 != nullptr && utf8[0] != 0)) ? 1U : 0U;
   *rc = c->label != nullptr ? node_set_text(c->label, DG_PROP_TEXT, utf8, n) : DG_ERR_INTERNAL;
+  sync_icon_only(node, *c);
   return true;
 }
 
@@ -273,15 +286,15 @@ dg_node_t* ctl_part(dg_node_t* node, const char* name) {
       if (c->icon == nullptr) {
         c->icon = child(node, DG_NODE_TYPE_IMAGE, "icon", c->label != nullptr ? c->label : nullptr);
         if (c->icon != nullptr) {  // a glyph-sized slot (size.icon), not the 64px image default
-          len(c->icon, DG_PROP_WIDTH, 20);
+          len(c->icon, DG_PROP_WIDTH, 20);  // size.icon
           len(c->icon, DG_PROP_HEIGHT, 20);
-          put(node, DG_PROP_GAP, DG_VALUE_FLOAT, 8);
           if (c->label != nullptr) {  // content-sized label, so icon + label sit side by side
             autol(c->label, DG_PROP_WIDTH);
             autol(c->label, DG_PROP_HEIGHT);
           }
         }
       }
+      sync_icon_only(node, *c);
       return c->icon;
     }
   } else if (c->kind == DG_COMPONENT_SPLITTER) {

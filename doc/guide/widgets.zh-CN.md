@@ -29,7 +29,7 @@ ok.on("activate", () => console.log(ui.getText(name)));
 |---|---|---|
 | `box` | 容器；写 `direction` 变成行/列（见 [layout.md](layout.zh-CN.md)） | — |
 | `text` / `image` / `icon` | 文字；图片（PNG/JPEG/WebP/SVG，`image_fit`、`image_tint`）；图标 | — |
-| `button` | `text`、可带 `.icon`；写 `checked` 即切换按钮 | `activate`、`click` |
+| `button` | `text`、可带 `.icon`（用 `image-tint: currentColor` 跟随按钮文字色，按 `size.icon` 绘制；仅图标的按钮居中且无内边距）。方向/间距/内边距是内置 `.dg-button` 规则的默认值，应用样式（如 `justify-content: flex-start`）可覆盖。标题栏按钮是独立的 `Caption` 类型（透明，悬停/按下用 `color.caption-*`）；写 `checked` 即切换按钮 | `activate`、`click` |
 | `checkbox` / `switch` | `checked`、`text` | `toggle`、`change`；`GET_VALUE` |
 | `radio` / `radio_group` | 同组互斥；`radio_group` 用 `dg_set_items` 建一组，`value` 按 key 选择 | `select`、`change`；`SELECT`、`GET_VALUE` |
 | `slider` | `value`/`min_value`/`max_value`/`step`，方向键、PageUp/Down、Home/End、拖动 | `change` |

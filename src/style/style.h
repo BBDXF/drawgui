@@ -75,7 +75,7 @@ enum Slot : std::uint8_t {
 };
 
 struct Decl {
-  enum class Kind : std::uint8_t { kValue, kTokenColor, kTokenInt, kShadow, kText };
+  enum class Kind : std::uint8_t { kValue, kTokenColor, kTokenInt, kShadow, kText, kCurrentColor };
   std::uint16_t prop = 0;
   Kind kind = Kind::kValue;
   PropValue value = PropValue::number(0.0F);

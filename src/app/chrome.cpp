@@ -17,6 +17,7 @@
 
 #include "app/components/components.h"
 #include "app/internal.h"
+#include "app/style_layer.h"
 #include "drawgui/ui/ui_context.h"
 #include "drawgui/app/window.h"
 #include "include/core/SkCanvas.h"
@@ -73,25 +74,11 @@ void ensure_caption_icons(AppState& app) {
   }
 }
 
-dg::Color caption_pressed_close(const dg::ControlStyle& cs) {
-  const dg::Color c = cs.caption_close_hover;
-  return dg::Color::rgba(c.red(), c.green(), c.blue(), 0xCC);
-}
-
-void set_button_visuals(WinState& window, NodeRecord& record, const dg::ControlStyle& cs,
+void set_button_visuals(WinState& window, NodeRecord& record, const dg::ControlStyle& /*cs*/,
                         dg::ImageId icon) {
   dg::RenderTree& tree = window.tree.render();
-  if (window.widgets.has(record.id)) {
-    dg::Widget widget = window.widgets.at(record.id);
-    const bool close = record.caption == 3;
-    widget.fill_normal = dg::Color{};
-    widget.fill_hover = close ? cs.caption_close_hover : cs.caption_hover;
-    widget.fill_pressed = close ? caption_pressed_close(cs) : cs.caption_pressed;
-    window.widgets.attach(record.id, widget);
-  }
+  // Fills and the glyph colour come from the built-in `Caption` rules.
   dg::NodeStyle style = tree.style(record.id);
-  style.radii = dg::Radii::all(0.0F);
-  style.text.color = cs.on_surface;
   style.icon.source = icon;
   style.icon.size = 16;
   style.icon.gap = 0;
@@ -498,6 +485,10 @@ Expected<Window::TitlebarNodes, Status> Window::titlebar_create(NodeId parent,
     win.tree.set_box(button.value(), b);
     app_detail::NodeRecord* record = app_detail::record_of(win, button.value());
     record->caption = static_cast<std::uint8_t>(i + 1);
+    app_detail::style_register(win, button.value(), "Caption");
+    if (i == 2 && win.style != nullptr) {
+      win.style->add_class(button.value(), "dg-caption-close");
+    }
     bar.buttons[i] = button.value();
     bar.has_button[i] = true;
   }

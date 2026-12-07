@@ -194,6 +194,13 @@ bool push_color(std::uint16_t prop, std::string_view t, std::vector<Decl>& out) 
     out.push_back(make_value(prop, PropValue::color(c)));
     return true;
   }
+  if (t == "currentColor" || t == "currentcolor") {
+    Decl d;
+    d.prop = prop;
+    d.kind = Decl::Kind::kCurrentColor;
+    out.push_back(d);
+    return true;
+  }
   if (const auto token = parse_var(t)) {
     Decl d;
     d.prop = prop;
@@ -1255,6 +1262,7 @@ std::optional<Resolved> Engine::resolve(const Decl& d) const {
       }
       return r;
     case Decl::Kind::kText:
+    case Decl::Kind::kCurrentColor:  // filled in by apply() from the text colour
       r.kind = d.kind;
       return r;
   }
@@ -1465,6 +1473,20 @@ void Engine::apply(NodeId id, const Resolved* already) {
             break;
           }
         }
+      }
+    }
+  }
+  // currentColor: the node's own (possibly inherited) text colour.
+  for (Resolved& r : next) {
+    if (r.kind != Decl::Kind::kCurrentColor) {
+      continue;
+    }
+    r.kind = Decl::Kind::kValue;
+    r.value = PropValue::color(Color{});
+    for (const Resolved& t : next) {
+      if (t.prop == DG_PROP_TEXT_COLOR) {
+        r.value = t.value;
+        break;
       }
     }
   }
