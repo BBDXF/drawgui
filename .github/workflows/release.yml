@@ -346,6 +346,12 @@ jobs:
           cat > notes.md <<'EOF'
           ## drawgui ${{ github.ref_name }}（预览版 / Preview）
 
+          ### preview.18 (ABI 0.32)
+          - 修复：标题栏槽（slot）里的自定义按钮在 Linux（Wayland）上被当成窗口拖动区域，点击会变成移动窗口、按钮收不到点击（例如标题栏里的主题切换）；现在槽里带行为的控件都按可点击处理
+          - 新增：环境变量 `DRAWGUI_DEBUG_WINDOW=1` 在 stderr 输出窗口事件、尺寸/缩放/画面大小和标题栏命中测试，用于排查平台相关的窗口问题（见 doc/windows-manual-check.md）
+          - 新增：切换浅色/深色只改颜色、不改布局的测试
+          - *English:* Fix: custom buttons placed in the title bar slot were treated as window-drag area on Linux (Wayland): a press started a compositor move and the click never reached the app (e.g. a theme toggle in the title bar); controls with behaviours in the slot are now clickable. New: env `DRAWGUI_DEBUG_WINDOW=1` logs window events, sizes/scale/surface size and title-bar hit tests to stderr (see doc/windows-manual-check.md). New test: switching light/dark changes colours only, never geometry.
+
           ### preview.17 (ABI 0.32)
           - 修复：带边框的容器（列表、表格等）里的子节点被裁剪在边框以内，满宽的行背景不再盖住边框线
           - 修复：选中行的背景色现在能显示出来（表格行内的单元格默认透明）；行的状态（focus 等）不再传进行内的控件，所以行里的按钮不会因为选中变成黑块
