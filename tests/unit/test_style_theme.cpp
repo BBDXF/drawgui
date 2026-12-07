@@ -254,6 +254,41 @@ TEST_SUITE("style") {
     CHECK(tree.style(b).fill == theme->color_value(DG_TOKEN_COLOR_PRIMARY, ThemeVariant::kDark).value());
   }
 
+  TEST_CASE("theme variant switch changes colours only: geometry of table/list/percent boxes is kept") {
+    Rt t(600, 400);
+    auto theme = std::make_shared<Theme>(load_builtin_theme().value());
+    t.app.set_theme(theme, ThemeVariant::kLight);
+    const NodeId box = t.add(NodeKind::kBox);
+    t.set(box, DG_PROP_WIDTH, PropValue::percent(50));
+    t.set(box, DG_PROP_HEIGHT, PropValue::length(40));
+    const NodeId table = t.add(NodeKind::kTable);
+    t.set(table, DG_PROP_WIDTH, PropValue::percent(100));
+    t.set(table, DG_PROP_HEIGHT, PropValue::length(120));
+    const NodeId list = t.add(NodeKind::kList);
+    t.set(list, DG_PROP_WIDTH, PropValue::percent(80));
+    t.set(list, DG_PROP_HEIGHT, PropValue::length(80));
+    auto tr = t.win->table(table);
+    REQUIRE(tr.has_value());
+    REQUIRE(tr.value().set_columns({{"A", std::nullopt, 50.0F, true}, {"B", std::nullopt, std::nullopt, true}}) == Status::kOk);
+    REQUIRE(tr.value().set_rows({{"a", "b"}, {"c", "d"}}) == Status::kOk);
+    (void)t.pump(4);
+    const NodeId all[] = {box, table, list};
+    PixelRect before[3];
+    for (int i = 0; i < 3; ++i) before[i] = t.bounds(all[i]);
+    CHECK(before[1].width > 300);
+    for (const ThemeVariant v : {ThemeVariant::kDark, ThemeVariant::kLight, ThemeVariant::kDark}) {
+      REQUIRE(t.app.set_theme_variant(v) == Status::kOk);
+      (void)t.pump(4);
+      for (int i = 0; i < 3; ++i) {
+        const PixelRect now = t.bounds(all[i]);
+        CHECK(now.x == before[i].x);
+        CHECK(now.y == before[i].y);
+        CHECK(now.width == before[i].width);
+        CHECK(now.height == before[i].height);
+      }
+    }
+  }
+
   TEST_CASE("loader warns (sheet:line + reason) for dropped parts and keeps valid declarations") {
     FakeHost h;
     Engine e(&h);
