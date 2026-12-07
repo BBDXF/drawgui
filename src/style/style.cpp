@@ -850,6 +850,12 @@ void Engine::set_state(NodeId id, std::uint8_t bit, bool on) {
 
 void Engine::set_state_deep(NodeId id, std::uint8_t bit, bool on) {
   if (find(id) != nullptr) {
+    // A control keeps its own :hover/:focus/:selected (pointer / focus driven):
+    // a row's state must not turn the button inside it into a focused (ring) or
+    // hovered one.
+    if (host_->owns_state(id)) {
+      return;
+    }
     set_state(id, bit, on);
   }
   for (const NodeId child : host_->children(id)) {

@@ -102,6 +102,9 @@ class Host {
   [[nodiscard]] virtual std::optional<Color> token_color(std::uint16_t token) const = 0;
   [[nodiscard]] virtual std::optional<int> token_int(std::uint16_t token) const = 0;
   virtual void write(NodeId id, const Resolved& value) = 0;
+  // A node that tracks its own :hover/:active/:focus (pressable / draggable /
+  // focusable control). A lazy row's state is not pushed into it or below it.
+  [[nodiscard]] virtual bool owns_state(NodeId /*id*/) const { return false; }
 };
 
 struct Stats {

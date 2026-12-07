@@ -161,6 +161,8 @@ TextField .content:disabled, TextArea .content:disabled { color: var(--color-on-
 .resizer { background-color: var(--color-border-strong); }
 .resizer:hover, .resizer:active { background-color: var(--color-primary); }
 .resizer.fixed { background-color: transparent; }
+/* a table row's cell boxes are transparent so the row's hover/selected fill shows through */
+.row > Box { background-color: transparent; }
 .row:hover { background-color: var(--color-hover); }
 .row:selected { background-color: var(--color-selected); }
 .grid-cell:hover { background-color: var(--color-hover); }
@@ -183,6 +185,11 @@ class WindowStyleHost final : public dg::style::Host {
   }
   [[nodiscard]] bool alive(dg::NodeId id) const override {
     return window_.tree.render().is_valid(id);
+  }
+  [[nodiscard]] bool owns_state(dg::NodeId id) const override {
+    const NodeRecord* record = record_of(window_, id);
+    return record != nullptr &&
+           (record->behaviours & (kBehaviourPressable | kBehaviourDraggable | kBehaviourFocusable)) != 0;
   }
   [[nodiscard]] bool disabled(dg::NodeId id) const override {
     return dg::is_disabled(window_.tree.render(), id);

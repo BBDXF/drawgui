@@ -75,6 +75,72 @@ TEST_SUITE("abi component registry") {
     CHECK(dg_kind_name(999) == nullptr);
   }
 
+  TEST_CASE("a selected table row shows the selected fill through its cells; a button inside keeps its look") {
+    const Reg r;
+    const auto num = [](dg_node_t* n, std::uint16_t prop, float v) {
+      dg_value val{};
+      val.size = sizeof(val);
+      val.type = DG_VALUE_LENGTH;
+      val.number = v;
+      val.bits = DG_LENGTH_UNIT_PX;
+      REQUIRE(dg_node_set_prop(n, prop, &val) == DG_ERR_OK);
+    };
+    REQUIRE(dg_app_load_stylesheet(r.app, ".plain { background-color: transparent; border-width: 0; }", DG_STYLE_LAYER_APP) >= 0);
+    dg_node_t* table = dg_create(r.root, DG_COMPONENT_TABLE, nullptr, nullptr, 0);
+    REQUIRE(table != nullptr);
+    num(table, DG_PROP_WIDTH, 200);
+    num(table, DG_PROP_HEIGHT, 160);
+    REQUIRE(dg_set_columns(table, "row_height=40 header_height=30\nA\t60\nB\t60") == DG_ERR_OK);
+    struct P {
+      static std::uint64_t fn(dg_node_t*, std::int32_t op, std::int32_t index, dg_node_t* cell,
+                              std::int32_t built, void*) {
+        if (op == DG_PROVIDER_COUNT) return 3;
+        if (op == DG_PROVIDER_KEY) return static_cast<std::uint64_t>(index) + 1;
+        if (op == DG_PROVIDER_CELL && cell != nullptr && (built & 0xFFFF) == 1 && (built & 0x40000000) == 0) {
+          dg_node_t* b = dg_create(cell, DG_COMPONENT_BUTTON, nullptr, nullptr, 0);
+          if (b != nullptr) {
+            (void)dg_node_set_class(b, "plain");
+            dg_value v{};
+            v.size = sizeof(v);
+            v.type = DG_VALUE_LENGTH;
+            v.bits = DG_LENGTH_UNIT_PX;
+            v.number = 32;
+            (void)dg_node_set_prop(b, DG_PROP_WIDTH, &v);
+            v.number = 30;
+            (void)dg_node_set_prop(b, DG_PROP_HEIGHT, &v);
+          }
+        }
+        return 0;
+      }
+    };
+    REQUIRE(dg_set_provider(table, &P::fn, nullptr) == DG_ERR_OK);
+    dg_value sel{};
+    sel.size = sizeof(sel);
+    sel.type = DG_VALUE_FLOAT;
+    sel.number = 1;
+    REQUIRE(dg_node_set_prop(table, DG_PROP_SELECTED, &sel) == DG_ERR_OK);
+    // Pump > 150 ms of frames so any transition has finished before the capture.
+    for (int i = 0; i < 12; ++i) {
+      REQUIRE(dg_wait_events(r.app, 20) >= 0);
+      dg_event events[32];
+      (void)dg_poll_events(r.app, events, 32);
+    }
+    const char* png = dg_debug_capture_png(r.window);
+    REQUIRE(png != nullptr);
+    const std::vector<std::uint8_t> bytes(png, png + dg_debug_capture_png_len());
+    const auto img = dg::testing::decode_png(bytes);
+    REQUIRE(img.has_value());
+    const auto px = [&](int x, int y) {
+      const std::uint8_t* p = &img->pixels[(static_cast<std::size_t>(y) * static_cast<std::size_t>(img->width) + static_cast<std::size_t>(x)) * 4];
+      return std::array<int, 3>{p[0], p[1], p[2]};
+    };
+    const auto empty_selected = px(185, 90);  // row 1, right of the columns: the row's own fill
+    const auto unselected = px(185, 130);     // row 2
+    CHECK(empty_selected != unselected);
+    CHECK(px(20, 90) == empty_selected);      // a plain cell box does not cover the row fill
+    CHECK(px(72, 78) == empty_selected);      // the button (transparent look) is not turned solid
+  }
+
   TEST_CASE("a clipping node's border stays visible next to overflowing child fills") {
     const Reg r;
     const auto set = [](dg_node_t* n, std::uint16_t prop, std::uint32_t type, float num,
