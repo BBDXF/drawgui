@@ -343,6 +343,14 @@ inline constexpr dg_prop_id DG_PROP_WORD_BREAK = 79;
 // type=float; applies_to=box
 inline constexpr dg_prop_id DG_PROP_IMAGE_BLUR = 80;
 
+// -- interaction -------------------------------------------------
+// ABI 0.38: password masking of a TEXT_FIELD/TEXT_AREA: a Unicode code point (e.g. 8226 = bullet) drawn in place of every character; 0 = show the text. The real text stays readable with dg_node_get_text(); copy and cut are disabled; caret, selection and IME composition keep working.
+// type=float; applies_to=box
+inline constexpr dg_prop_id DG_PROP_MASK_CHAR = 81;
+// ABI 0.40: TEXT_AREA only: 1 makes a bare Tab insert a tab character (Shift+Tab and Ctrl+Tab still move focus); 0 (default) keeps Tab as focus traversal.
+// type=float; applies_to=box
+inline constexpr dg_prop_id DG_PROP_TAB_INSERTS = 82;
+
 // -- enum property values ----------------------------------------------
 //
 // An enum-typed property travels as an ORDINAL, so the order of each
@@ -450,8 +458,8 @@ inline constexpr std::uint32_t DG_WORD_BREAK_BREAK_ALL = 1;
 
 // Highest id currently assigned. Boundary code uses it to reject out of
 // range ids before dispatching; it grows as properties are appended.
-inline constexpr std::uint16_t kDgPropMaxId = 80;
+inline constexpr std::uint16_t kDgPropMaxId = 82;
 
 // Number of properties defined. Not an ABI value - retired ids leave gaps,
 // so this is not the same as kDgPropMaxId.
-inline constexpr std::uint16_t kDgPropCount = 80;
+inline constexpr std::uint16_t kDgPropCount = 82;

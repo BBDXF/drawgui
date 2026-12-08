@@ -37,13 +37,13 @@
 extern "C" {
 #endif
 
-/* MAJOR<<16 | MINOR. Current build: 0.37
+/* MAJOR<<16 | MINOR. Current build: 0.41
  * (design.md section 5.8 decision 4). Compare dg_abi_version() against
  * this at link time if the two might disagree (a plugin scenario);
  * this project's own examples do not, because they always link the
  * library they were built against. */
 #define DG_ABI_VERSION_MAJOR 0u
-#define DG_ABI_VERSION_MINOR 37u
+#define DG_ABI_VERSION_MINOR 41u
 
 /* -- Opaque handle types --------------------------------------------------- */
 
@@ -882,6 +882,9 @@ struct dg_theme_err {
 /* Keyboard focus NOT gained by a pointer press (CSS :focus-visible); used for */
 /* focus rings. */
 #define DG_STATE_FOCUS_VISIBLE 7u
+/* ABI 0.41: the node or a descendant has focus (CSS :focus-within); priority */
+/* just below :focus-visible. Maintained only while a stylesheet rule uses it. */
+#define DG_STATE_FOCUS_WITHIN 8u
 
 /* ABI 0.11: dg_app_load_stylesheet()'s cascade layer. A higher layer wins over */
 /* a lower one regardless of specificity or load order; within a layer */
@@ -903,6 +906,10 @@ struct dg_theme_err {
 #define DG_POINTER_BUTTON_MIDDLE 3
 
 /* ABI 0.6: bits of dg_window_opts::flags. */
+/* ABI 0.39: opt out of the themed first-frame fill: a window whose */
+/* `background_argb` is 0 (alpha 0) is normally cleared with the theme's */
+/* color.surface; with this flag it stays as given (transparent black). */
+#define DG_WINDOW_FLAG_NO_THEME_BACKGROUND 2u
 /* No system title bar or frame. The app draws its own (dg_titlebar_create(), or */
 /* any node marked DG_PROP_WINDOW_DRAG) while the OS still moves, resizes (when */
 /* `resizable`; edges are automatic) and snaps the window; drawgui outlines it */
@@ -1677,6 +1684,10 @@ typedef uint16_t dg_prop_id;
 #define DG_PROP_WORD_BREAK 79
 /* ABI 0.34: Gaussian blur of the node's decoded bitmap at paint time, standard deviation in px (0 = off, 0..100, out of range rejected). Edge pixels are replicated (no transparent fade) and the result is clipped to the node's bounds and rounded corners, so a cover scaled larger than its box makes a clean blurred backdrop. SVG images and gradients are not blurred; this is not a backdrop (frosted-glass) blur. */
 #define DG_PROP_IMAGE_BLUR 80
+/* ABI 0.38: password masking of a TEXT_FIELD/TEXT_AREA: a Unicode code point (e.g. 8226 = bullet) drawn in place of every character; 0 = show the text. The real text stays readable with dg_node_get_text(); copy and cut are disabled; caret, selection and IME composition keep working. */
+#define DG_PROP_MASK_CHAR 81
+/* ABI 0.40: TEXT_AREA only: 1 makes a bare Tab insert a tab character (Shift+Tab and Ctrl+Tab still move focus); 0 (default) keeps Tab as focus traversal. */
+#define DG_PROP_TAB_INSERTS 82
 
 /* Enum property values (ABI 0.2): the ordinal dg_value::bits carries for
  * a DG_VALUE_ENUM write - the same DG_<PROP>_<VALUE> names
@@ -2056,7 +2067,9 @@ DG_EXPORT void dg_app_destroy(dg_app_t* app);
 DG_EXPORT int32_t dg_app_add_font(dg_app_t* app, const char* directory, const char* family);
 
 /* Opens one window immediately, filled with opts->background_argb until the */
-/* first frame paints. */
+/* first frame paints. ABI 0.39: a `background_argb` with alpha 0 means the */
+/* theme: the fill is the active theme's color.surface (see */
+/* DG_WINDOW_FLAG_NO_THEME_BACKGROUND). */
 DG_EXPORT dg_window_t* dg_window_create(dg_app_t* app, const dg_window_opts* opts);
 
 /* Attaches `node` (must be pending) under window's tree as its sole content */
@@ -2268,6 +2281,12 @@ DG_EXPORT int32_t dg_app_set_tokens_file(dg_app_t* app, const char* location);
 /* restyles; the hot-reload half (then load the files again). The built-in */
 /* default sheet is never removed. */
 DG_EXPORT int32_t dg_app_clear_stylesheets(dg_app_t* app, int32_t layer);
+
+/* ABI 0.39: the resolved 0xAARRGGBB of colour token `token_id` (DG_TOKEN_*) for */
+/* the active theme (the builtin when none is set), its current variant and the */
+/* app token overrides. DG_ERR_NOT_FOUND for an unknown or non-colour token. Use */
+/* it to match app chrome to the theme. */
+DG_EXPORT int32_t dg_app_get_token_color(dg_app_t* app, uint32_t token_id, uint32_t* out_argb);
 
 /* ABI 0.35: drops every dg_app_set_tokens() override (back to the active theme) */
 /* and repaints; hot reload = clear, then set again. */

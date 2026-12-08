@@ -169,6 +169,10 @@ struct BoxConstraints {
 // column, while nothing turns a leaf into a container. This is a deviation
 // from the table, which models box / flex /
 // wrap / stack as node KINDS and gives `direction` to flex and wrap.
+// `grow` is stored in thousandths so a property can carry a fractional weight (flex-grow: 1.5) while the
+// distribution stays exact integer arithmetic.
+inline constexpr int kGrowUnit = 1000;
+
 enum class LayoutKind : std::uint8_t {
   // Sizes itself from its own style and its constraints, and positions no
   // children. A leaf may still HAVE children - they are laid out at the
@@ -419,7 +423,7 @@ struct BoxStyle {
   // rounding. Byte-identity between an incremental and a full layout is the
   // acceptance bar for this slice, and float weights would make it a coin
   // toss on the frames where a sum lands near a half.
-  int grow = 0;
+  int grow = 0;  // in 1/kGrowUnit weights: the property boundary scales `1.5` to 1500
 
   // Weight for absorbing NEGATIVE free main-axis space, the counterpart of
   // `grow`. An integer for the same reason `grow` is one.
@@ -466,6 +470,8 @@ struct BoxStyle {
   int run_gap = 0;
 
   MainAlign main_align = MainAlign::kStart;
+  // row_reverse / column_reverse: the finished arrangement is mirrored along the main axis.
+  bool reverse = false;
   CrossAlign cross_align = CrossAlign::kStart;
 
   // Read by kRow, kColumn, kWrapRow and kWrapColumn. kMin hugs the content

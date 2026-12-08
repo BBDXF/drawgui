@@ -145,6 +145,7 @@ export function dg_res_exists(app: dg_app_t | null, location: string | null): nu
 export function dg_app_load_stylesheet_file(app: dg_app_t | null, location: string | null, layer: number): number;
 export function dg_app_set_tokens_file(app: dg_app_t | null, location: string | null): number;
 export function dg_app_clear_stylesheets(app: dg_app_t | null, layer: number): number;
+export function dg_app_get_token_color(app: dg_app_t | null, token_id: number): { status: number; out_argb: number };
 export function dg_app_clear_tokens(app: dg_app_t | null): number;
 export function dg_app_apply_theme_pair(app: dg_app_t | null, location: string | null): number;
 export function dg_app_load_icon(app: dg_app_t | null, name: string | null, style: string | null, svg_tint_argb: number): number;

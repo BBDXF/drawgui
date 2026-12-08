@@ -9,6 +9,7 @@
 // the runtime's.
 
 #include "abi_impl.h"
+#include "drawgui/theme/token_ids.generated.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -424,7 +425,7 @@ void dump_node(const dg::LayoutTree& tree, dg::NodeId id, std::string& out) {
     out += std::to_string(field_value);
   };
   if (box.grow != 0) {
-    emit("grow", box.grow);
+    emit("grow", box.grow % dg::kGrowUnit == 0 ? box.grow / dg::kGrowUnit : box.grow);
   }
   if (box.shrink != 0) {
     emit("shrink", box.shrink);
@@ -1229,6 +1230,15 @@ dg_window_t* window_create(dg_app_t* app, const dg_window_opts* opts) {
   if (opts->size >= offsetof(dg_window_opts, flags) + sizeof(opts->flags)) {
     options.borderless = (opts->flags & DG_WINDOW_FLAG_BORDERLESS) != 0U;
   }
+  // No explicit background: the first frame is cleared with the theme's color.surface (no flash of a
+  // default colour), unless DG_WINDOW_FLAG_NO_THEME_BACKGROUND opts out.
+  const bool opt_out = opts->size >= offsetof(dg_window_opts, flags) + sizeof(opts->flags) &&
+                       (opts->flags & DG_WINDOW_FLAG_NO_THEME_BACKGROUND) != 0U;
+  if (options.background.alpha() == 0 && !opt_out) {
+    if (const std::optional<dg::Color> surface = impl->app.token_color(DG_TOKEN_COLOR_SURFACE)) {
+      options.background = *surface;
+    }
+  }
 
   dg::Expected<dg::Window*, dg::AppError> opened = impl->app.create_window(options);
   if (!opened) {
@@ -1395,7 +1405,8 @@ std::int32_t node_set_prop(dg_node_t* node_h, std::uint16_t prop_id, const dg_va
                                prop_id == DG_PROP_MAX_VALUE || prop_id == DG_PROP_STEP)) ||
                              (live.slot->type_id == DG_NODE_TYPE_RADIO &&
                               prop_id == DG_PROP_RADIO_GROUP) ||
-                             prop_id == DG_PROP_TAB_INDEX || prop_id == DG_PROP_MAX_LENGTH;
+                             prop_id == DG_PROP_TAB_INDEX || prop_id == DG_PROP_MAX_LENGTH ||
+                             prop_id == DG_PROP_MASK_CHAR || prop_id == DG_PROP_TAB_INSERTS;
     if (typed_first) {
       return DG_ERR_TYPE_MISMATCH;
     }

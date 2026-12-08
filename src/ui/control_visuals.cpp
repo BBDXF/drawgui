@@ -178,7 +178,7 @@ BoxStyle column_box(const TableColumn& column, int height) {
   } else if (column.width_percent.has_value()) {
     box.percent.width = column.width_percent;
   } else {
-    box.grow = 1;
+    box.grow = dg::kGrowUnit;
     box.shrink = 1;
   }
   return box;
@@ -350,7 +350,7 @@ TabsNodes build_tabs(ControlContext& ctx, NodeId parent, const TabsSpec& spec) {
     ctx.tables.widgets.attach(node, widget);
 
     BoxStyle label_box;
-    label_box.grow = 1;
+    label_box.grow = dg::kGrowUnit;
     NodeStyle label;
     label.text = text_style(ctx, item.label, style.on_surface, TextAlign::kCenter);
     label.text.ellipsis = true;
@@ -374,7 +374,7 @@ TabsNodes build_tabs(ControlContext& ctx, NodeId parent, const TabsSpec& spec) {
 
   BoxStyle host_box;
   host_box.kind = LayoutKind::kLeaf;
-  host_box.grow = 1;
+  host_box.grow = dg::kGrowUnit;
   nodes.host = ctx.layout.add_child(nodes.root, host_box, NodeStyle{});
   for (std::size_t i = 0; i < spec.tabs.size(); ++i) {
     BoxStyle panel_box;

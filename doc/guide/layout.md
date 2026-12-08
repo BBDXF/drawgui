@@ -6,7 +6,7 @@ Flexbox-style layout, controlled through properties (C: `dg_node_set_prop`; JS: 
 
 ## Containers
 
-`box` is a leaf by default (children are stacked at the top-left). Writing `direction` (`row`/`column`) turns it into a container, after which `justify`, `align`, `gap` and `main_size` take effect; `wrap=true` wraps lines (plus `run_gap`, `align_content`). Once a container it cannot go back to a leaf; `row_reverse`/`column_reverse` and `align: baseline` are not implemented (`DG_ERR_UNSUPPORTED`).
+`box` is a leaf by default (children are stacked at the top-left). Writing `direction` (`row`/`column`) turns it into a container, after which `justify`, `align`, `gap` and `main_size` take effect; `wrap=true` wraps lines (plus `run_gap`, `align_content`). Once a container it cannot go back to a leaf; `row_reverse`/`column_reverse` mirror a plain row/column (not wraps or stacks); `grow` takes decimal weights (0..1000, three decimals); `align: baseline` is not implemented (`DG_ERR_UNSUPPORTED`).
 
 ```js
 const bar = ui.box(root, { direction: "row", gap: 8, align: "center", padding_l: 12 });

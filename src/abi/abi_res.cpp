@@ -2,12 +2,14 @@
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
+#include <optional>
 #include <cstdint>
 #include <string>
 #include <vector>
 
 #include "abi_impl.h"
 #include "abi_internal.h"
+#include "drawgui/theme/token_ids.generated.h"
 #include "res/respack.h"
 
 namespace dg::abi {
@@ -159,6 +161,22 @@ std::int32_t app_apply_theme_pair(dg_app_t* app, const char* location) {
     }
   }
   return result;
+}
+
+std::int32_t app_get_token_color(dg_app_t* app, std::uint32_t token_id, std::uint32_t* out_argb) {
+  AppImpl* impl = app_of(app);
+  if (impl == nullptr) {
+    return DG_ERR_INVALID_HANDLE;
+  }
+  if (out_argb == nullptr || token_id > 0xFFFFU) {
+    return DG_ERR_INVALID_ARGUMENT;
+  }
+  const std::optional<dg::Color> color = impl->app.token_color(static_cast<std::uint16_t>(token_id));
+  if (!color.has_value()) {
+    return DG_ERR_NOT_FOUND;
+  }
+  *out_argb = color->argb();
+  return DG_ERR_OK;
 }
 
 std::int32_t app_clear_tokens(dg_app_t* app) {

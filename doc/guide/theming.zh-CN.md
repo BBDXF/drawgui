@@ -69,6 +69,10 @@ token 覆盖路径（`dg_app_set_tokens`、`…_file`、主题对里的 `theme.j
 
 `icon-color: <颜色>`（`image-tint` 的别名；可写带 alpha 的字面色、`var(--color-x)` 或 `currentColor`）给 `icon` / `image` 节点着色，并可参与 `transition`。按钮的图标是它的 `.icon` 部件：`.dg-button .icon { icon-color: var(--color-primary); }`（默认 `currentColor`，即按钮文字色）。随按钮状态变化用祖先状态选择器：`.dg-button:hover .icon { icon-color: var(--color-primary); }`（也支持 `:checked`、`:active`、`:focus`、`:selected`）。本版本菜单 / 标签 / 下拉项没有图标。`font-family` 也可在样式表里设置（取第一个字体族，找不到时回退到应用注册的字体）。
 
+### 窗口背景与读取 token
+
+`background_argb` 为 0 的窗口（JS 的默认值）在第一帧之前用当前主题的 `color.surface` 清屏，启动时不会闪一下默认颜色；传 `DG_WINDOW_FLAG_NO_THEME_BACKGROUND`（或显式颜色）可关闭。`dg_app_get_token_color(app, token_id, &argb)` 返回任意颜色 token 在当前主题、变体和应用覆盖下的解析值（未知 token 返回 `DG_ERR_NOT_FOUND`），可用来给应用自己的界面配色。
+
 ## 外部主题包
 
 主题目录或 zip 被当作不可信输入：路径规范化后不能落在包外（含符号链接绕行），`theme.json` ≤ 1 MiB，单资源 ≤ 4 MiB，最多 256 个资源、总计 32 MiB。主题资源只支持位图，不解析 SVG。未知 token 名或类型不匹配使加载失败，不会静默跳过。失败原因在 `dg_theme_err` 与 `dg_last_error()`。

@@ -95,10 +95,10 @@ const dg_event* find_kind(const std::vector<dg_event>& events, std::uint32_t kin
 }  // namespace
 
 TEST_SUITE("abi window operations") {
-  TEST_CASE("dg_abi_version reports 0.37") {
+  TEST_CASE("dg_abi_version reports 0.41") {
     CHECK(DG_ABI_VERSION_MAJOR == 0U);
-    CHECK(DG_ABI_VERSION_MINOR == 37U);
-    CHECK(dg_abi_version() == ((0U << 16) | 37U));
+    CHECK(DG_ABI_VERSION_MINOR == 41U);
+    CHECK(dg_abi_version() == ((0U << 16) | 41U));
   }
 
   TEST_CASE("title round-trip") {

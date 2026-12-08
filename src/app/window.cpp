@@ -197,8 +197,10 @@ dg::Status set_widget_prop(WinState& window, const NodeRecord& record, std::uint
     return dg::Status::kTypeMismatch;
   }
   constexpr int kLimit = 1 << 24;
-  const std::optional<int> number =
-      whole_number(value, prop_id == DG_PROP_MAX_LENGTH ? 0 : -kLimit, kLimit);
+  const std::optional<int> number = whole_number(
+      value, (prop_id == DG_PROP_MAX_LENGTH || prop_id == DG_PROP_MASK_CHAR || prop_id == DG_PROP_TAB_INSERTS) ? 0
+                                                                                                  : -kLimit,
+      prop_id == DG_PROP_MASK_CHAR ? 0x10FFFF : kLimit);
   if (!number.has_value()) {
     return dg::Status::kValueOutOfRange;
   }
@@ -207,6 +209,27 @@ dg::Status set_widget_prop(WinState& window, const NodeRecord& record, std::uint
       return dg::Status::kNotApplicable;
     }
     window.widgets.editor_set_max_length(record.id, *number);
+    return dg::Status::kOk;
+  }
+  if (prop_id == DG_PROP_TAB_INSERTS) {
+    if (record.kind != NodeKind::kTextArea) {
+      return dg::Status::kNotApplicable;
+    }
+    window.widgets.editor_set_tab_inserts(record.id, *number != 0);
+    return dg::Status::kOk;
+  }
+  if (prop_id == DG_PROP_MASK_CHAR) {
+    if (!is_editor_kind(record.kind)) {
+      return dg::Status::kNotApplicable;
+    }
+    window.widgets.editor_set_mask(record.id, static_cast<std::uint32_t>(*number));
+    if (const dg::TextEditState* edit = window.widgets.editor_state(record.id)) {
+      if (const dg::FontCatalog* fonts = app_detail::components::fonts_of(window.app)) {
+        const std::string text = edit->text;
+        window.widgets.editor_set_text(window.tree.render(), *fonts, record.id, text,
+                                       window.focus.current() == record.id);
+      }
+    }
     return dg::Status::kOk;
   }
   if (!window.widgets.has(record.id) || !dg::takes_focus(window.widgets.at(record.id))) {
@@ -646,7 +669,8 @@ Status Window::set_prop(NodeId node, std::uint16_t prop_id, const PropValue& val
           app_detail::components::set_prop(window, *record, prop_id, value)) {
     return *handled;
   }
-  if (prop_id == DG_PROP_TAB_INDEX || prop_id == DG_PROP_MAX_LENGTH) {
+  if (prop_id == DG_PROP_TAB_INDEX || prop_id == DG_PROP_MAX_LENGTH || prop_id == DG_PROP_MASK_CHAR ||
+      prop_id == DG_PROP_TAB_INSERTS) {
     return app_detail::set_widget_prop(window, *record, prop_id, value);
   }
   if (record->kind == NodeKind::kList &&

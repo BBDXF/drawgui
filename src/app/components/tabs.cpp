@@ -125,7 +125,7 @@ Expected<NodeId, Status> TabsRef::add(std::string label, bool disabled) {
   c.panels.back() = panel_id;
   dg::BoxStyle box;
   box.kind = dg::LayoutKind::kColumn;
-  box.grow = 1;
+  box.grow = dg::kGrowUnit;
   win.tree.set_box(panel_id, box);
   win.tree.render().set_style(panel_id, dg::NodeStyle{});
   // The panel inherits its tab panel's hidden (disabled) state.

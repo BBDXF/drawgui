@@ -190,6 +190,14 @@ Status App::override_int(std::uint16_t token_id, int value) {
   return Status::kOk;
 }
 
+std::optional<Color> App::token_color(std::uint16_t token_id) const {
+  const auto [theme, variant] = app_detail::theme_for(*state_);
+  if (theme == nullptr) {
+    return std::nullopt;
+  }
+  return theme->color_value(static_cast<dg_token_id>(token_id), variant);
+}
+
 bool App::has_theme() const {
   return state_->theme != nullptr;
 }

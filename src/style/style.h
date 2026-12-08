@@ -50,6 +50,7 @@ enum State : std::uint8_t {
   kSelected = 16,
   kDisabled = 32,
   kFocusVisible = 64,  // focus NOT gained by a pointer press (keyboard / programmatic)
+  kFocusWithin = 128,  // the node or a descendant has focus (maintained only when a rule uses it)
 };
 
 // Non-scalar payloads (shadow / font family).
@@ -76,6 +77,7 @@ enum Slot : std::uint8_t {
   kSlotSelected,
   kSlotDisabled,
   kSlotFocusVisible,  // :focus-visible; priority sits just below :focus
+  kSlotFocusWithin,   // :focus-within; just below :focus-visible
   kSlotCount
 };
 
@@ -214,7 +216,7 @@ class Engine {
     std::vector<Entry> inl;    // inline values
     std::vector<Entry> slots;  // sheet + inline + derived (only when `merged`, else sheet is used)
     bool merged = false;
-    std::uint8_t slot_mask = 0;  // non-normal slots present (bit = 1 << Slot)
+    std::uint16_t slot_mask = 0;  // non-normal slots present (bit = 1 << Slot)
   };
 
   std::uint32_t intern(std::string_view s);
@@ -246,6 +248,7 @@ class Engine {
   std::unordered_map<std::uint32_t, std::vector<std::uint32_t>> by_type_;
   std::vector<std::uint32_t> universal_;
   bool has_combinators_ = false;
+  bool focus_within_used_ = false;  // some rule uses :focus-within: set_state keeps kFocusWithin on the ancestors
   std::uint8_t anc_state_mask_ = 0;          // state bits some rule tests on an ancestor part
   std::vector<std::uint32_t> anc_rules_;     // rules with an ancestor-state part (indices into rules_)
   bool bulk_ = false;

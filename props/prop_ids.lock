@@ -99,3 +99,5 @@
    78  text_overflow
    79  word_break
    80  image_blur
+   81  mask_char
+   82  tab_inserts

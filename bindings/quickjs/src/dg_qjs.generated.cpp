@@ -452,6 +452,20 @@ JSValue js_dg_app_clear_stylesheets(JSContext* ctx, JSValueConst, int argc, JSVa
   return JS_NewInt32(ctx, r_);
 }
 
+JSValue js_dg_app_get_token_color(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_app_get_token_color");
+  dg_app_t* app = nullptr;
+  if (!c.handle(0, "app", dgq::kApp, reinterpret_cast<void**>(&app))) return JS_EXCEPTION;
+  uint32_t token_id = 0;
+  if (!c.u32(1, "token_id", &token_id)) return JS_EXCEPTION;
+  uint32_t out_argb = 0;
+  const auto r_ = dg_app_get_token_color(app, token_id, &out_argb);
+  JSValue o_ = JS_NewObject(ctx);
+  JS_SetPropertyStr(ctx, o_, "status", JS_NewInt32(ctx, r_));
+  JS_SetPropertyStr(ctx, o_, "out_argb", dgq::num_u32(ctx, out_argb));
+  return o_;
+}
+
 JSValue js_dg_app_clear_tokens(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   dgq::Call c(ctx, argc, argv, "dg_app_clear_tokens");
   dg_app_t* app = nullptr;
@@ -2275,6 +2289,7 @@ const FunctionEntry kFunctions[] = {
     {"dg_app_load_stylesheet_file", js_dg_app_load_stylesheet_file, 3},
     {"dg_app_set_tokens_file", js_dg_app_set_tokens_file, 2},
     {"dg_app_clear_stylesheets", js_dg_app_clear_stylesheets, 2},
+    {"dg_app_get_token_color", js_dg_app_get_token_color, 2},
     {"dg_app_clear_tokens", js_dg_app_clear_tokens, 1},
     {"dg_app_apply_theme_pair", js_dg_app_apply_theme_pair, 2},
     {"dg_app_load_icon", js_dg_app_load_icon, 4},
@@ -2427,7 +2442,7 @@ const size_t kFunctionCount = sizeof(kFunctions) / sizeof(kFunctions[0]);
 
 const ConstEntry kConstants[] = {
     {"DG_ABI_VERSION_MAJOR", 0.0},
-    {"DG_ABI_VERSION_MINOR", 37.0},
+    {"DG_ABI_VERSION_MINOR", 41.0},
     {"DG_NODE_TYPE_BOX", 1.0},
     {"DG_NODE_TYPE_BUTTON", 2.0},
     {"DG_NODE_TYPE_LABEL", 3.0},
@@ -2522,12 +2537,14 @@ const ConstEntry kConstants[] = {
     {"DG_STATE_SELECTED", 5.0},
     {"DG_STATE_DISABLED", 6.0},
     {"DG_STATE_FOCUS_VISIBLE", 7.0},
+    {"DG_STATE_FOCUS_WITHIN", 8.0},
     {"DG_STYLE_LAYER_DEFAULT", 0.0},
     {"DG_STYLE_LAYER_THEME", 1.0},
     {"DG_STYLE_LAYER_APP", 2.0},
     {"DG_POINTER_BUTTON_PRIMARY", 1.0},
     {"DG_POINTER_BUTTON_SECONDARY", 2.0},
     {"DG_POINTER_BUTTON_MIDDLE", 3.0},
+    {"DG_WINDOW_FLAG_NO_THEME_BACKGROUND", 2.0},
     {"DG_WINDOW_FLAG_BORDERLESS", 1.0},
     {"DG_TITLEBAR_NO_MINIMIZE", 1.0},
     {"DG_TITLEBAR_NO_MAXIMIZE", 2.0},
@@ -2780,6 +2797,8 @@ const ConstEntry kConstants[] = {
     {"DG_PROP_TEXT_OVERFLOW", 78.0},
     {"DG_PROP_WORD_BREAK", 79.0},
     {"DG_PROP_IMAGE_BLUR", 80.0},
+    {"DG_PROP_MASK_CHAR", 81.0},
+    {"DG_PROP_TAB_INSERTS", 82.0},
     {"DG_OVERFLOW_VISIBLE", 0.0},
     {"DG_OVERFLOW_CLIP", 1.0},
     {"DG_DIRECTION_ROW", 0.0},
@@ -3031,6 +3050,8 @@ const PropEntry kProps[] = {
     {"text_overflow", 78.0, "enum", "clip|ellipsis"},
     {"word_break", 79.0, "enum", "normal|break_all"},
     {"image_blur", 80.0, "float", ""},
+    {"mask_char", 81.0, "float", ""},
+    {"tab_inserts", 82.0, "float", ""},
 };
 const size_t kPropCount = sizeof(kProps) / sizeof(kProps[0]);
 

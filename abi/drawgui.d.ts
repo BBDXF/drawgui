@@ -357,6 +357,7 @@ export const node_state = {
   SELECTED: 5,
   DISABLED: 6,
   FOCUS_VISIBLE: 7,
+  FOCUS_WITHIN: 8,
 } as const;
 
 // ABI 0.11: dg_app_load_stylesheet()'s cascade layer. A higher layer wins over
@@ -377,6 +378,7 @@ export const pointer_button = {
 
 // ABI 0.6: bits of dg_window_opts::flags.
 export const window_flag = {
+  NO_THEME_BACKGROUND: 2,
   BORDERLESS: 1,
 } as const;
 
@@ -846,6 +848,8 @@ export const prop = {
   text_overflow: 78,
   word_break: 79,
   image_blur: 80,
+  mask_char: 81,
+  tab_inserts: 82,
 } as const;
 
 // Token ids (7-6) - themes/schema.toml, re-emitted (see gen_abi.py).
@@ -959,7 +963,9 @@ export declare namespace DrawguiAbi {
   // font.
   function dg_app_add_font(app: dg_app_t | null, directory: string | null, family: string | null): number;
   // Opens one window immediately, filled with opts->background_argb until the
-  // first frame paints.
+  // first frame paints. ABI 0.39: a `background_argb` with alpha 0 means the
+  // theme: the fill is the active theme's color.surface (see
+  // DG_WINDOW_FLAG_NO_THEME_BACKGROUND).
   function dg_window_create(app: dg_app_t | null, opts: dg_window_opts): dg_window_t | null;
   // Attaches `node` (must be pending) under window's tree as its sole content
   // root.
@@ -1138,6 +1144,11 @@ export declare namespace DrawguiAbi {
   // restyles; the hot-reload half (then load the files again). The built-in
   // default sheet is never removed.
   function dg_app_clear_stylesheets(app: dg_app_t | null, layer: number): number;
+  // ABI 0.39: the resolved 0xAARRGGBB of colour token `token_id` (DG_TOKEN_*) for
+  // the active theme (the builtin when none is set), its current variant and the
+  // app token overrides. DG_ERR_NOT_FOUND for an unknown or non-colour token. Use
+  // it to match app chrome to the theme.
+  function dg_app_get_token_color(app: dg_app_t | null, token_id: number, out_argb: Uint32Array | null): number;
   // ABI 0.35: drops every dg_app_set_tokens() override (back to the active theme)
   // and repaints; hot reload = clear, then set again.
   function dg_app_clear_tokens(app: dg_app_t | null): number;

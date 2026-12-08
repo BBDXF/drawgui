@@ -44,6 +44,7 @@
 ## 未实现 / 推迟
 
 - 布局：百分比只覆盖六个尺寸属性（padding/margin/gap 不支持）；分数 grow 权重；RTL 界面镜像；竖排文本。
+- 系统托盘：未实现，见 [doc/tray-design.zh-CN.md](tray-design.zh-CN.md)。
 - 属性：`transform`；背景（毛玻璃）模糊；径向/扫描渐变；阴影的 C ABI setter。
 - 手势竞技场、惯性滚动/回弹。
 - 子菜单之外的菜单特性：菜单栏助记符。

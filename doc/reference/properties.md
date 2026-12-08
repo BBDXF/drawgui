@@ -17,7 +17,7 @@ Authoritative sources: `props/drawgui.props.toml` (node properties, `DG_PROP_*` 
 | `DG_VALUE_BOOL` | `bits` must be 0/1 |
 | `DG_VALUE_TOKEN` | `bits` = theme token id, updated on theme switch (needs an active theme, otherwise `DG_ERR_NO_ACTIVE_THEME`) |
 
-Text properties (`text`, `placeholder`, `font_family`, `expanded_keys`, `tooltip`, `body`, `selected_rows`, `item_text`) use `dg_node_set_text(node, prop_id, utf8, len)`; read with `dg_node_get_prop_text`. In JS, `node.set(name, v)` picks the right one by name.
+Text properties (`text`, `mask_char` (text editors: a code point drawn instead of every character, e.g. 8226; 0 = plain; copy/cut disabled, `dg_node_get_text` still returns the value), `tab_inserts` (text area: 1 = a bare Tab inserts a tab character; default Tab moves focus), `placeholder`, `font_family`, `expanded_keys`, `tooltip`, `body`, `selected_rows`, `item_text`) use `dg_node_set_text(node, prop_id, utf8, len)`; read with `dg_node_get_prop_text`. In JS, `node.set(name, v)` picks the right one by name.
 
 A failed write never leaves a half-configured node. Return codes: `TYPE_MISMATCH` (wrong type, or a text property written as a scalar), `VALUE_OUT_OF_RANGE` (non-finite number, negative length, enum ordinal out of range, non-integer `grow`/`shrink`), `NOT_APPLICABLE` (does not apply to this node, e.g. `gap` on a leaf), `UNSUPPORTED` (not implemented, or the kind does not declare this property), `UNKNOWN_ID`.
 
@@ -36,7 +36,7 @@ A failed write never leaves a half-configured node. Return codes: `TYPE_MISMATCH
 `text`, `text_color`, `font_size`, `font_weight`, `font_family`, `text_align`, `wrap_text`, `text_overflow`, `word_break`, `placeholder` (edit fields only), `image_source` (dedicated setter), `image_fit` (`fill|contain|cover|none`), `image_placeholder_color`, `image_tint` (tinted at draw time, can be bound to a token), `image_blur` (Gaussian sigma in px, 0..100, bitmaps only, clipped to the node).
 
 ### Containers
-`direction` (`row|column|stack`; `stack` overlaps the children, see the layout guide; `*_reverse` not implemented), `justify`, `align` (`baseline` not implemented), `gap`, `main_size`, `run_gap`, `align_content`, `wrap`, `scroll_axis` (`none|vertical|horizontal|both`), `overflow_x`/`overflow_y` (`hidden|auto|scroll`), `scrollbar` (`auto|always|never`), `sticky`.
+`direction` (`row|column|row_reverse|column_reverse|stack`; reverse mirrors a plain row/column, not wraps; `stack` overlaps the children, see the layout guide), `justify`, `align` (`baseline` not implemented), `gap`, `main_size`, `run_gap`, `align_content`, `wrap`, `scroll_axis` (`none|vertical|horizontal|both`), `overflow_x`/`overflow_y` (`hidden|auto|scroll`), `scrollbar` (`auto|always|never`), `sticky`.
 
 ### Children (consumed by the parent container)
 `grow`, `shrink` (non-negative integer weights; not checked at write time, checked at layout time), `basis`, `align_self`, `left`/`top`/`right`/`bottom` (writing any one makes the node absolutely positioned).

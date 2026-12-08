@@ -16,10 +16,10 @@ The exact CSS subset drawgui's stylesheet engine accepts (`dg_app_load_styleshee
 | compound | `Button.toggle#ok` | type + classes + name |
 | descendant | `.row .title` | |
 | child | `.row > .title` | |
-| state | `:hover` `:active` `:focus` `:focus-visible` `:checked` `:selected` `:disabled` | one pseudo per compound |
-| ancestor state | `.btn:hover .icon`, `.row:checked .x` | the pseudo on any non-last compound is matched against that ancestor's own state (`:hover :active :focus :focus-visible :checked :selected`; not `:disabled`); only descendants some such rule can select are re-resolved when it changes |
+| state | `:hover` `:active` `:focus` `:focus-visible` `:focus-within` `:checked` `:selected` `:disabled` | one pseudo per compound; `:focus-within` = the node or a descendant has focus (tracked only while a rule uses it) |
+| ancestor state | `.btn:hover .icon`, `.row:checked .x` | the pseudo on any non-last compound is matched against that ancestor's own state (`:hover :active :focus :focus-visible :focus-within :checked :selected`; not `:disabled`); only descendants some such rule can select are re-resolved when it changes |
 
-A trailing pseudo (last compound) chooses the target **state slot** of the declared properties; when the state is off the normal value applies. Priority when several are on: disabled > active > hover > focus > focus-visible > selected > checked > normal. Not supported: attribute selectors, `+`/`~`, `:not()`, `:focus-within`, `:first-child`..., pseudo-elements (`::before`), two pseudos on one compound (`:checked:hover`), `@media`/`@import`/other at-rules.
+A trailing pseudo (last compound) chooses the target **state slot** of the declared properties; when the state is off the normal value applies. Priority when several are on: disabled > active > hover > focus > focus-visible > focus-within > selected > checked > normal. Not supported: attribute selectors, `+`/`~`, `:not()`, `:first-child`..., pseudo-elements (`::before`), two pseudos on one compound (`:checked:hover`), `@media`/`@import`/other at-rules.
 
 ## Cascade
 
@@ -53,8 +53,8 @@ Layers, low to high: `DG_STYLE_LAYER_DEFAULT` (built-in sheet) < `THEME` (a them
 | `padding` `margin` | 1-4 lengths |
 | `padding-left` `padding-right` `padding-top` `padding-bottom` `margin-left` `margin-right` `margin-top` `margin-bottom` | px |
 | `gap` | px |
-| `flex-grow` `flex-shrink` `flex-basis` | number / px |
-| `flex-direction` | `row` `column` (the reverse values are accepted but not implemented; `stack` is a node property, not CSS) |
+| `flex-grow` `flex-shrink` `flex-basis` | number / px (`flex-grow` accepts decimals such as `1.5`, 0..1000) |
+| `flex-direction` | `row` `column` `row-reverse` `column-reverse` (plain rows/columns; `stack` is a node property, not CSS) |
 | `justify-content` | `flex-start` `flex-end` `center` `space-between` `space-around` `space-evenly` (+ `start` `end`) |
 | `align-items` | `flex-start` `flex-end` `center` `stretch` `baseline` (+ `start` `end`) |
 | `align-self` | `auto` `flex-start` `flex-end` `center` `stretch` |
@@ -72,6 +72,6 @@ Layers, low to high: `DG_STYLE_LAYER_DEFAULT` (built-in sheet) < `THEME` (a them
 
 ## Not supported
 
-`@media`, `@import`, `@font-face`, `calc()`/`min()`/`max()`, `!important`, custom properties other than the token form `var(--token)`, pseudo-elements, attribute selectors, `:not()`/`:focus-within`, multiple backgrounds, radial/conic gradients, `transform`, backdrop (frosted-glass) blur, window transparency, new size/layout token families. See [limitations](../limitations.md).
+`@media`, `@import`, `@font-face`, `calc()`/`min()`/`max()`, `!important`, custom properties other than the token form `var(--token)`, pseudo-elements, attribute selectors, `:not()`, multiple backgrounds, radial/conic gradients, `transform`, backdrop (frosted-glass) blur, window transparency, new size/layout token families. See [limitations](../limitations.md).
 
 See also: [component styling reference](components-styling.md) (selectors, parts and states of every built-in component), [theming guide](../guide/theming.md), [theme tokens](theme-tokens.generated.md), [properties](properties.md).

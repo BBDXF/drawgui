@@ -6,7 +6,7 @@ Flexbox 风格的布局，用属性控制（C：`dg_node_set_prop`；JS：`node.
 
 ## 容器
 
-`box` 默认是叶子（子节点叠放在左上角）。写 `direction`（`row`/`column`）变成容器，之后 `justify`、`align`、`gap`、`main_size` 生效；`wrap=true` 换行（再加 `run_gap`、`align_content`）。变成容器后不能变回叶子；`row_reverse`/`column_reverse`、`align: baseline` 未实现（`DG_ERR_UNSUPPORTED`）。
+`box` 默认是叶子（子节点叠放在左上角）。写 `direction`（`row`/`column`）变成容器，之后 `justify`、`align`、`gap`、`main_size` 生效；`wrap=true` 换行（再加 `run_gap`、`align_content`）。变成容器后不能变回叶子；`row_reverse`/`column_reverse` 对普通行/列做镜像（不支持换行容器和 stack）；`grow` 可写小数权重（0..1000，三位小数）；`align: baseline` 未实现（`DG_ERR_UNSUPPORTED`）。
 
 ```js
 const bar = ui.box(root, { direction: "row", gap: 8, align: "center", padding_l: 12 });

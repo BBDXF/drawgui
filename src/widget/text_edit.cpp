@@ -276,7 +276,9 @@ bool insert(TextEditState& state, std::string_view input, bool allow_newline) {
   if (committing) {
     reset_composition(state);
   }
-  std::string sanitized = sanitize_insertable(input, allow_newline);
+  std::string sanitized = (state.tab_inserts && input == "\t")
+                              ? std::string("\t")
+                              : sanitize_insertable(input, allow_newline);
   const std::optional<TextSelection> range =
       state.selection_anchor.has_value()
           ? std::optional(normalize(state.cursor, *state.selection_anchor))
@@ -546,7 +548,66 @@ bool cancel_composition(TextEditState& state) {
   return true;
 }
 
+namespace {
+std::string utf8_of(std::uint32_t cp) {
+  std::string out;
+  if (cp < 0x80) {
+    out += static_cast<char>(cp);
+  } else if (cp < 0x800) {
+    out += static_cast<char>(0xC0 | (cp >> 6));
+    out += static_cast<char>(0x80 | (cp & 0x3F));
+  } else if (cp < 0x10000) {
+    out += static_cast<char>(0xE0 | (cp >> 12));
+    out += static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
+    out += static_cast<char>(0x80 | (cp & 0x3F));
+  } else {
+    out += static_cast<char>(0xF0 | (cp >> 18));
+    out += static_cast<char>(0x80 | ((cp >> 12) & 0x3F));
+    out += static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
+    out += static_cast<char>(0x80 | (cp & 0x3F));
+  }
+  return out;
+}
+}  // namespace
+
+std::string masked_text(const std::string& text, std::uint32_t mask_char) {
+  std::string out;
+  const std::string glyph = utf8_of(mask_char);
+  const std::size_t graphemes = grapheme_boundaries(text).size();
+  for (std::size_t i = 1; i < graphemes; ++i) {
+    out += glyph;
+  }
+  return out;
+}
+
+namespace {
+Projection masked_projection(const Projection& in, std::uint32_t mask_char) {
+  const std::size_t glyph = utf8_of(mask_char).size();
+  const auto map = [&](int offset) {
+    int count = 0;
+    const std::vector<int> bounds = grapheme_boundaries(in.text);
+    for (std::size_t i = 1; i < bounds.size(); ++i) {
+      if (bounds[i] <= offset) {
+        ++count;
+      }
+    }
+    return count * static_cast<int>(glyph);
+  };
+  Projection out;
+  out.text = masked_text(in.text, mask_char);
+  out.cursor = map(in.cursor);
+  if (in.highlight.has_value()) {
+    out.highlight = TextSelection{map(in.highlight->start), map(in.highlight->end)};
+  }
+  if (in.underline.has_value()) {
+    out.underline = TextSelection{map(in.underline->start), map(in.underline->end)};
+  }
+  return out;
+}
+}  // namespace
+
 Projection display_projection(const TextEditState& state) {
+  Projection plain = [&]() -> Projection {
   if (!state.composing) {
     return Projection{state.text, state.cursor, selection(state), std::nullopt};
   }
@@ -566,6 +627,8 @@ Projection display_projection(const TextEditState& state) {
       state.composition_replace_start,
       state.composition_replace_start + static_cast<int>(state.composition_text.size())};
   return projection;
+  }();
+  return state.mask_char != 0 ? masked_projection(plain, state.mask_char) : plain;
 }
 
 }  // namespace dg::text_edit

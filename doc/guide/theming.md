@@ -69,6 +69,10 @@ The token override path (`dg_app_set_tokens`, `…_file`, the pair's `theme.json
 
 `icon-color: <color>` (alias of `image-tint`; literal with alpha, `var(--color-x)` or `currentColor`) tints an `icon` / `image` node and animates in a `transition`. A button's icon is its `.icon` part: `.dg-button .icon { icon-color: var(--color-primary); }` (default `currentColor`, i.e. the button text colour). Follow a state of the button with an ancestor-state selector: `.dg-button:hover .icon { icon-color: var(--color-primary); }` (also `:checked`, `:active`, `:focus`, `:selected`). Menu / tab / dropdown items have no icons in this version. `font-family` is also settable from stylesheets (first family; falls back to the app's registered fonts).
 
+### Window background and reading tokens
+
+A window whose `background_argb` is 0 (the JS default) is cleared with the active theme's `color.surface` before the first frame, so there is no flash of a default colour; pass `DG_WINDOW_FLAG_NO_THEME_BACKGROUND` (or an explicit colour) to opt out. `dg_app_get_token_color(app, token_id, &argb)` returns the resolved colour of any colour token for the active theme, variant and app overrides (`DG_ERR_NOT_FOUND` for an unknown token), e.g. to colour app chrome.
+
 ## External theme packs
 
 A theme directory or zip is treated as untrusted input: after path normalization it must not fall outside the pack (including via symlink detours), `theme.json` ≤ 1 MiB, a single resource ≤ 4 MiB, at most 256 resources and 32 MiB in total. Theme resources support bitmaps only; SVG is not parsed. An unknown token name or a type mismatch makes loading fail rather than being skipped silently. The failure reason is in `dg_theme_err` and `dg_last_error()`.

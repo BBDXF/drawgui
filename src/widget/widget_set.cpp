@@ -1257,7 +1257,11 @@ void WidgetSet::text_field_refresh_display(RenderTree& tree, const FontCatalog& 
 
   if (!focused) {
     widget.scroll_x = 0;
-    content_style.text = ellipsize(fonts, font, size, widget.edit.text, visible_width);
+    content_style.text = ellipsize(
+        fonts, font, size,
+        widget.edit.mask_char != 0 ? text_edit::masked_text(widget.edit.text, widget.edit.mask_char)
+                                   : widget.edit.text,
+        visible_width);
     tree.set_text(widget.content, content_style);
     // The content child's own box must be wide enough to hold what it
     // paints - paint_text() clips to ITS OWN NODE's bounds, which is a different clip than the
@@ -1599,6 +1603,20 @@ void WidgetSet::editor_set_max_length(NodeId id, int max_graphemes) {
   Widget* widget = find(id);
   if (widget != nullptr && is_editable_text(widget->kind)) {
     widget->edit.max_graphemes = std::max(0, max_graphemes);
+  }
+}
+
+void WidgetSet::editor_set_tab_inserts(NodeId id, bool on) {
+  Widget* widget = find(id);
+  if (widget != nullptr && widget->kind == WidgetKind::kTextArea) {
+    widget->edit.tab_inserts = on;
+  }
+}
+
+void WidgetSet::editor_set_mask(NodeId id, std::uint32_t mask_char) {
+  Widget* widget = find(id);
+  if (widget != nullptr && is_editable_text(widget->kind)) {
+    widget->edit.mask_char = mask_char;
   }
 }
 

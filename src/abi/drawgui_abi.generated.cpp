@@ -494,6 +494,22 @@ extern "C" DG_EXPORT int32_t dg_app_clear_stylesheets(dg_app_t* app, int32_t lay
   }
 }
 
+extern "C" DG_EXPORT int32_t dg_app_get_token_color(dg_app_t* app, uint32_t token_id,
+                                                    uint32_t* out_argb) {
+  try {
+    return dg::abi::app_get_token_color(app, token_id, out_argb);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_app_get_token_color: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_app_get_token_color: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_app_get_token_color: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
 extern "C" DG_EXPORT int32_t dg_app_clear_tokens(dg_app_t* app) {
   try {
     return dg::abi::app_clear_tokens(app);
