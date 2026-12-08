@@ -2,6 +2,8 @@
 
 #include <array>
 #include <cstdint>
+#include <filesystem>
+#include <fstream>
 #include <cstring>
 #include <string>
 #include <doctest/doctest.h>
@@ -303,6 +305,60 @@ TEST_SUITE("abi component registry") {
     }
     CHECK(changed_inside > 0);
     CHECK(changed_outside == 0);
+  }
+
+  TEST_CASE("location loading: stylesheet/tokens from a mounted dir or a file path; missing is NOT_FOUND; clear reloads") {
+    const Reg r;
+    namespace fs = std::filesystem;
+    const fs::path dir = fs::temp_directory_path() / "dg_loc_test";
+    fs::create_directories(dir / "style");
+    const auto write = [](const fs::path& p, const char* text) { std::ofstream(p, std::ios::binary) << text; };
+    write(dir / "style" / "user.css", ".mark { background-color: #112233; }");
+    write(dir / "tokens.json", R"({"schema_version":1,"name":"t","base":{},"variants":{"light":{"color.primary":"#112233FF"},"dark":{"color.primary":"#112233FF"}}})");
+    CHECK(dg_res_exists(r.app, "style/nope.css") == 0);
+    CHECK(dg_app_load_stylesheet_file(r.app, "style/nope.css", DG_STYLE_LAYER_APP) == DG_ERR_NOT_FOUND);
+    CHECK(dg_app_set_tokens_file(r.app, (dir / "missing.json").string().c_str()) == DG_ERR_NOT_FOUND);
+    // a file-system path
+    CHECK(dg_res_exists(r.app, (dir / "style" / "user.css").string().c_str()) == 1);
+    CHECK(dg_app_load_stylesheet_file(r.app, (dir / "style" / "user.css").string().c_str(), DG_STYLE_LAYER_APP) >= 0);
+    // a pack-relative path through a mounted dir
+    const int mount = dg_res_mount_dir(dir.string().c_str(), 10);
+    REQUIRE(mount > 0);
+    CHECK(dg_res_exists(r.app, "style/user.css") == 1);
+    CHECK(dg_app_load_stylesheet_file(r.app, "style/user.css", DG_STYLE_LAYER_APP) >= 0);
+    dg_node_t* box = dg_create(r.root, DG_COMPONENT_BOX, nullptr, nullptr, 0);
+    REQUIRE(box != nullptr);
+    REQUIRE(dg_node_set_class(box, "mark") == DG_ERR_OK);
+    dg_node_t* btn = dg_create(r.root, DG_COMPONENT_BUTTON, nullptr, nullptr, 0);
+    REQUIRE(btn != nullptr);
+    const auto bg = [&](dg_node_t* n) {
+      dg_value v{};
+      v.size = sizeof(v);
+      REQUIRE(dg_node_get_prop(n, DG_PROP_BACKGROUND_COLOR, &v) == DG_ERR_OK);
+      return v.bits;
+    };
+    const auto pump = [&]() {
+      for (int i = 0; i < 3; ++i) {
+        REQUIRE(dg_wait_events(r.app, 10) >= 0);
+        dg_event events[32];
+        (void)dg_poll_events(r.app, events, 32);
+      }
+    };
+    pump();
+    const std::uint32_t themed = bg(btn);
+    CHECK(bg(box) == 0xFF112233U);
+    CHECK(dg_app_set_tokens_file(r.app, "tokens.json") == DG_ERR_OK);
+    pump();
+    CHECK(bg(btn) == 0xFF112233U);
+    CHECK(dg_app_clear_tokens(r.app) == DG_ERR_OK);
+    pump();
+    CHECK(bg(btn) == themed);
+    CHECK(dg_app_clear_stylesheets(r.app, DG_STYLE_LAYER_APP) == DG_ERR_OK);
+    pump();
+    CHECK(bg(box) != 0xFF112233U);
+    CHECK(dg_app_clear_stylesheets(r.app, 99) == DG_ERR_INVALID_ARGUMENT);
+    CHECK(dg_res_unmount(mount) == DG_ERR_OK);
+    fs::remove_all(dir);
   }
 
   TEST_CASE("a background transition from transparent keeps the target hue (no dark grey midway)") {

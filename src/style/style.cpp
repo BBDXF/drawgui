@@ -1209,6 +1209,25 @@ void Engine::add_rule(Rule&& rule) {
   rules_.push_back(std::move(rule));
 }
 
+void Engine::clear_layer(Layer layer) {
+  std::vector<Rule> keep;
+  for (Rule& r : rules_) {
+    if (r.layer != static_cast<std::uint8_t>(layer)) {
+      keep.push_back(std::move(r));
+    }
+  }
+  rules_.clear();
+  by_name_.clear();
+  by_class_.clear();
+  by_type_.clear();
+  universal_.clear();
+  has_combinators_ = false;
+  for (Rule& r : keep) {
+    r.order = static_cast<std::uint32_t>(rules_.size());
+    add_rule(std::move(r));
+  }
+}
+
 void Engine::warn(int line, const std::string& msg) {
   std::string m = (sheet_name_.empty() ? std::string("<stylesheet>") : sheet_name_) + ":" +
                   std::to_string(line) + ": " + msg;

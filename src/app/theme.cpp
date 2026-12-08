@@ -1,6 +1,7 @@
 // The active theme: resolving colours from it (else from the builtin theme,
 // dark variant), and re-applying it to every open window when it changes.
 
+#include <algorithm>
 #include <memory>
 #include <optional>
 #include <utility>
@@ -135,6 +136,21 @@ Status App::set_tokens(std::string_view json, std::string* error) {
   return Status::kOk;
 }
 
+void App::clear_tokens() {
+  if (!state_->app_tokens) {
+    return;
+  }
+  state_->app_tokens.reset();
+  state_->theme = state_->theme_base;
+  if (state_->theme == nullptr) {  // no theme was set: the builtin is the base again
+    auto builtin = dg::load_builtin_theme();
+    if (builtin.has_value()) {
+      state_->theme = std::make_shared<Theme>(std::move(builtin).value());
+    }
+  }
+  app_detail::reapply_theme(*state_);
+}
+
 void App::set_theme(std::shared_ptr<const Theme> theme, ThemeVariant variant) {
   state_->theme_base = theme;
   state_->theme = state_->app_tokens && theme ? overlay_tokens(*theme, *state_->app_tokens)
@@ -208,6 +224,22 @@ Status App::load_stylesheet(std::string_view css, std::string* error, int layer)
     return Status::kInvalidArgument;
   }
   return Status::kOk;
+}
+
+void App::clear_stylesheets(int layer) {
+  const auto lyr = static_cast<dg::style::Layer>(std::clamp(layer, 0, 2));
+  auto& sheets = state_->stylesheets;
+  sheets.erase(std::remove_if(sheets.begin(), sheets.end(),
+                              [&](const auto& s) { return s.first == lyr; }),
+               sheets.end());
+  for (const std::unique_ptr<Window>& handle : state_->windows) {
+    app_detail::WinState& window = handle->impl();
+    if (window.closed || window.style == nullptr) {
+      continue;
+    }
+    window.style->clear_layer(lyr);
+    app_detail::style_restyle_all(window);
+  }
 }
 
 }  // namespace dg

@@ -110,7 +110,7 @@ for (const k of ["success", "warning", "danger", "info"]) {
   const b = make("button", rs, { text: k, width: 100, height: 36 });
   dg.dg_node_set_class(b.handle, k);
 }
-const grad = make("box", rs, { width: 160, height: 36, borderRadius: 8 });
+const grad = make("box", rs, { width: 160, height: 36 });
 ui_set_gradient(grad);
 const r2 = grid("Choices");
 const check = make("checkbox", r2, { text: "Checkbox", checked: true });

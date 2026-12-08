@@ -35,6 +35,17 @@ fonts/  images/  i18n/   free for the app
   whole mount fail (`DG_ERR_INVALID_ARGUMENT`, reason in `dg_last_error()`). Read paths are checked
   the same way.
 
+## Text config files: stylesheets and tokens (ABI 0.35)
+
+| Function | Purpose |
+|---|---|
+| `dg_res_exists(app, location)` | 1 / 0: does the location resolve (cheap check for an optional file) |
+| `dg_app_load_stylesheet_file(app, location, layer)` | `dg_app_load_stylesheet()` from a location |
+| `dg_app_set_tokens_file(app, location)` | `dg_app_set_tokens()` from a location |
+| `dg_app_clear_stylesheets(app, layer)` / `dg_app_clear_tokens(app)` | hot reload: drop what the app loaded |
+
+`location` = a pack-relative path (mounts by priority, then the builtin pack — so an embedded pack works) or, if no pack has it, a file-system path. Recommended: ship `style/default.css` and `tokens.json` in the embedded pack, then load `user.css` / `user.json` from the data dir after them (later wins). See [theming](guide/theming.md) and `examples/10_user_files`.
+
 ## `drawgui_pack`
 
 ```

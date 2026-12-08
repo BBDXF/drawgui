@@ -396,6 +396,11 @@ std::int32_t node_set_prop_state(dg_node_t* node, std::uint16_t prop_id, std::ui
 std::int32_t node_add_class(dg_node_t* node, const char* cls);
 std::int32_t node_remove_class(dg_node_t* node, const char* cls);
 std::int32_t app_set_tokens(dg_app_t* app, const char* json, std::uint32_t len);
+std::int32_t res_exists(dg_app_t* app, const char* location);
+std::int32_t app_load_stylesheet_file(dg_app_t* app, const char* location, std::int32_t layer);
+std::int32_t app_set_tokens_file(dg_app_t* app, const char* location);
+std::int32_t app_clear_stylesheets(dg_app_t* app, std::int32_t layer);
+std::int32_t app_clear_tokens(dg_app_t* app);
 std::int32_t app_load_stylesheet(dg_app_t* app, const char* css, std::int32_t layer);
 std::int32_t node_set_image_id(dg_node_t* node, std::int32_t image_id);
 std::int32_t node_set_icon(dg_node_t* node, std::int32_t image_id);

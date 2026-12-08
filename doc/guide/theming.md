@@ -46,6 +46,19 @@ dg_app_set_tokens(app, "{...}", len);                           // app-level ove
 
 Hot reload: `load_dir`/`load_memory` again, then `dg_app_set_theme`. Size tokens are read when a widget is created, so set the theme before building the UI; switching integer tokens relayouts, color tokens do not. Popups are not repainted on switch (see [popups.md](popups.md)).
 
+### Loading from files, embedded packs and the data dir
+
+`dg_app_load_stylesheet_file(app, location, layer)` and `dg_app_set_tokens_file(app, location)` (JS: `ui.loadStyleFile`, `ui.setTokensFile`) take a **location** instead of text. It resolves like `dg_res_read`: a pack-relative path (`"style/user.css"`) through the mounted packs by priority and then the builtin pack — which covers the pack embedded in the exe (`dgjs_mount_embedded_pack`, `dg_res_mount_memory`), a `.dgpack` and a directory mounted with `dg_res_mount_dir` — and otherwise the string is read as a file-system path (absolute, or relative to the working directory). Limits: 1 MiB per file; pack paths are checked like any pack read. Results: `DG_ERR_NOT_FOUND` for a missing file, `DG_ERR_INVALID_ARGUMENT` for an over-size file or a bad document / dropped rule (valid rules still apply). `dg_res_exists(app, location)` (`ui.resExists`) is the cheap check for optional files. A whole theme still loads through `dg_theme_load_dir` / `dg_theme_load_pack`.
+
+Precedence is unchanged: stylesheet layers default < theme < app (load order decides inside a layer), tokens default < theme < app, and repeated loads accumulate, so **load the embedded defaults first, then the user files** and the later one wins:
+
+```js
+for (const loc of ["style/default.css", "user.css"]) if (ui.resExists(app, loc)) ui.loadStyleFile(app, loc);
+if (ui.resExists(app, "user.json")) ui.setTokensFile(app, "user.json");
+```
+
+Hot reload: `dg_app_clear_stylesheets(app, layer)` (the built-in default sheet stays) and `dg_app_clear_tokens(app)` drop what the app loaded; load the files again. Example: `examples/10_user_files`.
+
 ## External theme packs
 
 A theme directory or zip is treated as untrusted input: after path normalization it must not fall outside the pack (including via symlink detours), `theme.json` ≤ 1 MiB, a single resource ≤ 4 MiB, at most 256 resources and 32 MiB in total. Theme resources support bitmaps only; SVG is not parsed. An unknown token name or a type mismatch makes loading fail rather than being skipped silently. The failure reason is in `dg_theme_err` and `dg_last_error()`.

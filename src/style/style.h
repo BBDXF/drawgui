@@ -161,6 +161,9 @@ class Engine {
   void invalidate_subtree(NodeId id, bool rematch = false);
   void invalidate(NodeId id);
 
+  // Drops every rule of `layer` (rebuilds the buckets; callers then restyle_all).
+  void clear_layer(Layer layer);
+
   [[nodiscard]] bool pending() const { return !dirty_.empty(); }
   void flush();
   // Theme switch / new sheet: everything under `root`, parents first.

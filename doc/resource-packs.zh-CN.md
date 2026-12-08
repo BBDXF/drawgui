@@ -28,6 +28,17 @@ fonts/  images/  i18n/   留给应用自由使用
 * drawgui 自己从不挂载任何东西；由应用决定挂载哪些包、用什么优先级（覆盖 = 以更高优先级挂载你的包）。
 * **不可信 zip**：含绝对路径、`..`、反斜杠、盘符或空段的条目、加密条目、超过 50000 个条目、单个文件 > 64 MiB 或解压总量 > 512 MiB，都会使整个挂载失败（`DG_ERR_INVALID_ARGUMENT`，原因在 `dg_last_error()`）。读取路径也按同样方式检查。
 
+## 文本配置文件：样式表与 token（ABI 0.35）
+
+| 函数 | 作用 |
+|---|---|
+| `dg_res_exists(app, location)` | 1 / 0：位置是否能解析（检查可选文件是否存在） |
+| `dg_app_load_stylesheet_file(app, location, layer)` | 从位置执行 `dg_app_load_stylesheet()` |
+| `dg_app_set_tokens_file(app, location)` | 从位置执行 `dg_app_set_tokens()` |
+| `dg_app_clear_stylesheets(app, layer)` / `dg_app_clear_tokens(app)` | 热重载：清掉应用加载的内容 |
+
+`location` = 资源包内相对路径（按优先级查已挂载包，再查内置包，所以内嵌包可用），包里没有时按文件系统路径读取。推荐：把 `style/default.css`、`tokens.json` 放进内嵌包，再在其后加载数据目录里的 `user.css` / `user.json`（后者生效）。见 [主题指南](guide/theming.zh-CN.md) 与 `examples/10_user_files`。
+
 ## `drawgui_pack`
 
 ```

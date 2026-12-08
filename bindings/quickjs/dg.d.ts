@@ -141,6 +141,11 @@ export function dg_res_mount_memory(bytes: ArrayBuffer | ArrayBufferView | null,
 export function dg_res_mount_dir(dir: string | null, priority: number): number;
 export function dg_res_unmount(mount_id: number): number;
 export function dg_res_read(app: dg_app_t | null, path: string | null): { status: number; text: string };
+export function dg_res_exists(app: dg_app_t | null, location: string | null): number;
+export function dg_app_load_stylesheet_file(app: dg_app_t | null, location: string | null, layer: number): number;
+export function dg_app_set_tokens_file(app: dg_app_t | null, location: string | null): number;
+export function dg_app_clear_stylesheets(app: dg_app_t | null, layer: number): number;
+export function dg_app_clear_tokens(app: dg_app_t | null): number;
 export function dg_app_load_icon(app: dg_app_t | null, name: string | null, style: string | null, svg_tint_argb: number): number;
 export function dg_theme_load_pack(app: dg_app_t | null, name: string | null): { value: dg_theme_t | null; err: { status: number } };
 export function dg_theme_load_dir(app: dg_app_t | null, dir: string | null): { value: dg_theme_t | null; err: { status: number } };

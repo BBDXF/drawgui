@@ -46,6 +46,19 @@ dg_app_set_tokens(app, "{...}", len);                           // app 层覆盖
 
 热重载：重新 `load_dir`/`load_memory`，再 `dg_app_set_theme`。尺寸类 token 在控件创建时读取，所以应先设主题再建 UI；整数 token 切换会重排，颜色 token 不会。弹层不随切换重绘（见 [popups.md](popups.zh-CN.md)）。
 
+### 从文件、内嵌资源包和数据目录加载
+
+`dg_app_load_stylesheet_file(app, location, layer)` 和 `dg_app_set_tokens_file(app, location)`（JS：`ui.loadStyleFile`、`ui.setTokensFile`）接收**位置**而不是文本。位置的解析方式与 `dg_res_read` 相同：先把它当作资源包内相对路径（`"style/user.css"`），按优先级查已挂载的资源包，再查内置包——因此内嵌在 exe 里的包（`dgjs_mount_embedded_pack`、`dg_res_mount_memory`）、`.dgpack` 以及用 `dg_res_mount_dir` 挂载的目录都适用；都没有时再把字符串当作文件系统路径（绝对路径，或相对工作目录）。限制：单文件 1 MiB；包内路径与其它包读取一样做安全检查。返回值：文件不存在为 `DG_ERR_NOT_FOUND`，文件过大或文档有误/规则被丢弃为 `DG_ERR_INVALID_ARGUMENT`（有效规则仍生效）。`dg_res_exists(app, location)`（`ui.resExists`）可低成本检查可选文件是否存在。整套主题仍用 `dg_theme_load_dir` / `dg_theme_load_pack` 加载。
+
+优先级不变：样式表层 default < theme < app（同层内按加载顺序），token 为 default < theme < app，多次加载会累加；所以**先加载内嵌默认，再加载用户文件**，后者生效：
+
+```js
+for (const loc of ["style/default.css", "user.css"]) if (ui.resExists(app, loc)) ui.loadStyleFile(app, loc);
+if (ui.resExists(app, "user.json")) ui.setTokensFile(app, "user.json");
+```
+
+热重载：`dg_app_clear_stylesheets(app, layer)`（内置默认样式表保留）和 `dg_app_clear_tokens(app)` 会清掉应用加载的内容，然后重新加载文件即可。示例：`examples/10_user_files`。
+
 ## 外部主题包
 
 主题目录或 zip 被当作不可信输入：路径规范化后不能落在包外（含符号链接绕行），`theme.json` ≤ 1 MiB，单资源 ≤ 4 MiB，最多 256 个资源、总计 32 MiB。主题资源只支持位图，不解析 SVG。未知 token 名或类型不匹配使加载失败，不会静默跳过。失败原因在 `dg_theme_err` 与 `dg_last_error()`。

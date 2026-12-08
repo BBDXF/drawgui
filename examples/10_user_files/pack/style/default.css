@@ -1,0 +1,2 @@
+/* Shipped defaults (inside the exe's pack). A user.css next to the exe overrides them. */
+.hello { background: linear-gradient(to right, var(--color-primary), var(--color-primary-subtle)); color: var(--color-on-primary); padding: 16px; }

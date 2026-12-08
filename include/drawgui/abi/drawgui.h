@@ -37,13 +37,13 @@
 extern "C" {
 #endif
 
-/* MAJOR<<16 | MINOR. Current build: 0.34
+/* MAJOR<<16 | MINOR. Current build: 0.35
  * (design.md section 5.8 decision 4). Compare dg_abi_version() against
  * this at link time if the two might disagree (a plugin scenario);
  * this project's own examples do not, because they always link the
  * library they were built against. */
 #define DG_ABI_VERSION_MAJOR 0u
-#define DG_ABI_VERSION_MINOR 34u
+#define DG_ABI_VERSION_MINOR 35u
 
 /* -- Opaque handle types --------------------------------------------------- */
 
@@ -2230,6 +2230,39 @@ DG_EXPORT int32_t dg_res_unmount(int32_t mount_id);
 /* for an unsafe path or cap > 0 with a null buf. */
 DG_EXPORT int32_t dg_res_read(dg_app_t* app, const char* path, char* buf, uint32_t cap,
                               uint32_t* out_len);
+
+/* ABI 0.35: 1 if `location` resolves (see dg_app_load_stylesheet_file()), 0 if */
+/* it does not - the cheap check for an optional file (user.css, user.json). */
+/* DG_ERR_INVALID_ARGUMENT for a null/empty location. */
+DG_EXPORT int32_t dg_res_exists(dg_app_t* app, const char* location);
+
+/* ABI 0.35: dg_app_load_stylesheet() from a LOCATION. `location` is resolved */
+/* like dg_res_read(): a pack-relative path ("style/user.css") through the */
+/* mounted packs by priority, then the builtin pack - this covers an embedded */
+/* pack (dg_res_mount_memory / dgjs_mount_embedded_pack), a pack zip and a dir */
+/* mounted with dg_res_mount_dir; if no pack has it, `location` is read as a */
+/* file-system path (absolute or relative to the working directory; the only way */
+/* an absolute path resolves). Max 1 MiB. DG_ERR_NOT_FOUND when nothing is */
+/* there, DG_ERR_INVALID_ARGUMENT for an over-size file, bad layer, or CSS with */
+/* a dropped rule (as dg_app_load_stylesheet(); valid rules still apply). Calls */
+/* accumulate: load embedded defaults first, then user files; later wins inside */
+/* a layer. */
+DG_EXPORT int32_t dg_app_load_stylesheet_file(dg_app_t* app, const char* location,
+                                              int32_t layer);
+
+/* ABI 0.35: dg_app_set_tokens() from a LOCATION (same resolution, size cap and */
+/* DG_ERR_NOT_FOUND / DG_ERR_INVALID_ARGUMENT as dg_app_load_stylesheet_file()). */
+/* Calls accumulate; later keys win. */
+DG_EXPORT int32_t dg_app_set_tokens_file(dg_app_t* app, const char* location);
+
+/* ABI 0.35: drops every stylesheet loaded into `layer` (DG_STYLE_LAYER_*) and */
+/* restyles; the hot-reload half (then load the files again). The built-in */
+/* default sheet is never removed. */
+DG_EXPORT int32_t dg_app_clear_stylesheets(dg_app_t* app, int32_t layer);
+
+/* ABI 0.35: drops every dg_app_set_tokens() override (back to the active theme) */
+/* and repaints; hot reload = clear, then set again. */
+DG_EXPORT int32_t dg_app_clear_tokens(dg_app_t* app);
 
 /* ABI 0.8: loads the icon `name` ("add", or "set/add" for a set other than the */
 /* default "fluent") from icons/<set>/<style>/<name>.svg of the mounted packs */

@@ -433,6 +433,82 @@ extern "C" DG_EXPORT int32_t dg_res_read(dg_app_t* app, const char* path, char* 
   }
 }
 
+extern "C" DG_EXPORT int32_t dg_res_exists(dg_app_t* app, const char* location) {
+  try {
+    return dg::abi::res_exists(app, location);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_res_exists: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_res_exists: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_res_exists: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_app_load_stylesheet_file(dg_app_t* app, const char* location,
+                                                         int32_t layer) {
+  try {
+    return dg::abi::app_load_stylesheet_file(app, location, layer);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_app_load_stylesheet_file: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_app_load_stylesheet_file: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_app_load_stylesheet_file: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_app_set_tokens_file(dg_app_t* app, const char* location) {
+  try {
+    return dg::abi::app_set_tokens_file(app, location);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_app_set_tokens_file: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_app_set_tokens_file: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_app_set_tokens_file: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_app_clear_stylesheets(dg_app_t* app, int32_t layer) {
+  try {
+    return dg::abi::app_clear_stylesheets(app, layer);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_app_clear_stylesheets: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_app_clear_stylesheets: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_app_clear_stylesheets: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_app_clear_tokens(dg_app_t* app) {
+  try {
+    return dg::abi::app_clear_tokens(app);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_app_clear_tokens: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_app_clear_tokens: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_app_clear_tokens: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
 extern "C" DG_EXPORT int32_t dg_app_load_icon(dg_app_t* app, const char* name,
                                               const char* style, uint32_t svg_tint_argb) {
   try {

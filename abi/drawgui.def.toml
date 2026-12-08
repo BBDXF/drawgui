@@ -323,6 +323,7 @@ schema_version = 1
 #        CLOSE reason, focus trap + restore, nested stack), dg_popup_set_anchor, DG_PROP_PLACEMENT/MODAL/OFFSET/DISMISS/OPEN/CLOSE_REASON.
 #   0.28 Components M9: DG_COMPONENT_DROPDOWN/MENU/MENUBAR/TOOLTIP/DIALOG/TABS on the popup layer and dg_model/ITEMS (dg_set_items, dg_model_attach, dg_popup_set_anchor,
 #        dg_component_part, ADD_ITEM/REMOVE_ITEM/SELECT/GET_VALUE), DG_PROP_TOOLTIP on every node, typed codepoint in DG_EVENT_KEY.key.
+#   0.35 dg_res_exists(), dg_app_load_stylesheet_file(), dg_app_set_tokens_file(), dg_app_clear_stylesheets(), dg_app_clear_tokens().
 #   0.34 dg_node_set_gradient() + stylesheet linear-gradient(); DG_PROP_IMAGE_BLUR (80).
 #   0.33 Theme tokens 58-81 (append-only): color.success/warning/danger/info (+ on-/-hover/-pressed/-subtle), color.primary-subtle, color.on-primary-subtle, color.surface-raised, color.surface-overlay; Button classes .success/.warning/.danger/.info.
 #   0.31 M12: dg_register_component() (app-defined kinds >= DG_COMPONENT_USER_BASE with declared props/events/methods and create/set_prop/call callbacks;
@@ -347,7 +348,7 @@ schema_version = 1
 #        hand-written dg_exp_* experimental header (no compatibility kept).
 [meta]
 abi_major = 0
-abi_minor = 34
+abi_minor = 35
 
 # --- Opaque handle types -----------------------------------------------------
 #
@@ -1272,6 +1273,41 @@ ret = "int32_t"
 impl = "res_read"
 params = [{ name = "app", type = "dg_app_t*" }, { name = "path", type = "const char*" }, { name = "buf", type = "char*" }, { name = "cap", type = "uint32_t" }, { name = "out_len", type = "uint32_t*" }]
 summary = "ABI 0.8: reads the file `path` (pack-relative, e.g. \"themes/ant/theme.json\") from the first mount that has it, then the builtin pack, with dg_node_get_text()'s two-trip shape: `out_len` (may be null) receives the full size, `buf` at most `cap` bytes. `app` may be null (mounts are process-wide). DG_ERR_NOT_FOUND when no pack has it, DG_ERR_INVALID_ARGUMENT for an unsafe path or cap > 0 with a null buf."
+
+[[function]]
+name = "dg_res_exists"
+ret = "int32_t"
+impl = "res_exists"
+params = [{ name = "app", type = "dg_app_t*" }, { name = "location", type = "const char*" }]
+summary = "ABI 0.35: 1 if `location` resolves (see dg_app_load_stylesheet_file()), 0 if it does not - the cheap check for an optional file (user.css, user.json). DG_ERR_INVALID_ARGUMENT for a null/empty location."
+
+[[function]]
+name = "dg_app_load_stylesheet_file"
+ret = "int32_t"
+impl = "app_load_stylesheet_file"
+params = [{ name = "app", type = "dg_app_t*" }, { name = "location", type = "const char*" }, { name = "layer", type = "int32_t" }]
+summary = "ABI 0.35: dg_app_load_stylesheet() from a LOCATION. `location` is resolved like dg_res_read(): a pack-relative path (\"style/user.css\") through the mounted packs by priority, then the builtin pack - this covers an embedded pack (dg_res_mount_memory / dgjs_mount_embedded_pack), a pack zip and a dir mounted with dg_res_mount_dir; if no pack has it, `location` is read as a file-system path (absolute or relative to the working directory; the only way an absolute path resolves). Max 1 MiB. DG_ERR_NOT_FOUND when nothing is there, DG_ERR_INVALID_ARGUMENT for an over-size file, bad layer, or CSS with a dropped rule (as dg_app_load_stylesheet(); valid rules still apply). Calls accumulate: load embedded defaults first, then user files; later wins inside a layer."
+
+[[function]]
+name = "dg_app_set_tokens_file"
+ret = "int32_t"
+impl = "app_set_tokens_file"
+params = [{ name = "app", type = "dg_app_t*" }, { name = "location", type = "const char*" }]
+summary = "ABI 0.35: dg_app_set_tokens() from a LOCATION (same resolution, size cap and DG_ERR_NOT_FOUND / DG_ERR_INVALID_ARGUMENT as dg_app_load_stylesheet_file()). Calls accumulate; later keys win."
+
+[[function]]
+name = "dg_app_clear_stylesheets"
+ret = "int32_t"
+impl = "app_clear_stylesheets"
+params = [{ name = "app", type = "dg_app_t*" }, { name = "layer", type = "int32_t" }]
+summary = "ABI 0.35: drops every stylesheet loaded into `layer` (DG_STYLE_LAYER_*) and restyles; the hot-reload half (then load the files again). The built-in default sheet is never removed."
+
+[[function]]
+name = "dg_app_clear_tokens"
+ret = "int32_t"
+impl = "app_clear_tokens"
+params = [{ name = "app", type = "dg_app_t*" }]
+summary = "ABI 0.35: drops every dg_app_set_tokens() override (back to the active theme) and repaints; hot reload = clear, then set again."
 
 [[function]]
 name = "dg_app_load_icon"

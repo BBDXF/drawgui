@@ -139,6 +139,8 @@ class App {
   // over the current theme (builtin when none), re-resolves and repaints all windows.
   // Persists across set_theme(); calls accumulate. kInvalidArgument (+`error`) on bad JSON.
   Status set_tokens(std::string_view json, std::string* error = nullptr);
+  // Drops every set_tokens() override (back to the active theme) and repaints.
+  void clear_tokens();
   // kNoActiveTheme when no theme is active.
   Status set_theme_variant(ThemeVariant variant);
   // Copy-on-write override of one token of the active theme.
@@ -156,6 +158,8 @@ class App {
   // `layer`: 0 default, 1 theme, 2 app (higher always wins; load order only
   // matters inside a layer).
   Status load_stylesheet(std::string_view css, std::string* error = nullptr, int layer = 2);
+  // Drops every load_stylesheet() text of `layer` (hot reload: clear, then load again).
+  void clear_stylesheets(int layer = 2);
 
   // -- Animation ---------------------------------------------------------
   // Reduced motion (the user's accessibility preference, read by the host):

@@ -62,6 +62,12 @@ export function createWindow(app: dg_app_t, opts?: WindowOptions): dg_window_t;
 export function loadStyle(app: dg_app_t, css: string, layer?: number): number;
 /** Theme-format JSON (string or object) merged over the theme. */
 export function setTokens(app: dg_app_t, json: string | object): number;
+/** Stylesheet from a location: pack-relative path (mounted/embedded packs), else a file path. 0 ok, ERR.NOT_FOUND if absent. */
+export function loadStyleFile(app: dg_app_t, location: string, layer?: number): number;
+/** Theme-format JSON tokens from a location (same resolution as loadStyleFile). */
+export function setTokensFile(app: dg_app_t, location: string): number;
+/** true when the location resolves (use for optional user files). */
+export function resExists(app: dg_app_t | null, location: string): boolean;
 export function color(v: Color): number;
 
 export type StateName = "normal" | "hover" | "active" | "focus" | "checked" | "selected" | "disabled";

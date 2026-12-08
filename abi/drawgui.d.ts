@@ -1107,6 +1107,33 @@ export declare namespace DrawguiAbi {
   // process-wide). DG_ERR_NOT_FOUND when no pack has it, DG_ERR_INVALID_ARGUMENT
   // for an unsafe path or cap > 0 with a null buf.
   function dg_res_read(app: dg_app_t | null, path: string | null, buf: Uint8Array | null, cap: number, out_len: Uint32Array | null): number;
+  // ABI 0.35: 1 if `location` resolves (see dg_app_load_stylesheet_file()), 0 if
+  // it does not - the cheap check for an optional file (user.css, user.json).
+  // DG_ERR_INVALID_ARGUMENT for a null/empty location.
+  function dg_res_exists(app: dg_app_t | null, location: string | null): number;
+  // ABI 0.35: dg_app_load_stylesheet() from a LOCATION. `location` is resolved
+  // like dg_res_read(): a pack-relative path ("style/user.css") through the
+  // mounted packs by priority, then the builtin pack - this covers an embedded
+  // pack (dg_res_mount_memory / dgjs_mount_embedded_pack), a pack zip and a dir
+  // mounted with dg_res_mount_dir; if no pack has it, `location` is read as a
+  // file-system path (absolute or relative to the working directory; the only way
+  // an absolute path resolves). Max 1 MiB. DG_ERR_NOT_FOUND when nothing is
+  // there, DG_ERR_INVALID_ARGUMENT for an over-size file, bad layer, or CSS with
+  // a dropped rule (as dg_app_load_stylesheet(); valid rules still apply). Calls
+  // accumulate: load embedded defaults first, then user files; later wins inside
+  // a layer.
+  function dg_app_load_stylesheet_file(app: dg_app_t | null, location: string | null, layer: number): number;
+  // ABI 0.35: dg_app_set_tokens() from a LOCATION (same resolution, size cap and
+  // DG_ERR_NOT_FOUND / DG_ERR_INVALID_ARGUMENT as dg_app_load_stylesheet_file()).
+  // Calls accumulate; later keys win.
+  function dg_app_set_tokens_file(app: dg_app_t | null, location: string | null): number;
+  // ABI 0.35: drops every stylesheet loaded into `layer` (DG_STYLE_LAYER_*) and
+  // restyles; the hot-reload half (then load the files again). The built-in
+  // default sheet is never removed.
+  function dg_app_clear_stylesheets(app: dg_app_t | null, layer: number): number;
+  // ABI 0.35: drops every dg_app_set_tokens() override (back to the active theme)
+  // and repaints; hot reload = clear, then set again.
+  function dg_app_clear_tokens(app: dg_app_t | null): number;
   // ABI 0.8: loads the icon `name` ("add", or "set/add" for a set other than the
   // default "fluent") from icons/<set>/<style>/<name>.svg of the mounted packs
   // and returns an image id exactly like dg_app_load_image() (same cache, same

@@ -9,6 +9,7 @@
 #   06_popups    JS     dropdown, menu/menubar, dialog, tooltip, tabs
 #   07_custom    JS     app stylesheet (ui.register: a custom component)
 #   08_platform  C      multi-window, custom titlebar, HiDPI, clipboard, drop
+#   10_user_files JS   embedded default.css + user.css / user.json overrides
 #   09_todo_ts/js TS/JS todo app: text_field, list provider, checkbox rows, register(); typed + JSDoc
 #
 # Every example has a self-check (C: --verify; JS: DG_VERIFY=1, which

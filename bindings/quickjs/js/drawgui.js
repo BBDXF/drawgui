@@ -125,6 +125,24 @@ export function setTokens(app, json) {
   return dg.dg_app_set_tokens(app, text);
 }
 
+/**
+ * Loads a stylesheet from a LOCATION (pack-relative path through the mounted / embedded packs, else a file-system
+ * path). Returns 0 on success, ERR.NOT_FOUND when absent (check with resExists first for optional files).
+ */
+export function loadStyleFile(app, location, layer = K.DG_STYLE_LAYER_APP) {
+  return dg.dg_app_load_stylesheet_file(app, location, layer);
+}
+
+/** App-tier tokens from a theme-format JSON file at a LOCATION (same resolution as loadStyleFile). */
+export function setTokensFile(app, location) {
+  return dg.dg_app_set_tokens_file(app, location);
+}
+
+/** true when `location` resolves (pack path or file) - the check for optional user files. */
+export function resExists(app, location) {
+  return dg.dg_res_exists(app, location) === 1;
+}
+
 export function color(v) {
   if (typeof v === "number") return v >>> 0;
   const m = /^#([0-9a-f]+)$/i.exec(v);

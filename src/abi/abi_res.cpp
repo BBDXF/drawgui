@@ -1,10 +1,13 @@
 // Resource packs at the C ABI (ABI 0.8): mounting, reading, icons, themes.
 #include <algorithm>
+#include <filesystem>
+#include <fstream>
 #include <cstdint>
 #include <string>
 #include <vector>
 
 #include "abi_impl.h"
+#include "abi_internal.h"
 #include "res/respack.h"
 
 namespace dg::abi {
@@ -18,7 +21,111 @@ std::int32_t mount_result(int id, const std::string& error, const char* fn) {
   return id;
 }
 
+// A text file "location": a pack-relative path (dg_res_read: mounts by priority, then the
+// builtin pack), else a file-system path. Absolute / `..` paths can only be file-system paths.
+constexpr std::uintmax_t kMaxTextFileBytes = 1U << 20;  // same cap as an external theme.json
+
+enum class LocResult { kOk, kMissing, kTooBig, kBad };
+
+LocResult read_location(const char* location, std::string& out, std::string& error) {
+  if (location == nullptr || *location == '\0') {
+    error = "empty location";
+    return LocResult::kBad;
+  }
+  if (dg::res::safe_path(location)) {
+    std::string e;
+    if (auto data = dg::res::read(location, e)) {
+      if (data->size() > kMaxTextFileBytes) {
+        error = std::string(location) + ": exceeds 1 MiB";
+        return LocResult::kTooBig;
+      }
+      out.assign(reinterpret_cast<const char*>(data->data()), data->size());
+      return LocResult::kOk;
+    }
+  }
+  std::error_code ec;
+  const std::filesystem::path path(location);
+  if (!std::filesystem::is_regular_file(path, ec)) {
+    error = std::string(location) + ": not found";
+    return LocResult::kMissing;
+  }
+  const std::uintmax_t size = std::filesystem::file_size(path, ec);
+  if (ec) {
+    error = std::string(location) + ": unreadable";
+    return LocResult::kBad;
+  }
+  if (size > kMaxTextFileBytes) {
+    error = std::string(location) + ": exceeds 1 MiB";
+    return LocResult::kTooBig;
+  }
+  std::ifstream in(path, std::ios::binary);
+  out.assign(static_cast<std::size_t>(size), '\0');
+  if (!in.read(out.data(), static_cast<std::streamsize>(size))) {
+    error = std::string(location) + ": unreadable";
+    return LocResult::kBad;
+  }
+  return LocResult::kOk;
+}
+
+std::int32_t loc_code(LocResult r) {
+  return r == LocResult::kMissing ? DG_ERR_NOT_FOUND : DG_ERR_INVALID_ARGUMENT;
+}
+
 }  // namespace
+
+std::int32_t res_exists(dg_app_t* /*app*/, const char* location) {
+  if (location == nullptr || *location == '\0') {
+    return DG_ERR_INVALID_ARGUMENT;
+  }
+  std::string text;
+  std::string error;
+  const LocResult r = read_location(location, text, error);
+  return r == LocResult::kMissing ? 0 : 1;  // present (even if over the cap): the load reports why
+}
+
+std::int32_t app_load_stylesheet_file(dg_app_t* app, const char* location, std::int32_t layer) {
+  std::string text;
+  std::string error;
+  const LocResult r = read_location(location, text, error);
+  if (r != LocResult::kOk) {
+    set_last_error("dg_app_load_stylesheet_file: " + error);
+    return loc_code(r);
+  }
+  return app_load_stylesheet(app, text.c_str(), layer);
+}
+
+std::int32_t app_set_tokens_file(dg_app_t* app, const char* location) {
+  std::string text;
+  std::string error;
+  const LocResult r = read_location(location, text, error);
+  if (r != LocResult::kOk) {
+    set_last_error("dg_app_set_tokens_file: " + error);
+    return loc_code(r);
+  }
+  return app_set_tokens(app, text.data(), static_cast<std::uint32_t>(text.size()));
+}
+
+std::int32_t app_clear_stylesheets(dg_app_t* app, std::int32_t layer) {
+  AppImpl* impl = app_of(app);
+  if (impl == nullptr) {
+    return DG_ERR_INVALID_HANDLE;
+  }
+  if (layer < DG_STYLE_LAYER_DEFAULT || layer > DG_STYLE_LAYER_APP) {
+    set_last_error("unknown style layer");
+    return DG_ERR_INVALID_ARGUMENT;
+  }
+  impl->app.clear_stylesheets(layer);
+  return DG_ERR_OK;
+}
+
+std::int32_t app_clear_tokens(dg_app_t* app) {
+  AppImpl* impl = app_of(app);
+  if (impl == nullptr) {
+    return DG_ERR_INVALID_HANDLE;
+  }
+  impl->app.clear_tokens();
+  return DG_ERR_OK;
+}
 
 std::int32_t res_mount_file(const char* path, std::int32_t priority) {
   if (path == nullptr) {
