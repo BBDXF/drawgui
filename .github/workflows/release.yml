@@ -18,7 +18,7 @@ on:
     inputs:
       version:
         description: 'Package version string'
-        default: '0.3.0-dev'
+        default: '0.4.0-dev'
   pull_request:
     paths: ['.github/workflows/release.yml']
 
@@ -38,7 +38,7 @@ jobs:
         run: |
           if [ "${GITHUB_REF_TYPE}" = tag ]; then v="${GITHUB_REF_NAME#v}";
           elif [ -n "${{ inputs.version }}" ]; then v="${{ inputs.version }}";
-          else v="0.3.0-pr"; fi
+          else v="0.4.0-pr"; fi
           echo "version=$v" >> "$GITHUB_OUTPUT"
 
       - name: Install toolchain
@@ -86,7 +86,7 @@ jobs:
           cp LICENSE README.md README.zh-CN.md "$d/"
           find third_party/skia-prebuilt -name 'LICENSE_SKIA' -print -quit | xargs -I{} cp {} "$d/LICENSE_SKIA" || true
           cat > "$d/PACKAGE.md" <<'EON'
-          # drawgui (Linux x64) - preview, ABI not frozen
+          # drawgui (Linux x64) - ABI not frozen (0.x)
 
           ## 内容 / Contents
           - lib/libdrawgui.so: 共享 C ABI 库（仅导出 dg_*，Skia 静态链接于内部）/ shared C ABI library (exports only dg_*; Skia linked statically inside)
@@ -183,7 +183,7 @@ jobs:
         run: |
           if [ "${GITHUB_REF_TYPE}" = tag ]; then v="${GITHUB_REF_NAME#v}";
           elif [ -n "${{ inputs.version }}" ]; then v="${{ inputs.version }}";
-          else v="0.3.0-pr"; fi
+          else v="0.4.0-pr"; fi
           echo "version=$v" >> "$GITHUB_OUTPUT"
 
       - name: Install SDL3 via vcpkg
@@ -294,7 +294,7 @@ jobs:
         run: |
           if [ "${GITHUB_REF_TYPE}" = tag ]; then v="${GITHUB_REF_NAME#v}";
           elif [ -n "${{ inputs.version }}" ]; then v="${{ inputs.version }}";
-          else v="0.3.0-pr"; fi
+          else v="0.4.0-pr"; fi
           echo "version=$v" >> "$GITHUB_OUTPUT"
 
       - name: Fetch Fluent UI System Icons (pinned 1.1.347)
@@ -344,7 +344,11 @@ jobs:
       - name: Notes
         run: |
           cat > notes.md <<'EOF'
-          ## drawgui ${{ github.ref_name }}（预览版 / Preview）
+          ## drawgui ${{ github.ref_name }}${{ contains(github.ref_name, '-') && '（预览版 / Preview）' || '' }}
+
+          ### v0.4.0 (ABI 0.32) - 首个正式版 / first stable-numbered release
+          - 汇总 preview.1–21 的全部内容（见下方各预览版说明）；组件、统一 API、TS/JSX/响应式层、主题（fluent2 / material3 / ant / shadcn，亮/暗）、Linux 与 Windows 包。ABI 仍为 0.x，尚未冻结，破坏性变化会在说明里标出
+          - *English:* Rolls up everything from preview.1-21 (see the notes below): components, uniform API, the TS/JSX/reactive layer, themes (fluent2 / material3 / ant / shadcn, light/dark), Linux and Windows packages. The ABI is still 0.x and not frozen; breaking changes are called out in the notes.
 
           ### preview.21 (ABI 0.32, 行为变化 / behaviour change)
           - 行为变化：没写尺寸的普通 BOX 和 LABEL/文字现在按内容自动撑开（空盒子为 0×0），不再默认 240×120 和高度 32；已经写了明确尺寸的不受影响。列表/树的模型行保持原来的行高。文档新增 "Sizing" 说明

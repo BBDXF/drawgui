@@ -679,7 +679,7 @@ std::string take_exception_text(JSContext* ctx) {
 
 extern "C" {
 
-const char* dgjs_version(void) { return "0.3.0"; }
+const char* dgjs_version(void) { return "0.4.0"; }
 
 double dgjs_now_ms(void) { return now_ms(); }
 
