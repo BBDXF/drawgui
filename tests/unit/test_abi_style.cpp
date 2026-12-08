@@ -646,6 +646,41 @@ TEST_SUITE("abi style and paint properties") {
     CHECK(bw > aw);        // 1.5 : 1
     CHECK(ax > bx);        // reversed order: the first child is on the right
   }
+
+  TEST_CASE("stack: a 100% child of an auto-sized stack fills the offered room instead of collapsing to the narrow content") {
+    const Reg r;
+    const auto set = [](dg_node_t* n, std::uint16_t prop, std::uint32_t type, float num, std::uint32_t bits) {
+      dg_value v{};
+      v.size = sizeof(v);
+      v.type = type;
+      v.number = num;
+      v.bits = bits;
+      REQUIRE(dg_node_set_prop(n, prop, &v) == DG_ERR_OK);
+    };
+    set(r.root, DG_PROP_DIRECTION, DG_VALUE_ENUM, 0, DG_DIRECTION_COLUMN);
+    dg_node_t* stack = dg_create(r.root, DG_COMPONENT_STACK, nullptr, nullptr, 0);  // no size: auto
+    dg_node_t* back = dg_create(stack, DG_COMPONENT_BOX, nullptr, nullptr, 0);
+    dg_node_t* content = dg_create(stack, DG_COMPONENT_BOX, nullptr, nullptr, 0);   // narrow, fixed
+    REQUIRE(stack != nullptr);
+    REQUIRE(back != nullptr);
+    REQUIRE(content != nullptr);
+    set(back, DG_PROP_WIDTH, DG_VALUE_LENGTH, 100, DG_LENGTH_UNIT_PERCENT);
+    set(back, DG_PROP_HEIGHT, DG_VALUE_LENGTH, 100, DG_LENGTH_UNIT_PERCENT);
+    set(content, DG_PROP_WIDTH, DG_VALUE_LENGTH, 60, DG_LENGTH_UNIT_PX);
+    set(content, DG_PROP_HEIGHT, DG_VALUE_LENGTH, 40, DG_LENGTH_UNIT_PX);
+    for (int i = 0; i < 6; ++i) {
+      REQUIRE(dg_wait_events(r.app, 2) >= 0);
+      dg_event ev[8];
+      (void)dg_poll_events(r.app, ev, 8);
+    }
+    std::int32_t x = 0, y = 0, w = 0, h = 0, bw = 0, bh = 0;
+    REQUIRE(dg_node_get_rect(stack, &x, &y, &w, &h) == DG_ERR_OK);
+    REQUIRE(dg_node_get_rect(back, &x, &y, &bw, &bh) == DG_ERR_OK);
+    CHECK(w > 60);          // not the content's 60 px
+    CHECK(h > 40);
+    CHECK(bw == w);         // the backdrop fills the stack
+    CHECK(bh == h);
+  }
 }
 
 }  // namespace abi_style

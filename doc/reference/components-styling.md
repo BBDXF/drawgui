@@ -521,7 +521,7 @@ Caption.dg-caption-close:hover { background: var(--color-danger); }
 - **States**: none of its own
 - **Default look**: transparent, no border
 - **Properties**: All box properties apply. `justify` places explicitly sized children horizontally and `align` vertically (`start|center|end`, via props). Children are layout-only (no stack-specific CSS): give them classes as usual.
-- **Notes**: A child without explicit width/height fills the stack's content box (so a blurred cover image needs no size); percentages resolve against the content box; later children paint on top and are hit-tested first; an auto-sized stack is as large as its largest child. See the layout guide.
+- **Notes**: A child without explicit width/height fills the stack's content box (so a blurred cover image needs no size); percentages resolve against the content box; later children paint on top and are hit-tested first; an auto-sized stack is as large as its largest sized child, and a percent child asks for that share of the offered room (it does not collapse the stack). For a page-filling stack give it `width: 100%` / `height: 100%` or `grow`. See the layout guide.
 
 Example:
 
