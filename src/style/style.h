@@ -234,7 +234,7 @@ class Engine {
   bool has_warn_ = false;
   bool parse_selector(std::string_view text, Rule& rule);
   void add_rule(Rule&& rule);
-  [[nodiscard]] bool match_compound(const Compound& c, NodeId id) const;
+  [[nodiscard]] bool match_compound(const Compound& c, NodeId id, bool with_state = true) const;
   [[nodiscard]] bool match_from(const Rule& r, std::size_t idx, NodeId id);
   [[nodiscard]] std::optional<Resolved> resolve(const Decl& d) const;
 

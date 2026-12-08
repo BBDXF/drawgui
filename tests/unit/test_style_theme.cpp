@@ -98,6 +98,43 @@ TEST_SUITE("style") {
     CHECK(h.values.at({box.index, DG_PROP_OPACITY}).value.scalar() == doctest::Approx(1.0F));  // reverted
   }
 
+  TEST_CASE("ancestor-state rules: new/re-classed children see the current state; unrelated hover does not re-match") {
+    FakeHost h;
+    const NodeId root = h.add(0);
+    const NodeId card = h.add(root.index);
+    const NodeId other = h.add(root.index);
+    const NodeId kid = h.add(card.index);
+    std::vector<NodeId> many;
+    for (int i = 0; i < 20; ++i) {
+      many.push_back(h.add(other.index));
+    }
+    Engine e(&h);
+    CHECK(e.load(".card:hover .x{background:#0a0a0a} .x{background:#0b0b0b}"));
+    e.register_node(root, "Box");
+    e.register_node(card, "Box");
+    e.register_node(other, "Box");
+    e.register_node(kid, "Box");
+    for (const NodeId n : many) {
+      e.register_node(n, "Box");
+      e.add_class(n, "x");
+    }
+    e.add_class(card, "card");
+    e.flush();
+    e.set_state(card, kHover, true);
+    e.flush();
+    e.add_class(kid, "x");  // classed while the ancestor is already hovered
+    e.flush();
+    CHECK(h.bg(kid) == rgb(10, 10, 10));
+    e.set_state(card, kHover, false);
+    e.flush();
+    CHECK(h.bg(kid) == rgb(11, 11, 11));
+    // `other` is not a .card: its hover must not re-match its subtree
+    e.reset_stats();
+    e.set_state(other, kHover, true);
+    e.flush();
+    CHECK(e.stats().restyled == 0);
+  }
+
   TEST_CASE("slots: fallback to normal, priority, bad pseudo combos, inheritance") {
     FakeHost h;
     const NodeId root = h.add(0);

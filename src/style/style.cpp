@@ -993,19 +993,32 @@ void Engine::set_state(NodeId id, std::uint8_t bit, bool on) {
   // Rules like `.btn:hover .icon`: only the descendants some such rule can
   // select as its subject are re-matched; the re-pick writes only real changes.
   if ((anc_state_mask_ & bit) != 0) {
-    std::vector<NodeId> stack = host_->children(id);
-    while (!stack.empty()) {
-      const NodeId cur = stack.back();
-      stack.pop_back();
-      for (const std::uint32_t ri : anc_rules_) {
-        const Rule& r = rules_[ri];
-        if (match_compound(r.parts.back(), cur)) {
-          queue(info(cur), cur, true);
+    // Only rules whose ancestor compound (the one testing this state) matches `id`
+    // by type/name/classes can be affected by this change.
+    std::vector<std::uint32_t> relevant;
+    for (const std::uint32_t ri : anc_rules_) {
+      const Rule& r = rules_[ri];
+      for (std::size_t i = 0; i + 1 < r.parts.size(); ++i) {
+        if ((r.parts[i].state_bit & bit) != 0 && match_compound(r.parts[i], id, false)) {
+          relevant.push_back(ri);
           break;
         }
       }
-      for (const NodeId child : host_->children(cur)) {
-        stack.push_back(child);
+    }
+    if (!relevant.empty()) {
+      std::vector<NodeId> stack = host_->children(id);
+      while (!stack.empty()) {
+        const NodeId cur = stack.back();
+        stack.pop_back();
+        for (const std::uint32_t ri : relevant) {
+          if (match_compound(rules_[ri].parts.back(), cur)) {
+            queue(info(cur), cur, true);
+            break;
+          }
+        }
+        for (const NodeId child : host_->children(cur)) {
+          stack.push_back(child);
+        }
       }
     }
   }
@@ -1407,7 +1420,7 @@ void Engine::clear_rules() {
 
 // --- matching ---------------------------------------------------------------
 
-bool Engine::match_compound(const Compound& c, NodeId id) const {
+bool Engine::match_compound(const Compound& c, NodeId id, bool with_state) const {
   const NodeInfo* n = find(id);
   const std::uint32_t type = n != nullptr ? n->type : 0;
   const std::uint32_t name = n != nullptr ? n->name : 0;
@@ -1419,7 +1432,7 @@ bool Engine::match_compound(const Compound& c, NodeId id) const {
       return false;
     }
   }
-  if (c.state_bit != 0 && (n == nullptr || (n->state & c.state_bit) == 0)) {
+  if (with_state && c.state_bit != 0 && (n == nullptr || (n->state & c.state_bit) == 0)) {
     return false;
   }
   return true;
