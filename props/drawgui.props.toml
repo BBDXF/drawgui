@@ -74,7 +74,7 @@ schema_version = 1
 
 [meta]
 # The id the next new property must take. Bump it when appending.
-next_id = 81
+next_id = 83
 node_kinds = ["box", "flex", "wrap", "stack"]
 
 # ---------------------------------------------------------------------------
@@ -1005,3 +1005,22 @@ group = "visual"
 field = "image_blur"
 applies_to = ["box"]
 summary = "ABI 0.34: Gaussian blur of the node's decoded bitmap at paint time, standard deviation in px (0 = off, 0..100, out of range rejected). Edge pixels are replicated (no transparent fade) and the result is clipped to the node's bounds and rounded corners, so a cover scaled larger than its box makes a clean blurred backdrop. SVG images and gradients are not blurred; this is not a backdrop (frosted-glass) blur."
+
+[[property]]
+name = "mask_char"
+id = 81
+type = "float"
+group = "interaction"
+field = "mask_char"
+applies_to = ["box"]
+summary = "ABI 0.38: password masking of a TEXT_FIELD/TEXT_AREA: a Unicode code point (e.g. 8226 = bullet) drawn in place of every character; 0 = show the text. The real text stays readable with dg_node_get_text(); copy and cut are disabled; caret, selection and IME composition keep working."
+
+[[property]]
+name = "tab_inserts"
+id = 82
+type = "float"
+group = "interaction"
+field = "tab_inserts"
+applies_to = ["box"]
+summary = "ABI 0.40: TEXT_AREA only: 1 makes a bare Tab insert a tab character (Shift+Tab and Ctrl+Tab still move focus); 0 (default) keeps Tab as focus traversal."
+

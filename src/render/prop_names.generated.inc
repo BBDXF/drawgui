@@ -87,3 +87,5 @@
 {"text_overflow", 78},
 {"word_break", 79},
 {"image_blur", 80},
+{"mask_char", 81},
+{"tab_inserts", 82},

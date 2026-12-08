@@ -117,6 +117,13 @@ struct TextEditState {
   // is not limited. Counted per piece, so a combining mark that would join
   // the cluster before the caret still counts as one.
   int max_graphemes = 0;
+
+  // A Unicode code point drawn in place of every grapheme (password fields); 0 = show the text.
+  // The model keeps the real text; display_projection() maps cursor / selection offsets.
+  std::uint32_t mask_char = 0;
+
+  // A text area: a bare Tab inserts a tab character instead of moving focus (opt-in).
+  bool tab_inserts = false;
 };
 
 namespace text_edit {
@@ -237,6 +244,8 @@ struct Projection {
 };
 
 [[nodiscard]] Projection display_projection(const TextEditState& state);
+// One `mask_char` per grapheme of `text` (the unfocused display of a masked field).
+[[nodiscard]] std::string masked_text(const std::string& text, std::uint32_t mask_char);
 
 }  // namespace text_edit
 

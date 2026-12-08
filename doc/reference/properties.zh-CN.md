@@ -17,7 +17,7 @@
 | `DG_VALUE_BOOL` | `bits` 只能是 0/1 |
 | `DG_VALUE_TOKEN` | `bits` = 主题 token id，随主题切换更新（需要活动主题，否则 `DG_ERR_NO_ACTIVE_THEME`） |
 
-文字属性（`text`、`placeholder`、`font_family`、`expanded_keys`、`tooltip`、`body`、`selected_rows`、`item_text`）用 `dg_node_set_text(node, prop_id, utf8, len)`；读用 `dg_node_get_prop_text`。JS 里 `node.set(name, v)` 按名字自动选择。
+文字属性（`text`、`mask_char`（文本编辑器：用该码点代替每个字符，如 8226；0 = 明文；禁用复制/剪切，`dg_node_get_text` 仍返回真实内容）、`tab_inserts`（文本域：1 = 单独按 Tab 插入制表符；默认 Tab 移动焦点）， `placeholder`、`font_family`、`expanded_keys`、`tooltip`、`body`、`selected_rows`、`item_text`）用 `dg_node_set_text(node, prop_id, utf8, len)`；读用 `dg_node_get_prop_text`。JS 里 `node.set(name, v)` 按名字自动选择。
 
 写入失败不会留下半配置的节点。返回码：`TYPE_MISMATCH`（类型不符，或把文字属性当标量写）、`VALUE_OUT_OF_RANGE`（非有限数、负长度、枚举序号越界、`grow`/`shrink` 非整数）、`NOT_APPLICABLE`（对这个节点不适用，如叶子上的 `gap`）、`UNSUPPORTED`（未实现，或该 kind 没声明这个属性）、`UNKNOWN_ID`。
 
@@ -36,7 +36,7 @@
 `text`、`text_color`、`font_size`、`font_weight`、`font_family`、`text_align`、`wrap_text`、`text_overflow`、`word_break`、`placeholder`（仅编辑框）、`image_source`（专用 setter）、`image_fit`（`fill|contain|cover|none`）、`image_placeholder_color`、`image_blur`（高斯模糊 σ，像素，0..100，仅位图，裁剪在节点内）、`image_tint`（绘制时着色，可绑 token）。
 
 ### 容器
-`direction`（`row|column|stack`；`stack` 让子节点叠放，见布局指南；`*_reverse` 未实现）、`justify`、`align`（`baseline` 未实现）、`gap`、`main_size`、`run_gap`、`align_content`、`wrap`、`scroll_axis`（`none|vertical|horizontal|both`）、`overflow_x`/`overflow_y`（`hidden|auto|scroll`）、`scrollbar`（`auto|always|never`）、`sticky`。
+`direction`（`row|column|row_reverse|column_reverse|stack`；reverse 对普通行/列做镜像，不支持换行容器；`stack` 让子节点叠放，见布局指南）、`justify`、`align`（`baseline` 未实现）、`gap`、`main_size`、`run_gap`、`align_content`、`wrap`、`scroll_axis`（`none|vertical|horizontal|both`）、`overflow_x`/`overflow_y`（`hidden|auto|scroll`）、`scrollbar`（`auto|always|never`）、`sticky`。
 
 ### 子节点（由父容器消费）
 `grow`、`shrink`（非负整数权重；写入时不检查，布局时检查）、`basis`、`align_self`、`left`/`top`/`right`/`bottom`（写任一个即绝对定位）。

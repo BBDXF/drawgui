@@ -16,10 +16,10 @@ drawgui 样式表引擎接受的 CSS 子集的完整清单（`dg_app_load_styles
 | 复合 | `Button.toggle#ok` | 类型 + 类 + 名称 |
 | 后代 | `.row .title` | |
 | 子代 | `.row > .title` | |
-| 状态 | `:hover` `:active` `:focus` `:focus-visible` `:checked` `:selected` `:disabled` | 每个复合选择器最多一个伪类 |
-| 祖先状态 | `.btn:hover .icon`、`.row:checked .x` | 非末尾复合选择器上的伪类按该祖先自身的状态匹配（`:hover :active :focus :focus-visible :checked :selected`，不含 `:disabled`）；状态变化时只重算可能被这类规则选中的后代 |
+| 状态 | `:hover` `:active` `:focus` `:focus-visible` `:focus-within` `:checked` `:selected` `:disabled` | 每个复合选择器最多一个伪类；`:focus-within` = 节点自身或后代有焦点（仅当有规则使用时才跟踪） |
+| 祖先状态 | `.btn:hover .icon`、`.row:checked .x` | 非末尾复合选择器上的伪类按该祖先自身的状态匹配（`:hover :active :focus :focus-visible :focus-within :checked :selected`，不含 `:disabled`）；状态变化时只重算可能被这类规则选中的后代 |
 
-末尾的伪类决定所写属性落在哪个**状态槽**；状态关闭时用普通值。多个状态同时存在时的优先级：disabled > active > hover > focus > focus-visible > selected > checked > normal。不支持：属性选择器、`+`/`~`、`:not()`、`:focus-within`、`:first-child` 等、伪元素（`::before`）、同一复合选择器上的两个伪类（`:checked:hover`）、`@media`/`@import` 等 at 规则。
+末尾的伪类决定所写属性落在哪个**状态槽**；状态关闭时用普通值。多个状态同时存在时的优先级：disabled > active > hover > focus > focus-visible > focus-within > selected > checked > normal。不支持：属性选择器、`+`/`~`、`:not()`、`:first-child` 等、伪元素（`::before`）、同一复合选择器上的两个伪类（`:checked:hover`）、`@media`/`@import` 等 at 规则。
 
 ## 层叠
 
@@ -53,8 +53,8 @@ drawgui 样式表引擎接受的 CSS 子集的完整清单（`dg_app_load_styles
 | `padding` `margin` | 1-4 个长度 |
 | `padding-left` `padding-right` `padding-top` `padding-bottom` `margin-left` `margin-right` `margin-top` `margin-bottom` | px |
 | `gap` | px |
-| `flex-grow` `flex-shrink` `flex-basis` | 数字 / px |
-| `flex-direction` | `row` `column`（reverse 取值可解析但未实现；`stack` 是节点属性，不是 CSS） |
+| `flex-grow` `flex-shrink` `flex-basis` | 数字 / px（`flex-grow` 可写小数如 `1.5`，范围 0..1000） |
+| `flex-direction` | `row` `column` `row-reverse` `column-reverse`（仅普通行/列；`stack` 是节点属性，不是 CSS） |
 | `justify-content` | `flex-start` `flex-end` `center` `space-between` `space-around` `space-evenly`（及 `start` `end`） |
 | `align-items` | `flex-start` `flex-end` `center` `stretch` `baseline`（及 `start` `end`） |
 | `align-self` | `auto` `flex-start` `flex-end` `center` `stretch` |
@@ -72,6 +72,6 @@ drawgui 样式表引擎接受的 CSS 子集的完整清单（`dg_app_load_styles
 
 ## 不支持
 
-`@media`、`@import`、`@font-face`、`calc()`/`min()`/`max()`、`!important`、除 `var(--token)` 形式外的自定义属性、伪元素、属性选择器、`:not()`/`:focus-within`、多重背景、径向/锥形渐变、`transform`、背景（毛玻璃）模糊、窗口透明、新的尺寸/布局类 token 家族。见[限制](../limitations.zh-CN.md)。
+`@media`、`@import`、`@font-face`、`calc()`/`min()`/`max()`、`!important`、除 `var(--token)` 形式外的自定义属性、伪元素、属性选择器、`:not()`、多重背景、径向/锥形渐变、`transform`、背景（毛玻璃）模糊、窗口透明、新的尺寸/布局类 token 家族。见[限制](../limitations.zh-CN.md)。
 
 另见：[组件样式参考](components-styling.zh-CN.md)（每个内置组件的选择器、部件和状态）、[主题指南](../guide/theming.zh-CN.md)、[主题 token](theme-tokens.generated.md)、[属性](properties.zh-CN.md)。

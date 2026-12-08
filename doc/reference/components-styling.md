@@ -246,7 +246,7 @@ Example:
 - **States**: `:hover` `:focus` `:disabled` on the field; `TextField .content:disabled`
 - **Default look**: fill `color.control`, text `color.on-surface`, border `color.border-strong`, radius `radius.control`; focus border `color.primary`; selection `color.text-selection`; caret `color.primary`; placeholder `color.on-surface-muted`
 - **Properties**: —
-- **Notes**: The parts are painted by the style engine; `color` / `font-*` on the field style the text. Default height `size.control-height`.
+- **Notes**: The parts are painted by the style engine; `color` / `font-*` on the field style the text. Default height `size.control-height`. Password field: set the `mask_char` property (a code point, e.g. 8226) — every character is drawn as that glyph, copy/cut are disabled, caret/selection/IME keep working; `dg_node_get_text` still returns the real text. Use `TextField:focus-within`-style rules on a wrapper to highlight the whole input row.
 
 Example:
 
@@ -264,7 +264,7 @@ TextField .caret { background: var(--color-success); }
 - **States**: as text_field; scrollbar thumb `:hover` / `:active`
 - **Default look**: like TextField with `radius.md`
 - **Properties**: —
-- **Notes**: See scroll for scrollbar rules. Soft-wraps; clips overflow.
+- **Notes**: See scroll for scrollbar rules. Soft-wraps; clips overflow. Set `tab_inserts: 1` (property) to make a bare Tab insert a tab character; Shift+Tab / Ctrl+Tab still move focus.
 
 Example:
 

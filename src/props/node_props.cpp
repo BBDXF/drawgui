@@ -586,19 +586,27 @@ PropWrite apply_direction(Target& target, const PropValue& value) {
   switch (value.ordinal()) {
     case DG_DIRECTION_ROW:
       target.box.kind = wraps_children(target.kind) ? LayoutKind::kWrapRow : LayoutKind::kRow;
+      target.box.reverse = false;
       break;
     case DG_DIRECTION_COLUMN:
       target.box.kind =
           wraps_children(target.kind) ? LayoutKind::kWrapColumn : LayoutKind::kColumn;
+      target.box.reverse = false;
       break;
     case DG_DIRECTION_STACK:
       target.box.kind = LayoutKind::kStack;
+      target.box.reverse = false;
       break;
     case DG_DIRECTION_ROW_REVERSE:
     case DG_DIRECTION_COLUMN_REVERSE:
-      return unsupported(target, "direction=row_reverse / column_reverse",
-                         "size_flex_children walks children in one order and reversing it "
-                         "changes which children absorb the integer division remainder");
+      if (wraps_children(target.kind) || target.kind == LayoutKind::kStack) {
+        return unsupported(target, "direction=row_reverse / column_reverse",
+                           "reversing is implemented for plain rows and columns, not wraps or stacks");
+      }
+      target.box.kind =
+          value.ordinal() == DG_DIRECTION_ROW_REVERSE ? LayoutKind::kRow : LayoutKind::kColumn;
+      target.box.reverse = true;
+      break;
     default:
       return out_of_range(
           target, "direction has no value with ordinal " + std::to_string(value.ordinal()));
@@ -778,14 +786,11 @@ PropWrite apply_grow(Target& target, const PropValue& value) {
     return *gate;
   }
   const float weight = value.scalar();
-  if (!std::isfinite(weight) || weight < 0.0F || weight > kMaxLength ||
-      weight != std::floor(weight)) {
-    return out_of_range(target,
-                        "grow needs a whole, non-negative weight; the free-space split is "
-                        "exact integer division, so a fractional weight has no meaning "
-                        "that survives a re-layout");
+  if (!std::isfinite(weight) || weight < 0.0F || weight > 1000.0F) {
+    return out_of_range(target, "grow needs a weight in 0..1000 (up to three decimals)");
   }
-  target.box.grow = static_cast<int>(weight);
+  // Stored in thousandths: the split stays exact integer division (see BoxStyle::grow).
+  target.box.grow = static_cast<int>(std::lround(weight * static_cast<float>(kGrowUnit)));
   target.box_changed = true;
   return PropWrite{};
 }
@@ -1088,6 +1093,14 @@ PropWrite apply_max_length(Target& target, const PropValue& /*value*/) {
   return unsupported(target, "max_length",
                      "it is editor state - call dg::WidgetSet::editor_set_max_length() (the C "
                      "ABI's dg_node_set_prop() does)");
+}
+
+PropWrite apply_mask_char(Target& target, const PropValue& /*value*/) {
+  return unsupported(target, "mask_char", "it is editor state - set through the window (dg_node_set_prop())");
+}
+
+PropWrite apply_tab_inserts(Target& target, const PropValue& /*value*/) {
+  return unsupported(target, "tab_inserts", "it is editor state - set through the window (dg_node_set_prop())");
 }
 
 // Component state (ABI 0.2 phase B, see the TOML's comment): dg::ProgressBar

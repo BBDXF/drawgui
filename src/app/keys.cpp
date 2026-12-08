@@ -76,8 +76,15 @@ bool handle_text_area_key(WinState& window, const dg::FontCatalog& fonts, dg::No
         return window.widgets.text_area_insert(tree, fonts, area, "\n");
       }
       break;
-    case dg::Key::kEscape:
     case dg::Key::kTab:
+      if (!mod && !shift && !dg::has(event.mods, dg::Modifier::kAlt)) {
+        if (const dg::TextEditState* edit = window.widgets.editor_state(area);
+            edit != nullptr && edit->tab_inserts) {
+          return window.widgets.text_area_insert(tree, fonts, area, "\t");
+        }
+      }
+      break;
+    case dg::Key::kEscape:
     case dg::Key::kOther:
       break;
   }
@@ -193,6 +200,15 @@ bool handle_tab(WinState& window, const dg::KeyEvent& event) {
     return false;
   }
   dg::RenderTree& tree = window.tree.render();
+  if (event.mods == dg::Modifier::kNone) {  // an opted-in text area keeps a bare Tab for itself
+    if (const std::optional<dg::NodeId> focused = window.focus.current();
+        focused.has_value() && is_text_area(window, *focused)) {
+      if (const dg::TextEditState* edit = window.widgets.editor_state(*focused);
+          edit != nullptr && edit->tab_inserts) {
+        return false;
+      }
+    }
+  }
   const dg::FocusChange change =
       dg::has(event.mods, dg::Modifier::kShift)
           ? window.focus.focus_previous(tree, window.widgets, dg::LayoutTree::root())

@@ -43,7 +43,8 @@ Three categories: **costly pitfalls**, **unimplemented gaps**, and **explicitly 
 
 ## Unimplemented / deferred
 
-- Layout: percentages cover only the six size properties (padding/margin/gap not supported); fractional grow weights; RTL UI mirroring; vertical text.
+- Layout: percentages cover only the six size properties (padding/margin/gap not supported); RTL UI mirroring; vertical text.
+- System tray: not implemented, see [doc/tray-design.md](tray-design.md).
 - Properties: `transform`; backdrop (frosted-glass) blur; radial/sweep gradients; C ABI setter for shadow.
 - Gesture arena, inertial scrolling/bounce.
 - Menu features beyond submenus: menubar mnemonics.

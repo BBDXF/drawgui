@@ -458,7 +458,7 @@ Expected<Window::TitlebarNodes, Status> Window::titlebar_create(NodeId parent,
     b.width.reset();
     b.height.reset();
     b.percent.height = 100.0F;
-    b.grow = 1;
+    b.grow = dg::kGrowUnit;
     b.gap = 4;
     b.padding.right = 6;
     b.main_align = dg::MainAlign::kEnd;

@@ -23,6 +23,9 @@ bool apply_clipboard_action(dg_action_id action_id, NodeId field,
 
   if (action_id == DG_ACTION_COPY || action_id == DG_ACTION_CUT) {
     const TextEditState* state = ctx.widgets.editor_state(field);
+    if (state != nullptr && state->mask_char != 0) {
+      return false;  // a masked (password) field never copies or cuts its text
+    }
     const std::optional<TextSelection> selection =
         state != nullptr ? text_edit::selection(*state) : std::nullopt;
     // No active selection: a deliberate no-op, this file's own header

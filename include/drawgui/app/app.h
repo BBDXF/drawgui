@@ -147,6 +147,8 @@ class App {
   Status override_color(std::uint16_t token_id, Color value);
   Status override_int(std::uint16_t token_id, int value);
   [[nodiscard]] bool has_theme() const;
+  // The resolved colour of a theme token for the active theme (the builtin when none is set) and variant.
+  [[nodiscard]] std::optional<Color> token_color(std::uint16_t token_id) const;
 
   // 0..60000 ms; kValueOutOfRange otherwise.
   Status set_tooltip_delay(int delay_ms);

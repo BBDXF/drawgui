@@ -979,6 +979,17 @@ PixelSize LayoutTree::Impl::measure_flex(std::uint32_t index, const SizeLimits& 
       axis.horizontal ? PixelSize{used, content_cross} : PixelSize{content_cross, used};
   const PixelSize size = resolved_size(nodes[index].used, limits, insets, content);
   place_flex_children(index, size, used, axis);
+  if (nodes[index].used.reverse) {  // row_reverse / column_reverse: mirror along the main axis
+    const int inner_main = std::max(0, axis.main_of(size) - axis.main_total(insets));
+    for (const std::uint32_t child : children) {
+      PixelRect& local = nodes[child].local;
+      if (axis.horizontal) {
+        local.x = insets.left + inner_main - (local.x - insets.left) - local.width;
+      } else {
+        local.y = insets.top + inner_main - (local.y - insets.top) - local.height;
+      }
+    }
+  }
   return size;
 }
 

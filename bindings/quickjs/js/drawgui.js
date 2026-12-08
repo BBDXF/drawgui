@@ -98,7 +98,7 @@ export function createWindow(app, opts = {}) {
     title: opts.title ?? "drawgui",
     width: opts.width ?? 640,
     height: opts.height ?? 480,
-    background_argb: opts.background ?? 0xff202020,
+    background_argb: opts.background ?? 0, // 0 = the theme's color.surface
     resizable: opts.resizable === false ? 0 : 1,
     min_width: opts.minWidth ?? 0,
     min_height: opts.minHeight ?? 0,

@@ -959,6 +959,9 @@ class WidgetSet {
   // puts the caret at the end and clears the selection. `focused` is the
   // editor's current focus, needed to re-derive its display. False when
   // the text did not change.
+  // A code point drawn for every character (0 = plain). The caller refreshes the display.
+  void editor_set_mask(NodeId id, std::uint32_t mask_char);
+  void editor_set_tab_inserts(NodeId id, bool on);
   bool editor_set_text(RenderTree& tree, const FontCatalog& fonts, NodeId id,
                        std::string_view text, bool focused);
 

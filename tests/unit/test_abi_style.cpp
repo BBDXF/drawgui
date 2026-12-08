@@ -16,6 +16,7 @@
 #include "drawgui/render/prop_ids.generated.h"
 #include "dg_test_env.h"
 #include "golden_image.h"
+#include "drawgui/theme/token_ids.generated.h"
 
 namespace abi_style {
 
@@ -546,6 +547,105 @@ TEST_SUITE("abi style and paint properties") {
     CHECK(behind[0] > behind[1]);                      // red where only the back child is
   }
 
+
+  TEST_CASE("editor props and themed window: mask_char / tab_inserts / token colour / first-frame fill") {
+    const Reg r;
+    REQUIRE(dg_app_add_font(r.app, DG_TEST_FONT_DIR, "DgTest Latin") == DG_ERR_OK);  // editors need a font
+    const auto pump = [&]() {
+      for (int i = 0; i < 4; ++i) {
+        REQUIRE(dg_wait_events(r.app, 2) >= 0);
+        dg_event ev[8];
+        (void)dg_poll_events(r.app, ev, 8);
+      }
+    };
+    dg_value one{};
+    one.size = sizeof(one);
+    one.type = DG_VALUE_FLOAT;
+    one.number = 1;
+    dg_node_t* field = dg_create(r.root, DG_COMPONENT_TEXT_FIELD, nullptr, nullptr, 0);
+    dg_node_t* area = dg_create(r.root, DG_COMPONENT_TEXT_AREA, nullptr, nullptr, 0);
+    REQUIRE(field != nullptr);
+    REQUIRE(area != nullptr);
+    REQUIRE(dg_node_set_text(field, DG_PROP_TEXT, "secret", 6) == DG_ERR_OK);
+    pump();
+    one.number = 8226;
+    CHECK(dg_node_set_prop(field, DG_PROP_MASK_CHAR, &one) == DG_ERR_OK);
+    char buf[16] = {};
+    std::uint32_t len = 0;
+    REQUIRE(dg_node_get_text(field, buf, sizeof(buf), &len) == DG_ERR_OK);
+    CHECK(std::string(buf, len) == "secret");  // the value stays readable; only the display is masked
+    one.number = 1;
+    REQUIRE(dg_node_set_prop(area, DG_PROP_TAB_INSERTS, &one) == DG_ERR_OK);
+    REQUIRE(dg_node_focus(area) == DG_ERR_OK);
+    pump();
+    REQUIRE(dg_debug_post_text_field_key(r.window, 1, "Tab", 0) == DG_ERR_OK);
+    REQUIRE(dg_debug_post_text_field_key(r.window, 0, "Tab", 0) == DG_ERR_OK);
+    pump();
+    REQUIRE(dg_node_get_text(area, buf, sizeof(buf), &len) == DG_ERR_OK);
+    CHECK(std::string(buf, len) == "\t");
+    std::uint32_t surface = 0;
+    REQUIRE(dg_app_get_token_color(r.app, DG_TOKEN_COLOR_SURFACE, &surface) == DG_ERR_OK);
+    CHECK(surface != 0);
+    CHECK(dg_app_get_token_color(r.app, 0xFFFF, &surface) == DG_ERR_NOT_FOUND);
+  }
+
+  TEST_CASE("focus-within, row_reverse and fractional grow") {
+    const Reg r;
+    const auto set = [](dg_node_t* n, std::uint16_t prop, std::uint32_t type, float num, std::uint32_t bits) {
+      dg_value v{};
+      v.size = sizeof(v);
+      v.type = type;
+      v.number = num;
+      v.bits = bits;
+      REQUIRE(dg_node_set_prop(n, prop, &v) == DG_ERR_OK);
+    };
+    const auto pump = [&]() {
+      for (int i = 0; i < 4; ++i) {
+        REQUIRE(dg_wait_events(r.app, 2) >= 0);
+        dg_event ev[8];
+        (void)dg_poll_events(r.app, ev, 8);
+      }
+    };
+    REQUIRE(dg_app_load_stylesheet(r.app, ".p:focus-within { background-color: #445566; } .p:focus-within .c { background-color: #112233; }", DG_STYLE_LAYER_APP) >= 0);
+    dg_node_t* p = dg_create(r.root, DG_COMPONENT_BOX, nullptr, nullptr, 0);
+    REQUIRE(p != nullptr);
+    REQUIRE(dg_node_set_class(p, "p") == DG_ERR_OK);
+    dg_node_t* field = dg_create(p, DG_COMPONENT_TEXT_FIELD, nullptr, nullptr, 0);
+    dg_node_t* c = dg_create(p, DG_COMPONENT_BOX, nullptr, nullptr, 0);
+    REQUIRE(field != nullptr);
+    REQUIRE(c != nullptr);
+    REQUIRE(dg_node_set_class(c, "c") == DG_ERR_OK);
+    const auto bg = [&](dg_node_t* n) {
+      pump();
+      dg_value v{};
+      v.size = sizeof(v);
+      REQUIRE(dg_node_get_prop(n, DG_PROP_BACKGROUND_COLOR, &v) == DG_ERR_OK);
+      return v.bits;
+    };
+    const std::uint32_t before = bg(c);
+    CHECK(before != 0xFF112233U);
+    REQUIRE(dg_node_focus(field) == DG_ERR_OK);
+    CHECK(bg(p) == 0xFF445566U);   // subject form: a descendant has focus
+    CHECK(bg(c) == 0xFF112233U);   // ancestor form
+    REQUIRE(dg_window_clear_focus(r.window) == DG_ERR_OK);
+    CHECK(bg(c) != 0xFF112233U);  // restored when the focus leaves
+
+    dg_node_t* row = dg_create(r.root, DG_COMPONENT_BOX, nullptr, nullptr, 0);
+    REQUIRE(row != nullptr);
+    set(row, DG_PROP_DIRECTION, DG_VALUE_ENUM, 0, DG_DIRECTION_ROW_REVERSE);
+    set(row, DG_PROP_WIDTH, DG_VALUE_LENGTH, 100, DG_LENGTH_UNIT_PX);
+    set(row, DG_PROP_HEIGHT, DG_VALUE_LENGTH, 20, DG_LENGTH_UNIT_PX);
+    dg_node_t* a = dg_create(row, DG_COMPONENT_BOX, nullptr, nullptr, 0);
+    dg_node_t* b = dg_create(row, DG_COMPONENT_BOX, nullptr, nullptr, 0);
+    set(a, DG_PROP_GROW, DG_VALUE_FLOAT, 1.0F, 0);
+    set(b, DG_PROP_GROW, DG_VALUE_FLOAT, 1.5F, 0);
+    pump();
+    std::int32_t ax = 0, ay = 0, aw = 0, ah = 0, bx = 0, by = 0, bw = 0, bh = 0;
+    REQUIRE(dg_node_get_rect(a, &ax, &ay, &aw, &ah) == DG_ERR_OK);
+    REQUIRE(dg_node_get_rect(b, &bx, &by, &bw, &bh) == DG_ERR_OK);
+    CHECK(bw > aw);        // 1.5 : 1
+    CHECK(ax > bx);        // reversed order: the first child is on the right
+  }
 }
 
 }  // namespace abi_style

@@ -300,6 +300,13 @@ switch (prop_id) {
   case DG_PROP_IMAGE_BLUR:
     DG_PROP_ASSIGN(image_blur, float);
     break;
+  // -- interaction -----------------------------------------------
+  case DG_PROP_MASK_CHAR:
+    DG_PROP_ASSIGN(mask_char, float);
+    break;
+  case DG_PROP_TAB_INSERTS:
+    DG_PROP_ASSIGN(tab_inserts, float);
+    break;
   // No implicit fall-through: an unhandled id is reported, never dropped.
   case DG_PROP_INVALID:
   default:

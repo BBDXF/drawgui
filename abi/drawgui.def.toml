@@ -323,6 +323,10 @@ schema_version = 1
 #        CLOSE reason, focus trap + restore, nested stack), dg_popup_set_anchor, DG_PROP_PLACEMENT/MODAL/OFFSET/DISMISS/OPEN/CLOSE_REASON.
 #   0.28 Components M9: DG_COMPONENT_DROPDOWN/MENU/MENUBAR/TOOLTIP/DIALOG/TABS on the popup layer and dg_model/ITEMS (dg_set_items, dg_model_attach, dg_popup_set_anchor,
 #        dg_component_part, ADD_ITEM/REMOVE_ITEM/SELECT/GET_VALUE), DG_PROP_TOOLTIP on every node, typed codepoint in DG_EVENT_KEY.key.
+#   0.41 :focus-within (DG_STATE_FOCUS_WITHIN).
+#   0.40 DG_PROP_TAB_INSERTS (text area Tab inserts a tab).
+#   0.39 themed first-frame window background (DG_WINDOW_FLAG_NO_THEME_BACKGROUND opts out), dg_app_get_token_color().
+#   0.38 DG_PROP_MASK_CHAR (password masking).
 #   0.37 DG_COMPONENT_STACK (overlapping children), DG_DIRECTION_STACK; slider/progress part sizes from the stylesheet; table frame props.
 #   0.36 dg_app_apply_theme_pair(); app tokens (dg_app_set_tokens*) may omit base / one variant.
 #   0.35 dg_res_exists(), dg_app_load_stylesheet_file(), dg_app_set_tokens_file(), dg_app_clear_stylesheets(), dg_app_clear_tokens().
@@ -350,7 +354,7 @@ schema_version = 1
 #        hand-written dg_exp_* experimental header (no compatibility kept).
 [meta]
 abi_major = 0
-abi_minor = 37
+abi_minor = 41
 
 # --- Opaque handle types -----------------------------------------------------
 #
@@ -698,6 +702,7 @@ values = [
   { name = "SELECTED", id = 5, summary = "Selected row / item." },
   { name = "DISABLED", id = 6, summary = "Disabled (own flag or an ancestor's)." },
   { name = "FOCUS_VISIBLE", id = 7, summary = "Keyboard focus NOT gained by a pointer press (CSS :focus-visible); used for focus rings." },
+  { name = "FOCUS_WITHIN", id = 8, summary = "ABI 0.41: the node or a descendant has focus (CSS :focus-within); priority just below :focus-visible. Maintained only while a stylesheet rule uses it." },
 ]
 
 [[constant_group]]
@@ -728,6 +733,7 @@ prefix = "DG_WINDOW_FLAG_"
 c_type = "uint32_t"
 summary = "ABI 0.6: bits of dg_window_opts::flags."
 values = [
+  { name = "NO_THEME_BACKGROUND", id = 2, summary = "ABI 0.39: opt out of the themed first-frame fill: a window whose `background_argb` is 0 (alpha 0) is normally cleared with the theme's color.surface; with this flag it stays as given (transparent black)." },
   { name = "BORDERLESS", id = 1, summary = "No system title bar or frame. The app draws its own (dg_titlebar_create(), or any node marked DG_PROP_WINDOW_DRAG) while the OS still moves, resizes (when `resizable`; edges are automatic) and snaps the window; drawgui outlines it with the theme's color.window-border (dimmer when unfocused, none when maximized) and, on Windows 11, asks DWM for rounded corners and a shadow." },
 ]
 
@@ -1122,7 +1128,7 @@ name = "dg_window_create"
 ret = "dg_window_t*"
 impl = "window_create"
 params = [{ name = "app", type = "dg_app_t*" }, { name = "opts", type = "const dg_window_opts*" }]
-summary = "Opens one window immediately, filled with opts->background_argb until the first frame paints."
+summary = "Opens one window immediately, filled with opts->background_argb until the first frame paints. ABI 0.39: a `background_argb` with alpha 0 means the theme: the fill is the active theme's color.surface (see DG_WINDOW_FLAG_NO_THEME_BACKGROUND)."
 
 [[function]]
 name = "dg_window_set_root"
@@ -1304,6 +1310,13 @@ ret = "int32_t"
 impl = "app_clear_stylesheets"
 params = [{ name = "app", type = "dg_app_t*" }, { name = "layer", type = "int32_t" }]
 summary = "ABI 0.35: drops every stylesheet loaded into `layer` (DG_STYLE_LAYER_*) and restyles; the hot-reload half (then load the files again). The built-in default sheet is never removed."
+
+[[function]]
+name = "dg_app_get_token_color"
+ret = "int32_t"
+impl = "app_get_token_color"
+params = [{ name = "app", type = "dg_app_t*" }, { name = "token_id", type = "uint32_t" }, { name = "out_argb", type = "uint32_t*" }]
+summary = "ABI 0.39: the resolved 0xAARRGGBB of colour token `token_id` (DG_TOKEN_*) for the active theme (the builtin when none is set), its current variant and the app token overrides. DG_ERR_NOT_FOUND for an unknown or non-colour token. Use it to match app chrome to the theme."
 
 [[function]]
 name = "dg_app_clear_tokens"

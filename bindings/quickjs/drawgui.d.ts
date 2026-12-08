@@ -334,6 +334,10 @@ export interface RenderProps {
   word_break?: "normal" | "break_all" | number;
   imageBlur?: number;
   image_blur?: number;
+  maskChar?: number;
+  mask_char?: number;
+  tabInserts?: number;
+  tab_inserts?: number;
 }
 export interface GenericProps extends RenderProps {
   class?: string;

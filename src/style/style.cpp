@@ -960,6 +960,7 @@ std::uint8_t slot_of_bit(std::uint8_t bit) {
     case kActive: return kSlotActive;
     case kFocus: return kSlotFocus;
     case kFocusVisible: return kSlotFocusVisible;
+    case kFocusWithin: return kSlotFocusWithin;
     case kChecked: return kSlotChecked;
     case kSelected: return kSlotSelected;
     default: return kSlotDisabled;
@@ -971,6 +972,7 @@ std::uint8_t state_bit_of_slot(std::uint8_t slot) {
     case kSlotActive: return kActive;
     case kSlotFocus: return kFocus;
     case kSlotFocusVisible: return kFocusVisible;
+    case kSlotFocusWithin: return kFocusWithin;
     case kSlotChecked: return kChecked;
     case kSlotSelected: return kSelected;
     default: return kDisabled;
@@ -986,6 +988,17 @@ void Engine::set_state(NodeId id, std::uint8_t bit, bool on) {
     return;
   }
   n.state = next;
+  if (bit == kFocus && focus_within_used_) {
+    // :focus-within follows the focused node up the tree (only when a rule uses it).
+    for (NodeId a = id;;) {
+      set_state(a, kFocusWithin, on);
+      const NodeId up = host_->parent(a);
+      if (up == a) {
+        break;
+      }
+      a = up;
+    }
+  }
   // No rule matching: only a node with a slot for this state re-picks.
   if ((n.slot_mask & (1U << slot_of_bit(bit))) != 0) {
     queue(n, id, false);
@@ -1186,6 +1199,8 @@ bool Engine::parse_selector(std::string_view text, Rule& rule) {
         slot = kSlotActive;
       } else if (n == "focus-visible") {
         slot = kSlotFocusVisible;
+      } else if (n == "focus-within") {
+        slot = kSlotFocusWithin;
       } else if (n == "focus") {
         slot = kSlotFocus;
       } else if (n == "checked") {
@@ -1265,6 +1280,25 @@ void Engine::add_rule(Rule&& rule) {
     if (rule.parts[i].state_bit != 0) {
       anc_state_mask_ = static_cast<std::uint8_t>(anc_state_mask_ | rule.parts[i].state_bit);
       anc_rules_.push_back(index);
+    }
+  }
+  bool uses_within = rule.slot == kSlotFocusWithin;
+  for (const Compound& part : rule.parts) {
+    uses_within = uses_within || part.state_bit == kFocusWithin;
+  }
+  if (uses_within && !focus_within_used_) {
+    focus_within_used_ = true;
+    for (std::size_t i = 0; i < infos_.size(); ++i) {  // catch up with the focus that already exists
+      if (infos_[i].used && (infos_[i].state & kFocus) != 0) {
+        for (NodeId a = infos_[i].id;; ) {
+          set_state(a, kFocusWithin, true);
+          const NodeId up = host_->parent(a);
+          if (up == a) {
+            break;
+          }
+          a = up;
+        }
+      }
     }
   }
   rules_.push_back(std::move(rule));
@@ -1614,7 +1648,7 @@ void Engine::merge(NodeInfo& n) {
     n.slots.clear();
     n.slot_mask = 0;
     for (const NodeInfo::Entry& e : n.sheet) {
-      n.slot_mask = static_cast<std::uint8_t>(n.slot_mask | ((1U << e.slot) & ~1U));
+      n.slot_mask = static_cast<std::uint16_t>(n.slot_mask | ((1U << e.slot) & ~1U));
     }
     return;
   }
@@ -1666,7 +1700,7 @@ void Engine::merge(NodeInfo& n) {
   });
   n.slot_mask = 0;
   for (const NodeInfo::Entry& e : n.slots) {
-    n.slot_mask = static_cast<std::uint8_t>(n.slot_mask | ((1U << e.slot) & ~1U));
+    n.slot_mask = static_cast<std::uint16_t>(n.slot_mask | ((1U << e.slot) & ~1U));
   }
 }
 
@@ -1679,9 +1713,10 @@ void Engine::apply(NodeId id, const Resolved* already) {
   if ((n.slot_mask & (1U << kSlotDisabled)) != 0 && host_->disabled(id)) {
     state = static_cast<std::uint8_t>(state | kDisabled);
   }
-  static constexpr std::array<std::pair<std::uint8_t, std::uint8_t>, 7> kPriority{{
+  static constexpr std::array<std::pair<std::uint8_t, std::uint8_t>, 8> kPriority{{
       {kDisabled, kSlotDisabled}, {kActive, kSlotActive}, {kHover, kSlotHover},
-      {kFocus, kSlotFocus}, {kFocusVisible, kSlotFocusVisible}, {kSelected, kSlotSelected}, {kChecked, kSlotChecked}}};
+      {kFocus, kSlotFocus}, {kFocusVisible, kSlotFocusVisible}, {kFocusWithin, kSlotFocusWithin},
+      {kSelected, kSlotSelected}, {kChecked, kSlotChecked}}};
   std::vector<Resolved> next;
   const std::vector<NodeInfo::Entry>& src = n.merged ? n.slots : n.sheet;
   next.reserve(src.size() + 2);
