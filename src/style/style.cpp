@@ -1339,8 +1339,8 @@ bool Engine::parse_rule_block(std::string_view selectors, std::string_view body,
     Rule rule;
     if (!parse_selector(sel, rule)) {
       fail(line, "unsupported selector dropped (only type/.class/#name/*, descendant and '>' "
-                 "combinators, and one trailing :hover/:active/:focus/:checked/:selected/"
-                 ":disabled on the last compound): " + std::string(trim(sel)));
+                 "combinators, and one :hover/:active/:focus/:focus-visible/:checked/:selected "
+                 "per compound; :disabled only on the last): " + std::string(trim(sel)));
       continue;
     }
     if (decls.empty()) {

@@ -74,4 +74,4 @@ Layers, low to high: `DG_STYLE_LAYER_DEFAULT` (built-in sheet) < `THEME` (a them
 
 `@media`, `@import`, `@font-face`, `calc()`/`min()`/`max()`, `!important`, custom properties other than the token form `var(--token)`, pseudo-elements, attribute selectors, `:not()`/`:focus-within`, multiple backgrounds, radial/conic gradients, `transform`, backdrop (frosted-glass) blur, window transparency, new size/layout token families. See [limitations](../limitations.md).
 
-See also: [theming guide](../guide/theming.md), [theme tokens](theme-tokens.generated.md), [properties](properties.md).
+See also: [component styling reference](components-styling.md) (selectors, parts and states of every built-in component), [theming guide](../guide/theming.md), [theme tokens](theme-tokens.generated.md), [properties](properties.md).

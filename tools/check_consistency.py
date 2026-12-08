@@ -60,6 +60,40 @@ def check_stylesheet_doc(root: Path) -> list[str]:
     return problems
 
 
+def check_component_doc(root: Path) -> list[str]:
+    """Every CSS class / part name the built-in components register must appear in
+    doc/reference/components-styling*.md as `.name`.
+
+    Extraction rule: in src/abi/*.cpp and src/app/**/*.cpp, take every lowercase
+    quoted string on a line that calls node_set_class / node_add_class / add_class /
+    style_part / editor_part / mk / label / child, or assigns `cls = "..."`, and split
+    it on spaces (a class list); plus every `"dg-..."` literal anywhere there and in
+    bindings/quickjs/js. The bare prefix "dg-" is ignored."""
+    import re
+
+    calls = re.compile(r"\b(node_set_class|node_add_class|add_class|style_part|editor_part|mk|label|child)\(|\bcls\s*\+?=\s*\"")
+    names: set[str] = set()
+    files = [p for p in (root / "src" / "abi").glob("*.cpp") if "generated" not in p.name]
+    files += [p for p in (root / "src" / "app").rglob("*.cpp")]
+    for path in files:
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if calls.search(line):
+                for m in re.finditer(r'"([a-z][a-z0-9 -]*)"', line):
+                    names.update(m.group(1).split())
+    for path in files + [root / "bindings" / "quickjs" / "js" / "drawgui.js"]:
+        for m in re.finditer(r'"(dg-[a-z0-9-]+(?: [a-z0-9-]+)*)', path.read_text(encoding="utf-8")):
+            names.update(m.group(1).split())
+    names.discard("dg-")
+    problems = []
+    for page in ("components-styling.md", "components-styling.zh-CN.md"):
+        path = root / "doc" / "reference" / page
+        text = path.read_text(encoding="utf-8") if path.exists() else ""
+        for name in sorted(names):
+            if f".{name}" not in text:
+                problems.append(f"doc/reference/{page} does not mention component class/part '.{name}'")
+    return problems
+
+
 def main(argv: list[str]) -> int:
     del argv
     root = Path(__file__).resolve().parent.parent
@@ -84,7 +118,7 @@ def main(argv: list[str]) -> int:
         print(f"error: {json_path}: 'variants' must be a non-empty object", file=sys.stderr)
         return 2
 
-    problems: list[str] = check_stylesheet_doc(root)
+    problems: list[str] = check_stylesheet_doc(root) + check_component_doc(root)
 
     int_tokens = {tok.name for tok in defs.tokens if tok.type == "int"}
     color_tokens = {tok.name for tok in defs.tokens if tok.type == "color"}

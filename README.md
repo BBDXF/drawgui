@@ -110,4 +110,4 @@ ctest --test-dir build --output-on-failure
 The first configure downloads a prebuilt Skia and doctest. See
 [doc/getting-started.md](doc/getting-started.md) for prerequisites and first
 programs, [doc/resource-packs.md](doc/resource-packs.md) for packs, and `doc/`
-for the guides and references (e.g. the [stylesheet reference](doc/reference/stylesheet.md)).
+for the guides and references (e.g. the [stylesheet reference](doc/reference/stylesheet.md) and the [component styling reference](doc/reference/components-styling.md)).

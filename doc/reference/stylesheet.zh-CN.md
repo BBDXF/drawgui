@@ -74,4 +74,4 @@ drawgui 样式表引擎接受的 CSS 子集的完整清单（`dg_app_load_styles
 
 `@media`、`@import`、`@font-face`、`calc()`/`min()`/`max()`、`!important`、除 `var(--token)` 形式外的自定义属性、伪元素、属性选择器、`:not()`/`:focus-within`、多重背景、径向/锥形渐变、`transform`、背景（毛玻璃）模糊、窗口透明、新的尺寸/布局类 token 家族。见[限制](../limitations.zh-CN.md)。
 
-另见：[主题指南](../guide/theming.zh-CN.md)、[主题 token](theme-tokens.generated.md)、[属性](properties.zh-CN.md)。
+另见：[组件样式参考](components-styling.zh-CN.md)（每个内置组件的选择器、部件和状态）、[主题指南](../guide/theming.zh-CN.md)、[主题 token](theme-tokens.generated.md)、[属性](properties.zh-CN.md)。

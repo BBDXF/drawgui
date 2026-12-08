@@ -83,4 +83,4 @@ ctest --test-dir build --output-on-failure
 ./build/examples/drawgui_qjs examples/03_gallery/main.js
 ```
 
-首次配置会下载预编译的 Skia 和 doctest。前置条件和第一个程序见 [doc/getting-started.zh-CN.md](doc/getting-started.zh-CN.md)，资源包见 [doc/resource-packs.zh-CN.md](doc/resource-packs.zh-CN.md)，样式表语法见 [doc/reference/stylesheet.zh-CN.md](doc/reference/stylesheet.zh-CN.md)，其余指南和参考见 `doc/`。
+首次配置会下载预编译的 Skia 和 doctest。前置条件和第一个程序见 [doc/getting-started.zh-CN.md](doc/getting-started.zh-CN.md)，资源包见 [doc/resource-packs.zh-CN.md](doc/resource-packs.zh-CN.md)，样式表语法见 [doc/reference/stylesheet.zh-CN.md](doc/reference/stylesheet.zh-CN.md)，各组件的可用选择器见 [doc/reference/components-styling.zh-CN.md](doc/reference/components-styling.zh-CN.md)，其余指南和参考见 `doc/`。
