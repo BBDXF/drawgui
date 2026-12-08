@@ -68,3 +68,27 @@ on every change, never edited directly.
 | 55 | `size.hover-lighten` | int | size | Percent a caller-set fill is mixed toward white to derive its :hover look (default 12). |
 | 56 | `size.press-darken` | int | size | Percent a caller-set fill is mixed toward black to derive its :active look (default 20). |
 | 57 | `color.text-selection` | color | color | Translucent fill behind selected text in a text field / text area (the `.selection` part); the primary colour at partial opacity so the text stays readable. |
+| 58 | `color.success` | color | color | Solid success status colour (fill of a success button, badge or banner). |
+| 59 | `color.on-success` | color | color | Text/icon colour painted on top of color.success. |
+| 60 | `color.success-hover` | color | color | color.success's hovered state. |
+| 61 | `color.success-pressed` | color | color | color.success's pressed state. |
+| 62 | `color.success-subtle` | color | color | Translucent tint of success for a badge, banner or row background; composites over whatever is beneath. |
+| 63 | `color.warning` | color | color | Solid warning status colour (fill of a warning button, badge or banner). |
+| 64 | `color.on-warning` | color | color | Text/icon colour painted on top of color.warning. |
+| 65 | `color.warning-hover` | color | color | color.warning's hovered state. |
+| 66 | `color.warning-pressed` | color | color | color.warning's pressed state. |
+| 67 | `color.warning-subtle` | color | color | Translucent tint of warning for a badge, banner or row background; composites over whatever is beneath. |
+| 68 | `color.danger` | color | color | Solid danger status colour (fill of a danger button, badge or banner). |
+| 69 | `color.on-danger` | color | color | Text/icon colour painted on top of color.danger. |
+| 70 | `color.danger-hover` | color | color | color.danger's hovered state. |
+| 71 | `color.danger-pressed` | color | color | color.danger's pressed state. |
+| 72 | `color.danger-subtle` | color | color | Translucent tint of danger for a badge, banner or row background; composites over whatever is beneath. |
+| 73 | `color.info` | color | color | Solid info status colour (fill of a info button, badge or banner). |
+| 74 | `color.on-info` | color | color | Text/icon colour painted on top of color.info. |
+| 75 | `color.info-hover` | color | color | color.info's hovered state. |
+| 76 | `color.info-pressed` | color | color | color.info's pressed state. |
+| 77 | `color.info-subtle` | color | color | Translucent tint of info for a badge, banner or row background; composites over whatever is beneath. |
+| 78 | `color.primary-subtle` | color | color | Translucent tint of color.primary (M3 primary-container / Ant primary-1 / shadcn accent) for a highlighted or playing row. |
+| 79 | `color.on-primary-subtle` | color | color | Text/icon colour painted on top of color.primary-subtle. |
+| 80 | `color.surface-raised` | color | color | Surface one elevation step above color.surface (cards, panels on the page). |
+| 81 | `color.surface-overlay` | color | color | Slightly translucent surface of popups, menus and dialogs. |

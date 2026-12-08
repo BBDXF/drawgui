@@ -10,6 +10,17 @@
 
 内置主题是 Fluent 2（浅/深）。预设 `fluent2`、`material3`、`ant`、`shadcn` 在发布包的 `share/drawgui/themes/<name>/theme.json`，也可从资源包加载。
 
+### 语义色与半透明
+
+除 `color.primary` 外，主题还定义四组状态色 `success`、`warning`、`danger`、`info`，每组有 `color.<x>`（实色）、`color.on-<x>`（实色上的文字）、`color.<x>-hover`、`color.<x>-pressed`、`color.<x>-subtle`（半透明淡底，用于徽标 / 提示条 / 行背景）。`color.primary-subtle` / `color.on-primary-subtle` 是主色的淡底（如"正在播放"行）；`color.surface-raised` / `color.surface-overlay` 是抬高的表面（卡片；弹层，略带透明）。已有的 `color.scrim`、`color.hover`、`color.pressed`、`color.selected` 仍分别是模态遮罩和中性状态色。
+
+颜色值写 `#RRGGBB` 或 `#RRGGBBAA`；带 alpha 的颜色会叠加合成在下层之上。内置 Button 支持类名 `success` / `warning` / `danger` / `info`（`dg_node_set_class(btn, "danger")`）。应用在自己的样式表里引用 token：
+
+```css
+.playing { background: var(--color-primary-subtle); color: var(--color-on-primary-subtle); }
+.badge-error { background: var(--color-danger-subtle); color: var(--color-danger); }
+```
+
 ## 加载与切换
 
 ```c

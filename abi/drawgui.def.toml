@@ -323,6 +323,7 @@ schema_version = 1
 #        CLOSE reason, focus trap + restore, nested stack), dg_popup_set_anchor, DG_PROP_PLACEMENT/MODAL/OFFSET/DISMISS/OPEN/CLOSE_REASON.
 #   0.28 Components M9: DG_COMPONENT_DROPDOWN/MENU/MENUBAR/TOOLTIP/DIALOG/TABS on the popup layer and dg_model/ITEMS (dg_set_items, dg_model_attach, dg_popup_set_anchor,
 #        dg_component_part, ADD_ITEM/REMOVE_ITEM/SELECT/GET_VALUE), DG_PROP_TOOLTIP on every node, typed codepoint in DG_EVENT_KEY.key.
+#   0.33 Theme tokens 58-81 (append-only): color.success/warning/danger/info (+ on-/-hover/-pressed/-subtle), color.primary-subtle, color.on-primary-subtle, color.surface-raised, color.surface-overlay; Button classes .success/.warning/.danger/.info.
 #   0.31 M12: dg_register_component() (app-defined kinds >= DG_COMPONENT_USER_BASE with declared props/events/methods and create/set_prop/call callbacks;
 #        dynamic prop/event/method ids >= DG_PROP_CUSTOM_BASE / DG_EVENT_USER_BASE / DG_METHOD_USER_BASE), dg_component_emit(), class `dg-<name>`;
 #        QuickJS dg_register_component + ui.register.
@@ -345,7 +346,7 @@ schema_version = 1
 #        hand-written dg_exp_* experimental header (no compatibility kept).
 [meta]
 abi_major = 0
-abi_minor = 32
+abi_minor = 33
 
 # --- Opaque handle types -----------------------------------------------------
 #

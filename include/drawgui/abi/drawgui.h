@@ -37,13 +37,13 @@
 extern "C" {
 #endif
 
-/* MAJOR<<16 | MINOR. Current build: 0.32
+/* MAJOR<<16 | MINOR. Current build: 0.33
  * (design.md section 5.8 decision 4). Compare dg_abi_version() against
  * this at link time if the two might disagree (a plugin scenario);
  * this project's own examples do not, because they always link the
  * library they were built against. */
 #define DG_ABI_VERSION_MAJOR 0u
-#define DG_ABI_VERSION_MINOR 32u
+#define DG_ABI_VERSION_MINOR 33u
 
 /* -- Opaque handle types --------------------------------------------------- */
 
@@ -1918,6 +1918,59 @@ typedef uint16_t dg_token_id;
 /* `.selection` part); the primary colour at partial opacity so the text stays */
 /* readable. */
 #define DG_TOKEN_COLOR_TEXT_SELECTION 57
+/* Solid success status colour (fill of a success button, badge or banner). */
+#define DG_TOKEN_COLOR_SUCCESS 58
+/* Text/icon colour painted on top of color.success. */
+#define DG_TOKEN_COLOR_ON_SUCCESS 59
+/* color.success's hovered state. */
+#define DG_TOKEN_COLOR_SUCCESS_HOVER 60
+/* color.success's pressed state. */
+#define DG_TOKEN_COLOR_SUCCESS_PRESSED 61
+/* Translucent tint of success for a badge, banner or row background; composites */
+/* over whatever is beneath. */
+#define DG_TOKEN_COLOR_SUCCESS_SUBTLE 62
+/* Solid warning status colour (fill of a warning button, badge or banner). */
+#define DG_TOKEN_COLOR_WARNING 63
+/* Text/icon colour painted on top of color.warning. */
+#define DG_TOKEN_COLOR_ON_WARNING 64
+/* color.warning's hovered state. */
+#define DG_TOKEN_COLOR_WARNING_HOVER 65
+/* color.warning's pressed state. */
+#define DG_TOKEN_COLOR_WARNING_PRESSED 66
+/* Translucent tint of warning for a badge, banner or row background; composites */
+/* over whatever is beneath. */
+#define DG_TOKEN_COLOR_WARNING_SUBTLE 67
+/* Solid danger status colour (fill of a danger button, badge or banner). */
+#define DG_TOKEN_COLOR_DANGER 68
+/* Text/icon colour painted on top of color.danger. */
+#define DG_TOKEN_COLOR_ON_DANGER 69
+/* color.danger's hovered state. */
+#define DG_TOKEN_COLOR_DANGER_HOVER 70
+/* color.danger's pressed state. */
+#define DG_TOKEN_COLOR_DANGER_PRESSED 71
+/* Translucent tint of danger for a badge, banner or row background; composites */
+/* over whatever is beneath. */
+#define DG_TOKEN_COLOR_DANGER_SUBTLE 72
+/* Solid info status colour (fill of a info button, badge or banner). */
+#define DG_TOKEN_COLOR_INFO 73
+/* Text/icon colour painted on top of color.info. */
+#define DG_TOKEN_COLOR_ON_INFO 74
+/* color.info's hovered state. */
+#define DG_TOKEN_COLOR_INFO_HOVER 75
+/* color.info's pressed state. */
+#define DG_TOKEN_COLOR_INFO_PRESSED 76
+/* Translucent tint of info for a badge, banner or row background; composites */
+/* over whatever is beneath. */
+#define DG_TOKEN_COLOR_INFO_SUBTLE 77
+/* Translucent tint of color.primary (M3 primary-container / Ant primary-1 / */
+/* shadcn accent) for a highlighted or playing row. */
+#define DG_TOKEN_COLOR_PRIMARY_SUBTLE 78
+/* Text/icon colour painted on top of color.primary-subtle. */
+#define DG_TOKEN_COLOR_ON_PRIMARY_SUBTLE 79
+/* Surface one elevation step above color.surface (cards, panels on the page). */
+#define DG_TOKEN_COLOR_SURFACE_RAISED 80
+/* Slightly translucent surface of popups, menus and dialogs. */
+#define DG_TOKEN_COLOR_SURFACE_OVERLAY 81
 
 #endif /* !__cplusplus */
 

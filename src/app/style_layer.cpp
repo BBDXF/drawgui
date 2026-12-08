@@ -72,6 +72,19 @@ Button.toggle, .dg-button.toggle { background: var(--color-control); color: var(
 Button.toggle:hover, .dg-button.toggle:hover { background: var(--color-hover); }
 Button.toggle:active, .dg-button.toggle:active { background: var(--color-pressed); }
 Button.toggle:checked, .dg-button.toggle:checked { background: var(--color-selected); border-color: var(--color-primary); }
+/* status variants: add class success/warning/danger/info to a Button */
+Button.success, .dg-button.success { background: var(--color-success); color: var(--color-on-success); }
+Button.success:hover, .dg-button.success:hover { background: var(--color-success-hover); }
+Button.success:active, .dg-button.success:active { background: var(--color-success-pressed); }
+Button.warning, .dg-button.warning { background: var(--color-warning); color: var(--color-on-warning); }
+Button.warning:hover, .dg-button.warning:hover { background: var(--color-warning-hover); }
+Button.warning:active, .dg-button.warning:active { background: var(--color-warning-pressed); }
+Button.danger, .dg-button.danger { background: var(--color-danger); color: var(--color-on-danger); }
+Button.danger:hover, .dg-button.danger:hover { background: var(--color-danger-hover); }
+Button.danger:active, .dg-button.danger:active { background: var(--color-danger-pressed); }
+Button.info, .dg-button.info { background: var(--color-info); color: var(--color-on-info); }
+Button.info:hover, .dg-button.info:hover { background: var(--color-info-hover); }
+Button.info:active, .dg-button.info:active { background: var(--color-info-pressed); }
 Button:focus-visible, .dg-button:focus-visible, Button.toggle:focus-visible, .dg-button.toggle:focus-visible { box-shadow: 0 0 0 2px var(--color-focus-ring); }
 Button:disabled, .dg-button:disabled, Button.toggle:disabled, .dg-button.toggle:disabled { background: var(--color-disabled);
          color: var(--color-on-disabled); }

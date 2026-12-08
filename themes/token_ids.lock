@@ -66,3 +66,27 @@
    55  size.hover-lighten
    56  size.press-darken
    57  color.text-selection
+   58  color.success
+   59  color.on-success
+   60  color.success-hover
+   61  color.success-pressed
+   62  color.success-subtle
+   63  color.warning
+   64  color.on-warning
+   65  color.warning-hover
+   66  color.warning-pressed
+   67  color.warning-subtle
+   68  color.danger
+   69  color.on-danger
+   70  color.danger-hover
+   71  color.danger-pressed
+   72  color.danger-subtle
+   73  color.info
+   74  color.on-info
+   75  color.info-hover
+   76  color.info-pressed
+   77  color.info-subtle
+   78  color.primary-subtle
+   79  color.on-primary-subtle
+   80  color.surface-raised
+   81  color.surface-overlay

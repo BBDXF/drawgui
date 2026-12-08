@@ -10,6 +10,17 @@ Widget colors, sizes and radii all come from tokens; properties you write on a n
 
 The built-in theme is Fluent 2 (light/dark). The presets `fluent2`, `material3`, `ant`, `shadcn` are in `share/drawgui/themes/<name>/theme.json` of the release package, and can also be loaded from a resource pack.
 
+### Semantic colours and translucency
+
+Besides `color.primary`, a theme defines four status families — `success`, `warning`, `danger`, `info` — each with `color.<x>` (solid), `color.on-<x>` (text on the solid), `color.<x>-hover`, `color.<x>-pressed` and `color.<x>-subtle` (a translucent tint for badges / banners / row backgrounds). `color.primary-subtle` / `color.on-primary-subtle` give the same tinted look for the primary colour (e.g. a "now playing" row), and `color.surface-raised` / `color.surface-overlay` are the elevated surfaces (cards; popups, slightly translucent). The existing `color.scrim`, `color.hover`, `color.pressed` and `color.selected` stay the modal backdrop and neutral state overlays.
+
+Colour values are `#RRGGBB` or `#RRGGBBAA`; a colour with alpha composites over whatever is beneath it. Built-in Buttons take the classes `success` / `warning` / `danger` / `info` (`dg_node_set_class(btn, "danger")`). Apps reference the tokens in their own stylesheet:
+
+```css
+.playing { background: var(--color-primary-subtle); color: var(--color-on-primary-subtle); }
+.badge-error { background: var(--color-danger-subtle); color: var(--color-danger); }
+```
+
 ## Loading and switching
 
 ```c

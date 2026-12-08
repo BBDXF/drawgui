@@ -226,6 +226,78 @@ inline constexpr dg_token_id DG_TOKEN_SIZE_PRESS_DARKEN = 56;  // "size.press-da
 // Translucent fill behind selected text in a text field / text area (the `.selection` part); the primary colour at partial opacity so the text stays readable.
 // type=color
 inline constexpr dg_token_id DG_TOKEN_COLOR_TEXT_SELECTION = 57;  // "color.text-selection"
+// Solid success status colour (fill of a success button, badge or banner).
+// type=color
+inline constexpr dg_token_id DG_TOKEN_COLOR_SUCCESS = 58;  // "color.success"
+// Text/icon colour painted on top of color.success.
+// type=color
+inline constexpr dg_token_id DG_TOKEN_COLOR_ON_SUCCESS = 59;  // "color.on-success"
+// color.success's hovered state.
+// type=color
+inline constexpr dg_token_id DG_TOKEN_COLOR_SUCCESS_HOVER = 60;  // "color.success-hover"
+// color.success's pressed state.
+// type=color
+inline constexpr dg_token_id DG_TOKEN_COLOR_SUCCESS_PRESSED = 61;  // "color.success-pressed"
+// Translucent tint of success for a badge, banner or row background; composites over whatever is beneath.
+// type=color
+inline constexpr dg_token_id DG_TOKEN_COLOR_SUCCESS_SUBTLE = 62;  // "color.success-subtle"
+// Solid warning status colour (fill of a warning button, badge or banner).
+// type=color
+inline constexpr dg_token_id DG_TOKEN_COLOR_WARNING = 63;  // "color.warning"
+// Text/icon colour painted on top of color.warning.
+// type=color
+inline constexpr dg_token_id DG_TOKEN_COLOR_ON_WARNING = 64;  // "color.on-warning"
+// color.warning's hovered state.
+// type=color
+inline constexpr dg_token_id DG_TOKEN_COLOR_WARNING_HOVER = 65;  // "color.warning-hover"
+// color.warning's pressed state.
+// type=color
+inline constexpr dg_token_id DG_TOKEN_COLOR_WARNING_PRESSED = 66;  // "color.warning-pressed"
+// Translucent tint of warning for a badge, banner or row background; composites over whatever is beneath.
+// type=color
+inline constexpr dg_token_id DG_TOKEN_COLOR_WARNING_SUBTLE = 67;  // "color.warning-subtle"
+// Solid danger status colour (fill of a danger button, badge or banner).
+// type=color
+inline constexpr dg_token_id DG_TOKEN_COLOR_DANGER = 68;  // "color.danger"
+// Text/icon colour painted on top of color.danger.
+// type=color
+inline constexpr dg_token_id DG_TOKEN_COLOR_ON_DANGER = 69;  // "color.on-danger"
+// color.danger's hovered state.
+// type=color
+inline constexpr dg_token_id DG_TOKEN_COLOR_DANGER_HOVER = 70;  // "color.danger-hover"
+// color.danger's pressed state.
+// type=color
+inline constexpr dg_token_id DG_TOKEN_COLOR_DANGER_PRESSED = 71;  // "color.danger-pressed"
+// Translucent tint of danger for a badge, banner or row background; composites over whatever is beneath.
+// type=color
+inline constexpr dg_token_id DG_TOKEN_COLOR_DANGER_SUBTLE = 72;  // "color.danger-subtle"
+// Solid info status colour (fill of a info button, badge or banner).
+// type=color
+inline constexpr dg_token_id DG_TOKEN_COLOR_INFO = 73;  // "color.info"
+// Text/icon colour painted on top of color.info.
+// type=color
+inline constexpr dg_token_id DG_TOKEN_COLOR_ON_INFO = 74;  // "color.on-info"
+// color.info's hovered state.
+// type=color
+inline constexpr dg_token_id DG_TOKEN_COLOR_INFO_HOVER = 75;  // "color.info-hover"
+// color.info's pressed state.
+// type=color
+inline constexpr dg_token_id DG_TOKEN_COLOR_INFO_PRESSED = 76;  // "color.info-pressed"
+// Translucent tint of info for a badge, banner or row background; composites over whatever is beneath.
+// type=color
+inline constexpr dg_token_id DG_TOKEN_COLOR_INFO_SUBTLE = 77;  // "color.info-subtle"
+// Translucent tint of color.primary (M3 primary-container / Ant primary-1 / shadcn accent) for a highlighted or playing row.
+// type=color
+inline constexpr dg_token_id DG_TOKEN_COLOR_PRIMARY_SUBTLE = 78;  // "color.primary-subtle"
+// Text/icon colour painted on top of color.primary-subtle.
+// type=color
+inline constexpr dg_token_id DG_TOKEN_COLOR_ON_PRIMARY_SUBTLE = 79;  // "color.on-primary-subtle"
+// Surface one elevation step above color.surface (cards, panels on the page).
+// type=color
+inline constexpr dg_token_id DG_TOKEN_COLOR_SURFACE_RAISED = 80;  // "color.surface-raised"
+// Slightly translucent surface of popups, menus and dialogs.
+// type=color
+inline constexpr dg_token_id DG_TOKEN_COLOR_SURFACE_OVERLAY = 81;  // "color.surface-overlay"
 
-inline constexpr std::uint16_t kDgTokenMaxId = 57;
-inline constexpr std::uint16_t kDgTokenCount = 57;
+inline constexpr std::uint16_t kDgTokenMaxId = 81;
+inline constexpr std::uint16_t kDgTokenCount = 81;

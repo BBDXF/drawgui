@@ -56,7 +56,7 @@ schema_version = 1
 
 [meta]
 # The id the next new token must take. Bump it when appending.
-next_id = 58
+next_id = 82
 
 # ---------------------------------------------------------------------------
 # Colour tokens - variant-dependent (light/dark). design.md section 5.11.4:
@@ -493,3 +493,175 @@ id = 57
 type = "color"
 group = "color"
 summary = "Translucent fill behind selected text in a text field / text area (the `.selection` part); the primary colour at partial opacity so the text stays readable."
+
+# ---------------------------------------------------------------------------
+# ABI 0.33: semantic status colours, primary tint, elevated surfaces.
+# ---------------------------------------------------------------------------
+
+[[token]]
+name = "color.success"
+id = 58
+type = "color"
+group = "color"
+summary = "Solid success status colour (fill of a success button, badge or banner)."
+
+[[token]]
+name = "color.on-success"
+id = 59
+type = "color"
+group = "color"
+summary = "Text/icon colour painted on top of color.success."
+
+[[token]]
+name = "color.success-hover"
+id = 60
+type = "color"
+group = "color"
+summary = "color.success's hovered state."
+
+[[token]]
+name = "color.success-pressed"
+id = 61
+type = "color"
+group = "color"
+summary = "color.success's pressed state."
+
+[[token]]
+name = "color.success-subtle"
+id = 62
+type = "color"
+group = "color"
+summary = "Translucent tint of success for a badge, banner or row background; composites over whatever is beneath."
+
+[[token]]
+name = "color.warning"
+id = 63
+type = "color"
+group = "color"
+summary = "Solid warning status colour (fill of a warning button, badge or banner)."
+
+[[token]]
+name = "color.on-warning"
+id = 64
+type = "color"
+group = "color"
+summary = "Text/icon colour painted on top of color.warning."
+
+[[token]]
+name = "color.warning-hover"
+id = 65
+type = "color"
+group = "color"
+summary = "color.warning's hovered state."
+
+[[token]]
+name = "color.warning-pressed"
+id = 66
+type = "color"
+group = "color"
+summary = "color.warning's pressed state."
+
+[[token]]
+name = "color.warning-subtle"
+id = 67
+type = "color"
+group = "color"
+summary = "Translucent tint of warning for a badge, banner or row background; composites over whatever is beneath."
+
+[[token]]
+name = "color.danger"
+id = 68
+type = "color"
+group = "color"
+summary = "Solid danger status colour (fill of a danger button, badge or banner)."
+
+[[token]]
+name = "color.on-danger"
+id = 69
+type = "color"
+group = "color"
+summary = "Text/icon colour painted on top of color.danger."
+
+[[token]]
+name = "color.danger-hover"
+id = 70
+type = "color"
+group = "color"
+summary = "color.danger's hovered state."
+
+[[token]]
+name = "color.danger-pressed"
+id = 71
+type = "color"
+group = "color"
+summary = "color.danger's pressed state."
+
+[[token]]
+name = "color.danger-subtle"
+id = 72
+type = "color"
+group = "color"
+summary = "Translucent tint of danger for a badge, banner or row background; composites over whatever is beneath."
+
+[[token]]
+name = "color.info"
+id = 73
+type = "color"
+group = "color"
+summary = "Solid info status colour (fill of a info button, badge or banner)."
+
+[[token]]
+name = "color.on-info"
+id = 74
+type = "color"
+group = "color"
+summary = "Text/icon colour painted on top of color.info."
+
+[[token]]
+name = "color.info-hover"
+id = 75
+type = "color"
+group = "color"
+summary = "color.info's hovered state."
+
+[[token]]
+name = "color.info-pressed"
+id = 76
+type = "color"
+group = "color"
+summary = "color.info's pressed state."
+
+[[token]]
+name = "color.info-subtle"
+id = 77
+type = "color"
+group = "color"
+summary = "Translucent tint of info for a badge, banner or row background; composites over whatever is beneath."
+
+[[token]]
+name = "color.primary-subtle"
+id = 78
+type = "color"
+group = "color"
+summary = "Translucent tint of color.primary (M3 primary-container / Ant primary-1 / shadcn accent) for a highlighted or playing row."
+
+[[token]]
+name = "color.on-primary-subtle"
+id = 79
+type = "color"
+group = "color"
+summary = "Text/icon colour painted on top of color.primary-subtle."
+
+[[token]]
+name = "color.surface-raised"
+id = 80
+type = "color"
+group = "color"
+summary = "Surface one elevation step above color.surface (cards, panels on the page)."
+
+[[token]]
+name = "color.surface-overlay"
+id = 81
+type = "color"
+group = "color"
+summary = "Slightly translucent surface of popups, menus and dialogs."

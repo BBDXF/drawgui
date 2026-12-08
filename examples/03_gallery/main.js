@@ -104,6 +104,11 @@ const primary = make("button", r1, { text: "Button", width: 120, height: 36 });
 make("button", r1, { text: "Disabled", width: 120, height: 36, disabled: true });
 make("button", r1, { text: "Toggle", width: 120, height: 36, toggle: true });
 const iconBtn = make("button", r1, { text: "With icon", width: 140, height: 36, icon: addIcon > 0 ? addIcon : undefined });
+const rs = grid("Status"); // semantic colours: a Button class + var(--color-<x>) tokens
+for (const k of ["success", "warning", "danger", "info"]) {
+  const b = make("button", rs, { text: k, width: 100, height: 36 });
+  dg.dg_node_set_class(b.handle, k);
+}
 const r2 = grid("Choices");
 const check = make("checkbox", r2, { text: "Checkbox", checked: true });
 make("checkbox", r2, { text: "Unchecked" });

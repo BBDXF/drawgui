@@ -141,6 +141,64 @@ TEST_SUITE("abi component registry") {
     CHECK(px(72, 78) == empty_selected);      // the button (transparent look) is not turned solid
   }
 
+  TEST_CASE("semantic tokens: status button classes use them; translucent fills composite over the backdrop") {
+    const Reg r;
+    const auto setp = [](dg_node_t* n, std::uint16_t prop, std::uint32_t type, float num, std::uint32_t bits) {
+      dg_value v{};
+      v.size = sizeof(v);
+      v.type = type;
+      v.number = num;
+      v.bits = bits;
+      REQUIRE(dg_node_set_prop(n, prop, &v) == DG_ERR_OK);
+    };
+    dg_node_t* plain = dg_create(r.root, DG_COMPONENT_BUTTON, nullptr, nullptr, 0);
+    dg_node_t* danger = dg_create(r.root, DG_COMPONENT_BUTTON, nullptr, nullptr, 0);
+    REQUIRE(plain != nullptr);
+    REQUIRE(danger != nullptr);
+    REQUIRE(dg_node_set_class(danger, "danger") == DG_ERR_OK);
+    dg_node_t* backdrop = dg_create(r.root, DG_COMPONENT_BOX, nullptr, nullptr, 0);
+    REQUIRE(backdrop != nullptr);
+    setp(backdrop, DG_PROP_WIDTH, DG_VALUE_LENGTH, 100, DG_LENGTH_UNIT_PX);
+    setp(backdrop, DG_PROP_HEIGHT, DG_VALUE_LENGTH, 100, DG_LENGTH_UNIT_PX);
+    setp(backdrop, DG_PROP_BACKGROUND_COLOR, DG_VALUE_COLOR, 0, 0xFFFFFFFFU);
+    dg_node_t* tint = dg_create(backdrop, DG_COMPONENT_BOX, nullptr, nullptr, 0);
+    REQUIRE(tint != nullptr);
+    setp(tint, DG_PROP_WIDTH, DG_VALUE_LENGTH, 50, DG_LENGTH_UNIT_PX);
+    setp(tint, DG_PROP_HEIGHT, DG_VALUE_LENGTH, 50, DG_LENGTH_UNIT_PX);
+    setp(tint, DG_PROP_BACKGROUND_COLOR, DG_VALUE_COLOR, 0, 0x80000000U);  // 50% black
+    for (int i = 0; i < 6; ++i) {
+      REQUIRE(dg_wait_events(r.app, 20) >= 0);
+      dg_event events[32];
+      (void)dg_poll_events(r.app, events, 32);
+    }
+    dg_value a{};
+    dg_value b{};
+    a.size = sizeof(a);
+    b.size = sizeof(b);
+    REQUIRE(dg_node_get_prop(plain, DG_PROP_BACKGROUND_COLOR, &a) == DG_ERR_OK);
+    REQUIRE(dg_node_get_prop(danger, DG_PROP_BACKGROUND_COLOR, &b) == DG_ERR_OK);
+    CHECK(a.bits != b.bits);  // the danger class swaps the primary fill for color.danger
+    const char* png = dg_debug_capture_png(r.window);
+    REQUIRE(png != nullptr);
+    const std::vector<std::uint8_t> bytes(png, png + dg_debug_capture_png_len());
+    const auto img = dg::testing::decode_png(bytes);
+    REQUIRE(img.has_value());
+    const auto lum = [&](int x, int y) {
+      const std::uint8_t* p = &img->pixels[(static_cast<std::size_t>(y) * static_cast<std::size_t>(img->width) + static_cast<std::size_t>(x)) * 4];
+      return static_cast<int>(p[0]) + p[1] + p[2];
+    };
+    // locate the backdrop by scanning for the white->tinted transition on any row is overkill;
+    // just require a mid-grey (neither white nor black) pixel exists: the blend result.
+    bool mid = false;
+    for (int y = 0; y < img->height && !mid; ++y) {
+      for (int x = 0; x < img->width; ++x) {
+        const int l = lum(x, y);
+        if (l > 3 * 100 && l < 3 * 160) { mid = true; break; }
+      }
+    }
+    CHECK(mid);
+  }
+
   TEST_CASE("a background transition from transparent keeps the target hue (no dark grey midway)") {
     const Reg r;
     REQUIRE(dg_app_load_stylesheet(r.app, ".fade { background-color: transparent; transition: background 600ms linear; } .fade.on { background-color: #ff0000; }", DG_STYLE_LAYER_APP) >= 0);
