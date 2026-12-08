@@ -16,4 +16,4 @@ ABI 0.37 (still 0.x and **not frozen**). Ships the shared library, CMake package
 
 ### 注意事项 / Caveats
 - ABI 尚未冻结，后续版本可能有破坏性变化，会在说明里标出。/ The ABI is not frozen; breaking changes will be called out in the notes.
-- Windows 尚未在真机上验证（IME、HiDPI），见 `doc/windows-manual-check.md`。/ Windows is not verified on real hardware yet (IME, HiDPI), see `doc/windows-manual-check.md`.
+- Windows 基本功能已在真机上试用（mmplayer），IME、HiDPI 尚未系统验证，见 `doc/windows-manual-check.md`。/ Windows basics were used on a real machine (via mmplayer); IME and HiDPI are not systematically verified yet, see `doc/windows-manual-check.md`.
