@@ -270,6 +270,14 @@ struct Target {
   return std::nullopt;
 }
 
+[[nodiscard]] std::optional<PropWrite> self_must_align(const Target& target,
+                                                       const std::string& what) {
+  if (!aligns_children(target.kind)) {
+    return not_applicable(target, what, "this node to be a row, a column, a wrap or a stack");
+  }
+  return std::nullopt;
+}
+
 [[nodiscard]] std::optional<PropWrite> self_must_wrap(const Target& target,
                                                       const std::string& what) {
   if (!wraps_children(target.kind)) {
@@ -571,7 +579,7 @@ PropWrite apply_image_placeholder_color(Target& target, const PropValue& value) 
 }
 
 PropWrite apply_direction(Target& target, const PropValue& value) {
-  const std::optional<PropWrite> gate = self_must_arrange(target, "direction");
+  const std::optional<PropWrite> gate = self_must_align(target, "direction");
   if (gate.has_value()) {
     return *gate;
   }
@@ -582,6 +590,9 @@ PropWrite apply_direction(Target& target, const PropValue& value) {
     case DG_DIRECTION_COLUMN:
       target.box.kind =
           wraps_children(target.kind) ? LayoutKind::kWrapColumn : LayoutKind::kColumn;
+      break;
+    case DG_DIRECTION_STACK:
+      target.box.kind = LayoutKind::kStack;
       break;
     case DG_DIRECTION_ROW_REVERSE:
     case DG_DIRECTION_COLUMN_REVERSE:
@@ -597,7 +608,7 @@ PropWrite apply_direction(Target& target, const PropValue& value) {
 }
 
 PropWrite apply_justify(Target& target, const PropValue& value) {
-  const std::optional<PropWrite> gate = self_must_arrange(target, "justify");
+  const std::optional<PropWrite> gate = self_must_align(target, "justify");
   if (gate.has_value()) {
     return *gate;
   }
@@ -629,7 +640,7 @@ PropWrite apply_justify(Target& target, const PropValue& value) {
 }
 
 PropWrite apply_align(Target& target, const PropValue& value) {
-  const std::optional<PropWrite> gate = self_must_arrange(target, "align");
+  const std::optional<PropWrite> gate = self_must_align(target, "align");
   if (gate.has_value()) {
     return *gate;
   }

@@ -142,9 +142,9 @@ inline constexpr dg_prop_id DG_PROP_OVERFLOW = 29;
 inline constexpr dg_prop_id DG_PROP_TRANSFORM = 30;
 
 // -- container ---------------------------------------------------
-// Main axis orientation and ordering.
+// Main axis orientation and ordering. ABI 0.37: `stack` makes the children overlap inside the content box (fill by default; `justify` / `align` place explicitly sized children horizontally / vertically).
 // type=enum; applies_to=flex,wrap
-// values: row | column | row_reverse | column_reverse
+// values: row | column | row_reverse | column_reverse | stack
 inline constexpr dg_prop_id DG_PROP_DIRECTION = 31;
 // Distribution of free space along the main axis.
 // type=enum; applies_to=flex,wrap
@@ -365,6 +365,7 @@ inline constexpr std::uint32_t DG_DIRECTION_ROW = 0;
 inline constexpr std::uint32_t DG_DIRECTION_COLUMN = 1;
 inline constexpr std::uint32_t DG_DIRECTION_ROW_REVERSE = 2;
 inline constexpr std::uint32_t DG_DIRECTION_COLUMN_REVERSE = 3;
+inline constexpr std::uint32_t DG_DIRECTION_STACK = 4;
 // justify
 inline constexpr std::uint32_t DG_JUSTIFY_START = 0;
 inline constexpr std::uint32_t DG_JUSTIFY_END = 1;

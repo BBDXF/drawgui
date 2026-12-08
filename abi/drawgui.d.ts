@@ -454,6 +454,7 @@ export const component = {
   TOOLTIP: 26,
   DIALOG: 27,
   TABS: 28,
+  STACK: 29,
   USER_BASE: 1024,
 } as const;
 
@@ -658,6 +659,7 @@ export const prop_enum = {
     column: 1,
     row_reverse: 2,
     column_reverse: 3,
+    stack: 4,
   },
   justify: {
     start: 0,

@@ -111,6 +111,7 @@ bool ctl_is_kind(std::int32_t k) {
 void ctl_build(dg_node_t* node, std::int32_t kind) {
   NodeSlot* slot = slot_of_unrestricted(node);
   if (slot == nullptr) return;
+  if (kind == DG_COMPONENT_SLIDER) node_set_class(node, "dg-slider");
   if (kind == DG_COMPONENT_BUTTON) {
     slot->ctl = std::make_shared<CS>();
     static_cast<CS*>(slot->ctl.get())->kind = kind;
@@ -123,6 +124,7 @@ void ctl_build(dg_node_t* node, std::int32_t kind) {
   } else if (kind == DG_COMPONENT_PROGRESS) {
     slot->ctl = std::make_shared<CS>();
     static_cast<CS*>(slot->ctl.get())->kind = kind;
+    node_set_class(node, "dg-progress");
   } else if (kind == DG_COMPONENT_SPLITTER) {
     auto st = std::make_shared<CS>();
     st->kind = kind;

@@ -131,6 +131,17 @@ dg::NodeId attach_new(WinState& window, NodeKind kind, dg::NodeId parent_id) {
   return new_id;
 }
 
+bool is_frame_prop(std::uint16_t prop_id) {
+  switch (prop_id) {
+    case DG_PROP_BORDER_WIDTH_L: case DG_PROP_BORDER_WIDTH_T: case DG_PROP_BORDER_WIDTH_R:
+    case DG_PROP_BORDER_WIDTH_B: case DG_PROP_BORDER_COLOR: case DG_PROP_BORDER_RADIUS_TL:
+    case DG_PROP_BORDER_RADIUS_TR: case DG_PROP_BORDER_RADIUS_BR: case DG_PROP_BORDER_RADIUS_BL:
+      return true;
+    default:
+      return false;
+  }
+}
+
 namespace {
 
 // NodeKind::kScrollView forwards these to its content node.
@@ -151,6 +162,9 @@ bool is_text_prop(std::uint16_t prop_id) {
 // Which node a property write on `record` lands on.
 dg::NodeId prop_target(const NodeRecord& record, const WinState& window,
                        std::uint16_t prop_id) {
+  if (record.frame_part.has_value() && is_frame_prop(prop_id)) {
+    return *record.frame_part;
+  }
   if (record.kind == NodeKind::kScrollView && is_container_prop(prop_id)) {
     return record.content;
   }
@@ -708,6 +722,15 @@ Status Window::bind_token(NodeId node, std::uint16_t prop_id, std::uint16_t toke
                                  token_id);
   }
   return app_detail::to_status(result.status);
+}
+
+Status Window::set_frame_part(NodeId owner, NodeId part) {
+  NodeRecord* record = app_detail::record_of(*state_, owner);
+  if (record == nullptr || app_detail::record_of(*state_, part) == nullptr) {
+    return Status::kInvalidNode;
+  }
+  record->frame_part = part;
+  return Status::kOk;
 }
 
 Status Window::set_text(NodeId node, std::uint16_t prop_id, std::string_view text) {

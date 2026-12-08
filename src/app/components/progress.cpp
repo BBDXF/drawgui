@@ -8,6 +8,7 @@
 
 #include "app/components/components.h"
 #include "app/internal.h"
+#include "app/style_layer.h"
 #include "drawgui/anim/clock.h"
 
 namespace dg::app_detail::components {
@@ -27,6 +28,14 @@ void build_progress(WinState& window, NodeRecord& record) {
   spec.value = value;
   spec.indeterminate = indeterminate;
   state.progress.build(ctx, record.id, spec, dg::steady_anim_time());
+  // The track and fill are style parts: `Progress .track { height; border-radius; background }`.
+  for (const auto& [node, cls] : {std::pair{state.progress.track(), "track"},
+                                   std::pair{state.progress.fill(), "fill"}}) {
+    dg::Widget part;
+    part.styled = true;
+    window.widgets.attach(node, part);
+    style_part(window, node, cls);
+  }
   window.relaid = true;
 }
 

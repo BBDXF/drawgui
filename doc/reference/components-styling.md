@@ -42,6 +42,7 @@ What a `user.css` / theme stylesheet can select on every built-in component: typ
 - [tooltip](#tooltip)
 - [dialog](#dialog)
 - [titlebar](#titlebar)
+- [stack](#stack)
 - [lazy](#lazy)
 
 ## box
@@ -204,35 +205,37 @@ Example:
 ## slider
 <a id="slider"></a>
 
-- **Selector**: type `Slider`
+- **Selector**: type `Slider`; class `.dg-slider` (component)
 - **Parts**: `.track`, `.fill` (the part before the thumb), `.thumb`
 - **States**: parts mirror the owner's state: `Slider .thumb:hover` `:active` `:focus-visible` `:disabled`, `Slider .track:disabled`, `Slider .fill:disabled`
 - **Default look**: track `color.border-strong`, fill and thumb `color.primary` (`-hover` / `-pressed`), thumb ring `color.control`, disabled `color.disabled` / `color.on-disabled`
 - **Properties**: —
-- **Notes**: Track height and thumb size come from `size.slider-track` / `size.slider-thumb` (read at creation); they are not overridable by CSS geometry.
+- **Notes**: Track thickness: `.track { height }` (the fill follows it, both stay centred in the slider's height). Thumb size: `.thumb { width; height }`. Unset = the tokens `size.slider-track` / `size.slider-thumb` (the thumb defaults to the slider's height). Set the slider's own `height` at least as tall as the thumb. Colours, radius and the thumb border are ordinary rules on the parts.
 
 Example:
 
 ```css
+.dg-slider .track { height: 6px; }
+.dg-slider .thumb { width: 14px; height: 14px; }
 Slider .fill { background: var(--color-success); }
-Slider .thumb { background: var(--color-success); border-color: var(--color-surface); }
 Slider .thumb:hover { background: var(--color-success-hover); }
 ```
 
 ## progress
 <a id="progress"></a>
 
-- **Selector**: type `Progress`
-- **Parts**: none selectable: the bar and track are drawn by the native control (the built-in `.dg-progress` / `.fill` rules apply only to JS-composed nodes that carry those classes)
+- **Selector**: type `Progress`; class `.dg-progress` (component)
+- **Parts**: `.track` (the capsule), `.fill` (the filled part / the indeterminate segment)
 - **States**: `:disabled`
-- **Default look**: track `color.border`-family and bar `color.primary` from the theme
-- **Properties**: Box properties apply to the `Progress` node itself (`width`, `height`, `margin`, `opacity`). Bar and track colours follow the theme tokens: override tokens, not selectors.
-- **Notes**: Height = `size.slider-track` at creation.
+- **Default look**: track `color.border`, fill `color.primary`, fully rounded (`border-radius: 100px`)
+- **Properties**: Thickness: `.track { height }` (the fill is 100% of the track). Radius and colours: `border-radius` / `background` on `.track` and `.fill`. Unset = the track fills the node's height, so set the `Progress` node's own `height` (default `size.slider-track`) to the thickness you want, or a smaller `.track` height inside a taller node.
+- **Notes**: The parts are rebuilt on a theme switch; rules re-apply automatically.
 
 Example:
 
 ```css
-Progress { margin-top: 8px; opacity: 0.9; }
+.dg-progress .track { height: 6px; background: var(--color-primary-subtle); }
+.dg-progress .fill { background: var(--color-success); }
 ```
 
 ## text_field
@@ -340,16 +343,17 @@ Example:
 ## table
 <a id="table"></a>
 
-- **Selector**: type `Table`
-- **Parts**: `.header` (header row), `.cell` (header cell; `.sortable` when sortable), `.resizer` (`.fixed` when not resizable), `.row` (body row; its cell boxes are plain `Box` children), overlay `.scrollbar`
+- **Selector**: type `ScrollView` for the table node; its class is yours (`dg_node_set_class`); the body list is `.body` (type `List`)
+- **Parts**: `.body` (the body list), `.header` (header row), `.cell` (header cell; `.sortable` when sortable), `.resizer` (`.fixed` when not resizable), `.row` (body row; its cell boxes are plain `Box` children), overlay `.scrollbar`
 - **States**: `.row:hover` `.row:selected`; `.header .cell.sortable:hover` / `:active`; `.resizer:hover` / `:active`
 - **Default look**: header `color.surface-alt`, header text `color.on-surface` weight 600, resizer `color.border-strong` (hover `color.primary`), row hover `color.hover`, selected `color.selected`, 100 ms hover fade
 - **Properties**: —
-- **Notes**: Row height / header height come from the table spec at creation. Cell boxes are transparent so the row fill shows through.
+- **Notes**: The outer frame is drawn by the body list but is controlled from the table node: `border-width`, `border-color` and `border-radius` written on the table node (rule or property) land on it, so `.song-table { border-width: 0; }` or `border: none` removes the frame, `.song-table { border-color: ... }` recolours it. `.body` / `List` also accept them directly. Row height / header height come from the table spec at creation. Cell boxes are transparent so the row fill shows through.
 
 Example:
 
 ```css
+.song-table { border: none; }
 .header { background: var(--color-surface-raised); }
 .row:hover { background: var(--color-primary-subtle); }
 .row:selected { background: var(--color-selected); }
@@ -507,6 +511,23 @@ Example:
 ```css
 Caption:hover { background: var(--color-primary-subtle); }
 Caption.dg-caption-close:hover { background: var(--color-danger); }
+```
+
+## stack
+<a id="stack"></a>
+
+- **Selector**: component `stack`: a `Box` with class `.dg-stack` (`direction: stack`)
+- **Parts**: none (its children overlap)
+- **States**: none of its own
+- **Default look**: transparent, no border
+- **Properties**: All box properties apply. `justify` places explicitly sized children horizontally and `align` vertically (`start|center|end`, via props). Children are layout-only (no stack-specific CSS): give them classes as usual.
+- **Notes**: A child without explicit width/height fills the stack's content box (so a blurred cover image needs no size); percentages resolve against the content box; later children paint on top and are hit-tested first; an auto-sized stack is as large as its largest child. See the layout guide.
+
+Example:
+
+```css
+.dg-stack { border-radius: 12px; background: var(--color-surface-alt); }
+.cover { image-blur: 24px; opacity: 0.55; }
 ```
 
 ## lazy

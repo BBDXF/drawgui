@@ -566,7 +566,7 @@ export const box = kindFn("box"), text = kindFn("text"), image = kindFn("image")
   button = kindFn("button"), slider = kindFn("slider"), progress = kindFn("progress"), splitter = kindFn("splitter"),
   titlebar = kindFn("titlebar"), list = kindFn("list"), tree = kindFn("tree"), grid = kindFn("grid"), popup = kindFn("popup"),
   dropdown = kindFn("dropdown"), menu = kindFn("menu"), menubar = kindFn("menubar"), tooltip = kindFn("tooltip"),
-  dialog = kindFn("dialog"), tabs = kindFn("tabs");
+  dialog = kindFn("dialog"), tabs = kindFn("tabs"), stack = kindFn("stack");
 export { switch_ as switch, textField as text_field, textArea as text_area, radioGroup as radio_group };
 
 /** Text of a TEXT_FIELD / TEXT_AREA (or a kind's label). */

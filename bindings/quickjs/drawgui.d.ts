@@ -259,7 +259,7 @@ export interface RenderProps {
   border_radius_bl?: number;
   opacity?: number;
   overflow?: "visible" | "clip" | number;
-  direction?: "row" | "column" | "row_reverse" | "column_reverse" | number;
+  direction?: "row" | "column" | "row_reverse" | "column_reverse" | "stack" | number;
   justify?: "start" | "end" | "center" | "space_between" | "space_around" | "space_evenly" | number;
   align?: "start" | "end" | "center" | "stretch" | "baseline" | number;
   gap?: number;
@@ -372,6 +372,28 @@ export interface BoxProps extends RenderProps {
   onKey?: (e: KeyPayload) => void;
 }
 export interface Box extends Node {
+  on(event: "click", fn: (e: ClickPayload) => void): Unsubscribe;
+  on(event: "focus_changed", fn: (e: FocusChangedPayload) => void): Unsubscribe;
+  on(event: "blur", fn: (e: BlurPayload) => void): Unsubscribe;
+  on(event: "resized", fn: (e: ResizedPayload) => void): Unsubscribe;
+  on(event: "key", fn: (e: KeyPayload) => void): Unsubscribe;
+  on(event: string, fn: EventHandler): Unsubscribe;
+  focus(): void;
+}
+
+/** ABI 0.37: overlapping children (a BOX with direction stack, class dg-stack); see DG_COMPONENT_STACK. */
+export type StackEvent = "click" | "focus_changed" | "blur" | "resized" | "key";
+export interface StackProps extends RenderProps {
+  tooltip?: string | number[];
+  class?: string;
+  text?: string;
+  onClick?: (e: ClickPayload) => void;
+  onFocusChanged?: (e: FocusChangedPayload) => void;
+  onBlur?: (e: BlurPayload) => void;
+  onResized?: (e: ResizedPayload) => void;
+  onKey?: (e: KeyPayload) => void;
+}
+export interface Stack extends Node {
   on(event: "click", fn: (e: ClickPayload) => void): Unsubscribe;
   on(event: "focus_changed", fn: (e: FocusChangedPayload) => void): Unsubscribe;
   on(event: "blur", fn: (e: BlurPayload) => void): Unsubscribe;
@@ -1266,6 +1288,7 @@ export function menubar(parent: Parent, props?: MenubarProps): Menubar;
 export function tooltip(parent: Parent, props?: TooltipProps): Tooltip;
 export function dialog(parent: Parent, props?: DialogProps): Dialog;
 export function tabs(parent: Parent, props?: TabsProps): Tabs;
+export function stack(parent: Parent, props?: StackProps): Stack;
 export { switch_ as switch };
 export function text_field(parent: Parent, props?: TextFieldProps): TextField;
 export function text_area(parent: Parent, props?: TextAreaProps): TextArea;

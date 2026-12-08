@@ -42,6 +42,7 @@
 - [tooltip](#tooltip)
 - [dialog](#dialog)
 - [titlebar](#titlebar)
+- [stack](#stack)
 - [lazy](#lazy)
 
 ## box
@@ -204,35 +205,37 @@ Label { color: var(--color-on-surface); }
 ## slider
 <a id="slider"></a>
 
-- **选择器**: 类型 `Slider`
+- **选择器**: 类型 `Slider`；类 `.dg-slider`（组件）
 - **部件**: `.track`、`.fill`（滑块之前的部分）、`.thumb`
 - **状态**: 部件跟随所属节点的状态：`Slider .thumb:hover` `:active` `:focus-visible` `:disabled`、`Slider .track:disabled`、`Slider .fill:disabled`
 - **默认外观**: 轨道 `color.border-strong`，填充与滑块 `color.primary`（`-hover` / `-pressed`），滑块外圈 `color.control`，禁用 `color.disabled` / `color.on-disabled`
 - **属性**: —
-- **注意**: 轨道高度与滑块尺寸来自 `size.slider-track` / `size.slider-thumb`（创建时读取），不能用 CSS 几何属性覆盖。
+- **注意**: 轨道粗细：`.track { height }`（填充部分随之变化，二者都在滑块高度内居中）。滑块大小：`.thumb { width; height }`。未设置时用 token `size.slider-track` / `size.slider-thumb`（滑块默认与滑块自身高度一致）。请让滑块自身的 `height` 不小于滑块圆点。颜色、圆角和滑块边框是部件上的普通规则。
 
 示例:
 
 ```css
+.dg-slider .track { height: 6px; }
+.dg-slider .thumb { width: 14px; height: 14px; }
 Slider .fill { background: var(--color-success); }
-Slider .thumb { background: var(--color-success); border-color: var(--color-surface); }
 Slider .thumb:hover { background: var(--color-success-hover); }
 ```
 
 ## progress
 <a id="progress"></a>
 
-- **选择器**: 类型 `Progress`
-- **部件**: 没有可选的部件：进度条和轨道由原生控件绘制（内置的 `.dg-progress` / `.fill` 规则只作用于自行带这些类名的 JS 组合节点）
+- **选择器**: 类型 `Progress`；类 `.dg-progress`（组件）
+- **部件**: `.track`（胶囊轨道）、`.fill`（已填充部分 / 不确定进度的滑动段）
 - **状态**: `:disabled`
-- **默认外观**: 轨道与进度条颜色取自主题（`color.border` 系列、`color.primary`）
-- **属性**: 盒属性对 `Progress` 节点本身有效（`width`、`height`、`margin`、`opacity`）。进度条/轨道颜色跟随主题 token：请覆盖 token，而不是选择器。
-- **注意**: 高度 = 创建时的 `size.slider-track`。
+- **默认外观**: 轨道 `color.border`，填充 `color.primary`，完全圆角（`border-radius: 100px`）
+- **属性**: 粗细：`.track { height }`（填充部分是轨道高度的 100%）。圆角和颜色：`.track` / `.fill` 上的 `border-radius` / `background`。未设置时轨道填满节点高度，所以请把 `Progress` 节点自身的 `height`（默认 `size.slider-track`）设为想要的粗细，或在更高的节点里给 `.track` 设更小的高度。
+- **注意**: 主题切换时部件会重建，规则会自动重新应用。
 
 示例:
 
 ```css
-Progress { margin-top: 8px; opacity: 0.9; }
+.dg-progress .track { height: 6px; background: var(--color-primary-subtle); }
+.dg-progress .fill { background: var(--color-success); }
 ```
 
 ## text_field
@@ -340,16 +343,17 @@ List { background: var(--color-surface); }
 ## table
 <a id="table"></a>
 
-- **选择器**: 类型 `Table`
-- **部件**: `.header`（表头行）、`.cell`（表头单元格；可排序时带 `.sortable`）、`.resizer`（不可拖动时带 `.fixed`）、`.row`（表体行；其单元格是普通 `Box` 子节点）、覆盖式 `.scrollbar`
+- **选择器**: 表格节点的类型是 `ScrollView`，类名由你设置（`dg_node_set_class`）；表体列表是 `.body`（类型 `List`）
+- **部件**: `.body`（表体列表）、`.header`（表头行）、`.cell`（表头单元格；可排序时带 `.sortable`）、`.resizer`（不可拖动时带 `.fixed`）、`.row`（表体行；其单元格是普通 `Box` 子节点）、覆盖式 `.scrollbar`
 - **状态**: `.row:hover` `.row:selected`；`.header .cell.sortable:hover` / `:active`；`.resizer:hover` / `:active`
 - **默认外观**: 表头 `color.surface-alt`，表头文字 `color.on-surface` 字重 600，分隔条 `color.border-strong`（悬停 `color.primary`），行悬停 `color.hover`，选中 `color.selected`，悬停 100 ms 渐变
 - **属性**: —
-- **注意**: 行高/表头高度在创建时由表格配置决定。单元格盒是透明的，行的填充会透出来。
+- **注意**: 外框由表体列表绘制，但由表格节点控制：写在表格节点上的 `border-width`、`border-color`、`border-radius`（规则或属性）会作用到外框，所以 `.song-table { border-width: 0; }` 或 `border: none` 可以去掉外框，`.song-table { border-color: ... }` 可以改颜色。`.body` / `List` 也可以直接接收这些属性。行高 / 表头高度在创建时由表格配置决定。单元格盒是透明的，行的填充会透出来。
 
 示例:
 
 ```css
+.song-table { border: none; }
 .header { background: var(--color-surface-raised); }
 .row:hover { background: var(--color-primary-subtle); }
 .row:selected { background: var(--color-selected); }
@@ -507,6 +511,23 @@ List { background: var(--color-surface); }
 ```css
 Caption:hover { background: var(--color-primary-subtle); }
 Caption.dg-caption-close:hover { background: var(--color-danger); }
+```
+
+## stack
+<a id="stack"></a>
+
+- **选择器**: 组件 `stack`：带类 `.dg-stack` 的 `Box`（`direction: stack`）
+- **部件**: 无（子节点相互叠放）
+- **状态**: 自身无
+- **默认外观**: 透明、无边框
+- **属性**: 所有盒属性都适用。`justify` 决定写了明确尺寸的子节点的水平位置，`align` 决定垂直位置（`start|center|end`，通过属性设置）。子节点没有 stack 专用的 CSS，照常加类名即可。
+- **注意**: 没有明确宽/高的子节点会填满 stack 的内容盒（模糊封面图不需要写尺寸）；百分比按内容盒解析；后面的子节点绘制在上面并优先命中；自动尺寸的 stack 与最大的子节点一样大。见布局指南。
+
+示例:
+
+```css
+.dg-stack { border-radius: 12px; background: var(--color-surface-alt); }
+.cover { image-blur: 24px; opacity: 0.55; }
 ```
 
 ## lazy

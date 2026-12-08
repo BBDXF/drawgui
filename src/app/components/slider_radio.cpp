@@ -366,26 +366,78 @@ std::optional<dg::Status> set_prop_state(WinState& window, NodeRecord& record,
   return dg::Status::kOk;
 }
 
-void after_prop_state(WinState& window, NodeRecord& record, SliderState& /*state*/,
-                      std::uint16_t prop_id) {
-  if (prop_id != DG_PROP_HEIGHT || !window.widgets.has(record.id)) {
+// Lays the parts out from the overrides (or the tokens): the track and fill share one
+// thickness and are centred in the slider's height; the thumb keeps its own size.
+void slider_sync_parts(WinState& window, NodeRecord& record, const SliderState& state) {
+  if (!window.widgets.has(record.id)) {
     return;
   }
-  // The thumb stays a circle as tall as the slider; the track stays centred.
   const dg::ControlStyle cs = control_style(window.app);
   const int height = wrapper_height(window, record, cs.slider_thumb);
   const std::vector<dg::NodeId> parts = window.tree.render().children(record.id);
-  for (std::size_t i = 0; i < 2 && i < parts.size(); ++i) {
+  if (parts.size() < 3) {
+    return;
+  }
+  const int track_h = std::max(1, state.track_h.value_or(cs.slider_track));
+  for (std::size_t i = 0; i < 2; ++i) {
     dg::BoxStyle part = window.tree.box(parts[i]);
-    part.margin.top = std::max(0, (height - cs.slider_track) / 2);
+    part.height = track_h;
+    part.margin.top = std::max(0, (height - track_h) / 2);
     window.tree.set_box(parts[i], part);
   }
   const dg::NodeId thumb = window.widgets.at(record.id).thumb;
   dg::BoxStyle thumb_box = window.tree.box(thumb);
-  thumb_box.width = height;
-  thumb_box.height = height;
+  thumb_box.width = std::max(1, state.thumb_w.value_or(height));
+  thumb_box.height = std::max(1, state.thumb_h.value_or(height));
   window.tree.set_box(thumb, thumb_box);
   window.relaid = true;
+}
+
+void after_prop_state(WinState& window, NodeRecord& record, SliderState& state,
+                      std::uint16_t prop_id) {
+  if (prop_id != DG_PROP_HEIGHT) {
+    return;
+  }
+  slider_sync_parts(window, record, state);
+}
+
+bool slider_part_write(WinState& window, dg::NodeId node, std::uint16_t prop_id,
+                       const dg::PropValue& value) {
+  if (prop_id != DG_PROP_WIDTH && prop_id != DG_PROP_HEIGHT) {
+    return false;
+  }
+  const dg::NodeId owner = window.tree.render().parent(node);
+  NodeRecord* record = record_of(window, owner);
+  if (record == nullptr || record->kind != NodeKind::kSlider ||
+      !std::holds_alternative<SliderState>(record->state)) {
+    return false;
+  }
+  const std::vector<dg::NodeId> parts = window.tree.render().children(owner);
+  std::size_t index = parts.size();
+  for (std::size_t i = 0; i < parts.size() && i < 3; ++i) {
+    if (parts[i] == node) {
+      index = i;
+    }
+  }
+  if (index >= 3) {
+    return false;
+  }
+  SliderState& state = std::get<SliderState>(record->state);
+  std::optional<int> px;
+  if (value.type() == dg::PropType::k_length && !value.is_auto() && !value.is_percent()) {
+    px = static_cast<int>(std::lround(value.scalar()));
+  }
+  if (index < 2) {
+    if (prop_id == DG_PROP_HEIGHT) {
+      state.track_h = px;
+    }
+  } else if (prop_id == DG_PROP_WIDTH) {
+    state.thumb_w = px;
+  } else {
+    state.thumb_h = px;
+  }
+  slider_sync_parts(window, *record, state);
+  return true;
 }
 
 }  // namespace dg::app_detail::components

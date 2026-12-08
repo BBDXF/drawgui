@@ -37,13 +37,13 @@
 extern "C" {
 #endif
 
-/* MAJOR<<16 | MINOR. Current build: 0.36
+/* MAJOR<<16 | MINOR. Current build: 0.37
  * (design.md section 5.8 decision 4). Compare dg_abi_version() against
  * this at link time if the two might disagree (a plugin scenario);
  * this project's own examples do not, because they always link the
  * library they were built against. */
 #define DG_ABI_VERSION_MAJOR 0u
-#define DG_ABI_VERSION_MINOR 36u
+#define DG_ABI_VERSION_MINOR 37u
 
 /* -- Opaque handle types --------------------------------------------------- */
 
@@ -1140,6 +1140,14 @@ struct dg_theme_err {
 /* Events SELECT (index, key) and CHANGE; method SELECT(key); the first tab is */
 /* selected automatically. */
 #define DG_COMPONENT_TABS 28
+/* ABI 0.37: container whose children OVERLAP, each laid out inside the content */
+/* box (class dg-stack): a child with no explicit width/height fills that axis */
+/* (percent sizes resolve against the content box), an explicitly sized child is */
+/* placed by DG_PROP_JUSTIFY (horizontal) / DG_PROP_ALIGN (vertical, */
+/* start|center|end). Later children paint on top and are hit-tested first; an */
+/* auto-sized stack is as large as its largest child. A BOX whose */
+/* DG_PROP_DIRECTION is DG_DIRECTION_STACK. */
+#define DG_COMPONENT_STACK 29
 /* ABI 0.31: first kind id assigned by dg_register_component() (dynamic kinds, */
 /* in registration order). */
 #define DG_COMPONENT_USER_BASE 1024
@@ -1569,7 +1577,7 @@ typedef uint16_t dg_prop_id;
 #define DG_PROP_OVERFLOW 29
 /* Decomposed translate/scale/rotate plus origin, for interpolation. */
 #define DG_PROP_TRANSFORM 30
-/* Main axis orientation and ordering. */
+/* Main axis orientation and ordering. ABI 0.37: `stack` makes the children overlap inside the content box (fill by default; `justify` / `align` place explicitly sized children horizontally / vertically). */
 #define DG_PROP_DIRECTION 31
 /* Distribution of free space along the main axis. */
 #define DG_PROP_JUSTIFY 32
@@ -1681,6 +1689,7 @@ typedef uint16_t dg_prop_id;
 #define DG_DIRECTION_COLUMN 1u
 #define DG_DIRECTION_ROW_REVERSE 2u
 #define DG_DIRECTION_COLUMN_REVERSE 3u
+#define DG_DIRECTION_STACK 4u
 /* justify */
 #define DG_JUSTIFY_START 0u
 #define DG_JUSTIFY_END 1u

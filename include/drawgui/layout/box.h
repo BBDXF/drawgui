@@ -198,10 +198,23 @@ enum class LayoutKind : std::uint8_t {
   // (the lazy container) computes offsets from its row-offset model, so only
   // the rows that exist are ever positioned.
   kVirtual,
+
+  // Children OVERLAP, each laid out inside this node's content box: a child
+  // without an explicit size on an axis fills it (percent sizes resolve against
+  // the content box); one with an explicit size is placed by `main_align`
+  // (horizontal) and `cross_align` (vertical). Later children paint on top. The
+  // node's own auto size is the largest child.
+  kStack,
 };
 
 [[nodiscard]] constexpr bool wraps_children(LayoutKind kind) {
   return kind == LayoutKind::kWrapRow || kind == LayoutKind::kWrapColumn;
+}
+
+// Nodes whose `justify` / `align` place children (rows, columns, wraps, stacks).
+[[nodiscard]] constexpr bool aligns_children(LayoutKind kind) {
+  return kind == LayoutKind::kRow || kind == LayoutKind::kColumn || wraps_children(kind) ||
+         kind == LayoutKind::kStack;
 }
 
 [[nodiscard]] constexpr bool arranges_children(LayoutKind kind) {

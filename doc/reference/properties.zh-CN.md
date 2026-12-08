@@ -36,7 +36,7 @@
 `text`、`text_color`、`font_size`、`font_weight`、`font_family`、`text_align`、`wrap_text`、`text_overflow`、`word_break`、`placeholder`（仅编辑框）、`image_source`（专用 setter）、`image_fit`（`fill|contain|cover|none`）、`image_placeholder_color`、`image_blur`（高斯模糊 σ，像素，0..100，仅位图，裁剪在节点内）、`image_tint`（绘制时着色，可绑 token）。
 
 ### 容器
-`direction`（`row|column`；`*_reverse` 未实现）、`justify`、`align`（`baseline` 未实现）、`gap`、`main_size`、`run_gap`、`align_content`、`wrap`、`scroll_axis`（`none|vertical|horizontal|both`）、`overflow_x`/`overflow_y`（`hidden|auto|scroll`）、`scrollbar`（`auto|always|never`）、`sticky`。
+`direction`（`row|column|stack`；`stack` 让子节点叠放，见布局指南；`*_reverse` 未实现）、`justify`、`align`（`baseline` 未实现）、`gap`、`main_size`、`run_gap`、`align_content`、`wrap`、`scroll_axis`（`none|vertical|horizontal|both`）、`overflow_x`/`overflow_y`（`hidden|auto|scroll`）、`scrollbar`（`auto|always|never`）、`sticky`。
 
 ### 子节点（由父容器消费）
 `grow`、`shrink`（非负整数权重；写入时不检查，布局时检查）、`basis`、`align_self`、`left`/`top`/`right`/`bottom`（写任一个即绝对定位）。

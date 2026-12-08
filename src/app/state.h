@@ -325,6 +325,11 @@ struct TableState {
 // accepts_pointer(), so dg::Interaction never captures a press on it).
 struct SliderState {
   bool dragging = false;
+  // Sizes a stylesheet set on the parts (`.track { height }`, `.thumb { width/height }`);
+  // unset = the size.slider-track / size.slider-thumb tokens (the slider's own height).
+  std::optional<int> track_h;
+  std::optional<int> thumb_w;
+  std::optional<int> thumb_h;
 };
 
 // NodeKind::kRadio: a WidgetSet kCheckbox with Widget::group set; the state
@@ -352,6 +357,9 @@ struct NodeRecord {
   // NodeKind::kScrollView: the composed content node every child inserted
   // under it actually goes into (the widget's scroll_content).
   dg::NodeId content{};
+  // A composed node that draws this node's frame: border width / colour / radius
+  // written on this node (inline or by a rule) land on it (a table's body list).
+  std::optional<dg::NodeId> frame_part;
   ComponentState state;
   // The text Window::set_tooltip() bound.
   std::string tooltip;

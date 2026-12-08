@@ -385,11 +385,11 @@ summary = "Decomposed translate/scale/rotate plus origin, for interpolation."
 name = "direction"
 id = 31
 type = "enum"
-values = ["row", "column", "row_reverse", "column_reverse"]
+values = ["row", "column", "row_reverse", "column_reverse", "stack"]
 group = "container"
 field = "direction"
 applies_to = ["flex", "wrap"]
-summary = "Main axis orientation and ordering."
+summary = "Main axis orientation and ordering. ABI 0.37: `stack` makes the children overlap inside the content box (fill by default; `justify` / `align` place explicitly sized children horizontally / vertically)."
 
 [[property]]
 name = "justify"

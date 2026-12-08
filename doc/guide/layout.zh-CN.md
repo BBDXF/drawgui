@@ -26,6 +26,16 @@ const fixed = ui.button(bar, { text: "OK", width: 80 });
 | 滚动 | 用 `scroll` 控件，见 [widgets.md](widgets.zh-CN.md) |
 | 隐藏 | `visible = false` |
 
+### `stack` —— 子节点叠放
+
+`ui.stack(parent, props)` / `<stack>` / `dg_create(parent, DG_COMPONENT_STACK, ...)`（`direction: stack` 的盒子，类名 `.dg-stack`）把每个子节点**叠放在它的内容盒内**：没写明确 `width` / `height` 的子节点在该轴上填满（模糊背景图加内容不需要写任何尺寸），百分比尺寸按内容盒解析，写了明确尺寸的子节点由 stack 的 `justify`（水平）和 `align`（垂直）按 `start | center | end` 摆放。后面的子节点绘制在上面并优先命中；焦点和滚动顺序按子节点顺序；`overflow: clip` 会裁剪到 stack。自动尺寸的 stack 与最大的子节点一样大（填满型子节点不计入）。外边距在内容盒内生效。
+
+```js
+const cover = ui.stack(page, { width: "100%", height: 240, align: "center", justify: "center" });
+ui.image(cover, { image_blur: 24 });            // 填满 stack（没有尺寸的图片直接填满）
+ui.text(cover, { text: "Now playing", width: 200, height: 32 });  // 摆在中间
+```
+
 ## 尺寸单位
 
 `dg_value` 的 `DG_VALUE_LENGTH` 用 `bits` 区分单位：`DG_LENGTH_UNIT_PX`（0）、`PERCENT`（1，父节点该轴可用内容盒的百分比，50 = 一半）、`AUTO`（2，恢复为未设置：按内容尺寸，或由父容器 stretch/`grow` 决定）。百分比和 auto 只用于 `width`/`height`/`min_*`/`max_*`；参照轴无界（如滚动视口的滚动轴）时按 auto 处理。

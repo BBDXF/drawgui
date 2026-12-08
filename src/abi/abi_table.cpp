@@ -234,6 +234,14 @@ void table_build(dg_node_t* sv) {
     if (NodeSlot* s = slot_of_unrestricted(n)) s->table_owner = sv;
   }
   if (NodeSlot* b = slot_of_unrestricted(t->body)) b->row_height = t->rh;
+  node_set_class(t->body, "body");
+  if (NodeSlot* s = slot_of_unrestricted(sv)) {
+    NodeSlot* b = slot_of_unrestricted(t->body);
+    if (AppImpl* impl = app_of(sv->app); impl != nullptr && b != nullptr) {
+      // The frame is drawn by the body list: border props on the table land on it.
+      (void)impl->windows[s->window_index]->window->set_frame_part(s->node_id, b->node_id);
+    }
+  }
   node_set_resize_events(sv, 1);
   if (NodeSlot* slot = slot_of_unrestricted(sv)) slot->table = t;  // (node creation may move slots)
   apply_widths(*t);

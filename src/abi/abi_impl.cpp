@@ -371,6 +371,8 @@ const char* layout_kind_name(dg::LayoutKind kind) {
       return "absolute";
     case dg::LayoutKind::kVirtual:
       return "virtual";
+    case dg::LayoutKind::kStack:
+      return "stack";
   }
   return "unknown";
 }

@@ -54,7 +54,7 @@ drawgui 样式表引擎接受的 CSS 子集的完整清单（`dg_app_load_styles
 | `padding-left` `padding-right` `padding-top` `padding-bottom` `margin-left` `margin-right` `margin-top` `margin-bottom` | px |
 | `gap` | px |
 | `flex-grow` `flex-shrink` `flex-basis` | 数字 / px |
-| `flex-direction` | `row` `column` `row-reverse` `column-reverse` |
+| `flex-direction` | `row` `column`（reverse 取值可解析但未实现；`stack` 是节点属性，不是 CSS） |
 | `justify-content` | `flex-start` `flex-end` `center` `space-between` `space-around` `space-evenly`（及 `start` `end`） |
 | `align-items` | `flex-start` `flex-end` `center` `stretch` `baseline`（及 `start` `end`） |
 | `align-self` | `auto` `flex-start` `flex-end` `center` `stretch` |

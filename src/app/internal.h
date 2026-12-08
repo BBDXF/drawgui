@@ -55,6 +55,9 @@ void chrome_before_remove(WinState& window, const std::vector<dg::NodeId>& subtr
 // -- theme.cpp ------------------------------------------------------------------
 
 // The app's active theme and variant, else the builtin theme (dark).
+// Border width / colour / radius props: forwarded to a node's frame_part.
+[[nodiscard]] bool is_frame_prop(std::uint16_t prop_id);
+
 [[nodiscard]] std::pair<const dg::Theme*, dg::ThemeVariant> theme_for(const AppState& app);
 [[nodiscard]] dg::DisabledPalette disabled_palette_for(const AppState& app);
 [[nodiscard]] dg::ScrollbarStyle scrollbar_style_for(const AppState& app);

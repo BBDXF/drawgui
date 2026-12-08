@@ -469,6 +469,177 @@ TEST_SUITE("abi component registry") {
     CHECK(tint() == base);
   }
 
+  TEST_CASE("table frame: border-width / border on the table node removes or recolours the outer frame") {
+    const auto edge = [](const char* css) {
+      const Reg r;
+      dg_value dv{};
+      dv.size = sizeof(dv);
+      dv.type = DG_VALUE_ENUM;
+      dv.bits = DG_DIRECTION_COLUMN;
+      REQUIRE(dg_node_set_prop(r.root, DG_PROP_DIRECTION, &dv) == DG_ERR_OK);
+      REQUIRE(dg_app_load_stylesheet(r.app, css, DG_STYLE_LAYER_APP) >= 0);
+      dg_node_t* t = dg_create(r.root, DG_COMPONENT_TABLE, nullptr, nullptr, 0);
+      REQUIRE(t != nullptr);
+      dg_value v{};
+      v.size = sizeof(v);
+      v.type = DG_VALUE_LENGTH;
+      v.bits = DG_LENGTH_UNIT_PX;
+      v.number = 120;
+      REQUIRE(dg_node_set_prop(t, DG_PROP_WIDTH, &v) == DG_ERR_OK);
+      v.number = 80;
+      REQUIRE(dg_node_set_prop(t, DG_PROP_HEIGHT, &v) == DG_ERR_OK);
+      REQUIRE(dg_node_set_class(t, "t") == DG_ERR_OK);
+      REQUIRE(dg_set_columns(t, "row_height=30 header_height=30\nA\t60\nB\t60") == DG_ERR_OK);
+      for (int i = 0; i < 6; ++i) {
+        REQUIRE(dg_wait_events(r.app, 10) >= 0);
+        dg_event ev[8];
+        (void)dg_poll_events(r.app, ev, 8);
+      }
+      const char* png = dg_debug_capture_png(r.window);
+      REQUIRE(png != nullptr);
+      const std::vector<std::uint8_t> bytes(png, png + dg_debug_capture_png_len());
+      const auto img = dg::testing::decode_png(bytes);
+      REQUIRE(img.has_value());
+      const auto px = [&](int x) {
+        const std::uint8_t* p = &img->pixels[(static_cast<std::size_t>(50) * static_cast<std::size_t>(img->width) + static_cast<std::size_t>(x)) * 4];
+        return std::array<int, 3>{p[0], p[1], p[2]};
+      };
+      return std::pair{px(0), px(3)};  // the outer edge and the inside
+    };
+    const auto framed = edge("");
+    CHECK(framed.first != framed.second);
+    const auto none = edge(".t { border-width: 0; }");
+    CHECK(none.first == none.second);
+    const auto red = edge(".t { border-color: #ff0000; }");
+    CHECK(red.first[0] > red.first[2] + 100);
+  }
+
+  TEST_CASE("slider and progress thickness follow the stylesheet on their parts, falling back to the tokens") {
+    // vertical extent (px) of what differs from the page background at x = 60
+    const auto thickness = [](const char* css, std::int32_t kind, bool slider) {
+      const Reg r;
+      dg_value v{};
+      v.size = sizeof(v);
+      v.type = DG_VALUE_COLOR;
+      v.bits = 0xFF202020U;
+      REQUIRE(dg_node_set_prop(r.root, DG_PROP_BACKGROUND_COLOR, &v) == DG_ERR_OK);
+      v.type = DG_VALUE_ENUM;
+      v.bits = DG_DIRECTION_COLUMN;
+      REQUIRE(dg_node_set_prop(r.root, DG_PROP_DIRECTION, &v) == DG_ERR_OK);
+      REQUIRE(dg_app_load_stylesheet(r.app, css, DG_STYLE_LAYER_APP) >= 0);
+      dg_node_t* n = dg_create(r.root, kind, nullptr, nullptr, 0);
+      REQUIRE(n != nullptr);
+      v.type = DG_VALUE_LENGTH;
+      v.bits = DG_LENGTH_UNIT_PX;
+      v.number = 120;
+      REQUIRE(dg_node_set_prop(n, DG_PROP_WIDTH, &v) == DG_ERR_OK);
+      v.number = 24;
+      REQUIRE(dg_node_set_prop(n, DG_PROP_HEIGHT, &v) == DG_ERR_OK);
+      (void)slider;
+      for (int i = 0; i < 6; ++i) {
+        REQUIRE(dg_wait_events(r.app, 10) >= 0);
+        dg_event ev[8];
+        (void)dg_poll_events(r.app, ev, 8);
+      }
+      const char* png = dg_debug_capture_png(r.window);
+      REQUIRE(png != nullptr);
+      const std::vector<std::uint8_t> bytes(png, png + dg_debug_capture_png_len());
+      const auto img = dg::testing::decode_png(bytes);
+      REQUIRE(img.has_value());
+      int count = 0;
+      for (int y = 0; y < 60; ++y) {
+        const std::uint8_t* p = &img->pixels[(static_cast<std::size_t>(y) * static_cast<std::size_t>(img->width) + 100) * 4];
+        if (p[0] != 0x20 || p[1] != 0x20 || p[2] != 0x20) ++count;
+      }
+      return count;
+    };
+    const int slider_default = thickness("", DG_COMPONENT_SLIDER, true);
+    const int slider_css = thickness(".dg-slider .track { height: 12px; }", DG_COMPONENT_SLIDER, true);
+    CHECK(slider_default > 0);
+    CHECK(slider_css > slider_default + 4);
+    const int bar_default = thickness("", DG_COMPONENT_PROGRESS, false);
+    const int bar_css = thickness("Progress .track { height: 14px; }", DG_COMPONENT_PROGRESS, false);
+    CHECK(bar_default > 0);
+    CHECK(bar_css < bar_default - 4);  // the track is thinner than the node it defaults to fill
+  }
+
+  TEST_CASE("stack: children overlap in the content box, fill by default, later on top; auto size = largest child") {
+    const Reg r;
+    const auto set = [](dg_node_t* n, std::uint16_t prop, std::uint32_t type, float num, std::uint32_t bits) {
+      dg_value v{};
+      v.size = sizeof(v);
+      v.type = type;
+      v.number = num;
+      v.bits = bits;
+      REQUIRE(dg_node_set_prop(n, prop, &v) == DG_ERR_OK);
+    };
+    set(r.root, DG_PROP_DIRECTION, DG_VALUE_ENUM, 0, DG_DIRECTION_COLUMN);
+    dg_node_t* stack = dg_create(r.root, DG_COMPONENT_STACK, nullptr, nullptr, 0);
+    REQUIRE(stack != nullptr);
+    set(stack, DG_PROP_WIDTH, DG_VALUE_LENGTH, 100, DG_LENGTH_UNIT_PX);
+    set(stack, DG_PROP_HEIGHT, DG_VALUE_LENGTH, 60, DG_LENGTH_UNIT_PX);
+    dg_node_t* back = dg_create(stack, DG_COMPONENT_BOX, nullptr, nullptr, 0);   // no size: fills
+    dg_node_t* pct = dg_create(stack, DG_COMPONENT_BOX, nullptr, nullptr, 0);    // 100% x 50%
+    dg_node_t* front = dg_create(stack, DG_COMPONENT_BOX, nullptr, nullptr, 0);  // explicit, centred
+    REQUIRE(back != nullptr);
+    REQUIRE(pct != nullptr);
+    REQUIRE(front != nullptr);
+    set(back, DG_PROP_BACKGROUND_COLOR, DG_VALUE_COLOR, 0, 0xFFFF0000U);
+    set(pct, DG_PROP_WIDTH, DG_VALUE_LENGTH, 100, DG_LENGTH_UNIT_PERCENT);
+    set(pct, DG_PROP_HEIGHT, DG_VALUE_LENGTH, 50, DG_LENGTH_UNIT_PERCENT);
+    set(front, DG_PROP_WIDTH, DG_VALUE_LENGTH, 20, DG_LENGTH_UNIT_PX);
+    set(front, DG_PROP_HEIGHT, DG_VALUE_LENGTH, 20, DG_LENGTH_UNIT_PX);
+    set(front, DG_PROP_BACKGROUND_COLOR, DG_VALUE_COLOR, 0, 0xFF00FF00U);
+    set(stack, DG_PROP_JUSTIFY, DG_VALUE_ENUM, 0, DG_JUSTIFY_CENTER);
+    set(stack, DG_PROP_ALIGN, DG_VALUE_ENUM, 0, DG_ALIGN_CENTER);
+    // an auto-sized stack: as large as its largest child
+    dg_node_t* autos = dg_create(r.root, DG_COMPONENT_STACK, nullptr, nullptr, 0);
+    REQUIRE(autos != nullptr);
+    dg_node_t* a = dg_create(autos, DG_COMPONENT_BOX, nullptr, nullptr, 0);
+    dg_node_t* b = dg_create(autos, DG_COMPONENT_BOX, nullptr, nullptr, 0);
+    set(a, DG_PROP_WIDTH, DG_VALUE_LENGTH, 60, DG_LENGTH_UNIT_PX);
+    set(a, DG_PROP_HEIGHT, DG_VALUE_LENGTH, 40, DG_LENGTH_UNIT_PX);
+    set(b, DG_PROP_WIDTH, DG_VALUE_LENGTH, 80, DG_LENGTH_UNIT_PX);
+    set(b, DG_PROP_HEIGHT, DG_VALUE_LENGTH, 20, DG_LENGTH_UNIT_PX);
+    for (int i = 0; i < 6; ++i) {
+      REQUIRE(dg_wait_events(r.app, 10) >= 0);
+      dg_event ev[8];
+      (void)dg_poll_events(r.app, ev, 8);
+    }
+    const auto rect = [](dg_node_t* n) {
+      std::int32_t x = 0, y = 0, w = 0, h = 0;
+      REQUIRE(dg_node_get_rect(n, &x, &y, &w, &h) == DG_ERR_OK);
+      return std::array<int, 4>{x, y, w, h};
+    };
+    const auto rs = rect(stack);
+    const auto rb = rect(back);
+    const auto rp = rect(pct);
+    const auto rf = rect(front);
+    CHECK(rb == rs);                                   // overlaps exactly the content box
+    CHECK(rp[2] == rs[2]);                             // 100% resolves against it
+    CHECK(rp[3] == rs[3] / 2);                         // 50%
+    CHECK(rf[2] == 20);                                // explicit size kept
+    CHECK(rf[0] > rs[0]);                              // centred, not at the start
+    CHECK(rf[0] + rf[2] < rs[0] + rs[2]);
+    const auto ra = rect(autos);
+    CHECK(ra[2] == 80);
+    CHECK(ra[3] == 40);
+    // the later child is painted on top of the earlier ones
+    const char* png = dg_debug_capture_png(r.window);
+    REQUIRE(png != nullptr);
+    const std::vector<std::uint8_t> bytes(png, png + dg_debug_capture_png_len());
+    const auto img = dg::testing::decode_png(bytes);
+    REQUIRE(img.has_value());
+    const auto px = [&](int x, int y) {
+      const std::uint8_t* p = &img->pixels[(static_cast<std::size_t>(y) * static_cast<std::size_t>(img->width) + static_cast<std::size_t>(x)) * 4];
+      return std::array<int, 3>{p[0], p[1], p[2]};
+    };
+    const auto on_top = px(rf[0] + 10, rf[1] + 10);
+    CHECK(on_top[1] > on_top[0]);                      // green front over the red back
+    const auto behind = px(rs[0] + 2, rs[1] + 2);
+    CHECK(behind[0] > behind[1]);                      // red where only the back child is
+  }
+
   TEST_CASE("a background transition from transparent keeps the target hue (no dark grey midway)") {
     const Reg r;
     REQUIRE(dg_app_load_stylesheet(r.app, ".fade { background-color: transparent; transition: background 600ms linear; } .fade.on { background-color: #ff0000; }", DG_STYLE_LAYER_APP) >= 0);

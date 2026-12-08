@@ -54,7 +54,7 @@ Layers, low to high: `DG_STYLE_LAYER_DEFAULT` (built-in sheet) < `THEME` (a them
 | `padding-left` `padding-right` `padding-top` `padding-bottom` `margin-left` `margin-right` `margin-top` `margin-bottom` | px |
 | `gap` | px |
 | `flex-grow` `flex-shrink` `flex-basis` | number / px |
-| `flex-direction` | `row` `column` `row-reverse` `column-reverse` |
+| `flex-direction` | `row` `column` (the reverse values are accepted but not implemented; `stack` is a node property, not CSS) |
 | `justify-content` | `flex-start` `flex-end` `center` `space-between` `space-around` `space-evenly` (+ `start` `end`) |
 | `align-items` | `flex-start` `flex-end` `center` `stretch` `baseline` (+ `start` `end`) |
 | `align-self` | `auto` `flex-start` `flex-end` `center` `stretch` |

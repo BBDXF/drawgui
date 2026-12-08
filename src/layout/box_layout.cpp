@@ -581,6 +581,8 @@ PixelSize LayoutTree::Impl::measure(std::uint32_t index, const BoxConstraints& c
         return measure_wrap(index, limits, inner, Axis{false});
       case LayoutKind::kAbsolute:
         return measure_absolute(index, limits, inner);
+      case LayoutKind::kStack:
+        return measure_stack(index, limits, inner);
     }
     return resolved_size(box, limits, insets, PixelSize{});
   }();
@@ -672,6 +674,70 @@ PixelSize LayoutTree::Impl::measure_leaf(std::uint32_t index, const SizeLimits& 
     }
   }
   return resolved_size(box, limits, insets, content);
+}
+
+PixelSize LayoutTree::Impl::measure_stack(std::uint32_t index, const SizeLimits& limits,
+                                          const BoxConstraints& inner) {
+  const BoxStyle& box = nodes[index].used;
+  const EdgeInsets insets = content_insets(box);
+  const std::vector<std::uint32_t> children = shown_children(index);
+
+  // Pass 1 (only when the stack's own size is not settled): the largest child.
+  // An image without a full explicit size fills the stack and gives it no size.
+  PixelSize content;
+  if (!(limits.tight_width() && limits.tight_height())) {
+    for (const std::uint32_t child : children) {
+      const BoxStyle& cb = nodes[child].used;
+      if (carries_image(render.style(NodeId{child}).image) &&
+          !(cb.width.has_value() && cb.height.has_value())) {
+        continue;
+      }
+      set_percent_base(child, PixelSize{inner.max_width, inner.max_height});
+      const EdgeInsets margin = nodes[child].used.margin;
+      const PixelSize size = layout_node(child, inner.loosened().deflate(margin));
+      content.width = std::max(content.width, size.width + margin.horizontal());
+      content.height = std::max(content.height, size.height + margin.vertical());
+    }
+  }
+  const PixelSize size = resolved_size(box, limits, insets, content);
+
+  // Pass 2: place every child inside the content box.
+  const int content_w = std::max(0, size.width - insets.horizontal());
+  const int content_h = std::max(0, size.height - insets.vertical());
+  for (const std::uint32_t child : children) {
+    set_percent_base(child, PixelSize{content_w, content_h});
+    const BoxStyle& cb = nodes[child].used;
+    const EdgeInsets margin = cb.margin;
+    const int avail_w = std::max(0, content_w - margin.horizontal());
+    const int avail_h = std::max(0, content_h - margin.vertical());
+    BoxConstraints constraint;
+    constraint.max_width = avail_w;
+    constraint.max_height = avail_h;
+    if (!cb.width.has_value()) {
+      constraint.min_width = avail_w;
+    }
+    if (!cb.height.has_value()) {
+      constraint.min_height = avail_h;
+    }
+    const PixelSize child_size = layout_node(child, constraint);
+    const int slack_w = std::max(0, avail_w - child_size.width);
+    const int slack_h = std::max(0, avail_h - child_size.height);
+    int x = margin.left;
+    int y = margin.top;
+    if (box.main_align == MainAlign::kCenter) {
+      x += slack_w / 2;
+    } else if (box.main_align == MainAlign::kEnd) {
+      x += slack_w;
+    }
+    if (box.cross_align == CrossAlign::kCenter) {
+      y += slack_h / 2;
+    } else if (box.cross_align == CrossAlign::kEnd) {
+      y += slack_h;
+    }
+    nodes[child].local =
+        PixelRect{insets.left + x, insets.top + y, child_size.width, child_size.height};
+  }
+  return size;
 }
 
 CrossAlign LayoutTree::Impl::cross_align_of(std::uint32_t container,

@@ -14,6 +14,10 @@ const std::vector<Component>& registry() {
       {DG_COMPONENT_BOX, "box", DG_NODE_TYPE_BOX, &node_base(),
        {}, {},
        {}, {}},
+      // ABI 0.37: overlapping children (a BOX with direction stack, class dg-stack); see DG_COMPONENT_STACK.
+      {DG_COMPONENT_STACK, "stack", DG_NODE_TYPE_BOX, &node_base(),
+       {}, {},
+       {}, {}},
       // Primitive: static text (DG_NODE_TYPE_LABEL).
       {DG_COMPONENT_TEXT, "text", DG_NODE_TYPE_LABEL, &node_base(),
        {DG_PROP_TEXT}, {},

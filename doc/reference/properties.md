@@ -36,7 +36,7 @@ A failed write never leaves a half-configured node. Return codes: `TYPE_MISMATCH
 `text`, `text_color`, `font_size`, `font_weight`, `font_family`, `text_align`, `wrap_text`, `text_overflow`, `word_break`, `placeholder` (edit fields only), `image_source` (dedicated setter), `image_fit` (`fill|contain|cover|none`), `image_placeholder_color`, `image_tint` (tinted at draw time, can be bound to a token), `image_blur` (Gaussian sigma in px, 0..100, bitmaps only, clipped to the node).
 
 ### Containers
-`direction` (`row|column`; `*_reverse` not implemented), `justify`, `align` (`baseline` not implemented), `gap`, `main_size`, `run_gap`, `align_content`, `wrap`, `scroll_axis` (`none|vertical|horizontal|both`), `overflow_x`/`overflow_y` (`hidden|auto|scroll`), `scrollbar` (`auto|always|never`), `sticky`.
+`direction` (`row|column|stack`; `stack` overlaps the children, see the layout guide; `*_reverse` not implemented), `justify`, `align` (`baseline` not implemented), `gap`, `main_size`, `run_gap`, `align_content`, `wrap`, `scroll_axis` (`none|vertical|horizontal|both`), `overflow_x`/`overflow_y` (`hidden|auto|scroll`), `scrollbar` (`auto|always|never`), `sticky`.
 
 ### Children (consumed by the parent container)
 `grow`, `shrink` (non-negative integer weights; not checked at write time, checked at layout time), `basis`, `align_self`, `left`/`top`/`right`/`bottom` (writing any one makes the node absolutely positioned).

@@ -259,6 +259,9 @@ void restyle_state(WinState& window, NodeRecord& record, TabsState& state);
 void restyle_state(WinState& window, NodeRecord& record, TreeState& state);
 void restyle_state(WinState& window, NodeRecord& record, TableState& state);
 void restyle_state(WinState& window, NodeRecord& record, SliderState& state);
+// A stylesheet wrote width/height on `node`; true when it is a slider part (consumed).
+bool slider_part_write(WinState& window, dg::NodeId node, std::uint16_t prop_id,
+                       const dg::PropValue& value);
 void restyle_state(WinState& window, NodeRecord& record, RadioState& state);
 void restyle_state(WinState& window, NodeRecord& record, MenuBarState& state);
 

@@ -428,6 +428,14 @@ dg_node_t* create(dg_node_t* parent, std::int32_t kind, const char* name, const 
       return nullptr;
     }
   }
+  if (c->kind == DG_COMPONENT_STACK) {
+    node_set_class(node, "dg-stack");
+    dg_value dir{};
+    dir.size = sizeof(dg_value);
+    dir.type = DG_VALUE_ENUM;
+    dir.bits = DG_DIRECTION_STACK;
+    node_set_prop(node, DG_PROP_DIRECTION, &dir);
+  }
   if (c->kind == DG_COMPONENT_TABLE) table_build(node);
   if (c->kind == DG_COMPONENT_LIST || c->kind == DG_COMPONENT_TREE || c->kind == DG_COMPONENT_GRID) coll_build(node, c->kind);
   if (c->kind == DG_COMPONENT_CHECKBOX || c->kind == DG_COMPONENT_RADIO ||

@@ -39,6 +39,8 @@ const char* kind_name(LayoutKind kind) {
       return "absolute";
     case LayoutKind::kVirtual:
       return "virtual";
+    case LayoutKind::kStack:
+      return "stack";
   }
   return "?";
 }

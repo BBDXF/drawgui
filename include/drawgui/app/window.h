@@ -114,6 +114,8 @@ class Window {
   // Binds `prop_id` to the active theme's `token_id`.
   Status bind_token(NodeId node, std::uint16_t prop_id, std::uint16_t token_id);
   Status set_text(NodeId node, std::uint16_t prop_id, std::string_view text);
+  // Border width / colour / radius written on `owner` land on `part` (the composed node that draws its frame).
+  Status set_frame_part(NodeId owner, NodeId part);
   // DG_PROP_BACKGROUND_GRADIENT through the dedicated-setter channel; nullptr
   // clears it. Like any node write it beats the stylesheet for this prop.
   Status set_gradient(NodeId node, std::uint16_t prop_id, const LinearGradientStyle* gradient);

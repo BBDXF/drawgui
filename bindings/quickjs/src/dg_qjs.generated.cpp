@@ -2427,7 +2427,7 @@ const size_t kFunctionCount = sizeof(kFunctions) / sizeof(kFunctions[0]);
 
 const ConstEntry kConstants[] = {
     {"DG_ABI_VERSION_MAJOR", 0.0},
-    {"DG_ABI_VERSION_MINOR", 36.0},
+    {"DG_ABI_VERSION_MINOR", 37.0},
     {"DG_NODE_TYPE_BOX", 1.0},
     {"DG_NODE_TYPE_BUTTON", 2.0},
     {"DG_NODE_TYPE_LABEL", 3.0},
@@ -2585,6 +2585,7 @@ const ConstEntry kConstants[] = {
     {"DG_COMPONENT_TOOLTIP", 26.0},
     {"DG_COMPONENT_DIALOG", 27.0},
     {"DG_COMPONENT_TABS", 28.0},
+    {"DG_COMPONENT_STACK", 29.0},
     {"DG_COMPONENT_USER_BASE", 1024.0},
     {"DG_METHOD_FOCUS", 1.0},
     {"DG_METHOD_SCROLL_TO", 2.0},
@@ -2785,6 +2786,7 @@ const ConstEntry kConstants[] = {
     {"DG_DIRECTION_COLUMN", 1.0},
     {"DG_DIRECTION_ROW_REVERSE", 2.0},
     {"DG_DIRECTION_COLUMN_REVERSE", 3.0},
+    {"DG_DIRECTION_STACK", 4.0},
     {"DG_JUSTIFY_START", 0.0},
     {"DG_JUSTIFY_END", 1.0},
     {"DG_JUSTIFY_CENTER", 2.0},
@@ -2979,7 +2981,7 @@ const PropEntry kProps[] = {
     {"shadow", 28.0, "shadow", ""},
     {"overflow", 29.0, "enum", "visible|clip"},
     {"transform", 30.0, "transform", ""},
-    {"direction", 31.0, "enum", "row|column|row_reverse|column_reverse"},
+    {"direction", 31.0, "enum", "row|column|row_reverse|column_reverse|stack"},
     {"justify", 32.0, "enum", "start|end|center|space_between|space_around|space_evenly"},
     {"align", 33.0, "enum", "start|end|center|stretch|baseline"},
     {"gap", 34.0, "float", ""},

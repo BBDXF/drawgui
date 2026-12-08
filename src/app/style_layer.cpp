@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <memory>
 
+#include "app/components/components.h"
 #include "app/internal.h"
 
 namespace dg::app_detail {
@@ -125,8 +126,8 @@ Checkbox .indicator:disabled, .dg-checkbox .indicator:disabled { color: var(--co
                     margin-left: 0; }
 .dg-switch .thumb.checked { background: var(--color-on-primary); margin-left: 20px; }
 
-.dg-progress { background: var(--color-border-strong); border-radius: 100px; }
-.dg-progress .fill { background: var(--color-primary); border-radius: 100px; }
+Progress .track, .dg-progress .track { background: var(--color-border); border-radius: 100px; }
+Progress .fill, .dg-progress .fill { background: var(--color-primary); border-radius: 100px; }
 
 /* ---- Slider ---- */
 Slider .track { background: var(--color-border-strong); border-radius: 100px; }
@@ -234,6 +235,16 @@ class WindowStyleHost final : public dg::style::Host {
   }
   void write(dg::NodeId id, const dg::style::Resolved& value) override {
     using Kind = dg::style::Decl::Kind;
+    if ((value.prop == DG_PROP_WIDTH || value.prop == DG_PROP_HEIGHT) &&
+        components::slider_part_write(window_, id, value.prop, value.value)) {
+      return;  // a slider's track / thumb size: laid out by the slider
+    }
+    if (is_frame_prop(value.prop)) {
+      if (const NodeRecord* record = record_of(window_, id);
+          record != nullptr && record->frame_part.has_value()) {
+        id = *record->frame_part;
+      }
+    }
     if (value.kind == Kind::kShadow && value.extra != nullptr) {
       if (value.extra->shadow_none) {
         dg::NodeStyle style = window_.tree.render().style(id);

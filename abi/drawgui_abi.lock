@@ -190,6 +190,7 @@ component.MENUBAR=25
 component.TOOLTIP=26
 component.DIALOG=27
 component.TABS=28
+component.STACK=29
 component.USER_BASE=1024
 method.FOCUS=1
 method.SCROLL_TO=2

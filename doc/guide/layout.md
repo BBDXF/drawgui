@@ -26,6 +26,16 @@ const fixed = ui.button(bar, { text: "OK", width: 80 });
 | Scrolling | use the `scroll` widget, see [widgets.md](widgets.md) |
 | Hiding | `visible = false` |
 
+### `stack` — overlapping children
+
+`ui.stack(parent, props)` / `<stack>` / `dg_create(parent, DG_COMPONENT_STACK, ...)` (a box with `direction: stack`, class `.dg-stack`) lays every child out **inside its content box, on top of each other**: a child with no explicit `width` / `height` fills that axis (a blurred background image next to content needs no size at all), percent sizes resolve against the content box, and an explicitly sized child is placed by the stack's `justify` (horizontal) and `align` (vertical) as `start | center | end`. Later children are painted on top and hit-tested first; focus and scroll order follow child order; `overflow: clip` clips to the stack. An auto-sized stack is as large as its largest child (children that fill do not count). Margins are honoured inside the content box.
+
+```js
+const cover = ui.stack(page, { width: "100%", height: 240, align: "center", justify: "center" });
+ui.image(cover, { image_blur: 24 });            // fills the stack (an image without a size just fills)
+ui.text(cover, { text: "Now playing", width: 200, height: 32 });  // placed in the middle
+```
+
 ## Size units
 
 `DG_VALUE_LENGTH` in `dg_value` uses `bits` to distinguish units: `DG_LENGTH_UNIT_PX` (0), `PERCENT` (1, a percentage of the parent's available content box on that axis, 50 = half), `AUTO` (2, reverts to unset: sized by content, or decided by the parent container's stretch/`grow`). Percent and auto only apply to `width`/`height`/`min_*`/`max_*`; when the reference axis is unbounded (e.g. the scroll axis of a scroll viewport) they are treated as auto. 
