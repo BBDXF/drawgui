@@ -580,6 +580,65 @@ TEST_SUITE("abi style and paint properties") {
     CHECK(bw == w);         // the backdrop fills the stack
     CHECK(bh == h);
   }
+
+  TEST_CASE("stack: a blurred image child fills the stack, also after being enlarged / shown later") {
+    const Reg r;
+    const std::uint8_t png2x2[] = {137,80,78,71,13,10,26,10,0,0,0,13,73,72,68,82,0,0,0,2,0,0,0,2,8,6,0,0,0,114,182,13,36,0,0,0,17,73,68,65,84,120,156,99,248,207,192,240,31,132,65,8,12,1,69,204,7,249,202,39,25,207,0,0,0,0,73,69,78,68,174,66,96,130};
+    const auto set = [](dg_node_t* n, std::uint16_t prop, std::uint32_t type, float num, std::uint32_t bits) {
+      dg_value v{};
+      v.size = sizeof(v);
+      v.type = type;
+      v.number = num;
+      v.bits = bits;
+      REQUIRE(dg_node_set_prop(n, prop, &v) == DG_ERR_OK);
+    };
+    const auto pump = [&]() {
+      for (int i = 0; i < 6; ++i) {
+        REQUIRE(dg_wait_events(r.app, 2) >= 0);
+        dg_event ev[8];
+        (void)dg_poll_events(r.app, ev, 8);
+      }
+    };
+    set(r.root, DG_PROP_BACKGROUND_COLOR, DG_VALUE_COLOR, 0, 0xFF000000U);
+    set(r.root, DG_PROP_DIRECTION, DG_VALUE_ENUM, 0, DG_DIRECTION_COLUMN);
+    dg_node_t* stack = dg_create(r.root, DG_COMPONENT_STACK, nullptr, nullptr, 0);
+    REQUIRE(stack != nullptr);
+    set(stack, DG_PROP_WIDTH, DG_VALUE_LENGTH, 150, DG_LENGTH_UNIT_PX);
+    set(stack, DG_PROP_HEIGHT, DG_VALUE_LENGTH, 100, DG_LENGTH_UNIT_PX);
+    dg_node_t* image = dg_create(stack, DG_COMPONENT_IMAGE, nullptr, nullptr, 0);  // no size at all
+    REQUIRE(image != nullptr);
+    set(image, DG_PROP_IMAGE_BLUR, DG_VALUE_FLOAT, 6, 0);
+    set(image, DG_PROP_IMAGE_FIT, DG_VALUE_ENUM, 0, DG_IMAGE_FIT_COVER);
+    set(image, DG_PROP_VISIBLE, DG_VALUE_BOOL, 0, 0);
+    REQUIRE(dg_node_set_image_data(image, png2x2, sizeof(png2x2), 0) >= 0);
+    pump();
+    const auto shot = [&]() {
+      const char* png = dg_debug_capture_png(r.window);
+      REQUIRE(png != nullptr);
+      const std::vector<std::uint8_t> bytes(png, png + dg_debug_capture_png_len());
+      const auto img = dg::testing::decode_png(bytes);
+      REQUIRE(img.has_value());
+      const std::uint8_t* p = &img->pixels[(static_cast<std::size_t>(90) * static_cast<std::size_t>(img->width) + 140) * 4];
+      return std::array<int, 3>{p[0], p[1], p[2]};
+    };
+    const auto bare = shot();  // the stack's own fill at the far corner, image still hidden
+    set(image, DG_PROP_VISIBLE, DG_VALUE_BOOL, 0, 1);
+    pump();
+    std::int32_t x = 0, y = 0, w = 0, h = 0;
+    REQUIRE(dg_node_get_rect(image, &x, &y, &w, &h) == DG_ERR_OK);
+    CHECK(w == 150);   // an unsized image child fills the stack (not its 64x64 default)
+    CHECK(h == 100);
+    CHECK(shot() != bare);  // painted far from the old 64x64 box
+    // shrink it, then enlarge to 100%: the paint must follow the new bounds both ways
+    set(image, DG_PROP_WIDTH, DG_VALUE_LENGTH, 20, DG_LENGTH_UNIT_PX);
+    set(image, DG_PROP_HEIGHT, DG_VALUE_LENGTH, 20, DG_LENGTH_UNIT_PX);
+    pump();
+    CHECK(shot() == bare);  // the vacated area is repainted clean
+    set(image, DG_PROP_WIDTH, DG_VALUE_LENGTH, 100, DG_LENGTH_UNIT_PERCENT);
+    set(image, DG_PROP_HEIGHT, DG_VALUE_LENGTH, 100, DG_LENGTH_UNIT_PERCENT);
+    pump();
+    CHECK(shot() != bare);  // and the whole new bounds are painted again
+  }
 }
 
 }  // namespace abi_style
