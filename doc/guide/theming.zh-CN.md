@@ -67,7 +67,7 @@ token 覆盖路径（`dg_app_set_tokens`、`…_file`、主题对里的 `theme.j
 
 ### 图标颜色
 
-`icon-color: <颜色>`（`image-tint` 的别名；可写带 alpha 的字面色、`var(--color-x)` 或 `currentColor`）给 `icon` / `image` 节点着色，并可参与 `transition`。按钮的图标是它的 `.icon` 部件：`.dg-button .icon { icon-color: var(--color-primary); }`（默认 `currentColor`，即按钮文字色，它已经随 `color` 的 `:hover` / `:checked` 变化）。本版本菜单 / 标签 / 下拉项没有图标。`font-family` 也可在样式表里设置（取第一个字体族，找不到时回退到应用注册的字体）。
+`icon-color: <颜色>`（`image-tint` 的别名；可写带 alpha 的字面色、`var(--color-x)` 或 `currentColor`）给 `icon` / `image` 节点着色，并可参与 `transition`。按钮的图标是它的 `.icon` 部件：`.dg-button .icon { icon-color: var(--color-primary); }`（默认 `currentColor`，即按钮文字色）。随按钮状态变化用祖先状态选择器：`.dg-button:hover .icon { icon-color: var(--color-primary); }`（也支持 `:checked`、`:active`、`:focus`、`:selected`）。本版本菜单 / 标签 / 下拉项没有图标。`font-family` 也可在样式表里设置（取第一个字体族，找不到时回退到应用注册的字体）。
 
 ## 外部主题包
 
@@ -75,7 +75,7 @@ token 覆盖路径（`dg_app_set_tokens`、`…_file`、主题对里的 `theme.j
 
 ## 样式表
 
-节点有 class 与部件（part）。`dg_node_set_class` / `add_class` / `remove_class` 设 class；`dg_app_load_stylesheet(app, css, layer)` 加载样式（层：`DG_STYLE_LAYER_DEFAULT` < `THEME` < `APP`），选择器子集支持 kind 类、`.part`、`:hover` / `:active` / `:disabled` / `:checked` / `:selected` / `:focus` / `:focus-visible`（非指针按下获得的焦点）。滚动条：`.scrollbar`、`.scrollbar .thumb`。JS：`ui.loadStyle(app, css, layer)`；按状态写属性用 `ui.setProp(node, name, v, "hover")`（`dg_node_set_prop_state`）。示例：`examples/07_custom`。
+节点有 class 与部件（part）。`dg_node_set_class` / `add_class` / `remove_class` 设 class；`dg_app_load_stylesheet(app, css, layer)` 加载样式（层：`DG_STYLE_LAYER_DEFAULT` < `THEME` < `APP`），选择器子集支持 kind 类、`.part`、`:hover` / `:active` / `:disabled` / `:checked` / `:selected` / `:focus` / `:focus-visible`（非指针按下获得的焦点）。滚动条：`.scrollbar`、`.scrollbar .thumb`。JS：`ui.loadStyle(app, css, layer)`；按状态写属性用 `ui.setProp(node, name, v, "hover")`（`dg_node_set_prop_state`）。祖先上也可带状态（`.row:hover .title`）。支持的选择器、属性、取值的完整清单（以及不支持的内容）见[样式表参考](../reference/stylesheet.zh-CN.md)。示例：`examples/07_custom`。
 
 ## 窗口外观
 

@@ -67,7 +67,7 @@ The token override path (`dg_app_set_tokens`, `…_file`, the pair's `theme.json
 
 ### Icon colour
 
-`icon-color: <color>` (alias of `image-tint`; literal with alpha, `var(--color-x)` or `currentColor`) tints an `icon` / `image` node and animates in a `transition`. A button's icon is its `.icon` part: `.dg-button .icon { icon-color: var(--color-primary); }` (default `currentColor`, i.e. the button text colour, which already follows `:hover` / `:checked` through `color`). Menu / tab / dropdown items have no icons in this version. `font-family` is also settable from stylesheets (first family; falls back to the app's registered fonts).
+`icon-color: <color>` (alias of `image-tint`; literal with alpha, `var(--color-x)` or `currentColor`) tints an `icon` / `image` node and animates in a `transition`. A button's icon is its `.icon` part: `.dg-button .icon { icon-color: var(--color-primary); }` (default `currentColor`, i.e. the button text colour). Follow a state of the button with an ancestor-state selector: `.dg-button:hover .icon { icon-color: var(--color-primary); }` (also `:checked`, `:active`, `:focus`, `:selected`). Menu / tab / dropdown items have no icons in this version. `font-family` is also settable from stylesheets (first family; falls back to the app's registered fonts).
 
 ## External theme packs
 
@@ -75,7 +75,7 @@ A theme directory or zip is treated as untrusted input: after path normalization
 
 ## Stylesheets
 
-Nodes have classes and parts. `dg_node_set_class` / `add_class` / `remove_class` set classes; `dg_app_load_stylesheet(app, css, layer)` loads styles (layers: `DG_STYLE_LAYER_DEFAULT` < `THEME` < `APP`); the selector subset supports kind classes, `.part`, `:hover` / `:active` / `:disabled` / `:checked` / `:selected` / `:focus` / `:focus-visible` (focus not gained by a pointer press). Scrollbars: `.scrollbar`, `.scrollbar .thumb`. JS: `ui.loadStyle(app, css, layer)`; to write a property per state use `ui.setProp(node, name, v, "hover")` (`dg_node_set_prop_state`). Example: `examples/07_custom`.
+Nodes have classes and parts. `dg_node_set_class` / `add_class` / `remove_class` set classes; `dg_app_load_stylesheet(app, css, layer)` loads styles (layers: `DG_STYLE_LAYER_DEFAULT` < `THEME` < `APP`); the selector subset supports kind classes, `.part`, `:hover` / `:active` / `:disabled` / `:checked` / `:selected` / `:focus` / `:focus-visible` (focus not gained by a pointer press). Scrollbars: `.scrollbar`, `.scrollbar .thumb`. JS: `ui.loadStyle(app, css, layer)`; to write a property per state use `ui.setProp(node, name, v, "hover")` (`dg_node_set_prop_state`). Selectors may carry a state on an ancestor (`.row:hover .title`). The complete list of supported selectors, properties and values — and what is not supported — is the [stylesheet reference](../reference/stylesheet.md). Example: `examples/07_custom`.
 
 ## Window appearance
 

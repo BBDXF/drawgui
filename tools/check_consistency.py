@@ -41,6 +41,25 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from gen_theme import BUILTIN_JSON_RELPATH, TOML_RELPATH, GenError, load_definitions  # noqa: E402
 
 
+def check_stylesheet_doc(root: Path) -> list[str]:
+    """Every CSS property the style parser accepts must appear (in backticks) in both
+    doc/reference/stylesheet pages, so the reference cannot drift from the parser."""
+    import re
+
+    src = (root / "src" / "style" / "style.cpp").read_text(encoding="utf-8")
+    start = src.index("bool parse_declaration(")
+    body = src[start : src.index("return ok ? true : fail();", start)]
+    names = sorted(set(re.findall(r'name == "([a-z-]+)"', body)))
+    problems = []
+    for page in ("stylesheet.md", "stylesheet.zh-CN.md"):
+        path = root / "doc" / "reference" / page
+        text = path.read_text(encoding="utf-8") if path.exists() else ""
+        for name in names:
+            if f"`{name}`" not in text:
+                problems.append(f"doc/reference/{page} does not document stylesheet property '{name}'")
+    return problems
+
+
 def main(argv: list[str]) -> int:
     del argv
     root = Path(__file__).resolve().parent.parent
@@ -65,7 +84,7 @@ def main(argv: list[str]) -> int:
         print(f"error: {json_path}: 'variants' must be a non-empty object", file=sys.stderr)
         return 2
 
-    problems: list[str] = []
+    problems: list[str] = check_stylesheet_doc(root)
 
     int_tokens = {tok.name for tok in defs.tokens if tok.type == "int"}
     color_tokens = {tok.name for tok in defs.tokens if tok.type == "color"}

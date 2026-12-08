@@ -106,8 +106,8 @@ TEST_SUITE("style") {
     Engine e(&h);
     std::string err;
     CHECK_FALSE(e.load("Box{frobnicate:1} Box:hover:active{background:#0b0b0b}"
-                       "Box:nope{color:#fff} Box:hover .x{color:#fff}", &err));
-    CHECK(e.rule_count() == 0);  // unknown prop, pseudo combo, unknown pseudo, ancestor pseudo
+                       "Box:nope{color:#fff} Box:disabled .x{color:#fff}", &err));
+    CHECK(e.rule_count() == 0);  // unknown prop, pseudo combo, unknown pseudo, ancestor :disabled
     CHECK(e.load("Box:hover{background:#0a0a0a} Box:active{background:#0b0b0b}"
                  "Box:focus{background:#0c0c0c} Box:checked{background:#0d0d0d}"
                  "Box:disabled{background:#0e0e0e} Box{color:var(--color-primary);"
@@ -295,14 +295,13 @@ TEST_SUITE("style") {
     std::vector<std::string> warns;
     e.set_warning_handler([&](const std::string& m) { warns.push_back(m); });
     const bool ok = e.load("/* c */\nBox { background:#111; frobnicate:1; color:#222 }\n"
-                           ".a .b:checked .c { color:#333 }\nBox:hover:active { color:#444 }\n",
+                           "Box:hover:active { color:#444 }\n",
                            nullptr, kLayerApp, "t.css");
     CHECK_FALSE(ok);
-    REQUIRE(warns.size() == 3);
+    REQUIRE(warns.size() == 2);
     CHECK(warns[0].rfind("t.css:2:", 0) == 0);
     CHECK(warns[0].find("frobnicate") != std::string::npos);
     CHECK(warns[1].rfind("t.css:3:", 0) == 0);
-    CHECK(warns[2].rfind("t.css:4:", 0) == 0);
     const NodeId root = h.add(0);
     e.register_node(root, "Box");
     e.flush();

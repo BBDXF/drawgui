@@ -951,8 +951,9 @@ void Engine::set_name(NodeId id, std::string_view name) {
   has_combinators_ ? invalidate_subtree(id, true) : queue(n, id);
 }
 
+
 namespace {
-// State bit -> slot.
+// State bit <-> slot.
 std::uint8_t slot_of_bit(std::uint8_t bit) {
   switch (bit) {
     case kHover: return kSlotHover;
@@ -962,6 +963,17 @@ std::uint8_t slot_of_bit(std::uint8_t bit) {
     case kChecked: return kSlotChecked;
     case kSelected: return kSlotSelected;
     default: return kSlotDisabled;
+  }
+}
+std::uint8_t state_bit_of_slot(std::uint8_t slot) {
+  switch (slot) {
+    case kSlotHover: return kHover;
+    case kSlotActive: return kActive;
+    case kSlotFocus: return kFocus;
+    case kSlotFocusVisible: return kFocusVisible;
+    case kSlotChecked: return kChecked;
+    case kSlotSelected: return kSelected;
+    default: return kDisabled;
   }
 }
 }  // namespace
@@ -977,6 +989,25 @@ void Engine::set_state(NodeId id, std::uint8_t bit, bool on) {
   // No rule matching: only a node with a slot for this state re-picks.
   if ((n.slot_mask & (1U << slot_of_bit(bit))) != 0) {
     queue(n, id, false);
+  }
+  // Rules like `.btn:hover .icon`: only the descendants some such rule can
+  // select as its subject are re-matched; the re-pick writes only real changes.
+  if ((anc_state_mask_ & bit) != 0) {
+    std::vector<NodeId> stack = host_->children(id);
+    while (!stack.empty()) {
+      const NodeId cur = stack.back();
+      stack.pop_back();
+      for (const std::uint32_t ri : anc_rules_) {
+        const Rule& r = rules_[ri];
+        if (match_compound(r.parts.back(), cur)) {
+          queue(info(cur), cur, true);
+          break;
+        }
+      }
+      for (const NodeId child : host_->children(cur)) {
+        stack.push_back(child);
+      }
+    }
   }
   // Composed parts (Slider's thumb, a Checkbox indicator) follow their owner's
   // state, so `Slider .thumb:hover` reads as the part's own hover slot.
@@ -1089,7 +1120,6 @@ bool Engine::parse_selector(std::string_view text, Rule& rule) {
   Compound current;
   bool have = false;
   bool child_next = false;
-  int slot_part = -1;  // index of the compound carrying the pseudo
   const auto flush = [&]() {
     if (!have) {
       return;
@@ -1154,13 +1184,12 @@ bool Engine::parse_selector(std::string_view text, Rule& rule) {
       } else {
         return false;
       }
-      // One trailing pseudo selects the target slot; combos (:checked:hover)
-      // and pseudos on ancestors are not supported.
-      if (slot_part >= 0) {
+      // One pseudo per compound. On the last compound it selects the target slot;
+      // on an ancestor compound it is matched against that node's own state.
+      if (current.state_bit != 0) {
         return false;
       }
-      slot_part = static_cast<int>(rule.parts.size());
-      rule.slot = slot;
+      current.state_bit = state_bit_of_slot(slot);
       have = true;
     } else if (std::isalpha(static_cast<unsigned char>(c)) != 0 || c == '_') {
       const std::string_view n = ident();
@@ -1174,8 +1203,17 @@ bool Engine::parse_selector(std::string_view text, Rule& rule) {
   if (rule.parts.empty() || rule.comb.size() + 1 != rule.parts.size()) {
     return false;
   }
-  if (slot_part >= 0 && static_cast<std::size_t>(slot_part) + 1 != rule.parts.size()) {
-    return false;
+  {
+    Compound& last = rule.parts.back();
+    if (last.state_bit != 0) {
+      rule.slot = slot_of_bit(last.state_bit);
+      last.state_bit = 0;
+    }
+    for (const Compound& p : rule.parts) {
+      if (p.state_bit == kDisabled) {
+        return false;  // an ancestor's :disabled is not tracked per rule (use the node's own)
+      }
+    }
   }
   std::uint32_t ids = 0;
   std::uint32_t cls = 0;
@@ -1186,6 +1224,9 @@ bool Engine::parse_selector(std::string_view text, Rule& rule) {
     types += p.type != 0 ? 1U : 0U;
   }
   cls += rule.slot != kSlotNormal ? 1U : 0U;
+  for (const Compound& p : rule.parts) {
+    cls += p.state_bit != 0 ? 1U : 0U;
+  }
   rule.spec = (std::min(ids, 255U) << 16U) | (std::min(cls, 255U) << 8U) | std::min(types, 255U);
   return true;
 }
@@ -1207,6 +1248,12 @@ void Engine::add_rule(Rule&& rule) {
   } else {
     universal_.push_back(index);
   }
+  for (std::size_t i = 0; i + 1 < rule.parts.size(); ++i) {
+    if (rule.parts[i].state_bit != 0) {
+      anc_state_mask_ = static_cast<std::uint8_t>(anc_state_mask_ | rule.parts[i].state_bit);
+      anc_rules_.push_back(index);
+    }
+  }
   rules_.push_back(std::move(rule));
 }
 
@@ -1223,6 +1270,8 @@ void Engine::clear_layer(Layer layer) {
   by_type_.clear();
   universal_.clear();
   has_combinators_ = false;
+  anc_state_mask_ = 0;
+  anc_rules_.clear();
   for (Rule& r : keep) {
     r.order = static_cast<std::uint32_t>(rules_.size());
     add_rule(std::move(r));
@@ -1369,6 +1418,9 @@ bool Engine::match_compound(const Compound& c, NodeId id) const {
     if (n == nullptr || std::find(n->classes.begin(), n->classes.end(), cls) == n->classes.end()) {
       return false;
     }
+  }
+  if (c.state_bit != 0 && (n == nullptr || (n->state & c.state_bit) == 0)) {
+    return false;
   }
   return true;
 }

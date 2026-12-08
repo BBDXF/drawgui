@@ -96,7 +96,7 @@ Write apps in plain JavaScript, or in TypeScript with full types for every compo
 - Linux with SDL3 is the verified platform; Windows has a manual checklist.
 - v0.4.0 is the first stable-numbered release; the C ABI is 0.x and not frozen, so it may still change (breaking changes are called out in the release notes).
 - Known gaps: macOS and mobile, accessibility, cell editing, custom-paint
-  node, gradient/shadow setters over the ABI. See `doc/limitations.md`.
+  node, a shadow setter over the ABI. See `doc/limitations.md`.
 
 ## Build
 
@@ -110,4 +110,4 @@ ctest --test-dir build --output-on-failure
 The first configure downloads a prebuilt Skia and doctest. See
 [doc/getting-started.md](doc/getting-started.md) for prerequisites and first
 programs, [doc/resource-packs.md](doc/resource-packs.md) for packs, and `doc/`
-for the guides and references.
+for the guides and references (e.g. the [stylesheet reference](doc/reference/stylesheet.md)).

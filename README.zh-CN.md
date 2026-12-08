@@ -72,7 +72,7 @@ ui.run(app);
 
 - 经过完整验证的平台是 Linux + SDL3；Windows 有手动验证清单。
 - v0.4.0 是首个正式版本；C 接口为 0.x、尚未冻结，仍可能变化（破坏性变化会写在发布说明里）。
-- 已知缺口：macOS 与移动端、无障碍、单元格编辑、自定义绘制节点、经 C 接口设置渐变/阴影。见 `doc/limitations.zh-CN.md`。
+- 已知缺口：macOS 与移动端、无障碍、单元格编辑、自定义绘制节点、经 C 接口设置阴影。见 `doc/limitations.zh-CN.md`。
 
 ## 构建
 
@@ -83,4 +83,4 @@ ctest --test-dir build --output-on-failure
 ./build/examples/drawgui_qjs examples/03_gallery/main.js
 ```
 
-首次配置会下载预编译的 Skia 和 doctest。前置条件和第一个程序见 [doc/getting-started.zh-CN.md](doc/getting-started.zh-CN.md)，资源包见 [doc/resource-packs.zh-CN.md](doc/resource-packs.zh-CN.md)，其余指南和参考见 `doc/`。
+首次配置会下载预编译的 Skia 和 doctest。前置条件和第一个程序见 [doc/getting-started.zh-CN.md](doc/getting-started.zh-CN.md)，资源包见 [doc/resource-packs.zh-CN.md](doc/resource-packs.zh-CN.md)，样式表语法见 [doc/reference/stylesheet.zh-CN.md](doc/reference/stylesheet.zh-CN.md)，其余指南和参考见 `doc/`。

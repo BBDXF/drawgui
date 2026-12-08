@@ -180,6 +180,7 @@ class Engine {
     std::uint32_t type = 0;
     std::uint32_t name = 0;
     std::vector<std::uint32_t> classes;
+    std::uint8_t state_bit = 0;  // ancestor-state pseudo (`.a:hover .b`); 0 on the subject compound
   };
   struct Rule {
     std::vector<Compound> parts;
@@ -245,6 +246,8 @@ class Engine {
   std::unordered_map<std::uint32_t, std::vector<std::uint32_t>> by_type_;
   std::vector<std::uint32_t> universal_;
   bool has_combinators_ = false;
+  std::uint8_t anc_state_mask_ = 0;          // state bits some rule tests on an ancestor part
+  std::vector<std::uint32_t> anc_rules_;     // rules with an ancestor-state part (indices into rules_)
   bool bulk_ = false;
   std::vector<NodeInfo> infos_;
   std::vector<NodeId> dirty_;

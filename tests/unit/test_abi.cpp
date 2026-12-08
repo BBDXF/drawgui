@@ -423,6 +423,52 @@ TEST_SUITE("abi component registry") {
     fs::remove_all(dir);
   }
 
+  TEST_CASE("ancestor-state selectors: .btn:hover .icon and .btn:checked .icon restyle the part, and restore") {
+    const Reg r;
+    const auto pump = [&]() {
+      for (int i = 0; i < 4; ++i) {
+        REQUIRE(dg_wait_events(r.app, 10) >= 0);
+        dg_event events[32];
+        (void)dg_poll_events(r.app, events, 32);
+      }
+    };
+    REQUIRE(dg_app_load_stylesheet(r.app, ".dg-button:hover .icon { icon-color: #ff0000; } .dg-button:checked .icon { icon-color: #00ff00; }", DG_STYLE_LAYER_APP) >= 0);
+    dg_node_t* btn = dg_create(r.root, DG_COMPONENT_BUTTON, nullptr, nullptr, 0);
+    REQUIRE(btn != nullptr);
+    const int icon = dg_app_load_icon(r.app, "add", "regular", 0);
+    REQUIRE(icon > 0);
+    dg_node_t* part = dg_component_part(btn, "icon");
+    REQUIRE(part != nullptr);
+    REQUIRE(dg_node_set_image_id(part, icon) == DG_ERR_OK);
+    pump();
+    const auto tint = [&]() {
+      pump();
+      dg_value v{};
+      v.size = sizeof(v);
+      REQUIRE(dg_node_get_prop(part, DG_PROP_IMAGE_TINT, &v) == DG_ERR_OK);
+      return v.bits;
+    };
+    const std::uint32_t base = tint();
+    CHECK(base != 0xFFFF0000U);
+    std::int32_t x = 0, y = 0, w = 0, h = 0;
+    REQUIRE(dg_node_get_rect(btn, &x, &y, &w, &h) == DG_ERR_OK);
+    REQUIRE(dg_debug_warp_pointer(r.window, x + w / 2, y + h / 2) == DG_ERR_OK);
+    CHECK(tint() == 0xFFFF0000U);
+    REQUIRE(dg_debug_warp_pointer(r.window, 195, 155) == DG_ERR_OK);
+    CHECK(tint() == base);
+    dg_value tog{};
+    tog.size = sizeof(tog);
+    tog.type = DG_VALUE_BOOL;
+    tog.bits = 1;
+    REQUIRE(dg_node_set_behaviors(btn, DG_BEHAVIOR_TOGGLE) == DG_ERR_OK);
+    REQUIRE(dg_node_set_class(btn, "dg-button toggle") == DG_ERR_OK);
+    REQUIRE(dg_node_set_prop(btn, DG_PROP_CHECKED, &tog) == DG_ERR_OK);
+    CHECK(tint() == 0xFF00FF00U);
+    tog.bits = 0;
+    REQUIRE(dg_node_set_prop(btn, DG_PROP_CHECKED, &tog) == DG_ERR_OK);
+    CHECK(tint() == base);
+  }
+
   TEST_CASE("a background transition from transparent keeps the target hue (no dark grey midway)") {
     const Reg r;
     REQUIRE(dg_app_load_stylesheet(r.app, ".fade { background-color: transparent; transition: background 600ms linear; } .fade.on { background-color: #ff0000; }", DG_STYLE_LAYER_APP) >= 0);
