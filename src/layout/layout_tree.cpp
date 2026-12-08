@@ -73,7 +73,12 @@ const char* kind_name(LayoutKind kind) {
          before.align_self != after.align_self || before.left != after.left ||
          before.top != after.top || before.right != after.right ||
          before.bottom != after.bottom || before.percent != after.percent ||
-         before.visible != after.visible || before.out_of_flow != after.out_of_flow;
+         before.visible != after.visible || before.out_of_flow != after.out_of_flow ||
+         // Whether an axis is explicit decides if a parent (stack fill, flex stretch) hands this
+         // node a tight constraint: setting or clearing it must re-run the parent, or the stale
+         // tight constraint keeps the old size.
+         before.width.has_value() != after.width.has_value() ||
+         before.height.has_value() != after.height.has_value();
 }
 
 }  // namespace

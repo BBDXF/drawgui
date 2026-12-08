@@ -5,6 +5,11 @@
 // section 6, phase P6). NOTHING in this project's own build reads this
 // file yet - there is no JS framework layer to bind through - so treat
 // it as a settled TARGET shape rather than a proven one.
+//
+// These are the RAW C signatures (out-parameters stay parameters). The
+// drawgui_qjs / `import { dg } from "drawgui"` surface differs: out-params
+// come back in the result, e.g. dg_node_get_rect(node) -> { status, x, y, w, h }.
+// Its types are bindings/quickjs/dg.d.ts (installed as share/drawgui/types/dg.d.ts).
 // ==========================================================================
 
 // One drawgui application: the window manager and every window/node arena it

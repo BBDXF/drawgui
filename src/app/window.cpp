@@ -121,6 +121,11 @@ dg::NodeId attach_new(WinState& window, NodeKind kind, dg::NodeId parent_id) {
   dg::BoxStyle box;
   dg::NodeStyle style;
   components::defaults(window, kind, box, style);
+  if (kind == NodeKind::kImage && window.tree.box(parent_id).kind == dg::LayoutKind::kStack) {
+    // An image in a stack is an unsized child like any other: it fills the stack (not its 64x64 default).
+    box.width.reset();
+    box.height.reset();
+  }
   const dg::NodeId new_id = window.tree.add_child(parent_id, box, style);
   NodeRecord& record = window.records[new_id];
   record.kind = kind;
