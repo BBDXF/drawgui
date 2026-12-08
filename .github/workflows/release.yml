@@ -344,7 +344,7 @@ jobs:
       - name: Notes
         run: |
           cat > notes.md <<'EOF'
-          ## drawgui ${{ github.ref_name }}${{ contains(github.ref_name, '-') && '（预览版 / Preview）' || '' }}
+          ## drawgui ${{ github.ref_name }}
 
           ### v0.4.0 (ABI 0.32) - 首个正式版 / first stable-numbered release
           - 汇总 preview.1–21 的全部内容（见下方各预览版说明）；组件、统一 API、TS/JSX/响应式层、主题（fluent2 / material3 / ant / shadcn，亮/暗）、Linux 与 Windows 包。ABI 仍为 0.x，尚未冻结，破坏性变化会在说明里标出
