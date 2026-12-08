@@ -66,6 +66,8 @@ export function setTokens(app: dg_app_t, json: string | object): number;
 export function loadStyleFile(app: dg_app_t, location: string, layer?: number): number;
 /** Theme-format JSON tokens from a location (same resolution as loadStyleFile). */
 export function setTokensFile(app: dg_app_t, location: string): number;
+/** Theme pair: <location>/theme.json (partial tokens) + optional <location>/user.css; replaces the previous pair live. */
+export function applyThemePair(app: dg_app_t, location: string): number;
 /** true when the location resolves (use for optional user files). */
 export function resExists(app: dg_app_t | null, location: string): boolean;
 export function color(v: Color): number;

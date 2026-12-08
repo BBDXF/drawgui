@@ -8,7 +8,7 @@
 
 - **wrap 文本**每次内容或宽度变化都完整重排（O(n)）；text_area 每次按键重排整段，长文档会慢。静态段落随便用。
 - **整数 token**（`radius`/`space`/`size`）切换必然重排；颜色 token 不会。
-- **隐式过渡**只覆盖 7 个属性（`background_color`、`border_color`、`opacity`、`left`、`top`、`width`、`height`）；其它属性直接跳到目标值。对动画中的属性切主题，主题值只在一帧内可见。
+- **隐式过渡**只覆盖 9 个属性（`background_color`、`border_color`、`text_color`、`image_tint`、`opacity`、`left`、`top`、`width`、`height`）；其它属性直接跳到目标值。对动画中的属性切主题，主题值只在一帧内可见。
 - **焦点环**在小于 8 px 的控件上会填满整个控件。
 - **滚动视图本身不可聚焦**：PageUp/PageDown/Home/End 滚动的是焦点节点最近的可滚动祖先。
 - **弹层不随主题切换重绘**；每个窗口同时最多一个菜单根和一个对话框（菜单可叠在对话框之上）。
