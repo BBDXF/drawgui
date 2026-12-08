@@ -51,7 +51,7 @@ What a `user.css` / theme stylesheet can select on every built-in component: typ
 - **Selector**: type `Box`; no class
 - **Parts**: none (children are whatever you add)
 - **States**: none of its own (`:hover`/`:active` only on nodes made pressable with `dg_node_set_behaviors`; `:disabled` from `disabled`)
-- **Default look**: transparent, no border
+- **Default look**: filled with the opaque `color.surface`, no border (set `background: transparent` to see what is behind it)
 - **Properties**: All box properties apply (background, gradient, border, radius, shadow, opacity, padding, margin, flex, size). `color`/`font-*` inherit to text children.
 - **Notes**: A box with no explicit size is content-sized.
 
@@ -519,9 +519,9 @@ Caption.dg-caption-close:hover { background: var(--color-danger); }
 - **Selector**: component `stack`: a `Box` with class `.dg-stack` (`direction: stack`)
 - **Parts**: none (its children overlap)
 - **States**: none of its own
-- **Default look**: transparent, no border
+- **Default look**: filled with the opaque `color.surface`, no border (set `background: transparent` to see what is behind it)
 - **Properties**: All box properties apply. `justify` places explicitly sized children horizontally and `align` vertically (`start|center|end`, via props). Children are layout-only (no stack-specific CSS): give them classes as usual.
-- **Notes**: A child without explicit width/height fills the stack's content box (so a blurred cover image needs no size); percentages resolve against the content box; later children paint on top and are hit-tested first; an auto-sized stack is as large as its largest sized child, and a percent child asks for that share of the offered room (it does not collapse the stack). For a page-filling stack give it `width: 100%` / `height: 100%` or `grow`. See the layout guide.
+- **Notes**: A stack and its plain boxes default to the opaque `color.surface`: give the layered children that must show the backdrop (the content row and its columns) `background: transparent`. A child without explicit width/height fills the stack's content box (so a blurred cover image needs no size); percentages resolve against the content box; later children paint on top and are hit-tested first; an auto-sized stack is as large as its largest sized child, and a percent child asks for that share of the offered room (it does not collapse the stack). For a page-filling stack give it `width: 100%` / `height: 100%` or `grow`. See the layout guide.
 
 Example:
 
