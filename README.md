@@ -94,7 +94,7 @@ Write apps in plain JavaScript, or in TypeScript with full types for every compo
 ## Status
 
 - Linux with SDL3 is the verified platform; Windows has a manual checklist.
-- The C ABI has not been released yet and may still change.
+- v0.4.0 is the first stable-numbered release; the C ABI is 0.x and not frozen, so it may still change (breaking changes are called out in the release notes).
 - Known gaps: macOS and mobile, accessibility, cell editing, custom-paint
   node, gradient/shadow setters over the ABI. See `doc/limitations.md`.
 
