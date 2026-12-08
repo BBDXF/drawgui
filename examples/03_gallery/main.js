@@ -122,6 +122,8 @@ const rg = make("radio_group", r2, { items: [[1, "One"], [2, "Two"], [3, "Three"
 const r3 = grid("Range");
 const slider = make("slider", r3, { min: 0, max: 100, step: 1, value: 35, width: 260 });
 const progress = make("progress", r3, { min: 0, max: 100, value: 35, width: 260, height: 8 });
+const stackDemo = make("stack", r3, { width: 120, height: 24 });
+make("text", stackDemo, { text: "stack" });
 slider.on("change", () => progress.set("value", slider.get("value")));
 const r4 = grid("Input");
 const field = make("text_field", r4, { width: 260, height: 34, placeholder: "Text field" });
