@@ -118,6 +118,49 @@ std::int32_t app_clear_stylesheets(dg_app_t* app, std::int32_t layer) {
   return DG_ERR_OK;
 }
 
+std::int32_t app_apply_theme_pair(dg_app_t* app, const char* location) {
+  AppImpl* impl = app_of(app);
+  if (impl == nullptr) {
+    return DG_ERR_INVALID_HANDLE;
+  }
+  if (location == nullptr || *location == '\0') {
+    return DG_ERR_INVALID_ARGUMENT;
+  }
+  std::string base = location;
+  while (base.size() > 1 && (base.back() == '/' || base.back() == '\\')) {
+    base.pop_back();
+  }
+  std::string tokens;
+  std::string css;
+  std::string e1;
+  std::string e2;
+  const LocResult rt = read_location((base + "/theme.json").c_str(), tokens, e1);
+  const LocResult rc = read_location((base + "/user.css").c_str(), css, e2);
+  if (rt == LocResult::kMissing && rc == LocResult::kMissing) {
+    set_last_error("dg_app_apply_theme_pair: neither theme.json nor user.css under " + base);
+    return DG_ERR_NOT_FOUND;
+  }
+  for (const auto& [r, e] : {std::pair{rt, e1}, std::pair{rc, e2}}) {
+    if (r != LocResult::kOk && r != LocResult::kMissing) {
+      set_last_error("dg_app_apply_theme_pair: " + e);
+      return DG_ERR_INVALID_ARGUMENT;  // nothing was changed
+    }
+  }
+  impl->app.clear_tokens();
+  impl->app.clear_stylesheets(DG_STYLE_LAYER_THEME);
+  std::int32_t result = DG_ERR_OK;
+  if (rt == LocResult::kOk) {
+    result = app_set_tokens(app, tokens.data(), static_cast<std::uint32_t>(tokens.size()));
+  }
+  if (rc == LocResult::kOk) {
+    const std::int32_t r = app_load_stylesheet(app, css.c_str(), DG_STYLE_LAYER_THEME);
+    if (result == DG_ERR_OK) {
+      result = r;
+    }
+  }
+  return result;
+}
+
 std::int32_t app_clear_tokens(dg_app_t* app) {
   AppImpl* impl = app_of(app);
   if (impl == nullptr) {

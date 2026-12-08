@@ -130,6 +130,10 @@ std::optional<PropValue> AnimationEngine::read_current(const LayoutTree& tree, N
       return PropValue::color(tree.render().style(node).fill);
     case DG_PROP_BORDER_COLOR:
       return PropValue::color(tree.render().style(node).border_color);
+    case DG_PROP_TEXT_COLOR:
+      return PropValue::color(tree.render().style(node).text.color);
+    case DG_PROP_IMAGE_TINT:
+      return PropValue::color(tree.render().style(node).image.tint);
     case DG_PROP_OPACITY:
       return PropValue::number(tree.render().style(node).opacity);
     case DG_PROP_LEFT: {

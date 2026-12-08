@@ -20,7 +20,7 @@ After `dg_node_set_transition(node, prop, duration_ms, curve)`, every `dg_node_s
 
 ## Animatable properties
 
-Only 7 properties can read back their current value: `background_color`, `border_color`, `opacity`, `left`, `top`, `width`, `height`. All other properties jump straight to the target (`dg_node_animate` with `from = NULL` returns `DG_ERR_UNSUPPORTED`, and transitions jump silently).
+Only 9 properties can read back their current value: `background_color`, `border_color`, `text_color`, `image_tint`, `opacity`, `left`, `top`, `width`, `height`. All other properties jump straight to the target (`dg_node_animate` with `from = NULL` returns `DG_ERR_UNSUPPORTED`, and transitions jump silently).
 
 ## Reduced motion
 

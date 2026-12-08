@@ -123,7 +123,7 @@ namespace {
 
 }  // namespace
 
-Expected<Theme, ThemeLoadError> load_theme(std::string_view json_text) {
+Expected<Theme, ThemeLoadError> load_theme(std::string_view json_text, bool partial) {
   const Expected<mini_json::Value, mini_json::ParseError> parsed = mini_json::parse(json_text);
   if (!parsed) {
     const mini_json::ParseError& error = parsed.error();
@@ -155,15 +155,20 @@ Expected<Theme, ThemeLoadError> load_theme(std::string_view json_text) {
   }
 
   const mini_json::Value* base = root.find("base");
-  if (base == nullptr) {
+  if (base == nullptr && !partial) {
     return fail(ThemeLoadStatus::kMissingField, "missing 'base'");
   }
-  Expected<void, ThemeLoadError> base_result = load_base(*base, theme);
-  if (!base_result) {
-    return Unexpected(base_result.error());
+  if (base != nullptr) {
+    Expected<void, ThemeLoadError> base_result = load_base(*base, theme);
+    if (!base_result) {
+      return Unexpected(base_result.error());
+    }
   }
 
   const mini_json::Value* variants = root.find("variants");
+  if (variants == nullptr && partial) {
+    return theme;
+  }
   if (variants == nullptr || variants->as_object() == nullptr) {
     return fail(ThemeLoadStatus::kMissingField, "'variants' must be an object");
   }
@@ -192,7 +197,7 @@ Expected<Theme, ThemeLoadError> load_theme(std::string_view json_text) {
       return Unexpected(variant_result.error());
     }
   }
-  if (!saw_light || !saw_dark) {
+  if (!partial && (!saw_light || !saw_dark)) {
     return fail(ThemeLoadStatus::kMissingField,
                 "'variants' must contain both 'light' and 'dark'");
   }

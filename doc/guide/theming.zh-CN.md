@@ -59,6 +59,16 @@ if (ui.resExists(app, "user.json")) ui.setTokensFile(app, "user.json");
 
 热重载：`dg_app_clear_stylesheets(app, layer)`（内置默认样式表保留）和 `dg_app_clear_tokens(app)` 会清掉应用加载的内容，然后重新加载文件即可。示例：`examples/10_user_files`。
 
+### 用 `theme.json` + `user.css` 组成主题
+
+`dg_app_apply_theme_pair(app, "<位置>")`（JS `ui.applyThemePair`）应用 `<位置>/theme.json`（token，与 `dg_app_set_tokens` 一样叠加在基础主题之上）和可选的 `<位置>/user.css`（加载到 `THEME` 层，因此应用自己的 `APP` 层样式表仍然优先）。两个文件都可以缺失（仅当两者都缺时返回 `DG_ERR_NOT_FOUND`，且不做任何改动）。再次调用会**替换**上一对：先清掉应用 token 覆盖和 THEME 层样式表，再应用新的，所有窗口立即重绘（尺寸 token 会重新布局）——这就是运行时切换主题的方式。`<位置>` 的解析与 `dg_app_load_stylesheet_file` 相同（内嵌/已挂载包路径，否则文件系统）。底层原语是 `dg_app_clear_tokens` / `dg_app_clear_stylesheets`。
+
+token 覆盖路径（`dg_app_set_tokens`、`…_file`、主题对里的 `theme.json`）是宽松的：`base`、`variants` 可以省略，`variants` 可以只有 `light` 或只有 `dark`（缺失即不覆盖）。完整主题（`dg_theme_load_*`）仍要求两个 variant 都有。
+
+### 图标颜色
+
+`icon-color: <颜色>`（`image-tint` 的别名；可写带 alpha 的字面色、`var(--color-x)` 或 `currentColor`）给 `icon` / `image` 节点着色，并可参与 `transition`。按钮的图标是它的 `.icon` 部件：`.dg-button .icon { icon-color: var(--color-primary); }`（默认 `currentColor`，即按钮文字色，它已经随 `color` 的 `:hover` / `:checked` 变化）。本版本菜单 / 标签 / 下拉项没有图标。`font-family` 也可在样式表里设置（取第一个字体族，找不到时回退到应用注册的字体）。
+
 ## 外部主题包
 
 主题目录或 zip 被当作不可信输入：路径规范化后不能落在包外（含符号链接绕行），`theme.json` ≤ 1 MiB，单资源 ≤ 4 MiB，最多 256 个资源、总计 32 MiB。主题资源只支持位图，不解析 SVG。未知 token 名或类型不匹配使加载失败，不会静默跳过。失败原因在 `dg_theme_err` 与 `dg_last_error()`。

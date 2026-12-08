@@ -509,6 +509,21 @@ extern "C" DG_EXPORT int32_t dg_app_clear_tokens(dg_app_t* app) {
   }
 }
 
+extern "C" DG_EXPORT int32_t dg_app_apply_theme_pair(dg_app_t* app, const char* location) {
+  try {
+    return dg::abi::app_apply_theme_pair(app, location);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_app_apply_theme_pair: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_app_apply_theme_pair: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_app_apply_theme_pair: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
 extern "C" DG_EXPORT int32_t dg_app_load_icon(dg_app_t* app, const char* name,
                                               const char* style, uint32_t svg_tint_argb) {
   try {

@@ -361,6 +361,68 @@ TEST_SUITE("abi component registry") {
     fs::remove_all(dir);
   }
 
+  TEST_CASE("icon-color tints an image/icon node from a stylesheet; a theme pair applies, is replaced, and partial tokens are accepted") {
+    const Reg r;
+    namespace fs = std::filesystem;
+    const auto pump = [&]() {
+      for (int i = 0; i < 4; ++i) {
+        REQUIRE(dg_wait_events(r.app, 10) >= 0);
+        dg_event events[32];
+        (void)dg_poll_events(r.app, events, 32);
+      }
+    };
+    REQUIRE(dg_app_load_stylesheet(r.app, ".red { icon-color: #ff0000; } .blue { icon-color: #0000ff; }", DG_STYLE_LAYER_APP) >= 0);
+    dg_node_t* image = dg_create(r.root, DG_COMPONENT_IMAGE, nullptr, nullptr, 0);
+    REQUIRE(image != nullptr);
+    const char* svg = "<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16'><rect width='16' height='16' fill='black'/></svg>";
+    REQUIRE(dg_node_set_image_data(image, svg, static_cast<std::uint32_t>(std::strlen(svg)), 0) == DG_ERR_OK);
+    const auto centre = [&]() {
+      pump();
+      const char* png = dg_debug_capture_png(r.window);
+      REQUIRE(png != nullptr);
+      const std::vector<std::uint8_t> bytes(png, png + dg_debug_capture_png_len());
+      const auto img = dg::testing::decode_png(bytes);
+      REQUIRE(img.has_value());
+      const std::uint8_t* p = &img->pixels[(static_cast<std::size_t>(8) * static_cast<std::size_t>(img->width) + 8) * 4];
+      return std::array<int, 3>{p[0], p[1], p[2]};
+    };
+    REQUIRE(dg_node_set_class(image, "red") == DG_ERR_OK);
+    const auto red = centre();
+    REQUIRE(dg_node_set_class(image, "blue") == DG_ERR_OK);
+    const auto blue = centre();
+    CHECK(red[0] > red[2]);
+    CHECK(blue[2] > blue[0]);
+
+    // theme pair: tokens (one variant only) + user.css in the THEME layer, replaced by the next pair
+    const fs::path dir = fs::temp_directory_path() / "dg_pair_test";
+    fs::create_directories(dir / "a");
+    fs::create_directories(dir / "b");
+    std::ofstream(dir / "a" / "theme.json") << R"({"schema_version":1,"variants":{"light":{"color.primary":"#112233FF"},"dark":{"color.primary":"#112233FF"}}})";
+    std::ofstream(dir / "a" / "user.css") << ".pairmark { background-color: var(--color-primary); }";
+    std::ofstream(dir / "b" / "user.css") << ".pairmark { background-color: #445566; }";
+    const char* none = R"({"schema_version":1})";
+    const char* one = R"({"schema_version":1,"variants":{"dark":{"color.primary":"#010203FF"}}})";
+    CHECK(dg_app_set_tokens(r.app, none, static_cast<std::uint32_t>(std::strlen(none))) == DG_ERR_OK);
+    CHECK(dg_app_set_tokens(r.app, one, static_cast<std::uint32_t>(std::strlen(one))) == DG_ERR_OK);
+    dg_node_t* box = dg_create(r.root, DG_COMPONENT_BOX, nullptr, nullptr, 0);
+    REQUIRE(box != nullptr);
+    REQUIRE(dg_node_set_class(box, "pairmark") == DG_ERR_OK);
+    const auto bg = [&]() {
+      pump();
+      dg_value v{};
+      v.size = sizeof(v);
+      REQUIRE(dg_node_get_prop(box, DG_PROP_BACKGROUND_COLOR, &v) == DG_ERR_OK);
+      return v.bits;
+    };
+    CHECK(dg_app_apply_theme_pair(r.app, (dir / "a").string().c_str()) == DG_ERR_OK);
+    CHECK(bg() == 0xFF112233U);
+    CHECK(dg_app_apply_theme_pair(r.app, (dir / "b").string().c_str()) == DG_ERR_OK);  // replaces: tokens dropped, css swapped
+    CHECK(bg() == 0xFF445566U);
+    CHECK(dg_app_apply_theme_pair(r.app, (dir / "nothing").string().c_str()) == DG_ERR_NOT_FOUND);
+    CHECK(bg() == 0xFF445566U);
+    fs::remove_all(dir);
+  }
+
   TEST_CASE("a background transition from transparent keeps the target hue (no dark grey midway)") {
     const Reg r;
     REQUIRE(dg_app_load_stylesheet(r.app, ".fade { background-color: transparent; transition: background 600ms linear; } .fade.on { background-color: #ff0000; }", DG_STYLE_LAYER_APP) >= 0);

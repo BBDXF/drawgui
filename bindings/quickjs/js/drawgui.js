@@ -138,6 +138,14 @@ export function setTokensFile(app, location) {
   return dg.dg_app_set_tokens_file(app, location);
 }
 
+/**
+ * Applies a theme PAIR from a directory-like location: <location>/theme.json (partial tokens) + optional
+ * <location>/user.css (THEME layer). Replaces the previous pair live. 0 ok, ERR.NOT_FOUND when both are missing.
+ */
+export function applyThemePair(app, location) {
+  return dg.dg_app_apply_theme_pair(app, location);
+}
+
 /** true when `location` resolves (pack path or file) - the check for optional user files. */
 export function resExists(app, location) {
   return dg.dg_res_exists(app, location) === 1;

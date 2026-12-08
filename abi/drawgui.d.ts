@@ -1134,6 +1134,18 @@ export declare namespace DrawguiAbi {
   // ABI 0.35: drops every dg_app_set_tokens() override (back to the active theme)
   // and repaints; hot reload = clear, then set again.
   function dg_app_clear_tokens(app: dg_app_t | null): number;
+  // ABI 0.36: applies a theme PAIR from the directory-like `location` (resolved
+  // per file like dg_app_load_stylesheet_file(): mounted/embedded pack path, else
+  // file system): `<location>/theme.json` (partial tokens, merged over the active
+  // theme like dg_app_set_tokens()) and optional `<location>/user.css`
+  // (DG_STYLE_LAYER_THEME, so the app's own DG_STYLE_LAYER_APP sheets still win).
+  // It REPLACES the previous pair: the app token override and the THEME-layer
+  // sheets are dropped first, then the files are applied and every window
+  // restyles live (size tokens relayout). Either file may be missing;
+  // DG_ERR_NOT_FOUND (nothing changed) when both are, DG_ERR_INVALID_ARGUMENT for
+  // an over-size file (nothing changed) or a bad document / dropped rule (the
+  // rest still applies).
+  function dg_app_apply_theme_pair(app: dg_app_t | null, location: string | null): number;
   // ABI 0.8: loads the icon `name` ("add", or "set/add" for a set other than the
   // default "fluent") from icons/<set>/<style>/<name>.svg of the mounted packs
   // and returns an image id exactly like dg_app_load_image() (same cache, same
@@ -1172,12 +1184,12 @@ export declare namespace DrawguiAbi {
   // with dg_theme_load_dir()/load_memory() again, then call this again with the
   // fresh handle (design.md section 5.7.6).
   function dg_app_set_theme(app: dg_app_t | null, theme: dg_theme_t | null): number;
-  // App tier of the cascade (default < theme < app). Merges `json` (same format
-  // as a theme.json: schema_version, base, variants.light/dark) over the active
-  // theme (the builtin when none), re-resolves styles and repaints every window.
-  // Persists across dg_app_set_theme(); repeated calls accumulate.
-  // DG_ERR_INVALID_ARGUMENT on a malformed document (dg_last_error() names
-  // where).
+  // App tier of the cascade (default < theme < app). Merges `json` (theme.json
+  // format: schema_version, and optionally base and variants.light/dark - each
+  // may be omitted, a missing part is no override) over the active theme (the
+  // builtin when none), re-resolves styles and repaints every window. Persists
+  // across dg_app_set_theme(); repeated calls accumulate. DG_ERR_INVALID_ARGUMENT
+  // on a malformed document (dg_last_error() names where).
   function dg_app_set_tokens(app: dg_app_t | null, json: string | null, len: number): number;
   // TEST-ONLY. WindowManager::warp_pointer() at the ABI boundary - see the file
   // header.

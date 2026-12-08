@@ -37,13 +37,13 @@
 extern "C" {
 #endif
 
-/* MAJOR<<16 | MINOR. Current build: 0.35
+/* MAJOR<<16 | MINOR. Current build: 0.36
  * (design.md section 5.8 decision 4). Compare dg_abi_version() against
  * this at link time if the two might disagree (a plugin scenario);
  * this project's own examples do not, because they always link the
  * library they were built against. */
 #define DG_ABI_VERSION_MAJOR 0u
-#define DG_ABI_VERSION_MINOR 35u
+#define DG_ABI_VERSION_MINOR 36u
 
 /* -- Opaque handle types --------------------------------------------------- */
 
@@ -2264,6 +2264,19 @@ DG_EXPORT int32_t dg_app_clear_stylesheets(dg_app_t* app, int32_t layer);
 /* and repaints; hot reload = clear, then set again. */
 DG_EXPORT int32_t dg_app_clear_tokens(dg_app_t* app);
 
+/* ABI 0.36: applies a theme PAIR from the directory-like `location` (resolved */
+/* per file like dg_app_load_stylesheet_file(): mounted/embedded pack path, else */
+/* file system): `<location>/theme.json` (partial tokens, merged over the active */
+/* theme like dg_app_set_tokens()) and optional `<location>/user.css` */
+/* (DG_STYLE_LAYER_THEME, so the app's own DG_STYLE_LAYER_APP sheets still win). */
+/* It REPLACES the previous pair: the app token override and the THEME-layer */
+/* sheets are dropped first, then the files are applied and every window */
+/* restyles live (size tokens relayout). Either file may be missing; */
+/* DG_ERR_NOT_FOUND (nothing changed) when both are, DG_ERR_INVALID_ARGUMENT for */
+/* an over-size file (nothing changed) or a bad document / dropped rule (the */
+/* rest still applies). */
+DG_EXPORT int32_t dg_app_apply_theme_pair(dg_app_t* app, const char* location);
+
 /* ABI 0.8: loads the icon `name` ("add", or "set/add" for a set other than the */
 /* default "fluent") from icons/<set>/<style>/<name>.svg of the mounted packs */
 /* and returns an image id exactly like dg_app_load_image() (same cache, same */
@@ -2312,12 +2325,12 @@ DG_EXPORT int32_t dg_theme_override(dg_theme_t* theme, uint16_t token_id,
 /* fresh handle (design.md section 5.7.6). */
 DG_EXPORT int32_t dg_app_set_theme(dg_app_t* app, dg_theme_t* theme);
 
-/* App tier of the cascade (default < theme < app). Merges `json` (same format */
-/* as a theme.json: schema_version, base, variants.light/dark) over the active */
-/* theme (the builtin when none), re-resolves styles and repaints every window. */
-/* Persists across dg_app_set_theme(); repeated calls accumulate. */
-/* DG_ERR_INVALID_ARGUMENT on a malformed document (dg_last_error() names */
-/* where). */
+/* App tier of the cascade (default < theme < app). Merges `json` (theme.json */
+/* format: schema_version, and optionally base and variants.light/dark - each */
+/* may be omitted, a missing part is no override) over the active theme (the */
+/* builtin when none), re-resolves styles and repaints every window. Persists */
+/* across dg_app_set_theme(); repeated calls accumulate. DG_ERR_INVALID_ARGUMENT */
+/* on a malformed document (dg_last_error() names where). */
 DG_EXPORT int32_t dg_app_set_tokens(dg_app_t* app, const char* json, uint32_t len);
 
 /* TEST-ONLY. WindowManager::warp_pointer() at the ABI boundary - see the file */

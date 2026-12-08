@@ -59,6 +59,16 @@ if (ui.resExists(app, "user.json")) ui.setTokensFile(app, "user.json");
 
 Hot reload: `dg_app_clear_stylesheets(app, layer)` (the built-in default sheet stays) and `dg_app_clear_tokens(app)` drop what the app loaded; load the files again. Example: `examples/10_user_files`.
 
+### Themes as a `theme.json` + `user.css` pair
+
+`dg_app_apply_theme_pair(app, "<location>")` (JS `ui.applyThemePair`) applies `<location>/theme.json` (tokens, merged over the base theme like `dg_app_set_tokens`) and the optional `<location>/user.css` (loaded into the `THEME` layer, so the app's own `APP`-layer sheets still win). Either file may be missing (`DG_ERR_NOT_FOUND`, nothing changed, only when both are). Calling it again **replaces** the previous pair: the app token override and the THEME-layer sheets are dropped first, then all windows restyle live (size tokens relayout) — the way to switch themes at runtime. `<location>` is resolved per file like `dg_app_load_stylesheet_file` (embedded/mounted pack path, else file system). The primitives are `dg_app_clear_tokens` / `dg_app_clear_stylesheets`.
+
+The token override path (`dg_app_set_tokens`, `…_file`, the pair's `theme.json`) is lenient: `base` and `variants` may be omitted and `variants` may hold only `light` or only `dark` (a missing part means no override). Full themes (`dg_theme_load_*`) still require both variants.
+
+### Icon colour
+
+`icon-color: <color>` (alias of `image-tint`; literal with alpha, `var(--color-x)` or `currentColor`) tints an `icon` / `image` node and animates in a `transition`. A button's icon is its `.icon` part: `.dg-button .icon { icon-color: var(--color-primary); }` (default `currentColor`, i.e. the button text colour, which already follows `:hover` / `:checked` through `color`). Menu / tab / dropdown items have no icons in this version. `font-family` is also settable from stylesheets (first family; falls back to the app's registered fonts).
+
 ## External theme packs
 
 A theme directory or zip is treated as untrusted input: after path normalization it must not fall outside the pack (including via symlink detours), `theme.json` ≤ 1 MiB, a single resource ≤ 4 MiB, at most 256 resources and 32 MiB in total. Theme resources support bitmaps only; SVG is not parsed. An unknown token name or a type mismatch makes loading fail rather than being skipped silently. The failure reason is in `dg_theme_err` and `dg_last_error()`.

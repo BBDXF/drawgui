@@ -109,7 +109,11 @@ struct ThemeLoadError {
 
 // Parses and fully validates `json_text` against themes/schema.toml's
 // generated token table (theme.cpp's token_type()/token_id_for_name()).
-[[nodiscard]] Expected<Theme, ThemeLoadError> load_theme(std::string_view json_text);
+// `partial` (the app-token override path, App::set_tokens): `base` and `variants`
+// may be absent and `variants` may hold only one of light/dark - a missing part
+// means "no override". Full themes keep the strict rules.
+[[nodiscard]] Expected<Theme, ThemeLoadError> load_theme(std::string_view json_text,
+                                                         bool partial = false);
 
 // The one theme this project ships, embedded as a string
 // (include/drawgui/theme/builtin_theme.generated.h) rather than read from a

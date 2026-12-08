@@ -401,6 +401,7 @@ std::int32_t app_load_stylesheet_file(dg_app_t* app, const char* location, std::
 std::int32_t app_set_tokens_file(dg_app_t* app, const char* location);
 std::int32_t app_clear_stylesheets(dg_app_t* app, std::int32_t layer);
 std::int32_t app_clear_tokens(dg_app_t* app);
+std::int32_t app_apply_theme_pair(dg_app_t* app, const char* location);
 std::int32_t app_load_stylesheet(dg_app_t* app, const char* css, std::int32_t layer);
 std::int32_t node_set_image_id(dg_node_t* node, std::int32_t image_id);
 std::int32_t node_set_icon(dg_node_t* node, std::int32_t image_id);

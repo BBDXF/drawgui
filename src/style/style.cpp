@@ -395,6 +395,7 @@ static bool parse_transition(std::string_view value, std::vector<Decl>& out) {
   static const Name kNames[] = {
       {"background", {DG_PROP_BACKGROUND_COLOR}, 1}, {"background-color", {DG_PROP_BACKGROUND_COLOR}, 1},
       {"color", {DG_PROP_TEXT_COLOR}, 1}, {"border-color", {DG_PROP_BORDER_COLOR}, 1},
+      {"icon-color", {DG_PROP_IMAGE_TINT}, 1}, {"image-tint", {DG_PROP_IMAGE_TINT}, 1},
       {"opacity", {DG_PROP_OPACITY}, 1}, {"width", {DG_PROP_WIDTH}, 1},
       {"height", {DG_PROP_HEIGHT}, 1}, {"gap", {DG_PROP_GAP}, 1},
       {"font-size", {DG_PROP_FONT_SIZE}, 1},
@@ -618,7 +619,7 @@ bool parse_declaration(std::string_view name, std::string_view value, std::vecto
     ok = one(DG_PROP_TEXT_COLOR, true);
   } else if (name == "border-color") {
     ok = one(DG_PROP_BORDER_COLOR, true);
-  } else if (name == "image-tint") {
+  } else if (name == "image-tint" || name == "icon-color") {
     ok = one(DG_PROP_IMAGE_TINT, true);
   } else if (name == "border-width") {
     static constexpr std::uint16_t p[4] = {DG_PROP_BORDER_WIDTH_T, DG_PROP_BORDER_WIDTH_R,

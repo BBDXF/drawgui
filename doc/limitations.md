@@ -8,7 +8,7 @@ Three categories: **costly pitfalls**, **unimplemented gaps**, and **explicitly 
 
 - **Wrap text** relays out completely (O(n)) on every content or width change; text_area relays out the whole text on every keystroke, so long documents get slow. Static paragraphs are fine to use freely.
 - **Integer tokens** (`radius`/`space`/`size`) always relayout when switched; color tokens do not.
-- **Implicit transitions** cover only 7 properties (`background_color`, `border_color`, `opacity`, `left`, `top`, `width`, `height`); other properties jump straight to the target. If the theme is switched on a property that is animating, the theme value is visible for only one frame.
+- **Implicit transitions** cover only 9 properties (`background_color`, `border_color`, `text_color`, `image_tint`, `opacity`, `left`, `top`, `width`, `height`); other properties jump straight to the target. If the theme is switched on a property that is animating, the theme value is visible for only one frame.
 - **The focus ring** fills the entire widget on widgets smaller than 8 px.
 - **A scroll view is not itself focusable**: PageUp/PageDown/Home/End scroll the nearest scrollable ancestor of the focused node.
 - **Popups are not repainted on theme switch**; each window has at most one menu root and one dialog at a time (a menu can stack above a dialog).

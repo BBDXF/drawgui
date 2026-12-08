@@ -110,7 +110,7 @@ std::shared_ptr<const Theme> overlay_tokens(const Theme& base, const Theme& over
 }  // namespace
 
 Status App::set_tokens(std::string_view json, std::string* error) {
-  Expected<Theme, ThemeLoadError> parsed = load_theme(json);
+  Expected<Theme, ThemeLoadError> parsed = load_theme(json, true);
   if (!parsed) {
     if (error != nullptr) {
       *error = parsed.error().message;

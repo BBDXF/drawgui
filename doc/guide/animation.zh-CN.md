@@ -20,7 +20,7 @@ int32_t id = dg_node_animate(node, DG_PROP_WIDTH, NULL /* from = 当前值 */, &
 
 ## 可动画的属性
 
-只有 7 个属性能读回当前值：`background_color`、`border_color`、`opacity`、`left`、`top`、`width`、`height`。其它属性直接跳到目标值（`dg_node_animate` 对 `from = NULL` 返回 `DG_ERR_UNSUPPORTED`，过渡则静默跳变）。
+只有 9 个属性能读回当前值：`background_color`、`border_color`、`text_color`、`image_tint`、`opacity`、`left`、`top`、`width`、`height`。其它属性直接跳到目标值（`dg_node_animate` 对 `from = NULL` 返回 `DG_ERR_UNSUPPORTED`，过渡则静默跳变）。
 
 ## 减少动态效果
 

@@ -460,6 +460,16 @@ JSValue js_dg_app_clear_tokens(JSContext* ctx, JSValueConst, int argc, JSValueCo
   return JS_NewInt32(ctx, r_);
 }
 
+JSValue js_dg_app_apply_theme_pair(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_app_apply_theme_pair");
+  dg_app_t* app = nullptr;
+  if (!c.handle(0, "app", dgq::kApp, reinterpret_cast<void**>(&app))) return JS_EXCEPTION;
+  const char* location = nullptr;
+  if (!c.str(1, "location", &location, nullptr)) return JS_EXCEPTION;
+  const auto r_ = dg_app_apply_theme_pair(app, location);
+  return JS_NewInt32(ctx, r_);
+}
+
 JSValue js_dg_app_load_icon(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   dgq::Call c(ctx, argc, argv, "dg_app_load_icon");
   dg_app_t* app = nullptr;
@@ -2266,6 +2276,7 @@ const FunctionEntry kFunctions[] = {
     {"dg_app_set_tokens_file", js_dg_app_set_tokens_file, 2},
     {"dg_app_clear_stylesheets", js_dg_app_clear_stylesheets, 2},
     {"dg_app_clear_tokens", js_dg_app_clear_tokens, 1},
+    {"dg_app_apply_theme_pair", js_dg_app_apply_theme_pair, 2},
     {"dg_app_load_icon", js_dg_app_load_icon, 4},
     {"dg_theme_load_pack", js_dg_theme_load_pack, 2},
     {"dg_theme_load_dir", js_dg_theme_load_dir, 2},
@@ -2416,7 +2427,7 @@ const size_t kFunctionCount = sizeof(kFunctions) / sizeof(kFunctions[0]);
 
 const ConstEntry kConstants[] = {
     {"DG_ABI_VERSION_MAJOR", 0.0},
-    {"DG_ABI_VERSION_MINOR", 35.0},
+    {"DG_ABI_VERSION_MINOR", 36.0},
     {"DG_NODE_TYPE_BOX", 1.0},
     {"DG_NODE_TYPE_BUTTON", 2.0},
     {"DG_NODE_TYPE_LABEL", 3.0},
