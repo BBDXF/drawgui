@@ -124,6 +124,7 @@ export function dg_node_create(app: dg_app_t | null, type_id: number): dg_node_t
 export function dg_node_set_prop(node: dg_node_t | null, prop_id: number, value: Partial<dg_value> | null): number;
 export function dg_node_set_prop_state(node: dg_node_t | null, prop_id: number, state: number, value: Partial<dg_value> | null): number;
 export function dg_node_set_text(node: dg_node_t | null, prop_id: number, utf8: string | null): number;
+export function dg_node_set_gradient(node: dg_node_t | null, prop_id: number, angle_deg: number, offsets: ArrayLike<number | bigint> | null, colors: ArrayLike<number | bigint> | null): number;
 export function dg_node_get_checked(node: dg_node_t | null): number;
 export function dg_node_get_composition(node: dg_node_t | null): { status: number; text: string };
 export function dg_node_get_text(node: dg_node_t | null): { status: number; text: string };

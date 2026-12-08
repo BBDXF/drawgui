@@ -347,7 +347,19 @@ Resolved initial_value(std::uint16_t prop) {
       break;
     case DG_PROP_SHADOW:
       r.kind = Decl::Kind::kShadow;
-      r.extra = std::make_shared<Extra>(Extra{ShadowStyle{}, true, {}});
+      {
+        auto e = std::make_shared<Extra>();
+        e->shadow_none = true;
+        r.extra = e;
+      }
+      break;
+    case DG_PROP_BACKGROUND_GRADIENT:
+      r.kind = Decl::Kind::kGradient;
+      {
+        auto e = std::make_shared<Extra>();
+        e->gradient_none = true;
+        r.extra = e;
+      }
       break;
     case DG_PROP_FONT_FAMILY:
     case kTransitionProp:
@@ -373,6 +385,7 @@ bool Resolved::same(const Resolved& o) const {
     return false;
   }
   return extra->shadow == o.extra->shadow && extra->shadow_none == o.extra->shadow_none &&
+         extra->gradient == o.extra->gradient && extra->gradient_none == o.extra->gradient_none &&
          extra->text == o.extra->text;
 }
 
@@ -456,6 +469,118 @@ static bool parse_transition(std::string_view value, std::vector<Decl>& out) {
   return true;
 }
 
+// `linear-gradient(<angle>|to <side>[ <side>], <color> [<pct>], ...)` -> one kGradient decl.
+// CSS angles (0deg = to top, clockwise) map onto the render angle (0 = to right).
+static bool parse_linear_gradient(std::uint16_t prop, std::string_view value, std::vector<Decl>& out) {
+  if (!value.starts_with("linear-gradient(") || value.back() != ')') {
+    return false;
+  }
+  const auto args = split_top(value.substr(16, value.size() - 17), ',');
+  if (args.size() < 3) {
+    return false;
+  }
+  float css_deg = 180.0F;  // default: to bottom
+  std::size_t first_stop = 0;
+  {
+    const std::string_view a = args[0];
+    std::string_view unit;
+    float f = 0;
+    if (a.starts_with("to ")) {
+      bool top = false;
+      bool bottom = false;
+      bool left = false;
+      bool right = false;
+      for (const std::string_view w : split_top(a.substr(3), 0, true)) {
+        top = top || w == "top";
+        bottom = bottom || w == "bottom";
+        left = left || w == "left";
+        right = right || w == "right";
+      }
+      if (!(top || bottom || left || right)) {
+        return false;
+      }
+      const float x = right ? 1.0F : (left ? -1.0F : 0.0F);
+      const float y = bottom ? 1.0F : (top ? -1.0F : 0.0F);
+      css_deg = std::atan2(x, -y) * 57.29577951F;
+      first_stop = 1;
+    } else if (parse_float(a, f, &unit) && (unit == "deg" || unit == "turn")) {
+      css_deg = unit == "turn" ? f * 360.0F : f;
+      first_stop = 1;
+    }
+  }
+  auto extra = std::make_shared<Extra>();
+  extra->gradient.angle_deg = std::fmod(css_deg - 90.0F, 360.0F);
+  std::vector<float> pos;
+  for (std::size_t i = first_stop; i < args.size(); ++i) {
+    const auto parts = split_top(args[i], 0, true);
+    if (parts.empty() || parts.size() > 2) {
+      return false;
+    }
+    Color c;
+    std::uint16_t token = 0;
+    if (const auto t = parse_var(parts[0])) {
+      token = *t;
+    } else if (!parse_literal_color(parts[0], c)) {
+      return false;
+    }
+    float p = -1.0F;
+    if (parts.size() == 2) {
+      std::string_view unit;
+      if (!parse_float(parts[1], p, &unit) || unit != "%") {
+        return false;
+      }
+      p = std::clamp(p / 100.0F, 0.0F, 1.0F);
+    }
+    extra->gradient.stops.push_back({0.0F, c});
+    extra->stop_tokens.push_back(token);
+    pos.push_back(p);
+  }
+  const std::size_t n = pos.size();
+  if (n < 2 || n > 32) {
+    return false;
+  }
+  if (pos.front() < 0.0F) {
+    pos.front() = 0.0F;
+  }
+  if (pos.back() < 0.0F) {
+    pos.back() = 1.0F;
+  }
+  for (std::size_t i = 1; i + 1 < n; ++i) {  // unpositioned stops: spread evenly between known neighbours
+    if (pos[i] >= 0.0F) {
+      continue;
+    }
+    std::size_t j = i;
+    while (pos[j] < 0.0F) {
+      ++j;
+    }
+    const float a = pos[i - 1];
+    const float step = (pos[j] - a) / static_cast<float>(j - i + 1);
+    for (std::size_t k = i; k < j; ++k) {
+      pos[k] = a + step * static_cast<float>(k - i + 1);
+    }
+  }
+  float prev = -1.0F;
+  for (std::size_t i = 0; i < n; ++i) {  // strictly increasing (hard stops get a hair of width)
+    pos[i] = std::max(pos[i], prev + 0.0001F);
+    prev = pos[i];
+  }
+  if (prev > 1.0F) {  // overflowed past 1: squeeze back
+    const float scale = 1.0F / prev;
+    for (float& v : pos) {
+      v *= scale;
+    }
+  }
+  for (std::size_t i = 0; i < n; ++i) {
+    extra->gradient.stops[i].offset = pos[i];
+  }
+  Decl d;
+  d.prop = prop;
+  d.kind = Decl::Kind::kGradient;
+  d.extra = extra;
+  out.push_back(d);
+  return true;
+}
+
 bool parse_declaration(std::string_view name, std::string_view value, std::vector<Decl>& out) {
   name = trim(name);
   value = trim(value);
@@ -472,7 +597,22 @@ bool parse_declaration(std::string_view name, std::string_view value, std::vecto
     return color ? push_color(prop, tokens[0], out) : push_len(prop, tokens[0], out);
   };
   bool ok = false;
-  if (name == "background" || name == "background-color") {
+  if ((name == "background" && value.starts_with("linear-gradient(")) || name == "background-image") {
+    if (value == "none") {
+      Decl d;
+      d.prop = DG_PROP_BACKGROUND_GRADIENT;
+      d.kind = Decl::Kind::kGradient;
+      auto none = std::make_shared<Extra>();
+      none->gradient_none = true;
+      d.extra = none;
+      out.push_back(d);
+      ok = true;
+    } else {
+      ok = parse_linear_gradient(DG_PROP_BACKGROUND_GRADIENT, value, out);
+    }
+  } else if (name == "image-blur") {
+    ok = one(DG_PROP_IMAGE_BLUR, false);
+  } else if (name == "background" || name == "background-color") {
     ok = one(DG_PROP_BACKGROUND_COLOR, true);
   } else if (name == "color") {
     ok = one(DG_PROP_TEXT_COLOR, true);
@@ -889,7 +1029,7 @@ bool Engine::inline_eligible(std::uint16_t prop) {
     case DG_PROP_MAX_HEIGHT: case DG_PROP_GROW: case DG_PROP_SHRINK: case DG_PROP_BASIS:
     case DG_PROP_FONT_SIZE: case DG_PROP_FONT_WEIGHT: case DG_PROP_TEXT_ALIGN:
     case DG_PROP_DIRECTION: case DG_PROP_JUSTIFY: case DG_PROP_ALIGN: case DG_PROP_ALIGN_SELF:
-    case DG_PROP_CURSOR:
+    case DG_PROP_CURSOR: case DG_PROP_IMAGE_BLUR:
       return true;
     default:
       return false;
@@ -1276,6 +1416,24 @@ std::optional<Resolved> Engine::resolve(const Decl& d) const {
         r.extra = copy;
       }
       return r;
+    case Decl::Kind::kGradient: {
+      r.kind = d.kind;
+      if (d.extra == nullptr || d.extra->gradient_none) {
+        return r;
+      }
+      auto copy = std::make_shared<Extra>(*d.extra);
+      for (std::size_t i = 0; i < copy->stop_tokens.size(); ++i) {
+        if (copy->stop_tokens[i] != 0) {
+          const std::optional<Color> c = host_->token_color(copy->stop_tokens[i]);
+          if (!c.has_value()) {
+            return std::nullopt;
+          }
+          copy->gradient.stops[i].color = *c;
+        }
+      }
+      r.extra = copy;
+      return r;
+    }
     case Decl::Kind::kText:
     case Decl::Kind::kCurrentColor:  // filled in by apply() from the text colour
       r.kind = d.kind;

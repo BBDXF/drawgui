@@ -212,6 +212,26 @@ JSValue js_dg_node_set_text(JSContext* ctx, JSValueConst, int argc, JSValueConst
   return JS_NewInt32(ctx, r_);
 }
 
+JSValue js_dg_node_set_gradient(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_node_set_gradient");
+  dg_node_t* node = nullptr;
+  if (!c.handle(0, "node", dgq::kNode, reinterpret_cast<void**>(&node))) return JS_EXCEPTION;
+  uint16_t prop_id = 0;
+  if (!c.u16(1, "prop_id", &prop_id)) return JS_EXCEPTION;
+  float angle_deg = 0;
+  if (!c.f32(2, "angle_deg", &angle_deg)) return JS_EXCEPTION;
+  std::vector<float> offsets__v;
+  bool offsets__p = false;
+  if (!c.num_array_f32(3, "offsets", &offsets__v, &offsets__p)) return JS_EXCEPTION;
+  std::vector<uint32_t> colors__v;
+  bool colors__p = false;
+  if (!c.num_array_u32(4, "colors", &colors__v, &colors__p)) return JS_EXCEPTION;
+  const uint32_t count = static_cast<uint32_t>(offsets__v.size());
+  if (!c.same_len(colors__p, colors__v.size(), count, "colors", "offsets")) return JS_EXCEPTION;
+  const auto r_ = dg_node_set_gradient(node, prop_id, angle_deg, (offsets__p ? offsets__v.data() : nullptr), (colors__p ? colors__v.data() : nullptr), count);
+  return JS_NewInt32(ctx, r_);
+}
+
 JSValue js_dg_node_get_checked(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   dgq::Call c(ctx, argc, argv, "dg_node_get_checked");
   dg_node_t* node = nullptr;
@@ -2174,6 +2194,7 @@ const FunctionEntry kFunctions[] = {
     {"dg_node_set_prop", js_dg_node_set_prop, 3},
     {"dg_node_set_prop_state", js_dg_node_set_prop_state, 4},
     {"dg_node_set_text", js_dg_node_set_text, 3},
+    {"dg_node_set_gradient", js_dg_node_set_gradient, 5},
     {"dg_node_get_checked", js_dg_node_get_checked, 1},
     {"dg_node_get_composition", js_dg_node_get_composition, 1},
     {"dg_node_get_text", js_dg_node_get_text, 1},
@@ -2340,7 +2361,7 @@ const size_t kFunctionCount = sizeof(kFunctions) / sizeof(kFunctions[0]);
 
 const ConstEntry kConstants[] = {
     {"DG_ABI_VERSION_MAJOR", 0.0},
-    {"DG_ABI_VERSION_MINOR", 33.0},
+    {"DG_ABI_VERSION_MINOR", 34.0},
     {"DG_NODE_TYPE_BOX", 1.0},
     {"DG_NODE_TYPE_BUTTON", 2.0},
     {"DG_NODE_TYPE_LABEL", 3.0},
@@ -2691,6 +2712,7 @@ const ConstEntry kConstants[] = {
     {"DG_PROP_STICKY", 77.0},
     {"DG_PROP_TEXT_OVERFLOW", 78.0},
     {"DG_PROP_WORD_BREAK", 79.0},
+    {"DG_PROP_IMAGE_BLUR", 80.0},
     {"DG_OVERFLOW_VISIBLE", 0.0},
     {"DG_OVERFLOW_CLIP", 1.0},
     {"DG_DIRECTION_ROW", 0.0},
@@ -2940,6 +2962,7 @@ const PropEntry kProps[] = {
     {"sticky", 77.0, "enum", "none|top|left|both"},
     {"text_overflow", 78.0, "enum", "clip|ellipsis"},
     {"word_break", 79.0, "enum", "normal|break_all"},
+    {"image_blur", 80.0, "float", ""},
 };
 const size_t kPropCount = sizeof(kProps) / sizeof(kProps[0]);
 

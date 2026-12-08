@@ -966,6 +966,16 @@ PropWrite apply_image_tint(Target& target, const PropValue& value) {
   return PropWrite{};
 }
 
+PropWrite apply_image_blur(Target& target, const PropValue& value) {
+  const float blur = value.scalar();
+  if (!std::isfinite(blur) || blur < 0.0F || blur > 100.0F) {
+    return out_of_range(target, "image_blur needs a sigma in px within 0..100");
+  }
+  target.style.image.blur = blur;
+  target.style_changed = true;
+  return PropWrite{};
+}
+
 PropWrite apply_text_color(Target& target, const PropValue& value) {
   target.style.text.color = value.as_color();
   target.style_changed = true;

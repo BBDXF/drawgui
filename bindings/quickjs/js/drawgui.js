@@ -148,7 +148,8 @@ const STATES = ["normal", "hover", "active", "focus", "checked", "selected", "di
  * Optional 4th argument: a state slot ("hover" | "active" | "focus" | "checked" |
  * "selected" | "disabled", or a DG_STATE_* number): sets that slot's value
  * (dg_node_set_prop_state); default "normal". Visual props only.
- * gradient/shadow/transform/image properties have dedicated ABI setters and
+ * gradient: { angle, stops: [[offset, color], ...] } or null to clear (dg_node_set_gradient).
+ * shadow/transform/image properties have dedicated ABI setters and
  * are not reachable through this helper.
  */
 export function setProp(node, name, v, state) {
@@ -193,6 +194,22 @@ export function setProp(node, name, v, state) {
       if (slot !== 0) throw new Error("text properties have no state slots");
       r = dg.dg_node_set_text(node, info.id, String(v));
       break;
+    case "gradient": {
+      // null clears; { angle, stops: [[offset, color], ...] } (angle in degrees: 0 = left to right, 90 = top to bottom)
+      if (slot !== 0) throw new Error("background_gradient has no state slots");
+      if (v === null || v === false) {
+        r = dg.dg_node_set_gradient(node, info.id, 0, null, null, 0);
+        break;
+      }
+      const stops = v.stops ?? [];
+      r = dg.dg_node_set_gradient(
+        node, info.id, v.angle ?? 90,
+        new Float32Array(stops.map((t) => (Array.isArray(t) ? t[0] : t.offset))),
+        new Uint32Array(stops.map((t) => color(Array.isArray(t) ? t[1] : t.color))),
+        stops.length,
+      );
+      break;
+    }
     default:
       throw new Error(`property '${name}' (${info.type}) is not settable through setProp`);
   }

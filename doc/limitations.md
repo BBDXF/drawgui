@@ -44,7 +44,7 @@ Three categories: **costly pitfalls**, **unimplemented gaps**, and **explicitly 
 ## Unimplemented / deferred
 
 - Layout: percentages cover only the six size properties (padding/margin/gap not supported); fractional grow weights; RTL UI mirroring; vertical text.
-- Properties: `transform`; C ABI setters for gradient/shadow.
+- Properties: `transform`; backdrop (frosted-glass) blur; radial/sweep gradients; C ABI setter for shadow.
 - Gesture arena, inertial scrolling/bounce.
 - Menu features beyond submenus: menubar mnemonics.
 - Cell editing, custom-draw nodes, an outward event callback mode (`dg_set_event_callback`) — events are always polled.

@@ -242,6 +242,14 @@ class WindowStyleHost final : public dg::style::Host {
       } else {
         (void)dg::set_shadow(window_.tree, id, value.prop, value.extra->shadow);
       }
+    } else if (value.kind == Kind::kGradient && value.extra != nullptr) {
+      if (value.extra->gradient_none) {
+        dg::NodeStyle style = window_.tree.render().style(id);
+        style.background_gradient.reset();
+        window_.tree.render().set_style(id, style);
+      } else {
+        (void)dg::set_gradient(window_.tree, id, value.prop, value.extra->gradient);
+      }
     } else if (value.prop == dg::style::kTransitionProp) {
       declare_transitions(id, value.extra != nullptr ? value.extra->text : std::string());
     } else if (value.kind == Kind::kText && value.extra != nullptr) {

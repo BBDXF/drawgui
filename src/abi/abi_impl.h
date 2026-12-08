@@ -72,6 +72,9 @@ dg_node_t* node_create(dg_app_t* app, std::uint16_t type_id);
 // dg_node_create(): node_create() minus the internal composition types below.
 dg_node_t* node_create_public(dg_app_t* app, std::uint16_t type_id);
 std::int32_t node_set_prop(dg_node_t* node, std::uint16_t prop_id, const dg_value* value);
+std::int32_t node_set_gradient(dg_node_t* node, std::uint16_t prop_id, float angle_deg,
+                               const float* offsets, const std::uint32_t* colors,
+                               std::uint32_t count);
 std::int32_t node_set_text(dg_node_t* node, std::uint16_t prop_id, const char* utf8,
                            std::uint32_t len);
 std::int32_t node_insert_before(dg_node_t* parent, dg_node_t* child, dg_node_t* ref);

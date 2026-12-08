@@ -838,6 +838,7 @@ export const prop = {
   sticky: 77,
   text_overflow: 78,
   word_break: 79,
+  image_blur: 80,
 } as const;
 
 // Token ids (7-6) - themes/schema.toml, re-emitted (see gen_abi.py).
@@ -987,6 +988,17 @@ export declare namespace DrawguiAbi {
   // past the call. Requires a LIVE node (DG_ERR_NO_WINDOW otherwise), matching
   // dg_node_set_prop().
   function dg_node_set_text(node: dg_node_t | null, prop_id: number, utf8: string | null, len: number): number;
+  // ABI 0.34: the dedicated setter of DG_PROP_BACKGROUND_GRADIENT: a linear
+  // gradient painted over the node's background_color (which stays underneath as
+  // the fallback), clipped by its border radii. `angle_deg`: 0 = left to right,
+  // 90 = top to bottom (clockwise). `offsets[i]` (0..1, strictly increasing) and
+  // `colors[i]` (0xAARRGGBB, alpha allowed) describe `count` stops, 2..32; count
+  // 0 (arrays may be NULL) clears the gradient. A stylesheet gradient
+  // (`background: linear-gradient(...)`, theme-token stops) is replaced by this
+  // write and not re-applied afterwards. Errors: DG_ERR_VALUE_OUT_OF_RANGE for
+  // bad stops, DG_ERR_TYPE_MISMATCH for another prop_id, DG_ERR_NO_WINDOW for a
+  // pending node.
+  function dg_node_set_gradient(node: dg_node_t | null, prop_id: number, angle_deg: number, offsets: Float32Array | null, colors: Uint32Array | null, count: number): number;
   // P6 sub-step a2: dg::WidgetSet::is_checked() at the ABI boundary, for a LIVE
   // DG_NODE_TYPE_CHECKBOX node - the query half of the same 'CLICK then ask'
   // shape dg_node_scope_action()/DG_EVENT_ACTION already uses, chosen over a new

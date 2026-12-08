@@ -86,3 +86,4 @@
 {"sticky", 77},
 {"text_overflow", 78},
 {"word_break", 79},
+{"image_blur", 80},

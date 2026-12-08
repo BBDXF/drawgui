@@ -1472,6 +1472,30 @@ std::int32_t node_set_text(dg_node_t* node_h, std::uint16_t prop_id, const char*
   return rc;
 }
 
+std::int32_t node_set_gradient(dg_node_t* node_h, std::uint16_t prop_id, float angle_deg,
+                               const float* offsets, const std::uint32_t* colors,
+                               std::uint32_t count) {
+  if (node_h == nullptr || (count != 0 && (offsets == nullptr || colors == nullptr))) {
+    return DG_ERR_INVALID_ARGUMENT;
+  }
+  const LiveNode live = resolve_live(node_h);
+  if (live.status != DG_ERR_OK) {
+    return live.status;
+  }
+  if (count == 0) {
+    return to_error_code(live.window->set_gradient(live.slot->node_id, prop_id, nullptr));
+  }
+  if (count > 64) {
+    return DG_ERR_VALUE_OUT_OF_RANGE;
+  }
+  dg::LinearGradientStyle gradient;
+  gradient.angle_deg = angle_deg;
+  for (std::uint32_t i = 0; i < count; ++i) {
+    gradient.stops.push_back({offsets[i], dg::Color::from_argb(colors[i])});
+  }
+  return to_error_code(live.window->set_gradient(live.slot->node_id, prop_id, &gradient));
+}
+
 std::int32_t node_insert_before(dg_node_t* parent_h, dg_node_t* child_h, dg_node_t* ref_h) {
   if (parent_h == nullptr || child_h == nullptr) {
     return DG_ERR_INVALID_ARGUMENT;

@@ -199,6 +199,112 @@ TEST_SUITE("abi component registry") {
     CHECK(mid);
   }
 
+  TEST_CASE("gradient: dg_node_set_gradient and a stylesheet linear-gradient paint a change across the node, clipped by the radius") {
+    const Reg r;
+    const auto setp = [](dg_node_t* n, std::uint16_t prop, std::uint32_t type, float num, std::uint32_t bits) {
+      dg_value v{};
+      v.size = sizeof(v);
+      v.type = type;
+      v.number = num;
+      v.bits = bits;
+      REQUIRE(dg_node_set_prop(n, prop, &v) == DG_ERR_OK);
+    };
+    setp(r.root, DG_PROP_DIRECTION, DG_VALUE_ENUM, 0, DG_DIRECTION_COLUMN);
+    REQUIRE(dg_app_load_stylesheet(r.app, ".sheet { background: linear-gradient(to right, #ff0000, var(--color-primary)); }", DG_STYLE_LAYER_APP) >= 0);
+    dg_node_t* a = dg_create(r.root, DG_COMPONENT_BOX, nullptr, nullptr, 0);
+    dg_node_t* b = dg_create(r.root, DG_COMPONENT_BOX, nullptr, nullptr, 0);
+    REQUIRE(a != nullptr);
+    REQUIRE(b != nullptr);
+    for (dg_node_t* n : {a, b}) {
+      setp(n, DG_PROP_WIDTH, DG_VALUE_LENGTH, 100, DG_LENGTH_UNIT_PX);
+      setp(n, DG_PROP_HEIGHT, DG_VALUE_LENGTH, 40, DG_LENGTH_UNIT_PX);
+    }
+    setp(a, DG_PROP_BORDER_RADIUS_TL, DG_VALUE_FLOAT, 30, 0);
+    const float offsets[2] = {0.0F, 1.0F};
+    const std::uint32_t colors[2] = {0xFF000000U, 0xFFFFFFFFU};
+    CHECK(dg_node_set_gradient(a, DG_PROP_BACKGROUND_GRADIENT, 0.0F, offsets, colors, 2) == DG_ERR_OK);
+    const float bad[2] = {0.5F, 0.5F};
+    CHECK(dg_node_set_gradient(a, DG_PROP_BACKGROUND_GRADIENT, 0.0F, bad, colors, 2) == DG_ERR_VALUE_OUT_OF_RANGE);
+    CHECK(dg_node_set_gradient(a, DG_PROP_WIDTH, 0.0F, offsets, colors, 2) != DG_ERR_OK);
+    REQUIRE(dg_node_set_class(b, "sheet") == DG_ERR_OK);
+    for (int i = 0; i < 6; ++i) {
+      REQUIRE(dg_wait_events(r.app, 20) >= 0);
+      dg_event events[32];
+      (void)dg_poll_events(r.app, events, 32);
+    }
+    const char* png = dg_debug_capture_png(r.window);
+    REQUIRE(png != nullptr);
+    const std::vector<std::uint8_t> bytes(png, png + dg_debug_capture_png_len());
+    const auto img = dg::testing::decode_png(bytes);
+    REQUIRE(img.has_value());
+    const auto px = [&](int x, int y) {
+      const std::uint8_t* p = &img->pixels[(static_cast<std::size_t>(y) * static_cast<std::size_t>(img->width) + static_cast<std::size_t>(x)) * 4];
+      return std::array<int, 3>{p[0], p[1], p[2]};
+    };
+    const auto sum = [](std::array<int, 3> c) { return c[0] + c[1] + c[2]; };
+    CHECK(sum(px(95, 20)) > sum(px(10, 20)) + 150);  // black -> white, left to right
+    CHECK(px(50, 20) != px(10, 20));
+    CHECK(px(1, 1) != px(10, 20));                    // the rounded corner is clipped: not gradient-coloured
+    CHECK(px(10, 60) != px(95, 60));                  // stylesheet gradient (box b, second row)
+  }
+
+  TEST_CASE("image_blur softens a bitmap, stays inside the node, and is range-checked") {
+    const Reg r;
+    const std::uint8_t png2x2[] = {137,80,78,71,13,10,26,10,0,0,0,13,73,72,68,82,0,0,0,2,0,0,0,2,8,6,0,0,0,114,182,13,36,0,0,0,17,73,68,65,84,120,156,99,248,207,192,240,31,132,65,8,12,1,69,204,7,249,202,39,25,207,0,0,0,0,73,69,78,68,174,66,96,130};
+    dg_node_t* image = dg_create(r.root, DG_COMPONENT_BOX, nullptr, nullptr, 0);
+    REQUIRE(image != nullptr);
+    const auto setf = [&](std::uint16_t prop, std::uint32_t type, float num, std::uint32_t bits) {
+      dg_value v{};
+      v.size = sizeof(v);
+      v.type = type;
+      v.number = num;
+      v.bits = bits;
+      return dg_node_set_prop(image, prop, &v);
+    };
+    REQUIRE(setf(DG_PROP_WIDTH, DG_VALUE_LENGTH, 80, DG_LENGTH_UNIT_PX) == DG_ERR_OK);
+    REQUIRE(setf(DG_PROP_HEIGHT, DG_VALUE_LENGTH, 80, DG_LENGTH_UNIT_PX) == DG_ERR_OK);
+    {
+      dg_value dir{};
+      dir.size = sizeof(dir);
+      dir.type = DG_VALUE_ENUM;
+      dir.bits = DG_DIRECTION_COLUMN;
+      REQUIRE(dg_node_set_prop(r.root, DG_PROP_DIRECTION, &dir) == DG_ERR_OK);
+    }
+    REQUIRE(dg_node_set_image_data(image, png2x2, sizeof(png2x2), 0) >= 0);
+    const auto capture = [&]() {
+      for (int i = 0; i < 4; ++i) {
+        REQUIRE(dg_wait_events(r.app, 20) >= 0);
+        dg_event events[32];
+        (void)dg_poll_events(r.app, events, 32);
+      }
+      const char* png = dg_debug_capture_png(r.window);
+      REQUIRE(png != nullptr);
+      const std::vector<std::uint8_t> bytes(png, png + dg_debug_capture_png_len());
+      const auto img = dg::testing::decode_png(bytes);
+      REQUIRE(img.has_value());
+      return *img;
+    };
+    const auto before = capture();
+    CHECK(setf(DG_PROP_IMAGE_BLUR, DG_VALUE_FLOAT, 12, 0) == DG_ERR_OK);
+    CHECK(setf(DG_PROP_IMAGE_BLUR, DG_VALUE_FLOAT, -1, 0) != DG_ERR_OK);
+    CHECK(setf(DG_PROP_IMAGE_BLUR, DG_VALUE_FLOAT, 1000, 0) != DG_ERR_OK);
+    const auto after = capture();
+    REQUIRE(before.width == after.width);
+    int changed_inside = 0;
+    int changed_outside = 0;
+    for (int y = 0; y < before.height; ++y) {
+      for (int x = 0; x < before.width; ++x) {
+        const std::size_t i = (static_cast<std::size_t>(y) * static_cast<std::size_t>(before.width) + static_cast<std::size_t>(x)) * 4;
+        const bool diff = before.pixels[i] != after.pixels[i] || before.pixels[i + 1] != after.pixels[i + 1] || before.pixels[i + 2] != after.pixels[i + 2];
+        if (diff) {
+          (x < 80 && y < 80) ? ++changed_inside : ++changed_outside;
+        }
+      }
+    }
+    CHECK(changed_inside > 0);
+    CHECK(changed_outside == 0);
+  }
+
   TEST_CASE("a background transition from transparent keeps the target hue (no dark grey midway)") {
     const Reg r;
     REQUIRE(dg_app_load_stylesheet(r.app, ".fade { background-color: transparent; transition: background 600ms linear; } .fade.on { background-color: #ff0000; }", DG_STYLE_LAYER_APP) >= 0);

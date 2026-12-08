@@ -54,6 +54,9 @@ enum State : std::uint8_t {
 
 // Non-scalar payloads (shadow / font family).
 struct Extra {
+  LinearGradientStyle gradient;
+  bool gradient_none = false;
+  std::vector<std::uint16_t> stop_tokens;  // per gradient stop: theme colour token, 0 = literal colour
   ShadowStyle shadow;
   bool shadow_none = false;
   std::string text;
@@ -77,7 +80,7 @@ enum Slot : std::uint8_t {
 };
 
 struct Decl {
-  enum class Kind : std::uint8_t { kValue, kTokenColor, kTokenInt, kShadow, kText, kCurrentColor };
+  enum class Kind : std::uint8_t { kValue, kTokenColor, kTokenInt, kShadow, kText, kCurrentColor, kGradient };
   std::uint16_t prop = 0;
   Kind kind = Kind::kValue;
   PropValue value = PropValue::number(0.0F);

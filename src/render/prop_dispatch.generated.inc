@@ -297,6 +297,9 @@ switch (prop_id) {
   case DG_PROP_WORD_BREAK:
     DG_PROP_ASSIGN(word_break, enum);
     break;
+  case DG_PROP_IMAGE_BLUR:
+    DG_PROP_ASSIGN(image_blur, float);
+    break;
   // No implicit fall-through: an unhandled id is reported, never dropped.
   case DG_PROP_INVALID:
   default:

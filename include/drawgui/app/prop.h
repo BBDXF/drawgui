@@ -37,6 +37,9 @@ struct Setting {
 [[nodiscard]] inline Setting image_tint(Color color) {
   return {DG_PROP_IMAGE_TINT, PropValue::color(color)};
 }
+[[nodiscard]] inline Setting image_blur(float sigma) {
+  return {DG_PROP_IMAGE_BLUR, PropValue::number(sigma)};
+}
 // On a kButton: makes it a toggle button in this state (Window::checked()).
 [[nodiscard]] inline Setting checked(bool on = true) {
   return {DG_PROP_CHECKED, PropValue::boolean(on)};

@@ -21,6 +21,17 @@
 .badge-error { background: var(--color-danger-subtle); color: var(--color-danger); }
 ```
 
+### 渐变与图片模糊
+
+`background: linear-gradient(<角度>|to <方向>, <颜色> [<百分比>], ...)`（也可写 `background-image`，`none` 清除）叠在 `background_color` 之上，并按 `border-radius` 裁剪。角度遵循 CSS（`0deg` 朝上，`90deg` 朝右）；色标可写字面颜色（可带 alpha）或 `var(--color-x)`，随主题切换更新。`image-blur: <px>` 对节点的位图做高斯模糊（σ，0..100；边缘复制、结果裁剪在节点内，所以比盒子更大的封面图可做干净的模糊背景）。
+
+```css
+.hero { background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-subtle) 100%); border-radius: 12px; }
+.backdrop { image-blur: 24px; }
+```
+
+代码里：`dg_node_set_gradient(node, DG_PROP_BACKGROUND_GRADIENT, angle_deg, offsets, colors, count)`（渲染角度：0 = 从左到右，90 = 从上到下；count 为 0 清除）、JS `node.set("background_gradient", { angle: 90, stops: [[0, "#ff0000"], [1, "#0000ff"]] })`，以及 `DG_PROP_IMAGE_BLUR` / `node.set("image_blur", 12)`。节点上直接写的值优先于样式表。不支持：背景（毛玻璃）模糊、径向渐变、transform。
+
 ## 加载与切换
 
 ```c

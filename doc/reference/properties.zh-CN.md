@@ -30,10 +30,10 @@
 - `padding_*` 同时移动节点自己的文字；在 `text_field`/`text_area` 上设置对称的文字内边距（默认 10）。
 
 ### 视觉
-`background_color`、`background_gradient`（渐变，专用 setter，未导出）、`border_width_l/t/r/b`、`border_color`、`border_radius_tl/tr/br/bl`、`opacity`（子树整体，0..1，越界拒绝而非夹取）、`shadow`（专用 setter，未导出）、`overflow`（`visible|clip`）、`transform`（**未实现**，永远 `UNSUPPORTED`）、`visible`。
+`background_color`、`background_gradient`（线性渐变，叠在 `background_color` 之上并按圆角裁剪；`dg_node_set_gradient()`，或样式表 `background: linear-gradient(...)`）、`border_width_l/t/r/b`、`border_color`、`border_radius_tl/tr/br/bl`、`opacity`（子树整体，0..1，越界拒绝而非夹取）、`shadow`（专用 setter，未导出）、`overflow`（`visible|clip`）、`transform`（**未实现**，永远 `UNSUPPORTED`）、`visible`。
 
 ### 文字与图片
-`text`、`text_color`、`font_size`、`font_weight`、`font_family`、`text_align`、`wrap_text`、`text_overflow`、`word_break`、`placeholder`（仅编辑框）、`image_source`（专用 setter）、`image_fit`（`fill|contain|cover|none`）、`image_placeholder_color`、`image_tint`（绘制时着色，可绑 token）。
+`text`、`text_color`、`font_size`、`font_weight`、`font_family`、`text_align`、`wrap_text`、`text_overflow`、`word_break`、`placeholder`（仅编辑框）、`image_source`（专用 setter）、`image_fit`（`fill|contain|cover|none`）、`image_placeholder_color`、`image_blur`（高斯模糊 σ，像素，0..100，仅位图，裁剪在节点内）、`image_tint`（绘制时着色，可绑 token）。
 
 ### 容器
 `direction`（`row|column`；`*_reverse` 未实现）、`justify`、`align`（`baseline` 未实现）、`gap`、`main_size`、`run_gap`、`align_content`、`wrap`、`scroll_axis`（`none|vertical|horizontal|both`）、`overflow_x`/`overflow_y`（`hidden|auto|scroll`）、`scrollbar`（`auto|always|never`）、`sticky`。

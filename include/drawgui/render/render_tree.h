@@ -227,6 +227,9 @@ struct ImageStyle {
   // ignores it.
   Color tint;
 
+  // Gaussian sigma in px applied to a decoded bitmap at paint time; 0 = off.
+  float blur = 0.0F;
+
   // Used only for an SVG that has neither `tint` nor a decode-time tint: such
   // an icon is drawn in this colour instead of its baked-in fill. List / tree
   // / table row icons set it from the current theme, so monochrome icons

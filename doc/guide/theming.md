@@ -21,6 +21,17 @@ Colour values are `#RRGGBB` or `#RRGGBBAA`; a colour with alpha composites over 
 .badge-error { background: var(--color-danger-subtle); color: var(--color-danger); }
 ```
 
+### Gradients and image blur
+
+`background: linear-gradient(<angle>|to <side>, <color> [<pct>], ...)` (also `background-image`, `none` clears) paints over `background_color`, clipped by `border-radius`. Angles follow CSS (`0deg` = to top, `90deg` = to right); stop colours may be literals (alpha allowed) or `var(--color-x)`, so they follow theme switches. `image-blur: <px>` blurs the node's bitmap (Gaussian sigma, 0..100; edges replicate and the result is clipped to the node, so a cover image larger than its box makes a clean backdrop).
+
+```css
+.hero { background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-subtle) 100%); border-radius: 12px; }
+.backdrop { image-blur: 24px; }
+```
+
+From code: `dg_node_set_gradient(node, DG_PROP_BACKGROUND_GRADIENT, angle_deg, offsets, colors, count)` (render angle: 0 = left to right, 90 = top to bottom; count 0 clears), JS `node.set("background_gradient", { angle: 90, stops: [[0, "#ff0000"], [1, "#0000ff"]] })`, and `DG_PROP_IMAGE_BLUR` / `node.set("image_blur", 12)`. A node write beats the stylesheet. Not supported: backdrop (frosted-glass) blur, radial gradients, transform.
+
 ## Loading and switching
 
 ```c

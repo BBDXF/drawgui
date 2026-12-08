@@ -28,6 +28,8 @@ export type NodeLike = Node | dg_node_t;
 export type Parent = NodeLike;
 /** 0xAARRGGBB number or "#rgb" / "#rrggbb" / "#aarrggbb". */
 export type Color = number | string;
+/** Linear gradient: angle in degrees (0 = left to right, 90 = top to bottom), stops as [offset 0..1, color] (2..32, strictly increasing). */
+export type Gradient = { angle?: number; stops: Array<[number, Color] | { offset: number; color: Color }> };
 /** px number, "50%" or "auto". */
 export type Length = number | string;
 

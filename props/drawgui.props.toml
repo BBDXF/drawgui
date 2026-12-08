@@ -74,7 +74,7 @@ schema_version = 1
 
 [meta]
 # The id the next new property must take. Bump it when appending.
-next_id = 80
+next_id = 81
 node_kinds = ["box", "flex", "wrap", "stack"]
 
 # ---------------------------------------------------------------------------
@@ -255,7 +255,7 @@ group = "visual"
 field = "background_gradient"
 applies_to = ["box"]
 optional = true
-summary = "Linear/radial/sweep gradient fill; dedicated setter, not a scalar."
+summary = "ABI 0.34: linear gradient painted over background_color, clipped by the border radii; dedicated setter dg_node_set_gradient() (or the stylesheet `background: linear-gradient(...)`), not a scalar."
 
 [[property]]
 name = "border_width_l"
@@ -996,3 +996,12 @@ group = "visual"
 field = "word_break"
 applies_to = ["box"]
 summary = "TextStyle::break_all - break_all lets wrapped text break between any two characters (CSS word-break: break-all); normal breaks at word boundaries (CJK always breaks between characters)."
+
+[[property]]
+name = "image_blur"
+id = 80
+type = "float"
+group = "visual"
+field = "image_blur"
+applies_to = ["box"]
+summary = "ABI 0.34: Gaussian blur of the node's decoded bitmap at paint time, standard deviation in px (0 = off, 0..100, out of range rejected). Edge pixels are replicated (no transparent fade) and the result is clipped to the node's bounds and rounded corners, so a cover scaled larger than its box makes a clean blurred backdrop. SVG images and gradients are not blurred; this is not a backdrop (frosted-glass) blur."

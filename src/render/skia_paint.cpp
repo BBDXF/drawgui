@@ -26,6 +26,7 @@
 #include "include/core/SkTypeface.h"
 #include "include/effects/SkGradient.h"
 #include "include/effects/SkImageFilters.h"
+#include "include/effects/SkImageFilters.h"
 
 #include "render/clip_shape.h"
 #include "render/font_access.h"
@@ -553,9 +554,14 @@ void paint_image(SkCanvas& canvas, const PixelRect& bounds, const ImageStyle& im
     if (image.tint.alpha() != 0) {
       paint.setColorFilter(SkColorFilters::Blend(to_sk_color(image.tint), SkBlendMode::kSrcIn));
     }
-    canvas.drawImageRect(entry->bitmap,
-                         image_dst_rect(rect, source_width, source_height, image.fit),
-                         SkSamplingOptions{}, &paint);
+    const SkRect dst = image_dst_rect(rect, source_width, source_height, image.fit);
+    if (image.blur > 0.0F) {
+      // Clamp tiling inside the image's own rect: edges replicate instead of
+      // fading to transparent; the node clip above bounds the result.
+      paint.setImageFilter(SkImageFilters::Blur(image.blur, image.blur, SkTileMode::kClamp,
+                                                nullptr, SkImageFilters::CropRect(dst)));
+    }
+    canvas.drawImageRect(entry->bitmap, dst, SkSamplingOptions{}, &paint);
   }
   canvas.restore();
 }
@@ -644,7 +650,13 @@ void paint_node(SkCanvas& canvas, const PixelRect& bounds, const NodeStyle& styl
   // background_image property. `>= 2` mirrors dg::set_gradient()'s own
   // validation; a style built by hand rather
   // than through the setter still cannot paint an under-specified gradient.
+  // The flat fill stays underneath as the fallback / backdrop of translucent stops.
   if (style.background_gradient.has_value() && style.background_gradient->stops.size() >= 2) {
+    if (style.fill.alpha() != 0) {
+      paint.setStyle(SkPaint::kFill_Style);
+      paint.setColor(to_sk_color(style.fill));
+      fill_shape(canvas, rect, style.radii, paint);
+    }
     paint.setStyle(SkPaint::kFill_Style);
     paint.setShader(gradient_shader(rect, *style.background_gradient));
     fill_shape(canvas, rect, style.radii, paint);

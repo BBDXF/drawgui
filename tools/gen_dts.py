@@ -66,7 +66,9 @@ def render_prop_type(p):
         return "boolean"
     if t == "text":
         return "string"
-    return None  # gradient/shadow/transform/image: dedicated setters
+    if t == "gradient":
+        return "Gradient | null"
+    return None  # shadow/transform/image: dedicated setters
 
 
 def comp_prop_type(name, t):

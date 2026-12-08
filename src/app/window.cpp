@@ -743,6 +743,30 @@ Status Window::set_text(NodeId node, std::uint16_t prop_id, std::string_view tex
   return app_detail::to_status(result.status);
 }
 
+Status Window::set_gradient(NodeId node, std::uint16_t prop_id, const LinearGradientStyle* gradient) {
+  WinState& window = *state_;
+  const NodeRecord* record = app_detail::record_of(window, node);
+  if (record == nullptr) {
+    return Status::kInvalidNode;
+  }
+  const NodeId target = app_detail::prop_target(*record, window, prop_id);
+  PropWrite result;
+  if (gradient == nullptr) {
+    if (prop_id != DG_PROP_BACKGROUND_GRADIENT) {
+      return Status::kTypeMismatch;
+    }
+    dg::NodeStyle style = window.tree.render().style(target);
+    style.background_gradient.reset();
+    window.tree.render().set_style(target, style);
+  } else {
+    result = dg::set_gradient(window.tree, target, prop_id, *gradient);
+  }
+  if (result.ok() && window.style != nullptr) {
+    window.style->mark_inline(target, prop_id);
+  }
+  return app_detail::to_status(result.status);
+}
+
 Expected<std::string, Status> Window::text(NodeId node) const {
   const NodeRecord* record = app_detail::record_of(*state_, node);
   if (record == nullptr) {
@@ -995,6 +1019,7 @@ std::optional<PropValue> Window::resolved_prop(NodeId node, std::uint16_t prop_i
     case DG_PROP_TEXT_COLOR: return PropValue::color(style.text.color);
     case DG_PROP_IMAGE_TINT: return PropValue::color(style.image.tint);
     case DG_PROP_OPACITY: return PropValue::number(style.opacity);
+    case DG_PROP_IMAGE_BLUR: return PropValue::number(style.image.blur);
     default: return std::nullopt;
   }
 }

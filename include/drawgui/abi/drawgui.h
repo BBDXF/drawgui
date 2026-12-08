@@ -37,13 +37,13 @@
 extern "C" {
 #endif
 
-/* MAJOR<<16 | MINOR. Current build: 0.33
+/* MAJOR<<16 | MINOR. Current build: 0.34
  * (design.md section 5.8 decision 4). Compare dg_abi_version() against
  * this at link time if the two might disagree (a plugin scenario);
  * this project's own examples do not, because they always link the
  * library they were built against. */
 #define DG_ABI_VERSION_MAJOR 0u
-#define DG_ABI_VERSION_MINOR 33u
+#define DG_ABI_VERSION_MINOR 34u
 
 /* -- Opaque handle types --------------------------------------------------- */
 
@@ -1541,7 +1541,7 @@ typedef uint16_t dg_prop_id;
 #define DG_PROP_MARGIN_B 15
 /* Border-box fill, 0xAARRGGBB unpremultiplied. */
 #define DG_PROP_BACKGROUND_COLOR 16
-/* Linear/radial/sweep gradient fill; dedicated setter, not a scalar. */
+/* ABI 0.34: linear gradient painted over background_color, clipped by the border radii; dedicated setter dg_node_set_gradient() (or the stylesheet `background: linear-gradient(...)`), not a scalar. */
 #define DG_PROP_BACKGROUND_GRADIENT 17
 /* Left border thickness, inside the border box. */
 #define DG_PROP_BORDER_WIDTH_L 18
@@ -1667,6 +1667,8 @@ typedef uint16_t dg_prop_id;
 #define DG_PROP_TEXT_OVERFLOW 78
 /* TextStyle::break_all - break_all lets wrapped text break between any two characters (CSS word-break: break-all); normal breaks at word boundaries (CJK always breaks between characters). */
 #define DG_PROP_WORD_BREAK 79
+/* ABI 0.34: Gaussian blur of the node's decoded bitmap at paint time, standard deviation in px (0 = off, 0..100, out of range rejected). Edge pixels are replicated (no transparent fade) and the result is clipped to the node's bounds and rounded corners, so a cover scaled larger than its box makes a clean blurred backdrop. SVG images and gradients are not blurred; this is not a backdrop (frosted-glass) blur. */
+#define DG_PROP_IMAGE_BLUR 80
 
 /* Enum property values (ABI 0.2): the ordinal dg_value::bits carries for
  * a DG_VALUE_ENUM write - the same DG_<PROP>_<VALUE> names
@@ -2088,6 +2090,20 @@ DG_EXPORT int32_t dg_node_set_prop_state(dg_node_t* node, uint16_t prop_id, uint
 /* dg_node_set_prop(). */
 DG_EXPORT int32_t dg_node_set_text(dg_node_t* node, uint16_t prop_id, const char* utf8,
                                    uint32_t len);
+
+/* ABI 0.34: the dedicated setter of DG_PROP_BACKGROUND_GRADIENT: a linear */
+/* gradient painted over the node's background_color (which stays underneath as */
+/* the fallback), clipped by its border radii. `angle_deg`: 0 = left to right, */
+/* 90 = top to bottom (clockwise). `offsets[i]` (0..1, strictly increasing) and */
+/* `colors[i]` (0xAARRGGBB, alpha allowed) describe `count` stops, 2..32; count */
+/* 0 (arrays may be NULL) clears the gradient. A stylesheet gradient */
+/* (`background: linear-gradient(...)`, theme-token stops) is replaced by this */
+/* write and not re-applied afterwards. Errors: DG_ERR_VALUE_OUT_OF_RANGE for */
+/* bad stops, DG_ERR_TYPE_MISMATCH for another prop_id, DG_ERR_NO_WINDOW for a */
+/* pending node. */
+DG_EXPORT int32_t dg_node_set_gradient(dg_node_t* node, uint16_t prop_id, float angle_deg,
+                                       const float* offsets, const uint32_t* colors,
+                                       uint32_t count);
 
 /* P6 sub-step a2: dg::WidgetSet::is_checked() at the ABI boundary, for a LIVE */
 /* DG_NODE_TYPE_CHECKBOX node - the query half of the same 'CLICK then ask' */

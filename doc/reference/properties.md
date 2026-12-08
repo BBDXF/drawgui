@@ -30,10 +30,10 @@ A failed write never leaves a half-configured node. Return codes: `TYPE_MISMATCH
 - `padding_*` also moves the node's own text; on `text_field`/`text_area` it sets symmetric text padding (default 10).
 
 ### Visual
-`background_color`, `background_gradient` (gradient, dedicated setter, not exported), `border_width_l/t/r/b`, `border_color`, `border_radius_tl/tr/br/bl`, `opacity` (whole subtree, 0..1, out-of-range is rejected rather than clamped), `shadow` (dedicated setter, not exported), `overflow` (`visible|clip`), `transform` (**not implemented**, always `UNSUPPORTED`), `visible`.
+`background_color`, `background_gradient` (linear gradient over `background_color`, clipped by the radii; `dg_node_set_gradient()`, or `background: linear-gradient(...)` in a stylesheet), `border_width_l/t/r/b`, `border_color`, `border_radius_tl/tr/br/bl`, `opacity` (whole subtree, 0..1, out-of-range is rejected rather than clamped), `shadow` (dedicated setter, not exported), `overflow` (`visible|clip`), `transform` (**not implemented**, always `UNSUPPORTED`), `visible`.
 
 ### Text and images
-`text`, `text_color`, `font_size`, `font_weight`, `font_family`, `text_align`, `wrap_text`, `text_overflow`, `word_break`, `placeholder` (edit fields only), `image_source` (dedicated setter), `image_fit` (`fill|contain|cover|none`), `image_placeholder_color`, `image_tint` (tinted at draw time, can be bound to a token).
+`text`, `text_color`, `font_size`, `font_weight`, `font_family`, `text_align`, `wrap_text`, `text_overflow`, `word_break`, `placeholder` (edit fields only), `image_source` (dedicated setter), `image_fit` (`fill|contain|cover|none`), `image_placeholder_color`, `image_tint` (tinted at draw time, can be bound to a token), `image_blur` (Gaussian sigma in px, 0..100, bitmaps only, clipped to the node).
 
 ### Containers
 `direction` (`row|column`; `*_reverse` not implemented), `justify`, `align` (`baseline` not implemented), `gap`, `main_size`, `run_gap`, `align_content`, `wrap`, `scroll_axis` (`none|vertical|horizontal|both`), `overflow_x`/`overflow_y` (`hidden|auto|scroll`), `scrollbar` (`auto|always|never`), `sticky`.

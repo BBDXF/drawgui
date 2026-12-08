@@ -97,7 +97,7 @@ inline constexpr dg_prop_id DG_PROP_MARGIN_B = 15;
 // Border-box fill, 0xAARRGGBB unpremultiplied.
 // type=color; applies_to=box
 inline constexpr dg_prop_id DG_PROP_BACKGROUND_COLOR = 16;
-// Linear/radial/sweep gradient fill; dedicated setter, not a scalar.
+// ABI 0.34: linear gradient painted over background_color, clipped by the border radii; dedicated setter dg_node_set_gradient() (or the stylesheet `background: linear-gradient(...)`), not a scalar.
 // type=gradient optional; applies_to=box
 inline constexpr dg_prop_id DG_PROP_BACKGROUND_GRADIENT = 17;
 // Left border thickness, inside the border box.
@@ -339,6 +339,9 @@ inline constexpr dg_prop_id DG_PROP_TEXT_OVERFLOW = 78;
 // type=enum; applies_to=box
 // values: normal | break_all
 inline constexpr dg_prop_id DG_PROP_WORD_BREAK = 79;
+// ABI 0.34: Gaussian blur of the node's decoded bitmap at paint time, standard deviation in px (0 = off, 0..100, out of range rejected). Edge pixels are replicated (no transparent fade) and the result is clipped to the node's bounds and rounded corners, so a cover scaled larger than its box makes a clean blurred backdrop. SVG images and gradients are not blurred; this is not a backdrop (frosted-glass) blur.
+// type=float; applies_to=box
+inline constexpr dg_prop_id DG_PROP_IMAGE_BLUR = 80;
 
 // -- enum property values ----------------------------------------------
 //
@@ -446,8 +449,8 @@ inline constexpr std::uint32_t DG_WORD_BREAK_BREAK_ALL = 1;
 
 // Highest id currently assigned. Boundary code uses it to reject out of
 // range ids before dispatching; it grows as properties are appended.
-inline constexpr std::uint16_t kDgPropMaxId = 79;
+inline constexpr std::uint16_t kDgPropMaxId = 80;
 
 // Number of properties defined. Not an ABI value - retired ids leave gaps,
 // so this is not the same as kDgPropMaxId.
-inline constexpr std::uint16_t kDgPropCount = 79;
+inline constexpr std::uint16_t kDgPropCount = 80;
