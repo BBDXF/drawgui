@@ -246,7 +246,7 @@ Example:
 - **States**: `:hover` `:focus` `:disabled` on the field; `TextField .content:disabled`
 - **Default look**: fill `color.control`, text `color.on-surface`, border `color.border-strong`, radius `radius.control`; focus border `color.primary`; selection `color.text-selection`; caret `color.primary`; placeholder `color.on-surface-muted`
 - **Properties**: —
-- **Notes**: The parts are painted by the style engine; `color` / `font-*` on the field style the text. Default height `size.control-height`.
+- **Notes**: The parts are painted by the style engine; `color` / `font-*` on the field style the text. Default height `size.control-height`. Password field: set the `mask_char` property (a code point, e.g. 8226) — every character is drawn as that glyph, copy/cut are disabled, caret/selection/IME keep working; `dg_node_get_text` still returns the real text. Use `TextField:focus-within`-style rules on a wrapper to highlight the whole input row.
 
 Example:
 
@@ -264,7 +264,7 @@ TextField .caret { background: var(--color-success); }
 - **States**: as text_field; scrollbar thumb `:hover` / `:active`
 - **Default look**: like TextField with `radius.md`
 - **Properties**: —
-- **Notes**: See scroll for scrollbar rules. Soft-wraps; clips overflow.
+- **Notes**: See scroll for scrollbar rules. Soft-wraps; clips overflow. Set `tab_inserts: 1` (property) to make a bare Tab insert a tab character; Shift+Tab / Ctrl+Tab still move focus.
 
 Example:
 
@@ -521,7 +521,7 @@ Caption.dg-caption-close:hover { background: var(--color-danger); }
 - **States**: none of its own
 - **Default look**: transparent, no border
 - **Properties**: All box properties apply. `justify` places explicitly sized children horizontally and `align` vertically (`start|center|end`, via props). Children are layout-only (no stack-specific CSS): give them classes as usual.
-- **Notes**: A child without explicit width/height fills the stack's content box (so a blurred cover image needs no size); percentages resolve against the content box; later children paint on top and are hit-tested first; an auto-sized stack is as large as its largest child. See the layout guide.
+- **Notes**: A child without explicit width/height fills the stack's content box (so a blurred cover image needs no size); percentages resolve against the content box; later children paint on top and are hit-tested first; an auto-sized stack is as large as its largest sized child, and a percent child asks for that share of the offered room (it does not collapse the stack). For a page-filling stack give it `width: 100%` / `height: 100%` or `grow`. See the layout guide.
 
 Example:
 

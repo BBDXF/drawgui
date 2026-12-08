@@ -246,7 +246,7 @@ Slider .thumb:hover { background: var(--color-success-hover); }
 - **状态**: 字段上有 `:hover` `:focus` `:disabled`；`TextField .content:disabled`
 - **默认外观**: 填充 `color.control`，文字 `color.on-surface`，边框 `color.border-strong`，圆角 `radius.control`；聚焦边框 `color.primary`；选区 `color.text-selection`；光标 `color.primary`；占位符 `color.on-surface-muted`
 - **属性**: —
-- **注意**: 部件由样式引擎绘制；字段上的 `color` / `font-*` 决定文字样式。默认高度 `size.control-height`。
+- **注意**: 部件由样式引擎绘制；字段上的 `color` / `font-*` 决定文字样式。默认高度 `size.control-height`。密码框：设置 `mask_char` 属性（码点，如 8226），每个字符都画成该符号，复制/剪切被禁用，光标/选区/输入法照常工作；`dg_node_get_text` 仍返回真实文本。要高亮整个输入行，可在外层容器上写 `:focus-within` 规则。
 
 示例:
 
@@ -264,7 +264,7 @@ TextField .caret { background: var(--color-success); }
 - **状态**: 同 text_field；滚动条滑块有 `:hover` / `:active`
 - **默认外观**: 与 TextField 相同，圆角为 `radius.md`
 - **属性**: —
-- **注意**: 滚动条规则见 scroll。自动换行；溢出被裁剪。
+- **注意**: 滚动条规则见 scroll。自动换行；溢出被裁剪。设置 `tab_inserts: 1`（属性）后，单独按 Tab 会插入制表符；Shift+Tab / Ctrl+Tab 仍移动焦点。
 
 示例:
 
@@ -521,7 +521,7 @@ Caption.dg-caption-close:hover { background: var(--color-danger); }
 - **状态**: 自身无
 - **默认外观**: 透明、无边框
 - **属性**: 所有盒属性都适用。`justify` 决定写了明确尺寸的子节点的水平位置，`align` 决定垂直位置（`start|center|end`，通过属性设置）。子节点没有 stack 专用的 CSS，照常加类名即可。
-- **注意**: 没有明确宽/高的子节点会填满 stack 的内容盒（模糊封面图不需要写尺寸）；百分比按内容盒解析；后面的子节点绘制在上面并优先命中；自动尺寸的 stack 与最大的子节点一样大。见布局指南。
+- **注意**: 没有明确宽/高的子节点会填满 stack 的内容盒（模糊封面图不需要写尺寸）；百分比按内容盒解析；后面的子节点绘制在上面并优先命中；自动尺寸的 stack 与有尺寸的最大子节点一样大，百分比子节点会按所得空间的该比例撑大它（不会让它缩小）。要铺满页面的 stack 请给它 `width: 100%` / `height: 100%` 或 `grow`。见布局指南。
 
 示例:
 

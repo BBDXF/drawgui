@@ -28,7 +28,7 @@ const fixed = ui.button(bar, { text: "OK", width: 80 });
 
 ### `stack` —— 子节点叠放
 
-`ui.stack(parent, props)` / `<stack>` / `dg_create(parent, DG_COMPONENT_STACK, ...)`（`direction: stack` 的盒子，类名 `.dg-stack`）把每个子节点**叠放在它的内容盒内**：没写明确 `width` / `height` 的子节点在该轴上填满（模糊背景图加内容不需要写任何尺寸），百分比尺寸按内容盒解析，写了明确尺寸的子节点由 stack 的 `justify`（水平）和 `align`（垂直）按 `start | center | end` 摆放。后面的子节点绘制在上面并优先命中；焦点和滚动顺序按子节点顺序；`overflow: clip` 会裁剪到 stack。自动尺寸的 stack 与最大的子节点一样大（填满型子节点不计入）。外边距在内容盒内生效。
+`ui.stack(parent, props)` / `<stack>` / `dg_create(parent, DG_COMPONENT_STACK, ...)`（`direction: stack` 的盒子，类名 `.dg-stack`）把每个子节点**叠放在它的内容盒内**：没写明确 `width` / `height` 的子节点在该轴上填满（模糊背景图加内容不需要写任何尺寸），百分比尺寸按内容盒解析，写了明确尺寸的子节点由 stack 的 `justify`（水平）和 `align`（垂直）按 `start | center | end` 摆放。后面的子节点绘制在上面并优先命中；焦点和滚动顺序按子节点顺序；`overflow: clip` 会裁剪到 stack。自动尺寸的 stack 与有明确/自然尺寸的最大子节点一样大；百分比子节点（`width: 100%`）会按它所得到的空间的该比例撑大 stack，因此不会让 stack 缩成窄窄的内容行；完全没写尺寸的子节点不影响它。自动尺寸的 stack 能得到多少空间取决于父节点（flex 子项默认按内容收缩，除非有 `grow`、明确尺寸或 `align: stretch`），所以要铺满页面的 stack **请给它 `width: 100%` / `height: 100%` 或 `grow`**，例如 `ui.stack(page, { width: "100%", height: "100%" })`，里面依次是模糊背景图（`width/height: 100%`）、遮罩（100%）和上层的内容行。外边距在内容盒内生效。
 
 ```js
 const cover = ui.stack(page, { width: "100%", height: 240, align: "center", justify: "center" });

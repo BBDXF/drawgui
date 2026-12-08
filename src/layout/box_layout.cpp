@@ -698,6 +698,20 @@ PixelSize LayoutTree::Impl::measure_stack(std::uint32_t index, const SizeLimits&
       content.width = std::max(content.width, size.width + margin.horizontal());
       content.height = std::max(content.height, size.height + margin.vertical());
     }
+    // A percent child asks for a share of the room the stack is offered: it must not collapse the
+    // stack to its other children (a `width: 100%` backdrop behind a narrow content row fills it).
+    for (const std::uint32_t child : children) {
+      const BoxPercents& pct = nodes[child].box.percent;
+      const EdgeInsets margin = nodes[child].box.margin;
+      if (pct.width.has_value() && is_bounded(inner.max_width)) {
+        const int want = static_cast<int>(static_cast<double>(inner.max_width) * static_cast<double>(*pct.width) / 100.0);
+        content.width = std::max(content.width, want + margin.horizontal());
+      }
+      if (pct.height.has_value() && is_bounded(inner.max_height)) {
+        const int want = static_cast<int>(static_cast<double>(inner.max_height) * static_cast<double>(*pct.height) / 100.0);
+        content.height = std::max(content.height, want + margin.vertical());
+      }
+    }
   }
   const PixelSize size = resolved_size(box, limits, insets, content);
 
