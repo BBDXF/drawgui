@@ -859,10 +859,17 @@ struct WindowManager::Impl {
         dispatch_repaint(event, result);
         break;
       case SDL_EVENT_WINDOW_HIT_TEST: {
+#ifndef _WIN32
+        // X11: posted when the platform takes a press on a drag region.
+        // Windows: SDL posts it for EVERY WM_NCHITTEST (each mouse move over
+        // the region), so counting it as a press made two quick moves toggle
+        // maximize/restore. Windows handles the caption double-click itself
+        // (HTCAPTION), so nothing is needed there.
         const auto entry = find(event.window.windowID);
         if (entry != windows.end()) {
           result.drag_presses.push_back(WindowId{entry->sdl_id});
         }
+#endif
         break;
       }
       case SDL_EVENT_WINDOW_MOVED:
