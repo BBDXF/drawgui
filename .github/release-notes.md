@@ -8,6 +8,10 @@ ABI 0.44 (still 0.x and **not frozen**). Ships the shared library, CMake package
 - **组合型外层 box 默认透明**：开关/复选/单选行、slider、progress、stack、splitter 面板、menu/dialog/tooltip 宿主、tabs、表格行与单元格不再在悬停/选中行上盖出一块表面色矩形；普通 `box`、按钮、输入框、弹出层表面保持不透明。详见组件样式参考的“默认填充”一节。
 - *EN:* **Scrollbar gutter on by default (ABI 0.43):** scroll views, lists and text areas reserve the `size.scrollbar` strip on axes that can scroll (`scrollbar_gutter`, default true), so content no longer sits under the bar; set `scrollbar_gutter: false` for the old overlay. Tables and trees already reserved it. **Composed wrapper boxes are transparent by default:** switch/checkbox/radio rows, slider, progress, stack, splitter panes, menu/dialog/tooltip hosts, tabs, table rows/cells no longer paint a surface-coloured rectangle over hovered/selected rows; plain `box`, buttons, inputs and popup surfaces stay opaque (see "Default fills" in the component styling reference).
 
+### 修复 / Fixes
+- **Windows：修复鼠标只是移动经过标题栏就触发最大化/还原**：SDL 在 Windows 上对每次 `WM_NCHITTEST` 都发 `SDL_EVENT_WINDOW_HIT_TEST`，不再把它当作标题栏按下。
+- *EN:* **Windows: fixed maximize/restore firing on a plain mouse move over the title bar:** SDL posts `SDL_EVENT_WINDOW_HIT_TEST` for every `WM_NCHITTEST` on Windows; it is no longer counted as a title-bar press.
+
 ### 系统托盘与窗口 / System tray and window
 - 系统托盘（ABI 0.42）：`dg_app_tray_create` / `_set_tooltip` / `_set_menu` / `_destroy` + 事件 `DG_EVENT_TRAY_ACTIVATE`；菜单支持分隔线、子菜单、复选、禁用；Linux 需 GTK3 + AppIndicator，无托盘时返回 `DG_ERR_UNSUPPORTED`；无图标点击事件，见 `doc/guide/tray.md`。
 - `dg_window_hide()` / `dg_window_show()`（ABI 0.44；show 同时还原最小化窗口并置顶），配合 `dg_window_set_close_confirmation()` 实现“关闭到托盘”。
