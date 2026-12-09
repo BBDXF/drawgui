@@ -16,6 +16,7 @@
 #include "drawgui/render/render_tree.h"
 
 #include "include/core/SkFontMgr.h"
+#include "include/core/SkFontStyle.h"
 #include "include/core/SkRefCnt.h"
 #include "include/core/SkTypeface.h"
 
@@ -57,6 +58,10 @@ struct FontAccess {
   // default manager, so a paragraph's per-run family lookup resolves against
   // the exact same font set FontCatalog::resolve_text() already walked, never
   // a second, possibly-disagreeing source.
+  // The OS default UI face ("system-ui" policy, see font_catalog.cpp).
+  [[nodiscard]] static sk_sp<SkTypeface> default_face(const FontCatalog& catalog,
+                                                      const SkFontStyle& style);
+
   [[nodiscard]] static sk_sp<SkFontMgr> font_manager(const FontCatalog& catalog);
 
   // Empty when the style names no valid font or carries no text. Otherwise

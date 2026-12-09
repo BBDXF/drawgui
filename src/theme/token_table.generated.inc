@@ -87,3 +87,5 @@
 {"color.on-primary-subtle", DG_TOKEN_COLOR_ON_PRIMARY_SUBTLE, TokenType::k_color},
 {"color.surface-raised", DG_TOKEN_COLOR_SURFACE_RAISED, TokenType::k_color},
 {"color.surface-overlay", DG_TOKEN_COLOR_SURFACE_OVERLAY, TokenType::k_color},
+{"font.family", DG_TOKEN_FONT_FAMILY, TokenType::k_string},
+{"font.family-mono", DG_TOKEN_FONT_FAMILY_MONO, TokenType::k_string},

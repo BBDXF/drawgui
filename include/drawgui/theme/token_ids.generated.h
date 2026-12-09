@@ -299,5 +299,13 @@ inline constexpr dg_token_id DG_TOKEN_COLOR_SURFACE_RAISED = 80;  // "color.surf
 // type=color
 inline constexpr dg_token_id DG_TOKEN_COLOR_SURFACE_OVERLAY = 81;  // "color.surface-overlay"
 
-inline constexpr std::uint16_t kDgTokenMaxId = 81;
-inline constexpr std::uint16_t kDgTokenCount = 81;
+// -- font --------------------------------------------------------
+// Default UI font-family list (comma separated candidates; the first installed one is used; "system-ui" = the OS UI font). Use as `font-family: var(--font-family)`.
+// type=string
+inline constexpr dg_token_id DG_TOKEN_FONT_FAMILY = 82;  // "font.family"
+// Monospace font-family list for code and numbers. Use as `font-family: var(--font-family-mono)`.
+// type=string
+inline constexpr dg_token_id DG_TOKEN_FONT_FAMILY_MONO = 83;  // "font.family-mono"
+
+inline constexpr std::uint16_t kDgTokenMaxId = 83;
+inline constexpr std::uint16_t kDgTokenCount = 83;

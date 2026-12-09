@@ -31,6 +31,37 @@ App::App(App&&) noexcept = default;
 App& App::operator=(App&&) noexcept = default;
 App::~App() = default;
 
+namespace {
+
+std::string_view trim_family(std::string_view s) {
+  while (!s.empty() && (s.front() == ' ' || s.front() == '"' || s.front() == '\'')) s.remove_prefix(1);
+  while (!s.empty() && (s.back() == ' ' || s.back() == '"' || s.back() == '\'')) s.remove_suffix(1);
+  return s;
+}
+
+// Registers the OS default UI font as the app's default family when nothing
+// else did (creating the system-font catalog if the app never added a font).
+void ensure_default_font(AppState& app) {
+  if (app.default_font.is_valid()) {
+    return;
+  }
+  if (!app.fonts.has_value()) {
+    Expected<FontCatalog, FontError> system = FontCatalog::scan(std::string());
+    if (!system) {
+      return;
+    }
+    app.fonts = std::move(system).value();
+    app.fonts_implicit = true;
+  }
+  const Expected<FontId, FontError> added = app.fonts->add(std::string(), false);
+  if (added) {
+    app.default_font = added.value();
+    app.default_is_implicit = true;
+  }
+}
+
+}  // namespace
+
 Expected<App, AppError> App::create(const AppOptions& /*options*/) {
   Expected<WindowManager, WindowError> created = WindowManager::create();
   if (!created) {
@@ -69,6 +100,9 @@ Expected<Window*, AppError> App::create_window(const WindowOptions& options) {
   // TreeSpec. A window opened before any add_font() call gets
   // std::nullopt here, matching render_tree.h's "absent means no node in
   // this tree draws text".
+  // Startup default: an app that never called add_font() still draws text
+  // with the OS default UI font (no "no font" state).
+  ensure_default_font(app);
   tree_spec.fonts = app.fonts;
   tree_spec.images = app.images;
 
@@ -141,20 +175,74 @@ Expected<void, AppError> App::add_font(const std::string& directory,
   // header comment) rather than re-scanning `directory` a second time -
   // this `directory` argument is therefore ignored on every call after the
   // first.
+  if (app.fonts_implicit && !directory.empty()) {
+    // Only the implicit OS default was registered so far (an earlier window): the
+    // first explicit directory still replaces it; open windows keep their copy.
+    app.fonts.reset();
+    app.default_font = FontId{};
+    app.default_is_implicit = false;
+    app.fonts_implicit = false;
+  }
   if (!app.fonts.has_value()) {
     Expected<FontCatalog, FontError> scanned = FontCatalog::scan(directory);
     if (!scanned) {
+      // The app keeps working: the OS default font is registered instead.
+      ensure_default_font(app);
       return Unexpected(AppError{Status::kInvalidArgument, scanned.error().message});
     }
     app.fonts = std::move(scanned).value();
   }
+  app.fonts_implicit = false;
 
-  const Expected<FontId, FontError> added = app.fonts->add(family, false);
+  // `family` may be a candidate list ("A, B, C"): the first that exists wins.
+  std::string_view rest = family;
+  std::string last_error;
+  bool any = false;
+  do {
+    const std::size_t comma = rest.find(',');
+    const std::string name{trim_family(rest.substr(0, comma))};
+    rest = comma == std::string_view::npos ? std::string_view{} : rest.substr(comma + 1);
+    if (name.empty() && !family.empty() && comma != std::string_view::npos) {
+      continue;
+    }
+    const Expected<FontId, FontError> added = app.fonts->add(name, false);
+    if (added) {
+      if (!app.default_font.is_valid() || app.default_is_implicit) {
+        app.default_font = added.value();
+        app.default_is_implicit = false;
+      }
+      return {};
+    }
+    last_error = added.error().message;
+    any = true;
+  } while (!rest.empty());
+  (void)any;
+
+  // Nothing exists: keep the error code, tell the user once, and fall back
+  // to the OS default (the app keeps working).
+  ensure_default_font(app);
+  FontCatalog::warn_missing_family(family, app.fonts->family_name(app.default_font));
+  return Unexpected(AppError{Status::kInvalidArgument, last_error});
+}
+
+Expected<void, AppError> App::add_font_memory(const void* bytes, std::size_t size,
+                                              const std::string& alias) {
+  AppState& app = *state_;
+  if (!app.fonts.has_value()) {
+    Expected<FontCatalog, FontError> system = FontCatalog::scan(std::string());
+    if (!system) {
+      return Unexpected(AppError{Status::kInvalidArgument, system.error().message});
+    }
+    app.fonts = std::move(system).value();
+  }
+  app.fonts_implicit = false;
+  const Expected<FontId, FontError> added = app.fonts->add_memory(bytes, size, alias);
   if (!added) {
     return Unexpected(AppError{Status::kInvalidArgument, added.error().message});
   }
-  if (!app.default_font.is_valid()) {
+  if (!app.default_font.is_valid() || app.default_is_implicit) {
     app.default_font = added.value();
+    app.default_is_implicit = false;
   }
   return {};
 }

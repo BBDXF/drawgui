@@ -62,7 +62,7 @@ drawgui 样式表引擎接受的 CSS 子集的完整清单（`dg_app_load_styles
 | `cursor` | `auto` `default` `pointer` `text` `not-allowed` |
 | `font-size` | px |
 | `font-weight` | 数字、`normal`、`bold` |
-| `font-family` | 取列表中的第一个字体族；找不到时回退到应用注册的字体 |
+| `font-family` | 候选列表（`"Inter", system-ui`：取第一个已安装的族，全都没有则提示一次）或 `var(--font-family)` / `var(--font-family-mono)`；找不到时用默认字体 |
 | `text-align` | `left` `start` `center` `right` `end` |
 | `text-overflow` | `clip` `ellipsis` |
 | `word-break` | `normal` `break-all` |

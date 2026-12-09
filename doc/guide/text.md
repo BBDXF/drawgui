@@ -14,7 +14,7 @@ ui.text(root, { text: "你好, world 😀", font_size: 16, text_color: 0xffe0e0e
 | `text_color` | Fully transparent by default, must be set to be visible (widgets are colored by the theme) |
 | `font_size` | Logical pixels; does not automatically grow the node box |
 | `font_weight` | 100–900 |
-| `font_family` | Family name or comma-separated candidate list; falls back to the default family if none match |
+| `font_family` | Family name or comma-separated candidate list (`system-ui`, `monospace` allowed); if none exists, one warning and the default family |
 | `text_align` | `left`/`center`/`right` |
 | `wrap_text` | Wrap by width (does not grow the node; height is still decided by layout, see [layout.md](layout.md)) |
 | `text_overflow` / `word_break` | `ellipsis`; `break_all` |
@@ -22,7 +22,28 @@ ui.text(root, { text: "你好, world 😀", font_size: 16, text_color: 0xffe0e0e
 
 ## Fonts
 
-`dg_app_add_font(app, directory, family)` must be called before the first `dg_window_create`; it can be called several times to register multiple families, and the first one that succeeds becomes the default font. An empty `directory` means use the system font manager (fontconfig / DirectWrite / CoreText), and an empty `family` or `"system-ui"` takes the system default UI font; a non-empty directory is deterministic mode (tests/golden).
+**Startup default.** An app that never calls `dg_app_add_font` still draws text: at the first `dg_window_create` the framework registers the OS default UI font as the default family (there is no "no font" state), and the OS default always stays available as the last fallback behind any family the app registers. `dg_app_add_font(app, directory, family)` stays supported and can be called several times; the first family that succeeds becomes the default (it replaces an implicitly registered OS default). An empty `directory` = the system font manager (fontconfig / DirectWrite / CoreText); a non-empty directory is the deterministic mode (tests/golden) and behaves exactly as before. `family` may be a comma list (`"Inter, Segoe UI"`): the first family that exists wins.
+
+**`system-ui` policy** (also what an empty family, `sans-serif` and the default mean). The framework picks one family for the platform *and the user's system language*, so Latin and Han come from the same family where the OS has one:
+
+| Platform | Language | Primary family (first that exists) |
+|---|---|---|
+| Windows | zh-Hans | Microsoft YaHei UI, Microsoft YaHei |
+| Windows | zh-Hant | Microsoft JhengHei UI, Microsoft JhengHei |
+| Windows | ja / ko | Yu Gothic UI, Meiryo UI / Malgun Gothic |
+| Windows | other | Segoe UI |
+| macOS | zh / ja / ko / other | PingFang SC·TC / Hiragino Sans / Apple SD Gothic Neo / the system UI font |
+| Linux | any | fontconfig `sans-serif` (follows the locale) |
+
+When the chosen face lacks the user's script (CJK locale, primary without Han / kana / hangul), the first family of the fallback table for that script that exists and covers it is used instead. A Latin-locale user keeps the Latin UI font (Segoe UI on Windows) and Chinese text falls back **per character** (Noto Sans CJK / Microsoft YaHei); if you want one family for mixed text, name it: `font-family: "Microsoft YaHei UI", "Segoe UI"`. The language comes from the user locale (`GetUserDefaultLocaleName` on Windows, `LC_ALL` / `LC_MESSAGES` / `LANG` elsewhere). `monospace` picks Cascadia Mono / Consolas / Menlo / DejaVu Sans Mono ….
+
+**Missing families warn, then fall back.** A family that does not exist is never silent: `dg_app_add_font` still returns `DG_ERR_INVALID_ARGUMENT` (`dg_last_error()` lists what the machine offers), and both it and a node `font_family` / stylesheet `font-family` / font token naming no installed family print **one** line per name, `drawgui: font family "X" not found; using "Y"`, to stderr, then the default family chain is used and the app keeps working. In a candidate list the first existing family wins and the warning appears only if none exists. Silence it with `dg_app_set_font_warnings(app, 0)` or `DG_FONT_WARN=0`; read the collected lines with `dg_app_get_font_warnings`.
+
+**Font tokens.** The theme tokens `font.family` and `font.family-mono` (strings, in theme.json `base`, so they switch with the theme and with `dg_app_apply_theme_pair`) are used from a stylesheet: `Label { font-family: var(--font-family); }` `.code { font-family: var(--font-family-mono); }`. Read one with `dg_app_get_token_string`. The builtin values are `system-ui` and a monospace candidate list; a theme or `dg_app_set_tokens` can set any candidate list.
+
+**Bring your own fonts.** `dg_app_add_font_file(app, location, family)` registers a TrueType / OpenType / TTC file from a *location* (a pack-relative path such as `fonts/Brand.ttf` through mounted/embedded packs, else a file-system path; up to 64 MiB); `dg_app_add_font_data(app, bytes, len, family)` does the same from memory. `family` is the name it is registered under (empty = the font's own family). Afterwards the family is usable with `font_family` / `font-family` exactly like a system family, and it overrides an installed family of the same name; several files under one name become its regular / bold styles. A file that is missing (`DG_ERR_NOT_FOUND`) or not a font (`DG_ERR_INVALID_ARGUMENT`) returns an error and `dg_last_error()` says why. A theme pair may carry fonts: `theme.json` `"fonts": ["fonts/Brand.ttf"]` (paths relative to the pair directory) are registered when `dg_app_apply_theme_pair` runs. JS: `dg.dg_app_add_font_file` / `dg_app_add_font_data` through the `dg` module.
+
+**Installed fonts and per-user fonts.** In system mode the OS manager enumerates them: fontconfig (Linux: `/usr/share/fonts`, `~/.local/share/fonts`, `~/.fonts` and the fontconfig configuration), CoreText (macOS: `/Library/Fonts`, `~/Library/Fonts`) and DirectWrite (Windows: system fonts; per-user fonts from Windows 10 1809). On Windows the per-user directory `%LOCALAPPDATA%\Microsoft\Windows\Fonts` is additionally scanned (once, lazily) when a requested family was not found any other way.
 
 One family name covers CJK and other scripts and color emoji (automatic font fallback); Han glyphs can be selected by language tag. Chinese wraps correctly without spaces, and editing moves by whole grapheme clusters. Characters not covered by any font are drawn as a `.notdef` box.
 

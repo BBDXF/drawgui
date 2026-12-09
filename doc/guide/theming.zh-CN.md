@@ -4,7 +4,7 @@
 
 ## Token
 
-主题是一张 token → 值的表，分颜色和整数两类，各有 light / dark 两个 variant（整数 token 与 variant 无关）。完整清单（颜色 `color.surface`、`color.primary`、`color.focus-ring`、`color.disabled`、`color.scrollbar-*`、`color.scrim`……；尺寸/圆角/间距 `size.control-height`、`radius.control`、`space.md`……）见 [theme-tokens.generated.md](../reference/theme-tokens.generated.md)。token id 追加式、永不复用，`DG_TOKEN_*` 常量可以硬编码。
+主题是一张 token → 值的表，分三类：颜色（有 light / dark 两个 variant）、整数和字符串（后两者与 variant 无关，写在 `base`）。字符串 token（`font.family`、`font.family-mono`，ABI 0.45）是字体族列表，在样式表里写 `font-family: var(--font-family)`；它们随主题切换，用 `dg_app_get_token_string` 读取。完整清单（颜色 `color.surface`、`color.primary`、`color.focus-ring`、`color.disabled`、`color.scrollbar-*`、`color.scrim`……；尺寸/圆角/间距 `size.control-height`、`radius.control`、`space.md`……）见 [theme-tokens.generated.md](../reference/theme-tokens.generated.md)。token id 追加式、永不复用，`DG_TOKEN_*` 常量可以硬编码。
 
 控件的颜色、尺寸、圆角都取自 token；你写在节点上的属性总是优先于主题。节点属性也可以绑定 token：`dg_value` 的类型用 `DG_VALUE_TOKEN`（`bits` = token id），随主题切换自动更新。
 

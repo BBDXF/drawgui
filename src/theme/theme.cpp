@@ -62,6 +62,8 @@ void Theme::ensure_capacity(dg_token_id id) {
   if (ints_.size() < needed) {
     ints_.resize(needed, 0);
     has_int_.resize(needed, false);
+    strings_.resize(needed);
+    has_string_.resize(needed, false);
     light_.resize(needed, Color{});
     has_light_.resize(needed, false);
     dark_.resize(needed, Color{});
@@ -80,6 +82,19 @@ std::optional<int> Theme::int_value(dg_token_id id) const {
     return std::nullopt;
   }
   return ints_[id];
+}
+
+void Theme::set_string(dg_token_id id, std::string value) {
+  ensure_capacity(id);
+  strings_[id] = std::move(value);
+  has_string_[id] = true;
+}
+
+std::optional<std::string> Theme::string_value(dg_token_id id) const {
+  if (id >= has_string_.size() || !has_string_[id]) {
+    return std::nullopt;
+  }
+  return strings_[id];
 }
 
 void Theme::set_color(dg_token_id id, ThemeVariant variant, Color value) {

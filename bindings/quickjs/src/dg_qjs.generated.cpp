@@ -466,6 +466,87 @@ JSValue js_dg_app_get_token_color(JSContext* ctx, JSValueConst, int argc, JSValu
   return o_;
 }
 
+JSValue js_dg_app_add_font_file(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_app_add_font_file");
+  dg_app_t* app = nullptr;
+  if (!c.handle(0, "app", dgq::kApp, reinterpret_cast<void**>(&app))) return JS_EXCEPTION;
+  const char* location = nullptr;
+  if (!c.str(1, "location", &location, nullptr)) return JS_EXCEPTION;
+  const char* family = nullptr;
+  if (!c.str(2, "family", &family, nullptr)) return JS_EXCEPTION;
+  const auto r_ = dg_app_add_font_file(app, location, family);
+  return JS_NewInt32(ctx, r_);
+}
+
+JSValue js_dg_app_add_font_data(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_app_add_font_data");
+  dg_app_t* app = nullptr;
+  if (!c.handle(0, "app", dgq::kApp, reinterpret_cast<void**>(&app))) return JS_EXCEPTION;
+  const void* data = nullptr;
+  size_t data__len = 0;
+  if (!c.bytes(1, "data", &data, &data__len)) return JS_EXCEPTION;
+  uint32_t len = 0;
+  if (!c.len32(data__len, "data", &len)) return JS_EXCEPTION;
+  const char* family = nullptr;
+  if (!c.str(2, "family", &family, nullptr)) return JS_EXCEPTION;
+  const auto r_ = dg_app_add_font_data(app, data, len, family);
+  return JS_NewInt32(ctx, r_);
+}
+
+JSValue js_dg_app_get_font_warnings(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_app_get_font_warnings");
+  dg_app_t* app = nullptr;
+  if (!c.handle(0, "app", dgq::kApp, reinterpret_cast<void**>(&app))) return JS_EXCEPTION;
+  std::vector<char> buf;
+  uint32_t out_len = 0;
+  int32_t r_ = dg_app_get_font_warnings(app, nullptr, 0, &out_len);
+  if (r_ == 0 && out_len > 0) {
+    buf.resize(static_cast<size_t>(out_len) + 1);
+    const uint32_t cap_ = static_cast<uint32_t>(buf.size());
+    r_ = dg_app_get_font_warnings(app, buf.data(), cap_, &out_len);
+    if (out_len >= cap_) out_len = cap_ - 1;
+  } else {
+    out_len = 0;
+  }
+  JSValue o_ = JS_NewObject(ctx);
+  JS_SetPropertyStr(ctx, o_, "status", JS_NewInt32(ctx, r_));
+  JS_SetPropertyStr(ctx, o_, "text", JS_NewStringLen(ctx, buf.empty() ? "" : buf.data(), out_len));
+  return o_;
+}
+
+JSValue js_dg_app_set_font_warnings(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_app_set_font_warnings");
+  dg_app_t* app = nullptr;
+  if (!c.handle(0, "app", dgq::kApp, reinterpret_cast<void**>(&app))) return JS_EXCEPTION;
+  int32_t stderr_enabled = 0;
+  if (!c.i32(1, "stderr_enabled", &stderr_enabled)) return JS_EXCEPTION;
+  const auto r_ = dg_app_set_font_warnings(app, stderr_enabled);
+  return JS_NewInt32(ctx, r_);
+}
+
+JSValue js_dg_app_get_token_string(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_app_get_token_string");
+  dg_app_t* app = nullptr;
+  if (!c.handle(0, "app", dgq::kApp, reinterpret_cast<void**>(&app))) return JS_EXCEPTION;
+  uint32_t token_id = 0;
+  if (!c.u32(1, "token_id", &token_id)) return JS_EXCEPTION;
+  std::vector<char> buf;
+  uint32_t out_len = 0;
+  int32_t r_ = dg_app_get_token_string(app, token_id, nullptr, 0, &out_len);
+  if (r_ == 0 && out_len > 0) {
+    buf.resize(static_cast<size_t>(out_len) + 1);
+    const uint32_t cap_ = static_cast<uint32_t>(buf.size());
+    r_ = dg_app_get_token_string(app, token_id, buf.data(), cap_, &out_len);
+    if (out_len >= cap_) out_len = cap_ - 1;
+  } else {
+    out_len = 0;
+  }
+  JSValue o_ = JS_NewObject(ctx);
+  JS_SetPropertyStr(ctx, o_, "status", JS_NewInt32(ctx, r_));
+  JS_SetPropertyStr(ctx, o_, "text", JS_NewStringLen(ctx, buf.empty() ? "" : buf.data(), out_len));
+  return o_;
+}
+
 JSValue js_dg_app_clear_tokens(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   dgq::Call c(ctx, argc, argv, "dg_app_clear_tokens");
   dg_app_t* app = nullptr;
@@ -2355,6 +2436,11 @@ const FunctionEntry kFunctions[] = {
     {"dg_app_set_tokens_file", js_dg_app_set_tokens_file, 2},
     {"dg_app_clear_stylesheets", js_dg_app_clear_stylesheets, 2},
     {"dg_app_get_token_color", js_dg_app_get_token_color, 2},
+    {"dg_app_add_font_file", js_dg_app_add_font_file, 3},
+    {"dg_app_add_font_data", js_dg_app_add_font_data, 3},
+    {"dg_app_get_font_warnings", js_dg_app_get_font_warnings, 1},
+    {"dg_app_set_font_warnings", js_dg_app_set_font_warnings, 2},
+    {"dg_app_get_token_string", js_dg_app_get_token_string, 2},
     {"dg_app_clear_tokens", js_dg_app_clear_tokens, 1},
     {"dg_app_apply_theme_pair", js_dg_app_apply_theme_pair, 2},
     {"dg_app_load_icon", js_dg_app_load_icon, 4},
@@ -2513,7 +2599,7 @@ const size_t kFunctionCount = sizeof(kFunctions) / sizeof(kFunctions[0]);
 
 const ConstEntry kConstants[] = {
     {"DG_ABI_VERSION_MAJOR", 0.0},
-    {"DG_ABI_VERSION_MINOR", 44.0},
+    {"DG_ABI_VERSION_MINOR", 45.0},
     {"DG_NODE_TYPE_BOX", 1.0},
     {"DG_NODE_TYPE_BUTTON", 2.0},
     {"DG_NODE_TYPE_LABEL", 3.0},
@@ -3027,6 +3113,8 @@ const ConstEntry kConstants[] = {
     {"DG_TOKEN_COLOR_ON_PRIMARY_SUBTLE", 79.0},
     {"DG_TOKEN_COLOR_SURFACE_RAISED", 80.0},
     {"DG_TOKEN_COLOR_SURFACE_OVERLAY", 81.0},
+    {"DG_TOKEN_FONT_FAMILY", 82.0},
+    {"DG_TOKEN_FONT_FAMILY_MONO", 83.0},
     {"DG_ACTION_INVALID", 0.0},
     {"DG_ACTION_COPY", 1.0},
     {"DG_ACTION_CUT", 2.0},
@@ -3211,6 +3299,8 @@ const ConstEntry kTokens[] = {
     {"color.on-primary-subtle", 79.0},
     {"color.surface-raised", 80.0},
     {"color.surface-overlay", 81.0},
+    {"font.family", 82.0},
+    {"font.family-mono", 83.0},
 };
 const size_t kTokenCount = sizeof(kTokens) / sizeof(kTokens[0]);
 }  // namespace dgq

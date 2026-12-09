@@ -62,7 +62,7 @@ Layers, low to high: `DG_STYLE_LAYER_DEFAULT` (built-in sheet) < `THEME` (a them
 | `cursor` | `auto` `default` `pointer` `text` `not-allowed` |
 | `font-size` | px |
 | `font-weight` | number, `normal`, `bold` |
-| `font-family` | first family of the list; falls back to the app's registered fonts |
+| `font-family` | candidate list (`"Inter", system-ui`: the first installed family wins, one warning if none) or `var(--font-family)` / `var(--font-family-mono)`; falls back to the default font |
 | `text-align` | `left` `start` `center` `right` `end` |
 | `text-overflow` | `clip` `ellipsis` |
 | `word-break` | `normal` `break-all` |

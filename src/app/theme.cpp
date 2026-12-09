@@ -100,6 +100,9 @@ std::shared_ptr<const Theme> overlay_tokens(const Theme& base, const Theme& over
     if (const auto v = over.int_value(id)) {
       merged->set_int(id, *v);
     }
+    if (auto t = over.string_value(id)) {
+      merged->set_string(id, std::move(*t));
+    }
     for (const ThemeVariant var : {ThemeVariant::kLight, ThemeVariant::kDark}) {
       if (const auto c = over.color_value(id, var)) {
         merged->set_color(id, var, *c);
@@ -249,6 +252,18 @@ void App::clear_stylesheets(int layer) {
     window.style->clear_layer(lyr);
     app_detail::style_restyle_all(window);
   }
+}
+
+}  // namespace dg
+
+namespace dg {
+std::optional<std::string> App::token_string(std::uint16_t token_id) const {
+  const auto [theme, variant] = app_detail::theme_for(*state_);
+  (void)variant;
+  if (theme == nullptr) {
+    return std::nullopt;
+  }
+  return theme->string_value(static_cast<dg_token_id>(token_id));
 }
 
 }  // namespace dg

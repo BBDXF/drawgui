@@ -59,7 +59,7 @@ SUPPORTED_SCHEMA_VERSION = 1
 NAME_PATTERN = re.compile(r"^[a-z][a-z0-9]*(\.[a-z][a-z0-9-]*)+$")
 MAX_TOKEN_ID = 0xFFFF
 
-TOKEN_TYPES = ("color", "int")
+TOKEN_TYPES = ("color", "int", "string")
 
 REQUIRED_KEYS = ("name", "id", "type", "group", "summary")
 KNOWN_KEYS = frozenset(REQUIRED_KEYS)

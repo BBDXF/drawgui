@@ -98,7 +98,8 @@ if(DRAWGUI_HAVE_SDL3)
     unit/test_window_fill.cpp
     unit/test_default_size.cpp
     unit/test_scroll.cpp
-    unit/test_resources.cpp)
+    unit/test_resources.cpp
+    unit/test_fonts_system.cpp)
   # test_abi_platform.cpp pushes synthetic SDL drop events.
   target_link_libraries(drawgui_unit_test PRIVATE ${DRAWGUI_SDL3_LINK_TARGET})
 endif()

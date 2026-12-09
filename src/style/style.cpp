@@ -285,14 +285,6 @@ bool push_enum(std::uint16_t prop, std::string_view t,
   return false;
 }
 
-std::string unquote(std::string_view s) {
-  s = trim(s);
-  if (s.size() >= 2 && (s.front() == '"' || s.front() == '\'') && s.back() == s.front()) {
-    s = s.substr(1, s.size() - 2);
-  }
-  return std::string(s);
-}
-
 // Text properties a child inherits when no rule declares them.
 bool inherited(std::uint16_t prop) {
   return prop == DG_PROP_TEXT_COLOR || prop == DG_PROP_FONT_SIZE ||
@@ -724,9 +716,16 @@ bool parse_declaration(std::string_view name, std::string_view value, std::vecto
     Decl d;
     d.prop = DG_PROP_FONT_FAMILY;
     d.kind = Decl::Kind::kText;
-    auto extra = std::make_shared<Extra>();
-    extra->text = unquote(split_top(value, ',').empty() ? value : split_top(value, ',')[0]);
-    d.extra = extra;
+    if (const auto token = parse_var(trim(value))) {
+      d.kind = Decl::Kind::kTokenText;
+      d.token = *token;
+    } else {
+      // The whole candidate list ("A", B, sans-serif): the catalog uses the
+      // first family that exists (and warns once if none does).
+      auto extra = std::make_shared<Extra>();
+      extra->text = std::string(trim(value));
+      d.extra = extra;
+    }
     out.push_back(d);
     ok = true;
   } else if (name == "text-align") {
@@ -1521,6 +1520,17 @@ std::optional<Resolved> Engine::resolve(const Decl& d) const {
       }
       r.value = is_length_prop(d.prop) ? PropValue::length(static_cast<float>(*v))
                                        : PropValue::number(static_cast<float>(*v));
+      return r;
+    }
+    case Decl::Kind::kTokenText: {
+      const std::optional<std::string> text = host_->token_text(d.token);
+      if (!text.has_value()) {
+        return std::nullopt;
+      }
+      auto extra = std::make_shared<Extra>();
+      extra->text = *text;
+      r.kind = Decl::Kind::kText;
+      r.extra = std::move(extra);
       return r;
     }
     case Decl::Kind::kShadow:

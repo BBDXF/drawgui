@@ -37,13 +37,13 @@
 extern "C" {
 #endif
 
-/* MAJOR<<16 | MINOR. Current build: 0.44
+/* MAJOR<<16 | MINOR. Current build: 0.45
  * (design.md section 5.8 decision 4). Compare dg_abi_version() against
  * this at link time if the two might disagree (a plugin scenario);
  * this project's own examples do not, because they always link the
  * library they were built against. */
 #define DG_ABI_VERSION_MAJOR 0u
-#define DG_ABI_VERSION_MINOR 44u
+#define DG_ABI_VERSION_MINOR 45u
 
 /* -- Opaque handle types --------------------------------------------------- */
 
@@ -2004,6 +2004,13 @@ typedef uint16_t dg_token_id;
 #define DG_TOKEN_COLOR_SURFACE_RAISED 80
 /* Slightly translucent surface of popups, menus and dialogs. */
 #define DG_TOKEN_COLOR_SURFACE_OVERLAY 81
+/* Default UI font-family list (comma separated candidates; the first installed */
+/* one is used; "system-ui" = the OS UI font). Use as `font-family: */
+/* var(--font-family)`. */
+#define DG_TOKEN_FONT_FAMILY 82
+/* Monospace font-family list for code and numbers. Use as `font-family: */
+/* var(--font-family-mono)`. */
+#define DG_TOKEN_FONT_FAMILY_MONO 83
 
 #endif /* !__cplusplus */
 
@@ -2074,7 +2081,13 @@ DG_EXPORT void dg_app_destroy(dg_app_t* app);
 /* actually has) when this machine has no such family - never a silent */
 /* substitution (FontCatalog::add()'s own contract). The FIRST family ever added */
 /* successfully, on any app, becomes DG_NODE_TYPE_LABEL's engine-chosen default */
-/* font. */
+/* font. ABI 0.45: an app that never calls this still gets the OS default UI */
+/* font registered as its default family (at its first dg_window_create()); an */
+/* empty / "system-ui" family is that font (chosen per platform and system */
+/* language, Latin + CJK from one family where the OS has one); `family` may be */
+/* a comma list (the first that exists wins); and a missing family keeps */
+/* DG_ERR_INVALID_ARGUMENT but ALSO prints a one-line stderr warning once */
+/* (dg_app_get_font_warnings()) while the OS default stays the default font. */
 DG_EXPORT int32_t dg_app_add_font(dg_app_t* app, const char* directory, const char* family);
 
 /* Opens one window immediately, filled with opts->background_argb until the */
@@ -2298,6 +2311,48 @@ DG_EXPORT int32_t dg_app_clear_stylesheets(dg_app_t* app, int32_t layer);
 /* app token overrides. DG_ERR_NOT_FOUND for an unknown or non-colour token. Use */
 /* it to match app chrome to the theme. */
 DG_EXPORT int32_t dg_app_get_token_color(dg_app_t* app, uint32_t token_id, uint32_t* out_argb);
+
+/* ABI 0.45: registers a font file (TrueType/OpenType/TTC) from a LOCATION - */
+/* resolved like dg_app_load_stylesheet_file(): a pack-relative path */
+/* ("fonts/Brand.ttf") through the mounted packs / the builtin pack (embedded, */
+/* zip, dir), else a file-system path - under the family name `family` */
+/* (NULL/empty = the font's own family name). The family is then usable by */
+/* DG_PROP_FONT_FAMILY / `font-family` exactly like a system family and */
+/* overrides a system family of the same name; several files under one name */
+/* become that family's styles (regular + bold). Works with the OS font manager */
+/* and with a dg_app_add_font() directory alike. The first font an app registers */
+/* becomes its default font. Max 64 MiB. DG_ERR_NOT_FOUND when nothing is there, */
+/* DG_ERR_INVALID_ARGUMENT (dg_last_error() names the reason) for an over-size */
+/* file or a file that is not a font. */
+DG_EXPORT int32_t dg_app_add_font_file(dg_app_t* app, const char* location, const char* family);
+
+/* ABI 0.45: dg_app_add_font_file() from memory: `len` bytes of a */
+/* TrueType/OpenType/TTC font (copied) registered under `family` (NULL/empty = */
+/* the font's own name). DG_ERR_INVALID_ARGUMENT for null/empty data or bytes */
+/* that are not a font. */
+DG_EXPORT int32_t dg_app_add_font_data(dg_app_t* app, const void* data, uint32_t len,
+                                       const char* family);
+
+/* ABI 0.45: the font warnings so far (process wide), one `drawgui: font family */
+/* "X" not found; using "Y"` line per missing family name (reported once per */
+/* name: from dg_app_add_font(), a node's font_family or a stylesheet */
+/* font-family / font token naming no installed family). dg_node_get_text()'s */
+/* two-trip shape; empty when none. */
+DG_EXPORT int32_t dg_app_get_font_warnings(dg_app_t* app, char* buf, uint32_t cap,
+                                           uint32_t* out_len);
+
+/* ABI 0.45: 0 silences the one-line stderr font warnings (they are still */
+/* collected for dg_app_get_font_warnings()); non-zero turns them back on. */
+/* Default on, unless the environment variable DG_FONT_WARN=0. */
+DG_EXPORT int32_t dg_app_set_font_warnings(dg_app_t* app, int32_t stderr_enabled);
+
+/* ABI 0.45: the resolved text of string token `token_id` (DG_TOKEN_FONT_FAMILY, */
+/* DG_TOKEN_FONT_FAMILY_MONO) for the active theme and the app token overrides, */
+/* dg_node_get_text()'s two-trip shape. String tokens are variant-independent */
+/* (theme.json "base") and switch with the theme. DG_ERR_NOT_FOUND for an */
+/* unknown or non-string token. */
+DG_EXPORT int32_t dg_app_get_token_string(dg_app_t* app, uint32_t token_id, char* buf,
+                                          uint32_t cap, uint32_t* out_len);
 
 /* ABI 0.35: drops every dg_app_set_tokens() override (back to the active theme) */
 /* and repaints; hot reload = clear, then set again. */

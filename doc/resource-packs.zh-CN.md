@@ -9,7 +9,7 @@ manifest.json            {"name": "...", "version": "...", "drawgui": "0.3.0", "
 themes/<name>/theme.json
 icons/<set>/<style>/<name>.svg      例如 icons/fluent/regular/add.svg、icons/fluent/filled/add.svg
 layouts/                 保留（暂无格式）
-fonts/  images/  i18n/   留给应用自由使用
+fonts/  images/  i18n/   留给应用自由使用（字体：用 dg_app_add_font_file("fonts/Brand.ttf", ...) 加载，或写进主题 theme.json 的 "fonts"）
 *.js                     由 drawgui_qjs 运行资源包时的应用脚本（`main` = 入口模块）
 ```
 
@@ -35,6 +35,7 @@ fonts/  images/  i18n/   留给应用自由使用
 | `dg_res_exists(app, location)` | 1 / 0：位置是否能解析（检查可选文件是否存在） |
 | `dg_app_load_stylesheet_file(app, location, layer)` | 从位置执行 `dg_app_load_stylesheet()` |
 | `dg_app_set_tokens_file(app, location)` | 从位置执行 `dg_app_set_tokens()` |
+| `dg_app_add_font_file(app, location, family)` | 从位置注册字体文件（≤ 64 MiB；ABI 0.45）；主题对的 `theme.json` 可写 `"fonts": ["fonts/Brand.ttf"]` |
 | `dg_app_clear_stylesheets(app, layer)` / `dg_app_clear_tokens(app)` | 热重载：清掉应用加载的内容 |
 
 `location` = 资源包内相对路径（按优先级查已挂载包，再查内置包，所以内嵌包可用），包里没有时按文件系统路径读取。推荐：把 `style/default.css`、`tokens.json` 放进内嵌包，再在其后加载数据目录里的 `user.css` / `user.json`（后者生效）。见 [主题指南](guide/theming.zh-CN.md) 与 `examples/10_user_files`。

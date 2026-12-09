@@ -40,6 +40,7 @@ namespace dg {
 enum class TokenType : std::uint8_t {
   k_color,
   k_int,
+  k_string,
 };
 
 // The declared type of `id`, or nothing when no token has that id. Answers
@@ -91,6 +92,11 @@ class Theme {
   void set_int(dg_token_id id, int value);
   [[nodiscard]] std::optional<int> int_value(dg_token_id id) const;
 
+  // ABI 0.45: text tokens (font.family ...). Like ints they are
+  // variant-independent and live in theme.json's "base".
+  void set_string(dg_token_id id, std::string value);
+  [[nodiscard]] std::optional<std::string> string_value(dg_token_id id) const;
+
   void set_color(dg_token_id id, ThemeVariant variant, Color value);
   [[nodiscard]] std::optional<Color> color_value(dg_token_id id, ThemeVariant variant) const;
 
@@ -100,6 +106,8 @@ class Theme {
   std::string name_;
   std::vector<int> ints_;
   std::vector<bool> has_int_;
+  std::vector<std::string> strings_;
+  std::vector<bool> has_string_;
   std::vector<Color> light_;
   std::vector<bool> has_light_;
   std::vector<Color> dark_;

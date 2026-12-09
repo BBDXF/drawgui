@@ -120,7 +120,7 @@ def main(argv: list[str]) -> int:
 
     problems: list[str] = check_stylesheet_doc(root) + check_component_doc(root)
 
-    int_tokens = {tok.name for tok in defs.tokens if tok.type == "int"}
+    int_tokens = {tok.name for tok in defs.tokens if tok.type in ("int", "string")}
     color_tokens = {tok.name for tok in defs.tokens if tok.type == "color"}
 
     missing_int = sorted(int_tokens - set(base))

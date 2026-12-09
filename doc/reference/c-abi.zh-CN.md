@@ -47,7 +47,8 @@
 
 | 用途 | 函数 |
 |---|---|
-| 生命周期 | `dg_abi_version`、`dg_app_create`、`dg_app_destroy`、`dg_app_add_font` |
+| 生命周期 | `dg_abi_version`、`dg_app_create`、`dg_app_destroy` |
+| 字体 (0.45) | `dg_app_add_font`、`dg_app_add_font_file`、`dg_app_add_font_data`、`dg_app_get_font_warnings`、`dg_app_set_font_warnings`、`dg_app_get_token_string`（见[文本指南](../guide/text.zh-CN.md)） |
 | 窗口 | `dg_window_create` / `_set_root` / `_set_title` / `_get_title` / `_set_size` / `_get_size` / `_set_position` / `_get_position` / `_get_scale` / `_minimize` / `_maximize` / `_restore` / `_set_fullscreen` / `_set_resizable` / `_set_min_size` / `_set_max_size` / `_set_icon` / `_get_state` / `_set_close_confirmation` / `_close` |
 | 节点 | `dg_node_create`（仅用于窗口根）、`_insert_before`、`_remove`、`_get_rect`、`_get_checked`、`_get_text`、`_get_composition`、`_set_user_data` / `_get_user_data`、`_set_tooltip`、`_set_class` / `_add_class` / `_remove_class`、`_set_drag_events` / `_set_key_events` / `_set_resize_events` / `_set_behaviors` |
 | 焦点/滚动 | `dg_node_focus`、`dg_window_get_focus`、`dg_window_clear_focus`、`dg_node_scroll_to`、`dg_node_get_scroll_offset` |

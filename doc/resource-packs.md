@@ -10,7 +10,7 @@ manifest.json            {"name": "...", "version": "...", "drawgui": "0.3.0", "
 themes/<name>/theme.json
 icons/<set>/<style>/<name>.svg      e.g. icons/fluent/regular/add.svg, icons/fluent/filled/add.svg
 layouts/                 reserved (no format yet)
-fonts/  images/  i18n/   free for the app
+fonts/  images/  i18n/   free for the app (fonts: load with dg_app_add_font_file("fonts/Brand.ttf", ...), or list them in a theme's theme.json "fonts")
 *.js                     app scripts when the pack is run by drawgui_qjs (`main` = entry module)
 ```
 
@@ -42,6 +42,7 @@ fonts/  images/  i18n/   free for the app
 | `dg_res_exists(app, location)` | 1 / 0: does the location resolve (cheap check for an optional file) |
 | `dg_app_load_stylesheet_file(app, location, layer)` | `dg_app_load_stylesheet()` from a location |
 | `dg_app_set_tokens_file(app, location)` | `dg_app_set_tokens()` from a location |
+| `dg_app_add_font_file(app, location, family)` | register a font file from a location (≤ 64 MiB; ABI 0.45); a theme pair's `theme.json` may list `"fonts": ["fonts/Brand.ttf"]` |
 | `dg_app_clear_stylesheets(app, layer)` / `dg_app_clear_tokens(app)` | hot reload: drop what the app loaded |
 
 `location` = a pack-relative path (mounts by priority, then the builtin pack — so an embedded pack works) or, if no pack has it, a file-system path. Recommended: ship `style/default.css` and `tokens.json` in the embedded pack, then load `user.css` / `user.json` from the data dir after them (later wins). See [theming](guide/theming.md) and `examples/10_user_files`.

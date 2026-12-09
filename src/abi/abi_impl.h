@@ -409,6 +409,12 @@ std::int32_t app_load_stylesheet_file(dg_app_t* app, const char* location, std::
 std::int32_t app_set_tokens_file(dg_app_t* app, const char* location);
 std::int32_t app_clear_stylesheets(dg_app_t* app, std::int32_t layer);
 std::int32_t app_clear_tokens(dg_app_t* app);
+std::int32_t app_add_font_file(dg_app_t* app, const char* location, const char* family);
+std::int32_t app_add_font_data(dg_app_t* app, const void* data, std::uint32_t len, const char* family);
+std::int32_t app_get_font_warnings(dg_app_t* app, char* buf, std::uint32_t cap, std::uint32_t* out_len);
+std::int32_t app_set_font_warnings(dg_app_t* app, std::int32_t stderr_enabled);
+std::int32_t app_get_token_string(dg_app_t* app, std::uint32_t token_id, char* buf, std::uint32_t cap,
+                                  std::uint32_t* out_len);
 std::int32_t app_get_token_color(dg_app_t* app, std::uint32_t token_id, std::uint32_t* out_argb);
 std::int32_t app_apply_theme_pair(dg_app_t* app, const char* location);
 std::int32_t app_load_stylesheet(dg_app_t* app, const char* css, std::int32_t layer);

@@ -146,6 +146,11 @@ export function dg_app_load_stylesheet_file(app: dg_app_t | null, location: stri
 export function dg_app_set_tokens_file(app: dg_app_t | null, location: string | null): number;
 export function dg_app_clear_stylesheets(app: dg_app_t | null, layer: number): number;
 export function dg_app_get_token_color(app: dg_app_t | null, token_id: number): { status: number; out_argb: number };
+export function dg_app_add_font_file(app: dg_app_t | null, location: string | null, family: string | null): number;
+export function dg_app_add_font_data(app: dg_app_t | null, data: ArrayBuffer | ArrayBufferView | null, family: string | null): number;
+export function dg_app_get_font_warnings(app: dg_app_t | null): { status: number; text: string };
+export function dg_app_set_font_warnings(app: dg_app_t | null, stderr_enabled: number): number;
+export function dg_app_get_token_string(app: dg_app_t | null, token_id: number): { status: number; text: string };
 export function dg_app_clear_tokens(app: dg_app_t | null): number;
 export function dg_app_apply_theme_pair(app: dg_app_t | null, location: string | null): number;
 export function dg_app_load_icon(app: dg_app_t | null, name: string | null, style: string | null, svg_tint_argb: number): number;

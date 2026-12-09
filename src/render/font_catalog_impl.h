@@ -19,6 +19,9 @@
 #include "include/core/SkRefCnt.h"
 #include "include/core/SkTypeface.h"
 #include "modules/skparagraph/include/FontCollection.h"
+#include "modules/skparagraph/include/TypefaceFontProvider.h"
+
+#include <set>
 
 namespace dg {
 
@@ -88,6 +91,17 @@ struct FontCatalog::Impl {
   std::vector<sk_sp<SkTypeface>> typefaces;
 
   FontChain chain;
+
+  // Fonts the app supplied (ABI 0.45 add_memory): consulted BEFORE the
+  // directory / system manager, so an app font overrides a system family. It
+  // is also the paragraph collection's first manager.
+  sk_sp<skia::textlayout::TypefaceFontProvider> user_fonts =
+      sk_make_sp<skia::textlayout::TypefaceFontProvider>();
+  std::map<std::string, std::string> user_alias;     // lower-case name -> registered alias
+  std::map<std::uint32_t, std::string> alias_of;     // typeface unique id -> alias
+  std::map<std::string, std::uint16_t> by_name;      // lower-case name -> id already handed out
+  mutable std::set<std::string> missing;             // lower-case names that resolved to nothing
+  bool user_dir_loaded = false;                      // Windows per-user font dir
 
   // SkParagraph's font collection over `manager`, built lazily by the first
   // wrapped paragraph and then reused by every later one

@@ -6,7 +6,7 @@
 
 ```c
 dg_app_t* app = dg_app_create(NULL);
-dg_app_add_font(app, "", "system-ui");           // 先于第一个窗口
+dg_app_add_font(app, "", "system-ui");           // 可省略：系统默认 UI 字体会自动注册（ABI 0.45）
 dg_window_opts o = { .size = sizeof o, .title = "demo", .width = 800, .height = 600, .resizable = 1 };
 dg_window_t* win = dg_window_create(app, &o);
 dg_node_t* root = dg_node_create(app, DG_NODE_TYPE_BOX);   // 根节点：唯一的 pending 节点用法

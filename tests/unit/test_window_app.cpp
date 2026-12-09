@@ -95,10 +95,10 @@ const dg_event* find_kind(const std::vector<dg_event>& events, std::uint32_t kin
 }  // namespace
 
 TEST_SUITE("abi window operations") {
-  TEST_CASE("dg_abi_version reports 0.44") {
+  TEST_CASE("dg_abi_version reports 0.45") {
     CHECK(DG_ABI_VERSION_MAJOR == 0U);
-    CHECK(DG_ABI_VERSION_MINOR == 44U);
-    CHECK(dg_abi_version() == ((0U << 16) | 44U));
+    CHECK(DG_ABI_VERSION_MINOR == 45U);
+    CHECK(dg_abi_version() == ((0U << 16) | 45U));
   }
 
   TEST_CASE("tray on the headless driver is unsupported, never a crash") {

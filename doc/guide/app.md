@@ -6,7 +6,7 @@
 
 ```c
 dg_app_t* app = dg_app_create(NULL);
-dg_app_add_font(app, "", "system-ui");           // before the first window
+dg_app_add_font(app, "", "system-ui");           // optional: the OS default UI font is registered anyway (ABI 0.45)
 dg_window_opts o = { .size = sizeof o, .title = "demo", .width = 800, .height = 600, .resizable = 1 };
 dg_window_t* win = dg_window_create(app, &o);
 dg_node_t* root = dg_node_create(app, DG_NODE_TYPE_BOX);   // root node: the only use of a pending node

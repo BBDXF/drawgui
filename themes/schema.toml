@@ -30,6 +30,9 @@
 #   type      required. One of:
 #               color   - a semantic colour, varies PER VARIANT (light/dark);
 #                         lives in theme.json's "variants" table
+#               string  - text (a font-family list); like int it does NOT vary
+#                         per variant and lives in theme.json's "base"; it
+#                         switches with the theme (ABI 0.45)
 #               int     - a device-pixel integer (radius/spacing/font-size);
 #                         does NOT vary per variant - lives in theme.json's
 #                         "base" table (design.md section 5.7.4's own example)
@@ -56,7 +59,7 @@ schema_version = 1
 
 [meta]
 # The id the next new token must take. Bump it when appending.
-next_id = 82
+next_id = 84
 
 # ---------------------------------------------------------------------------
 # Colour tokens - variant-dependent (light/dark). design.md section 5.11.4:
@@ -665,3 +668,17 @@ id = 81
 type = "color"
 group = "color"
 summary = "Slightly translucent surface of popups, menus and dialogs."
+
+[[token]]
+name = "font.family"
+id = 82
+type = "string"
+group = "font"
+summary = "Default UI font-family list (comma separated candidates; the first installed one is used; \"system-ui\" = the OS UI font). Use as `font-family: var(--font-family)`."
+
+[[token]]
+name = "font.family-mono"
+id = 83
+type = "string"
+group = "font"
+summary = "Monospace font-family list for code and numbers. Use as `font-family: var(--font-family-mono)`."

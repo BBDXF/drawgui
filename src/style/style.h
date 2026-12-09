@@ -82,7 +82,7 @@ enum Slot : std::uint8_t {
 };
 
 struct Decl {
-  enum class Kind : std::uint8_t { kValue, kTokenColor, kTokenInt, kShadow, kText, kCurrentColor, kGradient };
+  enum class Kind : std::uint8_t { kValue, kTokenColor, kTokenInt, kShadow, kText, kCurrentColor, kGradient, kTokenText };
   std::uint16_t prop = 0;
   Kind kind = Kind::kValue;
   PropValue value = PropValue::number(0.0F);
@@ -108,6 +108,10 @@ class Host {
   [[nodiscard]] virtual bool disabled(NodeId id) const = 0;
   [[nodiscard]] virtual std::optional<Color> token_color(std::uint16_t token) const = 0;
   [[nodiscard]] virtual std::optional<int> token_int(std::uint16_t token) const = 0;
+  // A text token (font.family ...), for `font-family: var(--font-family)`.
+  [[nodiscard]] virtual std::optional<std::string> token_text(std::uint16_t /*token*/) const {
+    return std::nullopt;
+  }
   virtual void write(NodeId id, const Resolved& value) = 0;
   // A node that tracks its own :hover/:active/:focus (pressable / draggable /
   // focusable control). A lazy row's state is not pushed into it or below it.

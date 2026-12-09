@@ -146,6 +146,24 @@ class FontCatalog {
   // scanned directory.
   [[nodiscard]] Expected<FontId, FontError> add(const std::string& family, bool bold);
 
+  // ABI 0.45: registers font bytes (TrueType/OpenType/TTC) so the family is
+  // usable by name like a system family and OVERRIDES a system family of the
+  // same name. `alias` (empty = the font's own family name) is the name it
+  // is registered under; adding several files under one alias makes them
+  // that family's styles (regular + bold). The bytes are copied.
+  [[nodiscard]] Expected<FontId, FontError> add_memory(const void* bytes, std::size_t size,
+                                                       const std::string& alias);
+
+  // One-time font diagnostics (process wide). Each distinct missing family
+  // list is reported once: a line `drawgui: font family "X" not found; using
+  // "Y"` goes to stderr (unless silenced, or DG_FONT_WARN=0) and is kept for
+  // warnings().
+  static void warn_missing_family(std::string_view family, std::string_view used);
+  // The kept warnings, one per line ("" when none).
+  [[nodiscard]] static std::string warnings();
+  // false: no stderr output (warnings() still collects).
+  static void set_warnings_to_stderr(bool enabled);
+
   // Finds a family by name for TextStyle::family: `families` is one name or a
   // comma-separated list tried in order, matched case-insensitively against
   // the families already added, then the scanned directory, then the system
@@ -213,6 +231,15 @@ class FontCatalog {
 
  private:
   struct Impl;
+
+  // Registers font bytes with the app-font provider; the alias it landed under
+  // ("" on failure, `error` says why).
+  std::string register_user_face(const void* bytes, std::size_t size, const std::string& alias,
+                                 std::string* error) const;
+  // Windows: the per-user font directory, read once on the first unanswered
+  // lookup (no-op elsewhere: fontconfig / CoreText already read ~/.fonts,
+  // ~/.local/share/fonts, ~/Library/Fonts).
+  void load_platform_user_fonts() const;
 
   explicit FontCatalog(std::shared_ptr<Impl> impl);
 

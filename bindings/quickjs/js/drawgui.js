@@ -88,7 +88,12 @@ export function createApp(opts = {}) {
   const dir = opts.fontDir ?? host.env("DG_FONT_DIR") ?? "";
   const family = opts.fontFamily ?? host.env("DG_FONT_FAMILY") ?? "";
   if (opts.fontFamily || opts.fontDir || opts.systemFont !== false) {
-    check(dg.dg_app_add_font(app, dir, family), "dg_app_add_font");
+    // A missing family/directory does not stop the app: the C layer warns once and the OS
+    // default font stays the default (dg.dg_app_get_font_warnings() lists the warnings).
+    const status = dg.dg_app_add_font(app, dir, family);
+    if (status !== 0 && dir !== "" && typeof console !== "undefined") {
+      console.error(`drawgui: ${dg.dg_last_error()}`);
+    }
   }
   return app;
 }

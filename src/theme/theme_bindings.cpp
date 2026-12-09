@@ -46,6 +46,12 @@ namespace {
     return set_prop(tree, node, prop_id, PropValue::color(*value));
   }
 
+  if (*token_kind == TokenType::k_string) {
+    return reject(tree, node, PropStatus::kTypeMismatch,
+                  "theme: a string token is used through a stylesheet (font-family: var(--...)), "
+                  "not bound to a property");
+  }
+
   // k_int: may bind a k_float or a k_length property - the two scalar
   // PropTypes that already round through to_pixels() into device pixels
   // (node_props.cpp), the same conversion an ordinary literal `gap`/`width`

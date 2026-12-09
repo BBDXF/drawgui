@@ -90,3 +90,5 @@
    79  color.on-primary-subtle
    80  color.surface-raised
    81  color.surface-overlay
+   82  font.family
+   83  font.family-mono

@@ -4,7 +4,7 @@
 
 ## Tokens
 
-A theme is a token → value table, in two kinds, color and integer, each with light / dark variants (integer tokens are variant-independent). The full list (colors `color.surface`, `color.primary`, `color.focus-ring`, `color.disabled`, `color.scrollbar-*`, `color.scrim`…; size/radius/spacing `size.control-height`, `radius.control`, `space.md`…) is in [theme-tokens.generated.md](../reference/theme-tokens.generated.md). Token ids are append-only and never reused, so `DG_TOKEN_*` constants can be hard-coded.
+A theme is a token → value table, in three kinds: color (light / dark variants), integer and string (both variant-independent, in `base`). String tokens (`font.family`, `font.family-mono`, ABI 0.45) are font-family lists used as `font-family: var(--font-family)` in a stylesheet; they switch with the theme and are read with `dg_app_get_token_string`. The full list (colors `color.surface`, `color.primary`, `color.focus-ring`, `color.disabled`, `color.scrollbar-*`, `color.scrim`…; size/radius/spacing `size.control-height`, `radius.control`, `space.md`…) is in [theme-tokens.generated.md](../reference/theme-tokens.generated.md). Token ids are append-only and never reused, so `DG_TOKEN_*` constants can be hard-coded.
 
 Widget colors, sizes and radii all come from tokens; properties you write on a node always take priority over the theme. Node properties can also be bound to a token: use the `DG_VALUE_TOKEN` type of `dg_value` (`bits` = token id), and it updates automatically on theme switch.
 

@@ -510,6 +510,86 @@ extern "C" DG_EXPORT int32_t dg_app_get_token_color(dg_app_t* app, uint32_t toke
   }
 }
 
+extern "C" DG_EXPORT int32_t dg_app_add_font_file(dg_app_t* app, const char* location,
+                                                  const char* family) {
+  try {
+    return dg::abi::app_add_font_file(app, location, family);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_app_add_font_file: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_app_add_font_file: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_app_add_font_file: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_app_add_font_data(dg_app_t* app, const void* data, uint32_t len,
+                                                  const char* family) {
+  try {
+    return dg::abi::app_add_font_data(app, data, len, family);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_app_add_font_data: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_app_add_font_data: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_app_add_font_data: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_app_get_font_warnings(dg_app_t* app, char* buf, uint32_t cap,
+                                                      uint32_t* out_len) {
+  try {
+    return dg::abi::app_get_font_warnings(app, buf, cap, out_len);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_app_get_font_warnings: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_app_get_font_warnings: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_app_get_font_warnings: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_app_set_font_warnings(dg_app_t* app, int32_t stderr_enabled) {
+  try {
+    return dg::abi::app_set_font_warnings(app, stderr_enabled);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_app_set_font_warnings: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_app_set_font_warnings: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_app_set_font_warnings: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_app_get_token_string(dg_app_t* app, uint32_t token_id,
+                                                     char* buf, uint32_t cap,
+                                                     uint32_t* out_len) {
+  try {
+    return dg::abi::app_get_token_string(app, token_id, buf, cap, out_len);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_app_get_token_string: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_app_get_token_string: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_app_get_token_string: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
 extern "C" DG_EXPORT int32_t dg_app_clear_tokens(dg_app_t* app) {
   try {
     return dg::abi::app_clear_tokens(app);

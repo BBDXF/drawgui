@@ -221,6 +221,11 @@ class WindowStyleHost final : public dg::style::Host {
     return theme != nullptr ? theme->color_value(static_cast<dg_token_id>(token), variant)
                             : std::nullopt;
   }
+  [[nodiscard]] std::optional<std::string> token_text(std::uint16_t token) const override {
+    const auto [theme, variant] = theme_for(window_.app);
+    (void)variant;
+    return theme != nullptr ? theme->string_value(static_cast<dg_token_id>(token)) : std::nullopt;
+  }
   [[nodiscard]] std::optional<int> token_int(std::uint16_t token) const override {
     const auto [theme, variant] = theme_for(window_.app);
     // A theme that leaves a token unset gets the same fallback the control

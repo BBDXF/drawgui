@@ -62,6 +62,14 @@ namespace {
                   path + ": no such token in themes/schema.toml");
     }
     const std::optional<TokenType> type = token_type(*id);
+    if (type.has_value() && *type == TokenType::k_string) {
+      const std::string* text = value.as_string();
+      if (text == nullptr) {
+        return fail(ThemeLoadStatus::kTypeMismatch, path + ": expected a JSON string");
+      }
+      theme.set_string(*id, *text);
+      continue;
+    }
     if (!type.has_value() || *type != TokenType::k_int) {
       std::string message = path;
       message += ": '";

@@ -591,6 +591,12 @@ struct AppState {
   // false, matching "no font added yet" without a second field to
   // disagree with it.
   dg::FontId default_font;
+  // default_font is the OS default registered implicitly (no / failed
+  // add_font()): the first font an app adds successfully replaces it.
+  bool default_is_implicit = false;
+  // The catalog itself was created implicitly (OS fonts, by the first window): a later
+  // add_font() with a directory still scans that directory (deterministic mode).
+  bool fonts_implicit = false;
 
   // Every image a node shows, shared by all of this app's windows (each
   // TreeSpec gets a copy of this handle).

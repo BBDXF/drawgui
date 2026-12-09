@@ -121,8 +121,11 @@ class App {
   void quit();
 
   // -- Shared resources --------------------------------------------------
-  // The first call scans `directory`; every call adds `family`. The first
-  // family added is the default font of every label/editor/list.
+  // The first call scans `directory`; every call adds `family` (a comma list
+  // takes the first that exists). The first family added is the default font
+  // of every label/editor/list. A family that does not exist still returns
+  // an error, but also warns once and the OS default font stays in use.
+  // Without any add_font() the OS default UI font is the default family.
   // An empty `directory` uses the OS font manager instead of a scan, and an
   // empty `family` (or "system-ui") the OS default UI font - so
   // add_font("", "") is "use the system font". A non-empty directory is the
@@ -130,6 +133,12 @@ class App {
   // the same arguments with the same empty-string meaning.
   [[nodiscard]] Expected<void, AppError> add_font(const std::string& directory,
                                                   const std::string& family);
+  // ABI 0.45: registers font bytes (TrueType/OpenType/TTC; copied) under
+  // `alias` (empty = the font's own family) so font_family / font-family can
+  // name it exactly like a system family. Creates the OS font catalog when
+  // the app has none; the first font an app adds becomes the default.
+  [[nodiscard]] Expected<void, AppError> add_font_memory(const void* bytes, std::size_t size,
+                                                         const std::string& alias);
 
   // Makes `theme` (in `variant`) the active theme and re-applies it to every
   // open window. Calling it again with the same pointer after mutating the
@@ -149,6 +158,8 @@ class App {
   [[nodiscard]] bool has_theme() const;
   // The resolved colour of a theme token for the active theme (the builtin when none is set) and variant.
   [[nodiscard]] std::optional<Color> token_color(std::uint16_t token_id) const;
+  // ABI 0.45: a text token (font.family ...); nullopt when unset / not a text token.
+  [[nodiscard]] std::optional<std::string> token_string(std::uint16_t token_id) const;
 
   // 0..60000 ms; kValueOutOfRange otherwise.
   Status set_tooltip_delay(int delay_ms);

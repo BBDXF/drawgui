@@ -10,7 +10,9 @@
 #include "abi_impl.h"
 #include "abi_internal.h"
 #include "drawgui/theme/token_ids.generated.h"
+#include "drawgui/render/font_catalog.h"
 #include "res/respack.h"
+#include "theme/mini_json.h"
 
 namespace dg::abi {
 namespace {
@@ -153,6 +155,24 @@ std::int32_t app_apply_theme_pair(dg_app_t* app, const char* location) {
   std::int32_t result = DG_ERR_OK;
   if (rt == LocResult::kOk) {
     result = app_set_tokens(app, tokens.data(), static_cast<std::uint32_t>(tokens.size()));
+    // theme.json "fonts": ["fonts/Brand.ttf", ...] - font files relative to the pair directory.
+    if (const auto doc = dg::mini_json::parse(tokens); doc) {
+      const dg::mini_json::Value* list = doc.value().find("fonts");
+      const dg::mini_json::Array* files = list != nullptr ? list->as_array() : nullptr;
+      for (const dg::mini_json::Value& item : files != nullptr ? *files : dg::mini_json::Array{}) {
+        const std::string* rel = item.as_string();
+        if (rel == nullptr || rel->empty() || rel->find("..") != std::string::npos ||
+            (*rel)[0] == '/' || (*rel)[0] == '\\') {
+          set_last_error("dg_app_apply_theme_pair: 'fonts' entries must be relative paths");
+          result = DG_ERR_INVALID_ARGUMENT;
+          continue;
+        }
+        const std::int32_t f = app_add_font_file(app, (base + "/" + *rel).c_str(), "");
+        if (f != DG_ERR_OK && result == DG_ERR_OK) {
+          result = f == DG_ERR_NOT_FOUND ? DG_ERR_INVALID_ARGUMENT : f;
+        }
+      }
+    }
   }
   if (rc == LocResult::kOk) {
     const std::int32_t r = app_load_stylesheet(app, css.c_str(), DG_STYLE_LAYER_THEME);
@@ -177,6 +197,139 @@ std::int32_t app_get_token_color(dg_app_t* app, std::uint32_t token_id, std::uin
   }
   *out_argb = color->argb();
   return DG_ERR_OK;
+}
+
+namespace {
+// Two-trip text out (dg_node_get_text()'s shape).
+std::int32_t copy_text_out(const std::string& text, char* buf, std::uint32_t cap,
+                           std::uint32_t* out_len) {
+  if (cap > 0 && buf == nullptr) {
+    return DG_ERR_INVALID_ARGUMENT;
+  }
+  if (out_len != nullptr) {
+    *out_len = static_cast<std::uint32_t>(text.size());
+  }
+  if (cap > 0) {
+    std::copy_n(text.data(), std::min<std::size_t>(cap, text.size()), buf);
+  }
+  return DG_ERR_OK;
+}
+
+constexpr std::uintmax_t kMaxFontFileBytes = 64U << 20;
+
+// A font file location: pack-relative path first, then a file-system path.
+LocResult read_font_location(const char* location, std::vector<std::uint8_t>& out,
+                             std::string& error) {
+  if (location == nullptr || *location == '\0') {
+    error = "empty location";
+    return LocResult::kBad;
+  }
+  if (dg::res::safe_path(location)) {
+    std::string e;
+    if (auto data = dg::res::read(location, e)) {
+      if (data->size() > kMaxFontFileBytes) {
+        error = std::string(location) + ": exceeds 64 MiB";
+        return LocResult::kTooBig;
+      }
+      out = std::move(*data);
+      return LocResult::kOk;
+    }
+  }
+  std::error_code ec;
+  const std::filesystem::path path(location);
+  if (!std::filesystem::is_regular_file(path, ec)) {
+    error = std::string(location) + ": not found";
+    return LocResult::kMissing;
+  }
+  const std::uintmax_t size = std::filesystem::file_size(path, ec);
+  if (ec) {
+    error = std::string(location) + ": unreadable";
+    return LocResult::kBad;
+  }
+  if (size > kMaxFontFileBytes) {
+    error = std::string(location) + ": exceeds 64 MiB";
+    return LocResult::kTooBig;
+  }
+  std::ifstream in(path, std::ios::binary);
+  out.assign(static_cast<std::size_t>(size), 0);
+  if (!in.read(reinterpret_cast<char*>(out.data()), static_cast<std::streamsize>(size))) {
+    error = std::string(location) + ": unreadable";
+    return LocResult::kBad;
+  }
+  return LocResult::kOk;
+}
+}  // namespace
+
+std::int32_t app_add_font_data(dg_app_t* app, const void* data, std::uint32_t len,
+                               const char* family) {
+  AppImpl* impl = app_of(app);
+  if (impl == nullptr) {
+    return DG_ERR_INVALID_HANDLE;
+  }
+  if (data == nullptr || len == 0) {
+    set_last_error("dg_app_add_font_data: no font bytes");
+    return DG_ERR_INVALID_ARGUMENT;
+  }
+  const auto added =
+      impl->app.add_font_memory(data, len, family != nullptr ? std::string(family) : std::string());
+  if (!added) {
+    set_last_error("dg_app_add_font_data: " + added.error().message);
+    return DG_ERR_INVALID_ARGUMENT;
+  }
+  return DG_ERR_OK;
+}
+
+std::int32_t app_add_font_file(dg_app_t* app, const char* location, const char* family) {
+  AppImpl* impl = app_of(app);
+  if (impl == nullptr) {
+    return DG_ERR_INVALID_HANDLE;
+  }
+  std::vector<std::uint8_t> bytes;
+  std::string error;
+  const LocResult r = read_font_location(location, bytes, error);
+  if (r != LocResult::kOk) {
+    set_last_error("dg_app_add_font_file: " + error);
+    return loc_code(r);
+  }
+  const auto added = impl->app.add_font_memory(
+      bytes.data(), bytes.size(), family != nullptr ? std::string(family) : std::string());
+  if (!added) {
+    set_last_error(std::string("dg_app_add_font_file: ") + location + ": " + added.error().message);
+    return DG_ERR_INVALID_ARGUMENT;
+  }
+  return DG_ERR_OK;
+}
+
+std::int32_t app_get_font_warnings(dg_app_t* app, char* buf, std::uint32_t cap,
+                                   std::uint32_t* out_len) {
+  if (app_of(app) == nullptr) {
+    return DG_ERR_INVALID_HANDLE;
+  }
+  return copy_text_out(dg::FontCatalog::warnings(), buf, cap, out_len);
+}
+
+std::int32_t app_set_font_warnings(dg_app_t* app, std::int32_t stderr_enabled) {
+  if (app_of(app) == nullptr) {
+    return DG_ERR_INVALID_HANDLE;
+  }
+  dg::FontCatalog::set_warnings_to_stderr(stderr_enabled != 0);
+  return DG_ERR_OK;
+}
+
+std::int32_t app_get_token_string(dg_app_t* app, std::uint32_t token_id, char* buf,
+                                  std::uint32_t cap, std::uint32_t* out_len) {
+  AppImpl* impl = app_of(app);
+  if (impl == nullptr) {
+    return DG_ERR_INVALID_HANDLE;
+  }
+  if (token_id > 0xFFFFU) {
+    return DG_ERR_INVALID_ARGUMENT;
+  }
+  const std::optional<std::string> text = impl->app.token_string(static_cast<std::uint16_t>(token_id));
+  if (!text.has_value()) {
+    return DG_ERR_NOT_FOUND;
+  }
+  return copy_text_out(*text, buf, cap, out_len);
 }
 
 std::int32_t app_clear_tokens(dg_app_t* app) {

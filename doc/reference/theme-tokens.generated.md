@@ -92,3 +92,5 @@ on every change, never edited directly.
 | 79 | `color.on-primary-subtle` | color | color | Text/icon colour painted on top of color.primary-subtle. |
 | 80 | `color.surface-raised` | color | color | Surface one elevation step above color.surface (cards, panels on the page). |
 | 81 | `color.surface-overlay` | color | color | Slightly translucent surface of popups, menus and dialogs. |
+| 82 | `font.family` | string | font | Default UI font-family list (comma separated candidates; the first installed one is used; "system-ui" = the OS UI font). Use as `font-family: var(--font-family)`. |
+| 83 | `font.family-mono` | string | font | Monospace font-family list for code and numbers. Use as `font-family: var(--font-family-mono)`. |

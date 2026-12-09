@@ -937,6 +937,8 @@ export const token = {
   'color.on-primary-subtle': 79,
   'color.surface-raised': 80,
   'color.surface-overlay': 81,
+  'font.family': 82,
+  'font.family-mono': 83,
 } as const;
 
 export declare namespace DrawguiAbi {
@@ -962,7 +964,13 @@ export declare namespace DrawguiAbi {
   // actually has) when this machine has no such family - never a silent
   // substitution (FontCatalog::add()'s own contract). The FIRST family ever added
   // successfully, on any app, becomes DG_NODE_TYPE_LABEL's engine-chosen default
-  // font.
+  // font. ABI 0.45: an app that never calls this still gets the OS default UI
+  // font registered as its default family (at its first dg_window_create()); an
+  // empty / "system-ui" family is that font (chosen per platform and system
+  // language, Latin + CJK from one family where the OS has one); `family` may be
+  // a comma list (the first that exists wins); and a missing family keeps
+  // DG_ERR_INVALID_ARGUMENT but ALSO prints a one-line stderr warning once
+  // (dg_app_get_font_warnings()) while the OS default stays the default font.
   function dg_app_add_font(app: dg_app_t | null, directory: string | null, family: string | null): number;
   // Opens one window immediately, filled with opts->background_argb until the
   // first frame paints. ABI 0.39: a `background_argb` with alpha 0 means the
@@ -1151,6 +1159,40 @@ export declare namespace DrawguiAbi {
   // app token overrides. DG_ERR_NOT_FOUND for an unknown or non-colour token. Use
   // it to match app chrome to the theme.
   function dg_app_get_token_color(app: dg_app_t | null, token_id: number, out_argb: Uint32Array | null): number;
+  // ABI 0.45: registers a font file (TrueType/OpenType/TTC) from a LOCATION -
+  // resolved like dg_app_load_stylesheet_file(): a pack-relative path
+  // ("fonts/Brand.ttf") through the mounted packs / the builtin pack (embedded,
+  // zip, dir), else a file-system path - under the family name `family`
+  // (NULL/empty = the font's own family name). The family is then usable by
+  // DG_PROP_FONT_FAMILY / `font-family` exactly like a system family and
+  // overrides a system family of the same name; several files under one name
+  // become that family's styles (regular + bold). Works with the OS font manager
+  // and with a dg_app_add_font() directory alike. The first font an app registers
+  // becomes its default font. Max 64 MiB. DG_ERR_NOT_FOUND when nothing is there,
+  // DG_ERR_INVALID_ARGUMENT (dg_last_error() names the reason) for an over-size
+  // file or a file that is not a font.
+  function dg_app_add_font_file(app: dg_app_t | null, location: string | null, family: string | null): number;
+  // ABI 0.45: dg_app_add_font_file() from memory: `len` bytes of a
+  // TrueType/OpenType/TTC font (copied) registered under `family` (NULL/empty =
+  // the font's own name). DG_ERR_INVALID_ARGUMENT for null/empty data or bytes
+  // that are not a font.
+  function dg_app_add_font_data(app: dg_app_t | null, data: ArrayBufferView | null, len: number, family: string | null): number;
+  // ABI 0.45: the font warnings so far (process wide), one `drawgui: font family
+  // "X" not found; using "Y"` line per missing family name (reported once per
+  // name: from dg_app_add_font(), a node's font_family or a stylesheet
+  // font-family / font token naming no installed family). dg_node_get_text()'s
+  // two-trip shape; empty when none.
+  function dg_app_get_font_warnings(app: dg_app_t | null, buf: Uint8Array | null, cap: number, out_len: Uint32Array | null): number;
+  // ABI 0.45: 0 silences the one-line stderr font warnings (they are still
+  // collected for dg_app_get_font_warnings()); non-zero turns them back on.
+  // Default on, unless the environment variable DG_FONT_WARN=0.
+  function dg_app_set_font_warnings(app: dg_app_t | null, stderr_enabled: number): number;
+  // ABI 0.45: the resolved text of string token `token_id` (DG_TOKEN_FONT_FAMILY,
+  // DG_TOKEN_FONT_FAMILY_MONO) for the active theme and the app token overrides,
+  // dg_node_get_text()'s two-trip shape. String tokens are variant-independent
+  // (theme.json "base") and switch with the theme. DG_ERR_NOT_FOUND for an
+  // unknown or non-string token.
+  function dg_app_get_token_string(app: dg_app_t | null, token_id: number, buf: Uint8Array | null, cap: number, out_len: Uint32Array | null): number;
   // ABI 0.35: drops every dg_app_set_tokens() override (back to the active theme)
   // and repaints; hot reload = clear, then set again.
   function dg_app_clear_tokens(app: dg_app_t | null): number;

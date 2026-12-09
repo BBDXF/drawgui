@@ -16,6 +16,8 @@ inline constexpr char kBuiltinThemeJson[] = R"DGTHEMEJSON(
   "schema_version": 1,
   "name": "Fluent 2",
   "base": {
+    "font.family": "system-ui",
+    "font.family-mono": "Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono, monospace",
     "radius.sm": 4,
     "radius.md": 8,
     "radius.lg": 8,
