@@ -797,6 +797,43 @@ TEST_SUITE("abi style and paint properties") {
     CHECK(hidden != shown);
     CHECK(shown == shot(30));   // the right part is painted like the left: the whole backdrop, not a column's worth
   }
+  TEST_CASE("composed control wrappers (switch/checkbox/radio/slider/progress) are transparent over a coloured parent") {
+    const Reg r;
+    const auto set = [](dg_node_t* n, std::uint16_t prop, std::uint32_t type, float num, std::uint32_t bits) {
+      dg_value v{};
+      v.size = sizeof(v);
+      v.type = type;
+      v.number = num;
+      v.bits = bits;
+      REQUIRE(dg_node_set_prop(n, prop, &v) == DG_ERR_OK);
+    };
+    set(r.root, DG_PROP_DIRECTION, DG_VALUE_ENUM, 0, DG_DIRECTION_COLUMN);
+    dg_node_t* parent = dg_create(r.root, DG_COMPONENT_BOX, nullptr, nullptr, 0);
+    set(parent, DG_PROP_DIRECTION, DG_VALUE_ENUM, 0, DG_DIRECTION_COLUMN);
+    set(parent, DG_PROP_WIDTH, DG_VALUE_LENGTH, 180, DG_LENGTH_UNIT_PX);
+    set(parent, DG_PROP_BACKGROUND_COLOR, DG_VALUE_COLOR, 0, 0xFFFF0000U);
+    for (const std::int32_t kind : {DG_COMPONENT_SWITCH, DG_COMPONENT_CHECKBOX, DG_COMPONENT_RADIO, DG_COMPONENT_SLIDER, DG_COMPONENT_PROGRESS}) {
+      dg_node_t* w = dg_create(parent, kind, nullptr, nullptr, 0);
+      set(w, DG_PROP_WIDTH, DG_VALUE_LENGTH, 170, DG_LENGTH_UNIT_PX);  // wider than track + label
+    }
+    for (int i = 0; i < 6; ++i) {
+      REQUIRE(dg_wait_events(r.app, 2) >= 0);
+      dg_event ev[8];
+      (void)dg_poll_events(r.app, ev, 8);
+    }
+    const char* png = dg_debug_capture_png(r.window);
+    REQUIRE(png != nullptr);
+    const std::vector<std::uint8_t> bytes(png, png + dg_debug_capture_png_len());
+    const auto img = dg::testing::decode_png(bytes);
+    REQUIRE(img.has_value());
+    // the right end of every wrapper row shows the parent's red, not an opaque surface fill
+    int red_rows = 0;
+    for (int y = 0; y < img->height; ++y) {
+      const std::uint8_t* p = &img->pixels[(static_cast<std::size_t>(y) * static_cast<std::size_t>(img->width) + 170) * 4];
+      if (p[0] > 200 && p[1] < 60 && p[2] < 60) ++red_rows;
+    }
+    CHECK(red_rows > 60);
+  }
 }
 
 }  // namespace abi_style

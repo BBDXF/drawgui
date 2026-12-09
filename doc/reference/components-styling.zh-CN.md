@@ -115,6 +115,14 @@ Label { color: var(--color-on-surface); }
 .row:hover .glyph { icon-color: var(--color-primary); }
 ```
 
+## 默认填充
+<a id="default-fills"></a>
+
+规则：**本身是“面”的组件默认不透明；包装器、容器和部件默认透明。** 两者都可以在样式表里覆盖。
+
+- **默认不透明**：普通 `box`（`color.surface`）、按钮、文本框 / 多行文本框、复选框 / 单选 / 开关的框体、下拉框、菜单栏、标签栏、提示、弹出层 / 菜单 / 对话框的面、窗口根、表头、表格 / 列表 / 树 / 网格的主体。
+- **默认透明**：`.dg-control-row`、`.dg-checkbox-row`、`.dg-radio-group`（开关 / 复选 / 单选的外层行）、`.dg-slider`、`.dg-progress`、`.dg-stack`、`.dg-splitter` 及其 `.pane`、`.dg-menu`、`.dg-dialog-host`、`.dg-tooltip-host`、`.dg-tabs` 及 `.panel`、对话框 `.body` / `.buttons`、菜单 `.item`、菜单栏 `.bar-item`、`.tab`、表格 `.row` / `.grid-row` / `.grid-cell`、`.indent`。悬停 / 选中规则仍会给它们上色。
+
 ## button
 <a id="button"></a>
 
