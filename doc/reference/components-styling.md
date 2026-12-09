@@ -115,6 +115,14 @@ Example:
 .row:hover .glyph { icon-color: var(--color-primary); }
 ```
 
+## Default fills
+<a id="default-fills"></a>
+
+Rule: **a component that is a surface is opaque; a wrapper, container or part is transparent.** Override either way in a stylesheet.
+
+- **Opaque by default**: plain `box` (`color.surface`), button, text field / text area, checkbox / radio / switch boxes, dropdown, menubar, tab bar, tooltip, popups / menus / dialog surfaces, the window root, table header, table / list / tree / grid bodies.
+- **Transparent by default**: `.dg-control-row`, `.dg-checkbox-row`, `.dg-radio-group` (switch / checkbox / radio wrappers), `.dg-slider`, `.dg-progress`, `.dg-stack`, `.dg-splitter` and its `.pane`, `.dg-menu`, `.dg-dialog-host`, `.dg-tooltip-host`, `.dg-tabs` and `.panel`, dialog `.body` / `.buttons`, menu `.item`, menubar `.bar-item`, `.tab`, table `.row` / `.grid-row` / `.grid-cell`, `.indent`. Hover / selected rules still fill them.
+
 ## button
 <a id="button"></a>
 

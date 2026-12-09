@@ -14,6 +14,14 @@ namespace {
 // tokens (var(--color-primary) == token "color.primary"). Layout sizes stay in
 // the components' defaults; this is only the visuals.
 constexpr std::string_view kDefaultSheet = R"CSS(
+/* ---- Default fills: wrappers / parts are transparent ----
+   A plain box paints an opaque color.surface fill; composed wrappers, layout containers and non-surface
+   parts must not, or they show as a rectangle on a hovered/selected/zebra row or coloured parent behind
+   them. Listed FIRST so every later rule (hover, selected, part fills) and any user rule wins. */
+.dg-control-row, .dg-checkbox-row, .dg-radio-group, .dg-slider, .dg-progress, .dg-stack,
+.dg-splitter, .dg-splitter .pane, .dg-menu, .dg-dialog-host, .dg-tooltip-host, .dg-tabs, .dg-tabs .panel,
+.dg-dialog .body, .dg-dialog .buttons, .dg-menu-popup .item, .dg-menubar .bar-item, .tab,
+.row, .grid-row, .grid-cell, .indent { background: transparent; }
 /* ---- Popup layer (POPUP kind) ---- */
 .dg-popup { background: var(--color-surface); color: var(--color-on-surface);
             border: var(--size-border-width) solid var(--color-border-strong);
