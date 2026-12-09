@@ -108,6 +108,7 @@ event_kind.CLOSE=54
 event_kind.SORT=55
 event_kind.RESIZE=56
 event_kind.USER_BASE=4096
+event_kind.TRAY_ACTIVATE=58
 event_kind.FOCUS=57
 file_dialog_status.OK=0
 file_dialog_status.CANCELED=1
@@ -374,6 +375,10 @@ dg_window_set_resizable: int32_t(dg_window_t*,int32_t)
 dg_window_set_min_size: int32_t(dg_window_t*,int32_t,int32_t)
 dg_window_set_max_size: int32_t(dg_window_t*,int32_t,int32_t)
 dg_window_set_icon: int32_t(dg_window_t*,const void*,int32_t,int32_t,uint32_t,uint32_t)
+dg_app_tray_create: int32_t(dg_app_t*,const void*,int32_t,int32_t,uint32_t,uint32_t,const char*)
+dg_app_tray_set_tooltip: int32_t(dg_app_t*,const char*)
+dg_app_tray_set_menu: int32_t(dg_app_t*,const char*)
+dg_app_tray_destroy: int32_t(dg_app_t*)
 dg_window_get_state: int32_t(dg_window_t*)
 dg_debug_get_cursor: int32_t(dg_window_t*)
 dg_node_focus: int32_t(dg_node_t*)

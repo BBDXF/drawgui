@@ -1084,9 +1084,26 @@ bool poll_image_loads(AppImpl& impl) {
   return done > 0;
 }
 
+// Tray menu activations (the SDL callbacks ran inside the last pump) -> events.
+bool poll_tray(AppImpl& impl) {
+  const auto taken = impl.app.window_manager().take_tray_activations();
+  for (const auto& t : taken) {
+    dg_event out{};
+    out.size = sizeof(dg_event);
+    out.kind = DG_EVENT_TRAY_ACTIVATE;
+    out.item = -1;
+    out.column = -1;
+    out.index = t.id;
+    out.value = t.checked ? 1.0 : 0.0;
+    impl.pending_events.push_back(out);
+  }
+  return !taken.empty();
+}
+
 void drain_events(AppImpl& impl) {
   poll_image_loads(impl);
   append_events(impl, impl.app.poll());
+  poll_tray(impl);
 }
 
 // A NodeSlot for `slot`: a recycled one (lazy rows trimmed earlier) or a new one.
@@ -1705,6 +1722,7 @@ std::int32_t wait_events(dg_app_t* app, std::int32_t timeout_ms) {
   poll_image_loads(*impl);
   if (const int wake = ovl_wake_ms(*impl); wake >= 0) timeout_ms = timeout_ms < 0 ? wake : std::min(timeout_ms, wake);
   append_events(*impl, impl->app.pump(timeout_ms));
+  poll_tray(*impl);
   if (poll_image_loads(*impl)) {
     // A completion arrived while blocked: paint it now rather than at the
     // host's next wait.
@@ -2935,6 +2953,78 @@ std::int32_t app_get_clipboard_text(dg_app_t* app, char* buf, std::uint32_t cap,
     return DG_ERR_INVALID_ARGUMENT;
   }
   (void)copy_out_text(impl->app.window_manager().get_clipboard_text(), buf, cap, out_len);
+  return DG_ERR_OK;
+}
+
+std::int32_t app_tray_create(dg_app_t* app, const void* pixels, std::int32_t width,
+                             std::int32_t height, std::uint32_t row_bytes, std::uint32_t format,
+                             const char* tooltip) {
+  AppImpl* impl = resolve_app(app);
+  if (impl == nullptr) {
+    set_last_error("dg_app_tray_create: invalid app handle");
+    return DG_ERR_INVALID_HANDLE;
+  }
+  if (pixels == nullptr || width <= 0 || height <= 0 ||
+      row_bytes < static_cast<std::uint64_t>(width) * 4U ||
+      (format != DG_PIXEL_FORMAT_RGBA8888 && format != DG_PIXEL_FORMAT_BGRA8888)) {
+    set_last_error("dg_app_tray_create: bad pixels, size or format");
+    return DG_ERR_INVALID_ARGUMENT;
+  }
+  const dg::ImageView icon{static_cast<const std::uint8_t*>(pixels), width, height, row_bytes,
+                           format == DG_PIXEL_FORMAT_RGBA8888 ? dg::PixelFormat::kRgba8888
+                                                              : dg::PixelFormat::kBgra8888};
+  const auto r = impl->app.window_manager().tray_create(icon, tooltip != nullptr ? tooltip : "");
+  if (!r) {
+    set_last_error("dg_app_tray_create: " + r.error().message);
+    return r.error().message.rfind("tray_create: a tray", 0) == 0 ||
+                   r.error().message.rfind("tray_create: the icon", 0) == 0
+               ? DG_ERR_INVALID_ARGUMENT
+               : DG_ERR_UNSUPPORTED;
+  }
+  return DG_ERR_OK;
+}
+
+std::int32_t app_tray_set_tooltip(dg_app_t* app, const char* tooltip) {
+  AppImpl* impl = resolve_app(app);
+  if (impl == nullptr) {
+    set_last_error("dg_app_tray_set_tooltip: invalid app handle");
+    return DG_ERR_INVALID_HANDLE;
+  }
+  const auto r = impl->app.window_manager().tray_set_tooltip(tooltip != nullptr ? tooltip : "");
+  if (!r) {
+    set_last_error("dg_app_tray_set_tooltip: " + r.error().message);
+    return DG_ERR_NOT_APPLICABLE;
+  }
+  return DG_ERR_OK;
+}
+
+std::int32_t app_tray_set_menu(dg_app_t* app, const char* items) {
+  AppImpl* impl = resolve_app(app);
+  if (impl == nullptr) {
+    set_last_error("dg_app_tray_set_menu: invalid app handle");
+    return DG_ERR_INVALID_HANDLE;
+  }
+  if (items == nullptr) {
+    set_last_error("dg_app_tray_set_menu: items must not be null");
+    return DG_ERR_INVALID_ARGUMENT;
+  }
+  const auto r = impl->app.window_manager().tray_set_menu(items);
+  if (!r) {
+    set_last_error("dg_app_tray_set_menu: " + r.error().message);
+    return r.error().message == "no tray icon" ? DG_ERR_NOT_APPLICABLE
+           : r.error().message.rfind("tray_set_menu: malformed", 0) == 0 ? DG_ERR_INVALID_ARGUMENT
+                                                                        : DG_ERR_UNSUPPORTED;
+  }
+  return DG_ERR_OK;
+}
+
+std::int32_t app_tray_destroy(dg_app_t* app) {
+  AppImpl* impl = resolve_app(app);
+  if (impl == nullptr) {
+    set_last_error("dg_app_tray_destroy: invalid app handle");
+    return DG_ERR_INVALID_HANDLE;
+  }
+  impl->app.window_manager().tray_destroy();
   return DG_ERR_OK;
 }
 

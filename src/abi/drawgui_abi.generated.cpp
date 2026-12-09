@@ -1037,6 +1037,69 @@ extern "C" DG_EXPORT int32_t dg_window_set_icon(dg_window_t* window, const void*
   }
 }
 
+extern "C" DG_EXPORT int32_t dg_app_tray_create(dg_app_t* app, const void* pixels,
+                                                int32_t width, int32_t height,
+                                                uint32_t row_bytes, uint32_t format,
+                                                const char* tooltip) {
+  try {
+    return dg::abi::app_tray_create(app, pixels, width, height, row_bytes, format, tooltip);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_app_tray_create: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_app_tray_create: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_app_tray_create: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_app_tray_set_tooltip(dg_app_t* app, const char* tooltip) {
+  try {
+    return dg::abi::app_tray_set_tooltip(app, tooltip);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_app_tray_set_tooltip: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_app_tray_set_tooltip: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_app_tray_set_tooltip: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_app_tray_set_menu(dg_app_t* app, const char* items) {
+  try {
+    return dg::abi::app_tray_set_menu(app, items);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_app_tray_set_menu: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_app_tray_set_menu: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_app_tray_set_menu: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_app_tray_destroy(dg_app_t* app) {
+  try {
+    return dg::abi::app_tray_destroy(app);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_app_tray_destroy: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_app_tray_destroy: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_app_tray_destroy: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
 extern "C" DG_EXPORT int32_t dg_window_get_state(dg_window_t* window) {
   try {
     return dg::abi::window_get_state(window);

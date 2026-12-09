@@ -612,6 +612,15 @@ void apply_initial_scale(OwnedWindow& entry, const WindowSpec& spec) {
 // unique_ptr is null - releases nothing, and the moved-to one releases
 // everything exactly once.
 namespace {
+// Userdata of one tray entry callback (see WindowManager::tray_set_menu()).
+struct TrayCb {
+  std::vector<WindowManager::TrayActivation>* sink = nullptr;
+  Uint32 event_type = 0;
+  std::int32_t id = 0;
+};
+}  // namespace
+
+namespace {
 // File-dialog results from SDL's callback thread (see WindowManager::Impl).
 struct DialogMailbox {
   std::mutex mutex;
@@ -628,6 +637,9 @@ struct WindowManager::Impl {
   Impl& operator=(Impl&&) = delete;
 
   ~Impl() {
+    if (tray != nullptr) {
+      SDL_DestroyTray(tray);
+    }
     for (const OwnedWindow& owned : windows) {
       SDL_DestroyWindow(owned.window);
     }
@@ -1106,6 +1118,10 @@ struct WindowManager::Impl {
   // A registered SDL event type for wake()/post_user_event(), 0 if SDL had
   // none left. Written once in create(), read from any thread afterwards.
   Uint32 user_event_type = 0;
+  // System tray (main thread only; callbacks run inside SDL_PumpEvents).
+  SDL_Tray* tray = nullptr;
+  std::vector<std::unique_ptr<TrayCb>> tray_cbs;
+  std::vector<WindowManager::TrayActivation> tray_events;
   static constexpr Sint32 kWakeCode = 1;
   static constexpr Sint32 kPayloadCode = 2;
   static constexpr Sint32 kDialogCode = 3;
@@ -2123,6 +2139,219 @@ Expected<void, WindowError> WindowManager::present(WindowId id, const ImageView&
     return Unexpected{WindowError{sdl_failure("SDL_UpdateWindowSurfaceRects")}};
   }
   return {};
+}
+
+
+// -- System tray -----------------------------------------------------------
+
+namespace {
+
+SDL_Surface* make_surface(const ImageView& icon) {
+  SDL_Surface* surface = SDL_CreateSurface(icon.width, icon.height, SDL_PIXELFORMAT_ARGB8888);
+  if (surface == nullptr) {
+    return nullptr;
+  }
+  const auto row_span = static_cast<std::size_t>(icon.width) * kBytesPerPixel;
+  auto* destination = static_cast<std::uint8_t*>(surface->pixels);
+  for (int row = 0; row < icon.height; ++row) {
+    const std::uint8_t* source = icon.pixels + (static_cast<std::size_t>(row) * icon.row_bytes);
+    std::uint8_t* target = destination + (static_cast<std::size_t>(row) * static_cast<std::size_t>(surface->pitch));
+    std::memcpy(target, source, row_span);
+    if (icon.format == PixelFormat::kRgba8888) {
+      for (std::size_t px = 0; px < row_span; px += kBytesPerPixel) {
+        std::swap(target[px], target[px + 2]);
+      }
+    }
+  }
+  return surface;
+}
+
+struct TrayItem {
+  std::int32_t id = 0;
+  std::string label;  // empty + separator
+  bool separator = false;
+  bool checkbox = false;
+  bool checked = false;
+  bool disabled = false;
+  std::vector<TrayItem> children;
+};
+
+// Parses the line format into a forest; nullopt on a malformed line.
+bool parse_tray_items(std::string_view text, std::vector<TrayItem>& roots) {
+  std::vector<TrayItem*> stack;  // stack[d] = last item of depth d
+  std::size_t pos = 0;
+  while (pos < text.size()) {
+    std::size_t end = text.find('\n', pos);
+    if (end == std::string_view::npos) {
+      end = text.size();
+    }
+    std::string_view line = text.substr(pos, end - pos);
+    pos = end + 1;
+    if (!line.empty() && line.back() == '\r') {
+      line.remove_suffix(1);
+    }
+    if (line.empty()) {
+      continue;
+    }
+    const std::size_t t1 = line.find('\t');
+    if (t1 == std::string_view::npos || t1 == 0) {
+      return false;
+    }
+    TrayItem item;
+    for (const char c : line.substr(0, t1)) {
+      if (c < '0' || c > '9' || item.id > 100000000) {
+        return false;
+      }
+      item.id = item.id * 10 + (c - '0');
+    }
+    std::string_view label = line.substr(t1 + 1);
+    std::string_view flags;
+    if (const std::size_t t2 = label.find('\t'); t2 != std::string_view::npos) {
+      flags = label.substr(t2 + 1);
+      label = label.substr(0, t2);
+    }
+    std::size_t depth = 0;
+    while (depth < label.size() && label[depth] == '>') {
+      ++depth;
+    }
+    label.remove_prefix(depth);
+    if (depth > stack.size()) {
+      return false;
+    }
+    item.separator = label == "-";
+    item.label = std::string(label);
+    for (const char f : flags) {
+      item.checkbox |= f == 'c' || f == 'x';
+      item.checked |= f == 'x';
+      item.disabled |= f == 'd';
+    }
+    stack.resize(depth);
+    std::vector<TrayItem>& siblings = depth == 0 ? roots : stack[depth - 1]->children;
+    siblings.push_back(std::move(item));
+    stack.push_back(&siblings.back());
+  }
+  return true;
+}
+
+}  // namespace
+
+Expected<void, WindowError> WindowManager::tray_create(const ImageView& icon,
+                                                       std::string_view tooltip) {
+  if (impl_->tray != nullptr) {
+    return Unexpected{WindowError{"tray_create: a tray icon already exists"}};
+  }
+  if (icon.pixels == nullptr || icon.width <= 0 || icon.height <= 0 ||
+      icon.row_bytes < static_cast<std::size_t>(icon.width) * kBytesPerPixel) {
+    return Unexpected{WindowError{"tray_create: the icon image is empty or malformed"}};
+  }
+  const std::string_view driver = SDL_GetCurrentVideoDriver() != nullptr
+                                      ? std::string_view(SDL_GetCurrentVideoDriver())
+                                      : std::string_view();
+  if (driver == "dummy" || driver == "offscreen") {
+    return Unexpected{WindowError{"tray_create: the headless video driver has no system tray"}};
+  }
+  SDL_Surface* surface = make_surface(icon);
+  if (surface == nullptr) {
+    return Unexpected{WindowError{sdl_failure("SDL_CreateSurface")}};
+  }
+  const std::string tip(tooltip);
+  impl_->tray = SDL_CreateTray(surface, tip.empty() ? nullptr : tip.c_str());
+  SDL_DestroySurface(surface);
+  if (impl_->tray == nullptr) {
+    return Unexpected{WindowError{sdl_failure("SDL_CreateTray")}};
+  }
+  return {};
+}
+
+Expected<void, WindowError> WindowManager::tray_set_tooltip(std::string_view tooltip) {
+  if (impl_->tray == nullptr) {
+    return Unexpected{WindowError{"no tray icon"}};
+  }
+  const std::string tip(tooltip);
+  SDL_SetTrayTooltip(impl_->tray, tip.c_str());
+  return {};
+}
+
+namespace {
+
+void tray_entry_clicked(void* userdata, SDL_TrayEntry* entry) {
+  auto* cb = static_cast<TrayCb*>(userdata);
+  cb->sink->push_back({cb->id, SDL_GetTrayEntryChecked(entry)});
+  if (cb->event_type != 0) {
+    SDL_Event wake{};
+    wake.type = cb->event_type;
+    wake.user.code = 1;  // Impl::kWakeCode
+    SDL_PushEvent(&wake);
+  }
+}
+
+void build_tray_menu(std::vector<std::unique_ptr<TrayCb>>& cbs,
+                     std::vector<WindowManager::TrayActivation>* sink, Uint32 event_type,
+                     SDL_TrayMenu* menu, const std::vector<TrayItem>& items) {
+  int pos = 0;
+  for (const TrayItem& item : items) {
+    SDL_TrayEntryFlags flags = 0;
+    if (item.separator) {
+      (void)SDL_InsertTrayEntryAt(menu, pos++, nullptr, 0);
+      continue;
+    }
+    flags |= item.children.empty() ? (item.checkbox ? SDL_TRAYENTRY_CHECKBOX : SDL_TRAYENTRY_BUTTON)
+                                   : SDL_TRAYENTRY_SUBMENU;
+    flags |= item.disabled ? SDL_TRAYENTRY_DISABLED : 0;
+    flags |= (item.checkbox && item.checked && item.children.empty()) ? SDL_TRAYENTRY_CHECKED : 0;
+    SDL_TrayEntry* entry = SDL_InsertTrayEntryAt(menu, pos++, item.label.c_str(), flags);
+    if (entry == nullptr) {
+      continue;
+    }
+    if (!item.children.empty()) {
+      if (SDL_TrayMenu* sub = SDL_CreateTraySubmenu(entry)) {
+        build_tray_menu(cbs, sink, event_type, sub, item.children);
+      }
+    } else {
+      cbs.push_back(std::make_unique<TrayCb>(TrayCb{sink, event_type, item.id}));
+      SDL_SetTrayEntryCallback(entry, tray_entry_clicked, cbs.back().get());
+    }
+  }
+}
+
+}  // namespace
+
+Expected<void, WindowError> WindowManager::tray_set_menu(std::string_view items) {
+  if (impl_->tray == nullptr) {
+    return Unexpected{WindowError{"no tray icon"}};
+  }
+  std::vector<TrayItem> roots;
+  if (!parse_tray_items(items, roots)) {
+    return Unexpected{WindowError{"tray_set_menu: malformed items (id<TAB>label[<TAB>flags])"}};
+  }
+  SDL_TrayMenu* menu = SDL_GetTrayMenu(impl_->tray);
+  if (menu == nullptr) {
+    menu = SDL_CreateTrayMenu(impl_->tray);
+  }
+  if (menu == nullptr) {
+    return Unexpected{WindowError{sdl_failure("SDL_CreateTrayMenu")}};
+  }
+  int count = 0;
+  const SDL_TrayEntry** existing = SDL_GetTrayEntries(menu, &count);
+  for (int i = count - 1; existing != nullptr && i >= 0; --i) {
+    SDL_RemoveTrayEntry(const_cast<SDL_TrayEntry*>(existing[i]));
+  }
+  impl_->tray_cbs.clear();
+  build_tray_menu(impl_->tray_cbs, &impl_->tray_events, impl_->user_event_type, menu, roots);
+  return {};
+}
+
+void WindowManager::tray_destroy() {
+  if (impl_->tray != nullptr) {
+    SDL_DestroyTray(impl_->tray);
+    impl_->tray = nullptr;
+  }
+  impl_->tray_cbs.clear();
+  impl_->tray_events.clear();
+}
+
+std::vector<WindowManager::TrayActivation> WindowManager::take_tray_activations() {
+  return std::exchange(impl_->tray_events, {});
 }
 
 }  // namespace dg

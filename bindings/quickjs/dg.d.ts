@@ -180,6 +180,10 @@ export function dg_window_set_resizable(window: dg_window_t | null, resizable: n
 export function dg_window_set_min_size(window: dg_window_t | null, width: number, height: number): number;
 export function dg_window_set_max_size(window: dg_window_t | null, width: number, height: number): number;
 export function dg_window_set_icon(window: dg_window_t | null, pixels: ArrayBuffer | ArrayBufferView | null, width: number, height: number, row_bytes: number, format: number): number;
+export function dg_app_tray_create(app: dg_app_t | null, pixels: ArrayBuffer | ArrayBufferView | null, width: number, height: number, row_bytes: number, format: number, tooltip: string | null): number;
+export function dg_app_tray_set_tooltip(app: dg_app_t | null, tooltip: string | null): number;
+export function dg_app_tray_set_menu(app: dg_app_t | null, items: string | null): number;
+export function dg_app_tray_destroy(app: dg_app_t | null): number;
 export function dg_window_get_state(window: dg_window_t | null): number;
 export function dg_debug_get_cursor(window: dg_window_t | null): number;
 export function dg_node_focus(node: dg_node_t | null): number;

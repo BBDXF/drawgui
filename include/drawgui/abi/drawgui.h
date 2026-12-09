@@ -37,13 +37,13 @@
 extern "C" {
 #endif
 
-/* MAJOR<<16 | MINOR. Current build: 0.41
+/* MAJOR<<16 | MINOR. Current build: 0.42
  * (design.md section 5.8 decision 4). Compare dg_abi_version() against
  * this at link time if the two might disagree (a plugin scenario);
  * this project's own examples do not, because they always link the
  * library they were built against. */
 #define DG_ABI_VERSION_MAJOR 0u
-#define DG_ABI_VERSION_MINOR 41u
+#define DG_ABI_VERSION_MINOR 42u
 
 /* -- Opaque handle types --------------------------------------------------- */
 
@@ -818,6 +818,11 @@ struct dg_theme_err {
 /* under a name that is not already a built-in event; raised with */
 /* dg_component_emit(). */
 #define DG_EVENT_USER_BASE 4096u
+/* ABI 0.42: a system-tray menu entry (dg_app_tray_set_menu()) was chosen. */
+/* `index` is the entry id; `value` is the new checked state (0/1) of a checkbox */
+/* entry, else 0. `window`/`node` are null. SDL has no tray-icon click event: */
+/* apps should offer a Show-window entry. */
+#define DG_EVENT_TRAY_ACTIVATE 58u
 /* ABI 0.20 shared component event: a component gained focus (shared kind; see */
 /* also FOCUS_CHANGED). */
 #define DG_EVENT_FOCUS 57u
@@ -2544,6 +2549,34 @@ DG_EXPORT int32_t dg_window_set_max_size(dg_window_t* window, int32_t width, int
 /* reason in dg_last_error(). */
 DG_EXPORT int32_t dg_window_set_icon(dg_window_t* window, const void* pixels, int32_t width,
                                      int32_t height, uint32_t row_bytes, uint32_t format);
+
+/* ABI 0.42: creates the app's system-tray icon from 32-bit pixels with straight */
+/* alpha (DG_PIXEL_FORMAT_*, copied; about 32-64 px square), `tooltip` may be */
+/* null. One tray per app. DG_ERR_INVALID_ARGUMENT for bad pixels/size/format or */
+/* when a tray already exists. DG_ERR_UNSUPPORTED when no tray is available */
+/* (headless dummy driver, Linux without GTK3 + AppIndicator/StatusNotifier, */
+/* ...), with the reason in dg_last_error() - treat it as normal and keep a */
+/* window or exit path. */
+DG_EXPORT int32_t dg_app_tray_create(dg_app_t* app, const void* pixels, int32_t width,
+                                     int32_t height, uint32_t row_bytes, uint32_t format,
+                                     const char* tooltip);
+
+/* ABI 0.42: replaces the tray tooltip (UTF-8). DG_ERR_NOT_APPLICABLE without a */
+/* tray. */
+DG_EXPORT int32_t dg_app_tray_set_tooltip(dg_app_t* app, const char* tooltip);
+
+/* ABI 0.42: replaces the tray menu. `items` is lines (LF) of */
+/* `id<TAB>label[<TAB>flags]`: id a non-negative integer (reported by */
+/* DG_EVENT_TRAY_ACTIVATE), label "-" a separator, N leading '>' make the entry */
+/* a child of the previous entry of depth N-1 (a submenu, which itself reports */
+/* nothing), flags any of c (checkbox), x (checked checkbox), d (disabled). */
+/* DG_ERR_INVALID_ARGUMENT for a malformed list, DG_ERR_NOT_APPLICABLE without a */
+/* tray. */
+DG_EXPORT int32_t dg_app_tray_set_menu(dg_app_t* app, const char* items);
+
+/* ABI 0.42: removes the tray icon (also done when the app is destroyed). */
+/* Harmless without a tray. */
+DG_EXPORT int32_t dg_app_tray_destroy(dg_app_t* app);
 
 /* ABI 0.2: the window's state as a non-negative bitmask of DG_WINDOW_STATE_* */
 /* (the same 'non-negative is data, negative is DG_ERR_*' convention as */

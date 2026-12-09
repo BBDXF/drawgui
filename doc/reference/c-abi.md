@@ -58,7 +58,7 @@ Error codes `DG_ERR_*`: `OK`, `OOM`, `INTERNAL`, `INVALID_ARGUMENT`, `INVALID_HA
 | Animation | `dg_node_animate`, `dg_node_set_transition`, `dg_animation_cancel`, `dg_app_set_reduced_motion` |
 | Theme/style | `dg_theme_load_pack` / `_load_dir` / `_load_memory` / `_set_variant` / `_override`, `dg_app_set_theme`, `dg_app_set_tokens`, `dg_app_load_stylesheet` |
 | Resource packs | `dg_res_mount_file` / `_memory` / `_dir`, `dg_res_unmount`, `dg_res_read` (see [resource-packs.md](../resource-packs.md)) |
-| Platform | `dg_window_show_open_file_dialog` / `_folder_dialog` / `_save_file_dialog`, `dg_app_set_clipboard_text` / `_get_clipboard_text`, `dg_app_set_tooltip_delay` |
+| Platform | `dg_window_show_open_file_dialog` / `_folder_dialog` / `_save_file_dialog`, `dg_app_set_clipboard_text` / `_get_clipboard_text`, `dg_app_set_tooltip_delay`, `dg_app_tray_create` / `_set_tooltip` / `_set_menu` / `_destroy` ([tray guide](../guide/tray.md)) |
 | Diagnostics | `dg_last_error`, `dg_dump_layout_tree` |
 | Testing (`dg_debug_*`, unstable surface) | `warp_pointer`, `post_pointer_button(_ex)`, `post_key`, `post_text_input`, `post_text_field_key`, `post_wheel`, `capture_png(_len)`, `get_cursor`, `node_count`, `trigger_exception`, `post_file_dialog_result` |
 

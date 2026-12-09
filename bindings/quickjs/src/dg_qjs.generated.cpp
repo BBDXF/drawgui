@@ -867,6 +867,55 @@ JSValue js_dg_window_set_icon(JSContext* ctx, JSValueConst, int argc, JSValueCon
   return JS_NewInt32(ctx, r_);
 }
 
+JSValue js_dg_app_tray_create(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_app_tray_create");
+  dg_app_t* app = nullptr;
+  if (!c.handle(0, "app", dgq::kApp, reinterpret_cast<void**>(&app))) return JS_EXCEPTION;
+  const void* pixels = nullptr;
+  size_t pixels__len = 0;
+  if (!c.bytes(1, "pixels", &pixels, &pixels__len)) return JS_EXCEPTION;
+  int32_t width = 0;
+  if (!c.i32(2, "width", &width)) return JS_EXCEPTION;
+  int32_t height = 0;
+  if (!c.i32(3, "height", &height)) return JS_EXCEPTION;
+  uint32_t row_bytes = 0;
+  if (!c.u32(4, "row_bytes", &row_bytes)) return JS_EXCEPTION;
+  uint32_t format = 0;
+  if (!c.u32(5, "format", &format)) return JS_EXCEPTION;
+  const char* tooltip = nullptr;
+  if (!c.str(6, "tooltip", &tooltip, nullptr)) return JS_EXCEPTION;
+  const auto r_ = dg_app_tray_create(app, pixels, width, height, row_bytes, format, tooltip);
+  return JS_NewInt32(ctx, r_);
+}
+
+JSValue js_dg_app_tray_set_tooltip(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_app_tray_set_tooltip");
+  dg_app_t* app = nullptr;
+  if (!c.handle(0, "app", dgq::kApp, reinterpret_cast<void**>(&app))) return JS_EXCEPTION;
+  const char* tooltip = nullptr;
+  if (!c.str(1, "tooltip", &tooltip, nullptr)) return JS_EXCEPTION;
+  const auto r_ = dg_app_tray_set_tooltip(app, tooltip);
+  return JS_NewInt32(ctx, r_);
+}
+
+JSValue js_dg_app_tray_set_menu(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_app_tray_set_menu");
+  dg_app_t* app = nullptr;
+  if (!c.handle(0, "app", dgq::kApp, reinterpret_cast<void**>(&app))) return JS_EXCEPTION;
+  const char* items = nullptr;
+  if (!c.str(1, "items", &items, nullptr)) return JS_EXCEPTION;
+  const auto r_ = dg_app_tray_set_menu(app, items);
+  return JS_NewInt32(ctx, r_);
+}
+
+JSValue js_dg_app_tray_destroy(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_app_tray_destroy");
+  dg_app_t* app = nullptr;
+  if (!c.handle(0, "app", dgq::kApp, reinterpret_cast<void**>(&app))) return JS_EXCEPTION;
+  const auto r_ = dg_app_tray_destroy(app);
+  return JS_NewInt32(ctx, r_);
+}
+
 JSValue js_dg_window_get_state(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   dgq::Call c(ctx, argc, argv, "dg_window_get_state");
   dg_window_t* window = nullptr;
@@ -2324,6 +2373,10 @@ const FunctionEntry kFunctions[] = {
     {"dg_window_set_min_size", js_dg_window_set_min_size, 3},
     {"dg_window_set_max_size", js_dg_window_set_max_size, 3},
     {"dg_window_set_icon", js_dg_window_set_icon, 6},
+    {"dg_app_tray_create", js_dg_app_tray_create, 7},
+    {"dg_app_tray_set_tooltip", js_dg_app_tray_set_tooltip, 2},
+    {"dg_app_tray_set_menu", js_dg_app_tray_set_menu, 2},
+    {"dg_app_tray_destroy", js_dg_app_tray_destroy, 1},
     {"dg_window_get_state", js_dg_window_get_state, 1},
     {"dg_debug_get_cursor", js_dg_debug_get_cursor, 1},
     {"dg_node_focus", js_dg_node_focus, 1},
@@ -2442,7 +2495,7 @@ const size_t kFunctionCount = sizeof(kFunctions) / sizeof(kFunctions[0]);
 
 const ConstEntry kConstants[] = {
     {"DG_ABI_VERSION_MAJOR", 0.0},
-    {"DG_ABI_VERSION_MINOR", 41.0},
+    {"DG_ABI_VERSION_MINOR", 42.0},
     {"DG_NODE_TYPE_BOX", 1.0},
     {"DG_NODE_TYPE_BUTTON", 2.0},
     {"DG_NODE_TYPE_LABEL", 3.0},
@@ -2518,6 +2571,7 @@ const ConstEntry kConstants[] = {
     {"DG_EVENT_SORT", 55.0},
     {"DG_EVENT_RESIZE", 56.0},
     {"DG_EVENT_USER_BASE", 4096.0},
+    {"DG_EVENT_TRAY_ACTIVATE", 58.0},
     {"DG_EVENT_FOCUS", 57.0},
     {"DG_FILE_DIALOG_OK", 0.0},
     {"DG_FILE_DIALOG_CANCELED", 1.0},

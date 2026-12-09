@@ -679,6 +679,27 @@ class WindowManager {
   bool wake();
   bool post_user_event(std::uint64_t payload);
 
+  // -- System tray (SDL_tray; one icon per manager) -------------------------
+  //
+  // Unsupported drivers (dummy/headless, Linux without GTK3 + AppIndicator)
+  // answer with an error and never crash. Main thread only.
+  [[nodiscard]] Expected<void, WindowError> tray_create(const ImageView& icon,
+                                                        std::string_view tooltip);
+  Expected<void, WindowError> tray_set_tooltip(std::string_view tooltip);
+  // `items`: lines "id<TAB>label[<TAB>flags]"; label "-" is a separator, N
+  // leading '>' make the entry a child of the previous entry of depth N-1
+  // (a submenu); flags: c checkbox, x checked checkbox, d disabled. Replaces
+  // the whole menu.
+  Expected<void, WindowError> tray_set_menu(std::string_view items);
+  void tray_destroy();
+  // Entry activations since the last call (id; checked state of a checkbox,
+  // else 0), in order. Entry callbacks run inside pump() and wake it.
+  struct TrayActivation {
+    std::int32_t id = 0;
+    bool checked = false;
+  };
+  [[nodiscard]] std::vector<TrayActivation> take_tray_activations();
+
   // -- Native file dialogs -------------------------------------------------
   //
   // Shows SDL's async open/save/folder dialog. Returns a request id (> 0), or

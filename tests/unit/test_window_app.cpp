@@ -95,10 +95,22 @@ const dg_event* find_kind(const std::vector<dg_event>& events, std::uint32_t kin
 }  // namespace
 
 TEST_SUITE("abi window operations") {
-  TEST_CASE("dg_abi_version reports 0.41") {
+  TEST_CASE("dg_abi_version reports 0.42") {
     CHECK(DG_ABI_VERSION_MAJOR == 0U);
-    CHECK(DG_ABI_VERSION_MINOR == 41U);
-    CHECK(dg_abi_version() == ((0U << 16) | 41U));
+    CHECK(DG_ABI_VERSION_MINOR == 42U);
+    CHECK(dg_abi_version() == ((0U << 16) | 42U));
+  }
+
+  TEST_CASE("tray on the headless driver is unsupported, never a crash") {
+    const Fixture f;
+    const std::uint32_t pixels[16 * 16] = {};
+    const std::int32_t status =
+        dg_app_tray_create(f.app, pixels, 16, 16, 16 * 4, DG_PIXEL_FORMAT_RGBA8888, "tip");
+    CHECK((status == DG_ERR_UNSUPPORTED || status == DG_ERR_OK));
+    if (status != DG_ERR_OK) {
+      CHECK(dg_app_tray_set_menu(f.app, "1\tShow") == DG_ERR_NOT_APPLICABLE);
+    }
+    CHECK(dg_app_tray_destroy(f.app) == DG_ERR_OK);
   }
 
   TEST_CASE("title round-trip") {

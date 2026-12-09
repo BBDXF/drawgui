@@ -213,6 +213,7 @@ const EventName kEvents[] = {
     {DG_EVENT_DRAG, "drag"},
     {DG_EVENT_ROW_RELEASED, "row_released"},
     {DG_EVENT_RESIZED, "resized"},
+    {DG_EVENT_TRAY_ACTIVATE, "tray_activate"},
     {DG_EVENT_KEY, "key"},
     {DG_EVENT_COMPOSITION, "composition"},
     {DG_EVENT_SCROLL, "scroll"},

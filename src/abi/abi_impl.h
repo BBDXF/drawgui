@@ -368,6 +368,12 @@ std::int32_t window_show_save_file_dialog(dg_window_t* window, const char* const
 std::int32_t event_get_text(dg_app_t* app, std::uint64_t token, std::uint32_t index, char* buf,
                             std::uint32_t cap, std::uint32_t* out_len);
 std::int32_t app_set_clipboard_text(dg_app_t* app, const char* utf8);
+std::int32_t app_tray_create(dg_app_t* app, const void* pixels, std::int32_t width,
+                             std::int32_t height, std::uint32_t row_bytes, std::uint32_t format,
+                             const char* tooltip);
+std::int32_t app_tray_set_tooltip(dg_app_t* app, const char* tooltip);
+std::int32_t app_tray_set_menu(dg_app_t* app, const char* items);
+std::int32_t app_tray_destroy(dg_app_t* app);
 std::int32_t app_get_clipboard_text(dg_app_t* app, char* buf, std::uint32_t cap,
                                     std::uint32_t* out_len);
 std::int32_t debug_post_file_dialog_result(dg_app_t* app, dg_window_t* window,

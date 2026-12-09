@@ -361,6 +361,7 @@ export type OpenPayload = Pick<UiEvent, "kind" | "window" | "node">;
 export type ClosePayload = Pick<UiEvent, "kind" | "window" | "node" | "index" | "value">;
 export type SortPayload = Pick<UiEvent, "kind" | "window" | "node" | "index" | "value">;
 export type ResizePayload = Pick<UiEvent, "kind" | "window" | "node">;
+export type TrayActivatePayload = Pick<UiEvent, "kind" | "window" | "node" | "index" | "value">;
 export type FocusPayload = Pick<UiEvent, "kind" | "window" | "node">;
 
 /** Primitive: plain box (DG_NODE_TYPE_BOX). */

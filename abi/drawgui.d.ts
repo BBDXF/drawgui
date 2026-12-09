@@ -318,6 +318,7 @@ export const event_kind = {
   SORT: 55,
   RESIZE: 56,
   USER_BASE: 4096,
+  TRAY_ACTIVATE: 58,
   FOCUS: 57,
 } as const;
 
@@ -1364,6 +1365,28 @@ export declare namespace DrawguiAbi {
   // request the platform refuses is DG_ERR_UNSUPPORTED, with the platform's
   // reason in dg_last_error().
   function dg_window_set_icon(window: dg_window_t | null, pixels: ArrayBufferView | null, width: number, height: number, row_bytes: number, format: number): number;
+  // ABI 0.42: creates the app's system-tray icon from 32-bit pixels with straight
+  // alpha (DG_PIXEL_FORMAT_*, copied; about 32-64 px square), `tooltip` may be
+  // null. One tray per app. DG_ERR_INVALID_ARGUMENT for bad pixels/size/format or
+  // when a tray already exists. DG_ERR_UNSUPPORTED when no tray is available
+  // (headless dummy driver, Linux without GTK3 + AppIndicator/StatusNotifier,
+  // ...), with the reason in dg_last_error() - treat it as normal and keep a
+  // window or exit path.
+  function dg_app_tray_create(app: dg_app_t | null, pixels: ArrayBufferView | null, width: number, height: number, row_bytes: number, format: number, tooltip: string | null): number;
+  // ABI 0.42: replaces the tray tooltip (UTF-8). DG_ERR_NOT_APPLICABLE without a
+  // tray.
+  function dg_app_tray_set_tooltip(app: dg_app_t | null, tooltip: string | null): number;
+  // ABI 0.42: replaces the tray menu. `items` is lines (LF) of
+  // `id<TAB>label[<TAB>flags]`: id a non-negative integer (reported by
+  // DG_EVENT_TRAY_ACTIVATE), label "-" a separator, N leading '>' make the entry
+  // a child of the previous entry of depth N-1 (a submenu, which itself reports
+  // nothing), flags any of c (checkbox), x (checked checkbox), d (disabled).
+  // DG_ERR_INVALID_ARGUMENT for a malformed list, DG_ERR_NOT_APPLICABLE without a
+  // tray.
+  function dg_app_tray_set_menu(app: dg_app_t | null, items: string | null): number;
+  // ABI 0.42: removes the tray icon (also done when the app is destroyed).
+  // Harmless without a tray.
+  function dg_app_tray_destroy(app: dg_app_t | null): number;
   // ABI 0.2: the window's state as a non-negative bitmask of DG_WINDOW_STATE_*
   // (the same 'non-negative is data, negative is DG_ERR_*' convention as
   // dg_node_get_checked()). DG_ERR_INVALID_HANDLE for a closed/unknown window.
