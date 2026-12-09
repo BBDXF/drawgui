@@ -1157,6 +1157,14 @@ Expected<void, WindowError> Window::restore() {
   return state_->app.wm.restore(state_->sdl_window);
 }
 
+Expected<void, WindowError> Window::hide() {
+  return state_->app.wm.hide(state_->sdl_window);
+}
+
+Expected<void, WindowError> Window::show() {
+  return state_->app.wm.show(state_->sdl_window);
+}
+
 Expected<void, WindowError> Window::set_fullscreen(bool fullscreen) {
   return state_->app.wm.set_fullscreen(state_->sdl_window, fullscreen);
 }

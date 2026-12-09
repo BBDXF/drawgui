@@ -95,10 +95,10 @@ const dg_event* find_kind(const std::vector<dg_event>& events, std::uint32_t kin
 }  // namespace
 
 TEST_SUITE("abi window operations") {
-  TEST_CASE("dg_abi_version reports 0.43") {
+  TEST_CASE("dg_abi_version reports 0.44") {
     CHECK(DG_ABI_VERSION_MAJOR == 0U);
-    CHECK(DG_ABI_VERSION_MINOR == 43U);
-    CHECK(dg_abi_version() == ((0U << 16) | 43U));
+    CHECK(DG_ABI_VERSION_MINOR == 44U);
+    CHECK(dg_abi_version() == ((0U << 16) | 44U));
   }
 
   TEST_CASE("tray on the headless driver is unsupported, never a crash") {
@@ -156,6 +156,13 @@ TEST_SUITE("abi window operations") {
 
 
 
+  TEST_CASE("hide/show: accepted on a live window, the window stays open") {
+    const Fixture f;
+    CHECK(dg_window_hide(f.window) == DG_ERR_OK);
+    CHECK(dg_window_get_state(f.window) >= 0);
+    CHECK(dg_window_show(f.window) == DG_ERR_OK);
+  }
+
   TEST_CASE("fullscreen: state bit and enter/leave events") {
     const Fixture f;
     (void)f.drain();
@@ -184,6 +191,8 @@ TEST_SUITE("abi window operations") {
     CHECK(dg_window_minimize(none) == DG_ERR_INVALID_HANDLE);
     CHECK(dg_window_maximize(none) == DG_ERR_INVALID_HANDLE);
     CHECK(dg_window_restore(none) == DG_ERR_INVALID_HANDLE);
+    CHECK(dg_window_hide(none) == DG_ERR_INVALID_HANDLE);
+    CHECK(dg_window_show(none) == DG_ERR_INVALID_HANDLE);
     CHECK(dg_window_set_fullscreen(none, 1) == DG_ERR_INVALID_HANDLE);
     CHECK(dg_window_set_resizable(none, 1) == DG_ERR_INVALID_HANDLE);
     CHECK(dg_window_set_min_size(none, 1, 1) == DG_ERR_INVALID_HANDLE);

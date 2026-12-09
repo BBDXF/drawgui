@@ -30,8 +30,19 @@
 - SDL 没有托盘图标的点击回调，只有菜单项回调。应用应提供 **“显示窗口”** 菜单项（以及退出），不要依赖左键点击。
 - 没有气泡通知，没有图标的隐藏/显示（销毁后重建），没有单项更新（用完整列表重新调用 `dg_app_tray_set_menu`）。
 - 各桌面的图标尺寸不同（通常 22–32 px）。
-- 关闭到托盘：配合 `dg_window_set_close_confirmation()`，自行隐藏/重新显示窗口。
+- 关闭到托盘：见下面的做法。
+
+## 关闭到托盘（ABI 0.44）
+
+`dg_window_hide(window)` 把窗口从屏幕上拿走但不关闭；`dg_window_show(window)` 重新显示，若已最小化则还原，并置于最前。
+
+1. `dg_window_set_close_confirmation(window, 1)`：点关闭按钮改为排入 `DG_EVENT_CLOSE_REQUESTED`，而不是直接关闭。
+2. 收到 `DG_EVENT_CLOSE_REQUESTED`：调用 `dg_window_hide(window)`（真要退出则 `dg_window_close(window)`）。
+3. 托盘“显示窗口”项（`DG_EVENT_TRAY_ACTIVATE`）：调用 `dg_window_show(window)`。保留一个关闭窗口的“退出”项。
+
+被隐藏的窗口仍然是打开的：仍计入打开窗口数，事件循环继续运行，“最后一个窗口关闭即退出”的应用不会退出。仅当 `dg_app_tray_create` 返回 `DG_ERR_OK` 时才启用关闭到托盘，否则用户无法找回窗口。
 
 ## 验证状态
+
 
 已在没有 GTK/AppIndicator 的机器上实现并构建：测试只覆盖“不支持”路径；真实的 Linux 托盘和 Windows 未测试。

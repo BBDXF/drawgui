@@ -37,13 +37,13 @@
 extern "C" {
 #endif
 
-/* MAJOR<<16 | MINOR. Current build: 0.43
+/* MAJOR<<16 | MINOR. Current build: 0.44
  * (design.md section 5.8 decision 4). Compare dg_abi_version() against
  * this at link time if the two might disagree (a plugin scenario);
  * this project's own examples do not, because they always link the
  * library they were built against. */
 #define DG_ABI_VERSION_MAJOR 0u
-#define DG_ABI_VERSION_MINOR 43u
+#define DG_ABI_VERSION_MINOR 44u
 
 /* -- Opaque handle types --------------------------------------------------- */
 
@@ -2519,6 +2519,20 @@ DG_EXPORT int32_t dg_window_maximize(dg_window_t* window);
 /* request the platform refuses is DG_ERR_UNSUPPORTED, with the platform's */
 /* reason in dg_last_error(). */
 DG_EXPORT int32_t dg_window_restore(dg_window_t* window);
+
+/* ABI 0.44: hides the window (it leaves the screen / taskbar) without closing */
+/* it: the window, its nodes and state stay alive and it still counts as open, */
+/* so the app's exit logic does not fire. Use with */
+/* dg_window_set_close_confirmation() and a tray icon for close-to-tray. A */
+/* request the platform refuses is DG_ERR_UNSUPPORTED. DG_ERR_INVALID_HANDLE for */
+/* a closed/unknown window. */
+DG_EXPORT int32_t dg_window_hide(dg_window_t* window);
+
+/* ABI 0.44: shows a hidden window, restores it if minimized and raises it to */
+/* the front (a tray 'Show window' entry). Harmless on a window that is already */
+/* visible. A request the platform refuses is DG_ERR_UNSUPPORTED. */
+/* DG_ERR_INVALID_HANDLE for a closed/unknown window. */
+DG_EXPORT int32_t dg_window_show(dg_window_t* window);
 
 /* ABI 0.2: nonzero enters fullscreen, 0 leaves it; */
 /* DG_EVENT_WINDOW_FULLSCREEN_ENTERED/LEFT (and usually DG_EVENT_WINDOW_RESIZED) */

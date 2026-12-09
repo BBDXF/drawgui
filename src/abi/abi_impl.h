@@ -59,6 +59,8 @@ std::int32_t window_get_position(dg_window_t* window, std::int32_t* x, std::int3
 std::int32_t window_minimize(dg_window_t* window);
 std::int32_t window_maximize(dg_window_t* window);
 std::int32_t window_restore(dg_window_t* window);
+std::int32_t window_hide(dg_window_t* window);
+std::int32_t window_show(dg_window_t* window);
 std::int32_t window_set_fullscreen(dg_window_t* window, std::int32_t fullscreen);
 std::int32_t window_set_resizable(dg_window_t* window, std::int32_t resizable);
 std::int32_t window_set_min_size(dg_window_t* window, std::int32_t width, std::int32_t height);

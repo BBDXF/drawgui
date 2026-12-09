@@ -965,6 +965,10 @@ class WindowManager {
   [[nodiscard]] Expected<void, WindowError> minimize(WindowId id);
   [[nodiscard]] Expected<void, WindowError> maximize(WindowId id);
   [[nodiscard]] Expected<void, WindowError> restore(WindowId id);
+  // hide(): the window leaves the screen but stays open (it still counts in
+  // open_window_count()). show(): shows it, restores it if minimized and raises it.
+  [[nodiscard]] Expected<void, WindowError> hide(WindowId id);
+  [[nodiscard]] Expected<void, WindowError> show(WindowId id);
   [[nodiscard]] Expected<void, WindowError> set_fullscreen(WindowId id, bool fullscreen);
   [[nodiscard]] Expected<void, WindowError> set_resizable(WindowId id, bool resizable);
 

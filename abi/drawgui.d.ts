@@ -1336,6 +1336,18 @@ export declare namespace DrawguiAbi {
   // request the platform refuses is DG_ERR_UNSUPPORTED, with the platform's
   // reason in dg_last_error().
   function dg_window_restore(window: dg_window_t | null): number;
+  // ABI 0.44: hides the window (it leaves the screen / taskbar) without closing
+  // it: the window, its nodes and state stay alive and it still counts as open,
+  // so the app's exit logic does not fire. Use with
+  // dg_window_set_close_confirmation() and a tray icon for close-to-tray. A
+  // request the platform refuses is DG_ERR_UNSUPPORTED. DG_ERR_INVALID_HANDLE for
+  // a closed/unknown window.
+  function dg_window_hide(window: dg_window_t | null): number;
+  // ABI 0.44: shows a hidden window, restores it if minimized and raises it to
+  // the front (a tray 'Show window' entry). Harmless on a window that is already
+  // visible. A request the platform refuses is DG_ERR_UNSUPPORTED.
+  // DG_ERR_INVALID_HANDLE for a closed/unknown window.
+  function dg_window_show(window: dg_window_t | null): number;
   // ABI 0.2: nonzero enters fullscreen, 0 leaves it;
   // DG_EVENT_WINDOW_FULLSCREEN_ENTERED/LEFT (and usually DG_EVENT_WINDOW_RESIZED)
   // confirm it. DG_ERR_INVALID_HANDLE for a closed/unknown window. A request the

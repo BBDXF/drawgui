@@ -958,6 +958,36 @@ extern "C" DG_EXPORT int32_t dg_window_restore(dg_window_t* window) {
   }
 }
 
+extern "C" DG_EXPORT int32_t dg_window_hide(dg_window_t* window) {
+  try {
+    return dg::abi::window_hide(window);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_window_hide: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_window_hide: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_window_hide: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_window_show(dg_window_t* window) {
+  try {
+    return dg::abi::window_show(window);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_window_show: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_window_show: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_window_show: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
 extern "C" DG_EXPORT int32_t dg_window_set_fullscreen(dg_window_t* window, int32_t fullscreen) {
   try {
     return dg::abi::window_set_fullscreen(window, fullscreen);

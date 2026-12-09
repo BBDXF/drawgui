@@ -175,6 +175,8 @@ export function dg_window_get_scale(window: dg_window_t | null): { status: numbe
 export function dg_window_minimize(window: dg_window_t | null): number;
 export function dg_window_maximize(window: dg_window_t | null): number;
 export function dg_window_restore(window: dg_window_t | null): number;
+export function dg_window_hide(window: dg_window_t | null): number;
+export function dg_window_show(window: dg_window_t | null): number;
 export function dg_window_set_fullscreen(window: dg_window_t | null, fullscreen: number): number;
 export function dg_window_set_resizable(window: dg_window_t | null, resizable: number): number;
 export function dg_window_set_min_size(window: dg_window_t | null, width: number, height: number): number;

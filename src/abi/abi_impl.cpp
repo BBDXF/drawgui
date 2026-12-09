@@ -2094,6 +2094,22 @@ std::int32_t window_maximize(dg_window_t* window_h) {
   return to_status("dg_window_maximize", window->maximize());
 }
 
+std::int32_t window_hide(dg_window_t* window_h) {
+  dg::Window* window = resolve_os_window("dg_window_hide", window_h);
+  if (window == nullptr) {
+    return DG_ERR_INVALID_HANDLE;
+  }
+  return to_status("dg_window_hide", window->hide());
+}
+
+std::int32_t window_show(dg_window_t* window_h) {
+  dg::Window* window = resolve_os_window("dg_window_show", window_h);
+  if (window == nullptr) {
+    return DG_ERR_INVALID_HANDLE;
+  }
+  return to_status("dg_window_show", window->show());
+}
+
 std::int32_t window_restore(dg_window_t* window_h) {
   dg::Window* window = resolve_os_window("dg_window_restore", window_h);
   if (window == nullptr) {

@@ -1872,6 +1872,28 @@ Expected<void, WindowError> WindowManager::minimize(WindowId id) {
   return sdl_result(SDL_MinimizeWindow(entry->window), "SDL_MinimizeWindow");
 }
 
+Expected<void, WindowError> WindowManager::hide(WindowId id) {
+  const auto entry = impl_->find(id.value);
+  if (entry == impl_->windows.end()) {
+    return Unexpected{WindowError{"no such window"}};
+  }
+  return sdl_result(SDL_HideWindow(entry->window), "SDL_HideWindow");
+}
+
+Expected<void, WindowError> WindowManager::show(WindowId id) {
+  const auto entry = impl_->find(id.value);
+  if (entry == impl_->windows.end()) {
+    return Unexpected{WindowError{"no such window"}};
+  }
+  if (!SDL_ShowWindow(entry->window)) {
+    return sdl_result(false, "SDL_ShowWindow");
+  }
+  if ((SDL_GetWindowFlags(entry->window) & SDL_WINDOW_MINIMIZED) != 0) {
+    (void)SDL_RestoreWindow(entry->window);
+  }
+  return sdl_result(SDL_RaiseWindow(entry->window), "SDL_RaiseWindow");
+}
+
 Expected<void, WindowError> WindowManager::maximize(WindowId id) {
   const auto entry = impl_->find(id.value);
   if (entry == impl_->windows.end()) {

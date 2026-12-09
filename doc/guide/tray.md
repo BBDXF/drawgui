@@ -30,7 +30,17 @@ Choosing an entry arrives through the normal event queue as `DG_EVENT_TRAY_ACTIV
 - SDL has no tray-icon click callback, only menu-entry callbacks. Apps should offer a **"Show window"** entry (and Quit); do not rely on left-click.
 - No balloon notifications, no hide/show of the icon (destroy and recreate), no per-entry update (call `dg_app_tray_set_menu` again with the full list).
 - Icon size differs per desktop (typically 22–32 px).
-- Close-to-tray: combine with `dg_window_set_close_confirmation()` and hide/re-show your own window.
+- Close-to-tray: see the recipe below.
+
+## Close to tray (ABI 0.44)
+
+`dg_window_hide(window)` takes the window off the screen without closing it; `dg_window_show(window)` shows it again, restores it if minimized and raises it to the front.
+
+1. `dg_window_set_close_confirmation(window, 1)`: the close button now queues `DG_EVENT_CLOSE_REQUESTED` instead of closing.
+2. On `DG_EVENT_CLOSE_REQUESTED`: `dg_window_hide(window)` (or `dg_window_close(window)` to really quit).
+3. On the tray entry "Show window" (`DG_EVENT_TRAY_ACTIVATE`): `dg_window_show(window)`. Keep a "Quit" entry that closes the window.
+
+A hidden window stays open: it still counts as an open window, the event loop keeps running and an app that exits when its last window closes does not exit. Only enable close-to-tray when `dg_app_tray_create` returned `DG_ERR_OK`, otherwise the user cannot get the window back.
 
 ## Verification status
 

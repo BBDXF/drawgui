@@ -803,6 +803,22 @@ JSValue js_dg_window_restore(JSContext* ctx, JSValueConst, int argc, JSValueCons
   return JS_NewInt32(ctx, r_);
 }
 
+JSValue js_dg_window_hide(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_window_hide");
+  dg_window_t* window = nullptr;
+  if (!c.handle(0, "window", dgq::kWindow, reinterpret_cast<void**>(&window))) return JS_EXCEPTION;
+  const auto r_ = dg_window_hide(window);
+  return JS_NewInt32(ctx, r_);
+}
+
+JSValue js_dg_window_show(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_window_show");
+  dg_window_t* window = nullptr;
+  if (!c.handle(0, "window", dgq::kWindow, reinterpret_cast<void**>(&window))) return JS_EXCEPTION;
+  const auto r_ = dg_window_show(window);
+  return JS_NewInt32(ctx, r_);
+}
+
 JSValue js_dg_window_set_fullscreen(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   dgq::Call c(ctx, argc, argv, "dg_window_set_fullscreen");
   dg_window_t* window = nullptr;
@@ -2368,6 +2384,8 @@ const FunctionEntry kFunctions[] = {
     {"dg_window_minimize", js_dg_window_minimize, 1},
     {"dg_window_maximize", js_dg_window_maximize, 1},
     {"dg_window_restore", js_dg_window_restore, 1},
+    {"dg_window_hide", js_dg_window_hide, 1},
+    {"dg_window_show", js_dg_window_show, 1},
     {"dg_window_set_fullscreen", js_dg_window_set_fullscreen, 2},
     {"dg_window_set_resizable", js_dg_window_set_resizable, 2},
     {"dg_window_set_min_size", js_dg_window_set_min_size, 3},
@@ -2495,7 +2513,7 @@ const size_t kFunctionCount = sizeof(kFunctions) / sizeof(kFunctions[0]);
 
 const ConstEntry kConstants[] = {
     {"DG_ABI_VERSION_MAJOR", 0.0},
-    {"DG_ABI_VERSION_MINOR", 43.0},
+    {"DG_ABI_VERSION_MINOR", 44.0},
     {"DG_NODE_TYPE_BOX", 1.0},
     {"DG_NODE_TYPE_BUTTON", 2.0},
     {"DG_NODE_TYPE_LABEL", 3.0},

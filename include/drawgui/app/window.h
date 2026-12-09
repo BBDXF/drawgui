@@ -327,6 +327,8 @@ class Window {
   Expected<void, WindowError> minimize();
   Expected<void, WindowError> maximize();
   Expected<void, WindowError> restore();
+  Expected<void, WindowError> hide();
+  Expected<void, WindowError> show();
   Expected<void, WindowError> set_fullscreen(bool fullscreen);
   Expected<void, WindowError> set_resizable(bool resizable);
   Expected<void, WindowError> set_min_size(int width, int height);
