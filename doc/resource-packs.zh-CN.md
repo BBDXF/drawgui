@@ -50,7 +50,8 @@ drawgui_pack list <pack>
 
 * `--bytecode` 把每个 `.js`/`.mjs` 存为 QuickJS 字节码（`"DGBC"` + `JS_WriteObject`）。字节码只能在写出它的同一 quickjs-ng 构建（同一 drawgui 发布版）上运行。
 * `bundle` 把资源包追加到运行时可执行文件之后，再接 16 字节尾部（小端 u64 包大小 + `DGPACK01`）。共享库保持独立（不做静态链接）。`drawgui_qjs`——或任何调用 `dgjs_mount_embedded_pack(NULL)` + `dgjs_run_pack_main()` 的 exe——在启动时挂载追加的包并运行 manifest 的 `main`；此时所有命令行参数都归应用。`drawgui_qjs --pack app.dgpack|dir [args]` 可不打包直接运行一个包。
-* **Windows：**在 `bundle` *之前*设置 exe 图标/版本资源（例如 `rcedit`）；之后再编辑资源会丢失或损坏追加的数据，签名（`signtool`）也必须在追加之前完成，否则签名不会覆盖资源包。（可选支持未内置。）
+* **Windows 控制台：** `drawgui_qjs` 是控制台子系统程序（双击时会弹出黑色控制台窗口）。打包 GUI 应用时请用 GUI 子系统的孪生版本作为运行时：`drawgui_pack bundle --runtime drawgui_qjsw.exe ...`。`drawgui_qjsw` 不开控制台，但从终端启动时会附加到父控制台（仅当 stdout/stderr 尚未被重定向时才重新打开），错误信息仍可见。可用 `python tools/check_pe.py app.exe` 检查（Subsystem 2 = GUI，3 = 控制台）。
+* **Windows 图标：** 请在 `bundle` *之前*设置 exe 图标/版本资源（例如 `rcedit`）；之后再编辑资源会丢失或损坏追加的数据，签名（`signtool`）也必须在追加之前完成，否则签名不会覆盖资源包。（可选支持未内置。）
 
 JS 模块先从已挂载的包解析导入（`name`、`name.js`、`name.mjs`；相对路径 `./x.js` 相对于包），然后才查文件系统。
 

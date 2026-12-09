@@ -16,4 +16,6 @@ if(EXISTS "${CMAKE_CURRENT_LIST_DIR}/drawguiJsTargets.cmake")
 else()
   set(drawgui_js_FOUND FALSE)
 endif()
+# drawgui_gui_app(): mark an exe as a Windows GUI-subsystem app (no console window).
+include("${CMAKE_CURRENT_LIST_DIR}/DrawguiGuiApp.cmake")
 check_required_components(drawgui)

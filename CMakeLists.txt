@@ -557,7 +557,7 @@ if(DRAWGUI_HAVE_SDL3 AND DRAWGUI_IS_TOP_LEVEL)
       NAMESPACE drawgui::
       FILE drawguiJsTargets.cmake
       DESTINATION ${_dg_cmake_dir})
-    install(FILES cmake/DrawguiPack.cmake cmake/DrawguiTsStage.cmake DESTINATION ${_dg_cmake_dir})
+    install(FILES cmake/DrawguiPack.cmake cmake/DrawguiTsStage.cmake cmake/DrawguiGuiApp.cmake DESTINATION ${_dg_cmake_dir})
     install(FILES include/drawgui/js/drawgui_js.h
       DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/drawgui/js)
     install(FILES "${DRAWGUI_QUICKJS_INCLUDE_DIR}/quickjs.h"
@@ -579,6 +579,9 @@ if(DRAWGUI_HAVE_SDL3 AND DRAWGUI_IS_TOP_LEVEL)
       set_target_properties(drawgui_qjs PROPERTIES INSTALL_RPATH "$ORIGIN/../lib")
     endif()
     install(TARGETS drawgui_qjs RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+    if(TARGET drawgui_qjsw)  # Windows only: GUI-subsystem twin (no console window)
+      install(TARGETS drawgui_qjsw RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+    endif()
     install(FILES examples/02_hello_js/main.js
       DESTINATION ${CMAKE_INSTALL_DATADIR}/drawgui/examples/02_hello_js)
     install(FILES bindings/quickjs/dg.d.ts bindings/quickjs/README.md
