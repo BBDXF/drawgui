@@ -23,6 +23,8 @@ ctest --test-dir build --output-on-failure
 ./build/examples/drawgui_qjs --verify examples/02_hello_js/main.js  # 无显示自检（等价 DG_VERIFY=1）
 ```
 
+**Windows：** `drawgui_qjs.exe` 是控制台程序（适合脚本/CI，stdout 可用）。双击或 GUI 方式启动请用 `drawgui_qjsw.exe`——同一宿主的 GUI 子系统版本（没有黑色控制台窗口；从终端启动时会附加到父控制台，错误仍可见）。用 `drawgui_pack bundle` 打包的应用应以 w 版本作为 `--runtime`。C/C++ 应用可用 `drawgui_gui_app(<target> [ICON app.ico])`（来自 `find_package(drawgui)`）把自己的 exe 标记为 GUI。两个宿主都带 drawgui 图标；`python tools/check_pe.py <exe>` 可打印子系统与是否含图标。
+
 示例（`examples/`）列表见 [README](../README.zh-CN.md#示例)。字体用系统默认，`DG_FONT_DIR` / `DG_FONT_FAMILY` 可覆盖。
 
 ## 2. 最小 JS 程序

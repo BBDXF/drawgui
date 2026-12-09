@@ -29,6 +29,15 @@
 
 #ifdef _WIN32
 #include <stdlib.h>
+#ifdef DRAWGUI_QJS_GUI_SUBSYSTEM
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
 #endif
 
 namespace {
@@ -139,7 +148,28 @@ int watch(const char* self, const std::string& target, const std::vector<std::st
 #endif
 }  // namespace
 
+#ifdef DRAWGUI_QJS_GUI_SUBSYSTEM
+// drawgui_qjsw (GUI subsystem): no console window of its own. When started from a terminal, attach to
+// the parent console and reopen stdout/stderr only if they are not already valid (redirected/piped).
+static void attach_parent_console() {
+  auto invalid = [](DWORD id) {
+    HANDLE h = GetStdHandle(id);
+    return h == nullptr || h == INVALID_HANDLE_VALUE;
+  };
+  const bool no_out = invalid(STD_OUTPUT_HANDLE);
+  const bool no_err = invalid(STD_ERROR_HANDLE);
+  if (!no_out && !no_err) return;
+  if (!AttachConsole(ATTACH_PARENT_PROCESS)) return;
+  FILE* f = nullptr;
+  if (no_out && freopen_s(&f, "CONOUT$", "w", stdout) == 0) setvbuf(stdout, nullptr, _IONBF, 0);
+  if (no_err && freopen_s(&f, "CONOUT$", "w", stderr) == 0) setvbuf(stderr, nullptr, _IONBF, 0);
+}
+#endif
+
 int main(int argc, char** argv) {
+#ifdef DRAWGUI_QJS_GUI_SUBSYSTEM
+  attach_parent_console();
+#endif
   std::vector<std::string> rest;
   bool verify = false;
   bool watch_mode = false;

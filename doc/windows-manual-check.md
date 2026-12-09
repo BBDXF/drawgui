@@ -26,6 +26,8 @@ If it crashes immediately, run it in PowerShell and copy the output.
 | 6 Input method | Run (from the release package) `drawgui_qjs.exe share\drawgui\examples\…` (in the repo `examples/05_text/main.js`), click the input field, switch to Microsoft Pinyin, type `nihao` and commit | Pinyin is visible during composition; the candidate window appears near the field/caret; the text is correct after commit | Screenshot of the candidate window position; the IME name |
 | 7 Fonts | Look at the multi-line sample text in one window | CJK, Arabic and emoji all display (not boxes) | Characters shown as boxes |
 | 8 Big data | Run `…\examples\04_data\main.js`, scroll the 100,000-row table, click a header to sort, type a filter | Smooth scrolling; sort/filter are instant | Whether it stutters |
+| 9 No console | Double-click `bin\drawgui_qjsw.exe` with a script (or a shortcut with the script path), then run it from cmd/PowerShell | No black console window on double-click; from a terminal errors / `console.log` still print there; `drawgui_qjs.exe` (console) still prints through pipes | Whether a console flashes |
+| 10 Icon | Look at `drawgui_qjs.exe` / `drawgui_qjsw.exe` in Explorer (large icons), the taskbar while running, and Properties > Details | The drawgui icon (blue tile with a window grid) everywhere; the version shows the release | Generic icon or wrong size |
 
 ## Report format
 

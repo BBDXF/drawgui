@@ -62,7 +62,12 @@ drawgui_pack list <pack>
   `drawgui_qjs` — or any exe that calls `dgjs_mount_embedded_pack(NULL)` + `dgjs_run_pack_main()` —
   mounts the appended pack at startup and runs the manifest's `main`; all command-line arguments
   then belong to the app. `drawgui_qjs --pack app.dgpack|dir [args]` runs a pack without bundling.
-* **Windows:** set the exe icon / version resource (e.g. `rcedit`) *before* `bundle`; editing
+* **Windows console:** `drawgui_qjs` is a console-subsystem exe (a black console window opens on double-click).
+  For bundled GUI apps pass the GUI-subsystem twin as the runtime: `drawgui_pack bundle --runtime drawgui_qjsw.exe ...`.
+  `drawgui_qjsw` opens no console, but attaches to the parent console (and only then reopens stdout/stderr
+  when they are not already redirected), so errors stay visible when started from a terminal.
+  Check the result with `python tools/check_pe.py app.exe` (Subsystem 2 = GUI, 3 = console).
+* **Windows icon:** set the exe icon / version resource (e.g. `rcedit`) *before* `bundle`; editing
   resources afterwards drops or corrupts the appended data, and signing (`signtool`) must also
   happen before appending or the signature will not cover the pack. (Optional support is not built in.)
 

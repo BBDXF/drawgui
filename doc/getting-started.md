@@ -23,6 +23,8 @@ The first configure downloads the prebuilt `BBDXF/libskia2` package and doctest 
 ./build/examples/drawgui_qjs --verify examples/02_hello_js/main.js  # headless self-check (equivalent to DG_VERIFY=1)
 ```
 
+**Windows:** `drawgui_qjs.exe` is a console program (best for scripts/CI: stdout works). For double-click / GUI launches use `drawgui_qjsw.exe`, the same host built for the GUI subsystem (no black console window; from a terminal it attaches to the parent console so errors stay visible). Apps bundled with `drawgui_pack bundle` should use the w-variant as `--runtime`. C/C++ apps can mark their own exe with `drawgui_gui_app(<target> [ICON app.ico])` (from `find_package(drawgui)`). Both hosts carry the drawgui icon; `python tools/check_pe.py <exe>` prints subsystem and icon presence.
+
 For the list of examples (`examples/`) see the [README](../README.md#examples). Fonts use the system default; `DG_FONT_DIR` / `DG_FONT_FAMILY` can override.
 
 ## 2. Minimal JS program

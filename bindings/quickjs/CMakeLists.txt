@@ -129,6 +129,33 @@ if(WIN32)
     COMMAND_EXPAND_LISTS)
 endif()
 
+# Windows resources (exe icon + VERSIONINFO), shared by drawgui_qjs / drawgui_qjsw.
+if(WIN32)
+  set(DRAWGUI_QJS_RC "${CMAKE_CURRENT_BINARY_DIR}/drawgui_qjs.rc")
+  set(DRAWGUI_ICON_FILE "${CMAKE_CURRENT_LIST_DIR}/../../icons/app/drawgui.ico")
+  set(DRAWGUI_VERSION_COMMA "${PROJECT_VERSION_MAJOR},${PROJECT_VERSION_MINOR},${PROJECT_VERSION_PATCH},0")
+  configure_file("${CMAKE_CURRENT_LIST_DIR}/src/drawgui_qjs.rc.in" "${DRAWGUI_QJS_RC}" @ONLY)
+  target_sources(drawgui_qjs PRIVATE "${DRAWGUI_QJS_RC}")
+  set_source_files_properties("${DRAWGUI_QJS_RC}" PROPERTIES OBJECT_DEPENDS "${DRAWGUI_ICON_FILE}")
+
+  # drawgui_qjsw: GUI-subsystem twin (like pythonw): no console window on double-click. Same sources.
+  add_executable(drawgui_qjsw src/qjs_main.cpp "${DRAWGUI_QJS_RC}")
+  target_link_libraries(drawgui_qjsw PRIVATE drawgui_js drawgui_warnings drawgui_qjs_nocast drawgui_sanitizers)
+  target_compile_definitions(drawgui_qjsw PRIVATE DRAWGUI_QJS_GUI_SUBSYSTEM=1)
+  set_target_properties(drawgui_qjsw PROPERTIES
+    LINKER_LANGUAGE CXX
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/examples")
+  if(MSVC)
+    target_link_options(drawgui_qjsw PRIVATE /SUBSYSTEM:WINDOWS /ENTRY:mainCRTStartup)
+  else()
+    target_link_options(drawgui_qjsw PRIVATE -mwindows)
+  endif()
+  add_custom_command(TARGET drawgui_qjsw POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:drawgui_js> $<TARGET_FILE:drawgui_shared>
+            $<TARGET_RUNTIME_DLLS:drawgui_qjsw> $<TARGET_FILE_DIR:drawgui_qjsw>
+    COMMAND_EXPAND_LISTS)
+endif()
+
 # drawgui_pack: builds/bundles resource packs (own copy of miniz; QuickJS via drawgui_js).
 add_executable(drawgui_pack src/pack_main.cpp
   ${CMAKE_CURRENT_LIST_DIR}/../../third_party/miniz-3.0.2/miniz.c)
