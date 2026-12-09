@@ -18,7 +18,7 @@ on:
     inputs:
       version:
         description: 'Package version string'
-        default: '0.5.0-dev'
+        default: '0.6.0-dev'
   pull_request:
     paths: ['.github/workflows/release.yml']
 
@@ -38,7 +38,7 @@ jobs:
         run: |
           if [ "${GITHUB_REF_TYPE}" = tag ]; then v="${GITHUB_REF_NAME#v}";
           elif [ -n "${{ inputs.version }}" ]; then v="${{ inputs.version }}";
-          else v="0.5.0-pr"; fi
+          else v="0.6.0-pr"; fi
           echo "version=$v" >> "$GITHUB_OUTPUT"
 
       - name: Install toolchain
@@ -183,7 +183,7 @@ jobs:
         run: |
           if [ "${GITHUB_REF_TYPE}" = tag ]; then v="${GITHUB_REF_NAME#v}";
           elif [ -n "${{ inputs.version }}" ]; then v="${{ inputs.version }}";
-          else v="0.5.0-pr"; fi
+          else v="0.6.0-pr"; fi
           echo "version=$v" >> "$GITHUB_OUTPUT"
 
       - name: Install SDL3 via vcpkg
@@ -294,7 +294,7 @@ jobs:
         run: |
           if [ "${GITHUB_REF_TYPE}" = tag ]; then v="${GITHUB_REF_NAME#v}";
           elif [ -n "${{ inputs.version }}" ]; then v="${{ inputs.version }}";
-          else v="0.5.0-pr"; fi
+          else v="0.6.0-pr"; fi
           echo "version=$v" >> "$GITHUB_OUTPUT"
 
       - name: Fetch Fluent UI System Icons (pinned 1.1.347)
