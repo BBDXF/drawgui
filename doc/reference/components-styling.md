@@ -118,10 +118,17 @@ Example:
 ## Default fills
 <a id="default-fills"></a>
 
-Rule: **a component that is a surface is opaque; a wrapper, container or part is transparent.** Override either way in a stylesheet.
+Rule (aligned with web CSS): **`background-color` is `transparent` by default; only real controls and surfaces are filled.** Override either way in a stylesheet. Since v0.6.0 a plain `box` (and every container / wrapper / part) paints nothing.
 
-- **Opaque by default**: plain `box` (`color.surface`), button, text field / text area, checkbox / radio / switch boxes, dropdown, menubar, tab bar, tooltip, popups / menus / dialog surfaces, the window root, table header, table / list / tree / grid bodies.
-- **Transparent by default**: `.dg-control-row`, `.dg-checkbox-row`, `.dg-radio-group` (switch / checkbox / radio wrappers), `.dg-slider`, `.dg-progress`, `.dg-stack`, `.dg-splitter` and its `.pane`, `.dg-menu`, `.dg-dialog-host`, `.dg-tooltip-host`, `.dg-tabs` and `.panel`, dialog `.body` / `.buttons`, menu `.item`, menubar `.bar-item`, `.tab`, table `.row` / `.grid-row` / `.grid-cell`, `.indent`. Hover / selected rules still fill them.
+| Component | Default fill |
+|---|---|
+| plain `box`, `scroll`, `stack`, `splitter` (+ `.pane`), `tabs` (+ `.panel`), table `.row` / cells, `.indent`, wrappers (`.dg-control-row`, `.dg-checkbox-row`, `.dg-radio-group`, `.dg-slider`, `.dg-progress`, `.dg-menu`, `.dg-dialog-host`, `.dg-tooltip-host`), dialog `.body` / `.buttons`, menu `.item`, `.bar-item`, `.tab` | transparent |
+| button, text field / text area, dropdown, checkbox / radio / switch boxes | filled (control colour) |
+| popups, menus, dialog surfaces, tooltip, menubar, tab bar, table header | filled (surface) |
+| list / table / tree / grid bodies | filled `color.surface` (documented filled bodies) |
+| window root | transparent; the first frame is cleared with `color.surface`, so it shows through |
+
+Hover / selected rules still fill transparent parts. A page that relied on the old opaque box should set `background: var(--color-surface)` explicitly.
 
 ## button
 <a id="button"></a>
@@ -289,7 +296,7 @@ TextArea .selection { background: var(--color-primary-subtle); }
 - **States**: `.scrollbar:disabled`; `.scrollbar .thumb:hover` `:active` `:disabled`
 - **Default look**: track `color.scrollbar-track`, thumb `color.scrollbar-thumb` / `-hover` / `-pressed`, pill-shaped
 - **Properties**: —
-- **Notes**: Bar thickness = `size.scrollbar` (read at creation). Since ABI 0.43 the bar's strip is reserved by default (property `scrollbar_gutter`, default true; a stable gutter on every axis that can scroll, nothing on an axis with `overflow: hidden`); `scrollbar_gutter: false` restores the old overlay. Lists and text areas do the same (rows / wrapped text stop short of the bar); tables and trees always reserve it. The same `.scrollbar` rules style lists, tables and text areas.
+- **Notes**: Bar thickness = `size.scrollbar` (read at creation). Since ABI 0.43 the bar's strip is reserved by default (property `scrollbar_gutter`, default true; a stable gutter on every axis that can scroll, nothing on an axis with `overflow: hidden`); `scrollbar_gutter: false` restores the old overlay. Lists, tables, trees and text areas do the same (rows / wrapped text stop short of the bar; `scrollbar_gutter: false` on a table / tree removes the strip). A stylesheet `padding` applies to every scroller (list, scroll, text area; table / tree pad their outer box) like web CSS: the bar sits inside the border, the padding inside the bar's strip. The same `.scrollbar` rules style lists, tables and text areas.
 
 Example:
 
@@ -529,7 +536,7 @@ Caption.dg-caption-close:hover { background: var(--color-danger); }
 - **States**: none of its own
 - **Default look**: filled with the opaque `color.surface`, no border (set `background: transparent` to see what is behind it)
 - **Properties**: All box properties apply. `justify` places explicitly sized children horizontally and `align` vertically (`start|center|end`, via props). Children are layout-only (no stack-specific CSS): give them classes as usual.
-- **Notes**: A stack and its plain boxes default to the opaque `color.surface`: give the layered children that must show the backdrop (the content row and its columns) `background: transparent`. A child without explicit width/height fills the stack's content box (so a blurred cover image needs no size); percentages resolve against the content box; later children paint on top and are hit-tested first; an auto-sized stack is as large as its largest sized child, and a percent child asks for that share of the offered room (it does not collapse the stack). For a page-filling stack give it `width: 100%` / `height: 100%` or `grow`. See the layout guide.
+- **Notes**: A stack and its plain boxes are transparent by default (since v0.6.0), so layered children show the backdrop without extra rules; give a layer an explicit `background` if it should hide what is below. A child without explicit width/height fills the stack's content box (so a blurred cover image needs no size); percentages resolve against the content box; later children paint on top and are hit-tested first; an auto-sized stack is as large as its largest sized child, and a percent child asks for that share of the offered room (it does not collapse the stack). For a page-filling stack give it `width: 100%` / `height: 100%` or `grow`. See the layout guide.
 
 Example:
 

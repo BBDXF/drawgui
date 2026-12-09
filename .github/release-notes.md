@@ -5,7 +5,9 @@ ABI 0.44 (still 0.x and **not frozen**). Ships the shared library, CMake package
 
 ### 行为变化 / Behaviour changes
 - **滚动条默认预留位置（ABI 0.43）**：滚动视图、列表、文本域默认在可滚动的轴上预留 `size.scrollbar` 的条带（`scrollbar_gutter`，默认 true），内容不再被滚动条盖住；设置 `scrollbar_gutter: false` 可恢复旧的覆盖式。表格和树本来就预留。
+- **普通 `box` 默认透明（对齐网页 CSS）**：只有按钮、输入框、下拉框、弹出层等控件/面和列表/表格/树主体有默认填充；需要底色请显式写 `background`。**表格和树遵循 `scrollbar_gutter`**（false = 覆盖式，不预留）。**样式表里的 `padding` 对列表/滚动视图/文本域/表格/树生效**。
 - **组合型外层 box 默认透明**：开关/复选/单选行、slider、progress、stack、splitter 面板、menu/dialog/tooltip 宿主、tabs、表格行与单元格不再在悬停/选中行上盖出一块表面色矩形；普通 `box`、按钮、输入框、弹出层表面保持不透明。详见组件样式参考的“默认填充”一节。
+- *EN:* **Plain `box` is transparent by default (web-aligned):** only controls/surfaces (button, inputs, dropdown, popups) and list/table/tree bodies keep a default fill; set `background` explicitly when you need one. **Table and tree honour `scrollbar_gutter`** (false = overlay, no reserved strip). **Stylesheet `padding` applies to list/scroll/text area/table/tree.**
 - *EN:* **Scrollbar gutter on by default (ABI 0.43):** scroll views, lists and text areas reserve the `size.scrollbar` strip on axes that can scroll (`scrollbar_gutter`, default true), so content no longer sits under the bar; set `scrollbar_gutter: false` for the old overlay. Tables and trees already reserved it. **Composed wrapper boxes are transparent by default:** switch/checkbox/radio rows, slider, progress, stack, splitter panes, menu/dialog/tooltip hosts, tabs, table rows/cells no longer paint a surface-coloured rectangle over hovered/selected rows; plain `box`, buttons, inputs and popup surfaces stay opaque (see "Default fills" in the component styling reference).
 
 ### 修复 / Fixes

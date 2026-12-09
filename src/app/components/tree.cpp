@@ -54,6 +54,7 @@ void build_tree(WinState& window, NodeRecord& record, std::optional<int> select)
   spec.viewport_height = std::max(ctx.style.row_height,
                                   c.built_height - (2 * kFrame));
   spec.box.percent.width = 100.0F;
+  spec.scrollbar_gutter = window.tree.render().style(record.id).scrollbar_gutter;
   c.tree.build(ctx, record.id, std::move(spec));
   if (select.has_value()) {
     (void)c.tree.select(ctx, *select);
@@ -131,7 +132,7 @@ void restyle_state(WinState& window, NodeRecord& record, TreeState& state) {
 
 void after_prop_state(WinState& window, NodeRecord& record, TreeState& state,
                       std::uint16_t prop_id) {
-  if (prop_id == DG_PROP_HEIGHT) {
+  if (prop_id == DG_PROP_HEIGHT || prop_id == DG_PROP_SCROLLBAR_GUTTER) {
     capture_tree(state);
     build_tree(window, record, state.tree.selected());
   }

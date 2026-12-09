@@ -114,8 +114,9 @@ void basic_defaults(const AppState& app, NodeKind kind, dg::BoxStyle& box,
     style.text.size = cs.font_size;
   } else {
     // A plain box: no explicit size = auto, content-sized like CSS (an empty
-    // box is 0x0 plus padding); painted color.surface.
-    style.fill = cs.surface;
+    // box is 0x0 plus padding); transparent like a CSS block (web-aligned);
+    // only controls and surfaces default to a fill.
+    style.fill = dg::Color{};
   }
 }
 
@@ -241,15 +242,7 @@ void restyle_plain(WinState& window, NodeRecord& record) {
     }
     style.text.color = cs.on_surface;
   } else {
-    // A box whose fill the stylesheet provides (ABI button / switch track /
-    // thumb carry .dg-* classes) keeps it: the engine only rewrites on change.
-    if (user_set(record, DG_PROP_BACKGROUND_COLOR) || record.user_fill.has_value() ||
-        style.fill == cs.surface ||
-        (window.style != nullptr &&
-         window.style->computed(record.id, DG_PROP_BACKGROUND_COLOR).has_value())) {
-      return;
-    }
-    style.fill = cs.surface;
+    return;  // a plain box has no theme-derived fill any more
   }
   tree.set_style(record.id, style);
 }

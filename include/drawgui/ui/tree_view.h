@@ -59,6 +59,8 @@ struct TreeViewSpec {
   int viewport_height = 240;
   // The outer box (width, margin, grow...). kind/height are overridden.
   BoxStyle box;
+  // DG_PROP_SCROLLBAR_GUTTER: true reserves the overlay bar's strip right of the rows.
+  bool scrollbar_gutter = true;
 };
 
 enum class TreeEvent : std::uint8_t {

@@ -19,7 +19,7 @@
 
 文字属性（`text`、`mask_char`（文本编辑器：用该码点代替每个字符，如 8226；0 = 明文；禁用复制/剪切，`dg_node_get_text` 仍返回真实内容）、`tab_inserts`（文本域：1 = 单独按 Tab 插入制表符；默认 Tab 移动焦点）， `placeholder`、`font_family`、`expanded_keys`、`tooltip`、`body`、`selected_rows`、`item_text`）用 `dg_node_set_text(node, prop_id, utf8, len)`；读用 `dg_node_get_prop_text`。JS 里 `node.set(name, v)` 按名字自动选择。
 
-`scrollbar_gutter`（bool，ABI 0.43；滚动视图 / 列表 / 文本域）：默认 **true** —— 组件在每个可滚动的轴上预留 `size.scrollbar` 宽的条带（竖向滚动条在右侧，横向在底部），无论滚动条当前是否显示都保留，内容不会被滚动条盖住。在该轴上不能滚动的组件（如 `overflow_y: hidden`）不预留。这是相对此前纯覆盖式布局的**行为变更**：设为 `scrollbar_gutter: false` 可恢复旧的浮动滚动条。表格和树始终预留。不支持样式表设置。
+`scrollbar_gutter`（bool，ABI 0.43；滚动视图 / 列表 / 文本域）：默认 **true** —— 组件在每个可滚动的轴上预留 `size.scrollbar` 宽的条带（竖向滚动条在右侧，横向在底部），无论滚动条当前是否显示都保留，内容不会被滚动条盖住。在该轴上不能滚动的组件（如 `overflow_y: hidden`）不预留。这是相对此前纯覆盖式布局的**行为变更**：设为 `scrollbar_gutter: false` 可恢复旧的浮动滚动条。表格和树同样遵循（默认 true；false = 覆盖式滚动条，不预留条带）。不支持样式表设置。
 
 写入失败不会留下半配置的节点。返回码：`TYPE_MISMATCH`（类型不符，或把文字属性当标量写）、`VALUE_OUT_OF_RANGE`（非有限数、负长度、枚举序号越界、`grow`/`shrink` 非整数）、`NOT_APPLICABLE`（对这个节点不适用，如叶子上的 `gap`）、`UNSUPPORTED`（未实现，或该 kind 没声明这个属性）、`UNKNOWN_ID`。
 

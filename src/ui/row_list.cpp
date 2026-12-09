@@ -16,7 +16,7 @@ int viewport(const ControlContext& ctx, NodeId list) {
 std::optional<int> row_at(const ControlContext& ctx, NodeId list, PixelPoint point, int count) {
   const RenderTree& tree = ctx.tree();
   const PixelRect bounds = tree.absolute_bounds(list);
-  const int gutter = ctx.tables.widgets.scrollbar_style().size;
+  const int gutter = tree.style(list).scrollbar_gutter ? ctx.tables.widgets.scrollbar_style().size : 0;
   if (point.x < bounds.x || point.x >= bounds.x + bounds.width - gutter || point.y < bounds.y ||
       point.y >= bounds.y + bounds.height) {
     return std::nullopt;

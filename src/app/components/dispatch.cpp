@@ -71,6 +71,8 @@ void defaults(const WinState& window, NodeKind kind, dg::BoxStyle& box, dg::Node
     case NodeKind::kTree:
     case NodeKind::kTable:
       control_defaults(window.app, kind, box);
+      box.scrollbar_gutter = true;  // table/tree honour DG_PROP_SCROLLBAR_GUTTER (default true)
+      style.scrollbar_gutter = true;
       return;
     case NodeKind::kSlider:
     case NodeKind::kRadio:

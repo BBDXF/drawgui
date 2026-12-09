@@ -118,10 +118,17 @@ Label { color: var(--color-on-surface); }
 ## 默认填充
 <a id="default-fills"></a>
 
-规则：**本身是“面”的组件默认不透明；包装器、容器和部件默认透明。** 两者都可以在样式表里覆盖。
+规则（与网页 CSS 对齐）：**`background-color` 默认 `transparent`，只有真正的控件和“面”才有默认填充。** 两者都可在样式表里覆盖。自 v0.6.0 起，普通 `box`（以及所有容器 / 包装器 / 部件）默认不绘制任何底色。
 
-- **默认不透明**：普通 `box`（`color.surface`）、按钮、文本框 / 多行文本框、复选框 / 单选 / 开关的框体、下拉框、菜单栏、标签栏、提示、弹出层 / 菜单 / 对话框的面、窗口根、表头、表格 / 列表 / 树 / 网格的主体。
-- **默认透明**：`.dg-control-row`、`.dg-checkbox-row`、`.dg-radio-group`（开关 / 复选 / 单选的外层行）、`.dg-slider`、`.dg-progress`、`.dg-stack`、`.dg-splitter` 及其 `.pane`、`.dg-menu`、`.dg-dialog-host`、`.dg-tooltip-host`、`.dg-tabs` 及 `.panel`、对话框 `.body` / `.buttons`、菜单 `.item`、菜单栏 `.bar-item`、`.tab`、表格 `.row` / `.grid-row` / `.grid-cell`、`.indent`。悬停 / 选中规则仍会给它们上色。
+| 组件 | 默认填充 |
+|---|---|
+| 普通 `box`、`scroll`、`stack`、`splitter`（及 `.pane`）、`tabs`（及 `.panel`）、表格 `.row` / 单元格、`.indent`、包装器（`.dg-control-row`、`.dg-checkbox-row`、`.dg-radio-group`、`.dg-slider`、`.dg-progress`、`.dg-menu`、`.dg-dialog-host`、`.dg-tooltip-host`）、对话框 `.body` / `.buttons`、菜单 `.item`、`.bar-item`、`.tab` | 透明 |
+| 按钮、文本框 / 多行文本框、下拉框、复选 / 单选 / 开关的框体 | 填充（控件色） |
+| 弹出层、菜单、对话框的面、提示、菜单栏、标签栏、表头 | 填充（surface） |
+| 列表 / 表格 / 树 / 网格的主体 | 填充 `color.surface`（文档约定的有底主体） |
+| 窗口根 | 透明；首帧用 `color.surface` 清屏，因此仍显示该底色 |
+
+悬停 / 选中规则仍会给透明部件上色。依赖旧版不透明 box 的页面请显式写 `background: var(--color-surface)`。
 
 ## button
 <a id="button"></a>
@@ -289,7 +296,7 @@ TextArea .selection { background: var(--color-primary-subtle); }
 - **状态**: `.scrollbar:disabled`；`.scrollbar .thumb:hover` `:active` `:disabled`
 - **默认外观**: 轨道 `color.scrollbar-track`，滑块 `color.scrollbar-thumb` / `-hover` / `-pressed`，药丸形
 - **属性**: —
-- **注意**: 滚动条粗细 = `size.scrollbar`（创建时读取）。自 ABI 0.43 起默认预留滚动条的条带（属性 `scrollbar_gutter`，默认 true；在每个可滚动的轴上稳定预留，`overflow: hidden` 的轴不预留）；`scrollbar_gutter: false` 恢复旧的覆盖式。列表和文本域同理（行 / 换行文字不进入滚动条区域）；表格和树始终预留。同一套 `.scrollbar` 规则也作用于列表、表格和文本域。
+- **注意**: 滚动条粗细 = `size.scrollbar`（创建时读取）。自 ABI 0.43 起默认预留滚动条的条带（属性 `scrollbar_gutter`，默认 true；在每个可滚动的轴上稳定预留，`overflow: hidden` 的轴不预留）；`scrollbar_gutter: false` 恢复旧的覆盖式。列表和文本域同理（行 / 换行文字不进入滚动条区域）；表格和树同样遵循（在表格 / 树上设 `scrollbar_gutter: false` 去掉条带）；样式表里的 `padding` 对列表 / 滚动视图 / 文本域同样生效（滚动条位于边框内、内边距外，与网页一致）。同一套 `.scrollbar` 规则也作用于列表、表格和文本域。
 
 示例:
 
@@ -529,7 +536,7 @@ Caption.dg-caption-close:hover { background: var(--color-danger); }
 - **状态**: 自身无
 - **默认外观**: 填充不透明的 `color.surface`，无边框（要透出下层请写 `background: transparent`）
 - **属性**: 所有盒属性都适用。`justify` 决定写了明确尺寸的子节点的水平位置，`align` 决定垂直位置（`start|center|end`，通过属性设置）。子节点没有 stack 专用的 CSS，照常加类名即可。
-- **注意**: stack 和普通盒子默认填充不透明的 `color.surface`：需要透出背景的叠放子项（内容行及其列）请写 `background: transparent`。没有明确宽/高的子节点会填满 stack 的内容盒（模糊封面图不需要写尺寸）；百分比按内容盒解析；后面的子节点绘制在上面并优先命中；自动尺寸的 stack 与有尺寸的最大子节点一样大，百分比子节点会按所得空间的该比例撑大它（不会让它缩小）。要铺满页面的 stack 请给它 `width: 100%` / `height: 100%` 或 `grow`。见布局指南。
+- **注意**: stack 和普通盒子默认透明（自 v0.6.0），叠放子项无需再写 `background: transparent`；要有底色请显式写。没有明确宽/高的子节点会填满 stack 的内容盒（模糊封面图不需要写尺寸）；百分比按内容盒解析；后面的子节点绘制在上面并优先命中；自动尺寸的 stack 与有尺寸的最大子节点一样大，百分比子节点会按所得空间的该比例撑大它（不会让它缩小）。要铺满页面的 stack 请给它 `width: 100%` / `height: 100%` 或 `grow`。见布局指南。
 
 示例:
 

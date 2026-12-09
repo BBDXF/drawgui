@@ -28,7 +28,7 @@ const fixed = ui.button(bar, { text: "OK", width: 80 });
 
 ### `stack` —— 子节点叠放
 
-`ui.stack(parent, props)` / `<stack>` / `dg_create(parent, DG_COMPONENT_STACK, ...)`（`direction: stack` 的盒子，类名 `.dg-stack`）把每个子节点**叠放在它的内容盒内**：没写明确 `width` / `height` 的子节点在该轴上填满（模糊背景图加内容不需要写任何尺寸），百分比尺寸按内容盒解析，写了明确尺寸的子节点由 stack 的 `justify`（水平）和 `align`（垂直）按 `start | center | end` 摆放。后面的子节点绘制在上面并优先命中；焦点和滚动顺序按子节点顺序；`overflow: clip` 会裁剪到 stack。自动尺寸的 stack 与有明确/自然尺寸的最大子节点一样大；百分比子节点（`width: 100%`）会按它所得到的空间的该比例撑大 stack，因此不会让 stack 缩成窄窄的内容行；完全没写尺寸的子节点不影响它。自动尺寸的 stack 能得到多少空间取决于父节点（flex 子项默认按内容收缩，除非有 `grow`、明确尺寸或 `align: stretch`），所以要铺满页面的 stack **请给它 `width: 100%` / `height: 100%` 或 `grow`**，例如 `ui.stack(page, { width: "100%", height: "100%" })`，里面依次是模糊背景图（`width/height: 100%`）、遮罩（100%）和上层的内容行。普通盒子（包括内容行和它的各列）默认填充不透明的 `color.surface`，会盖住下面的内容：凡是要透出背景的层都请写 `background: transparent`。外边距在内容盒内生效。
+`ui.stack(parent, props)` / `<stack>` / `dg_create(parent, DG_COMPONENT_STACK, ...)`（`direction: stack` 的盒子，类名 `.dg-stack`）把每个子节点**叠放在它的内容盒内**：没写明确 `width` / `height` 的子节点在该轴上填满（模糊背景图加内容不需要写任何尺寸），百分比尺寸按内容盒解析，写了明确尺寸的子节点由 stack 的 `justify`（水平）和 `align`（垂直）按 `start | center | end` 摆放。后面的子节点绘制在上面并优先命中；焦点和滚动顺序按子节点顺序；`overflow: clip` 会裁剪到 stack。自动尺寸的 stack 与有明确/自然尺寸的最大子节点一样大；百分比子节点（`width: 100%`）会按它所得到的空间的该比例撑大 stack，因此不会让 stack 缩成窄窄的内容行；完全没写尺寸的子节点不影响它。自动尺寸的 stack 能得到多少空间取决于父节点（flex 子项默认按内容收缩，除非有 `grow`、明确尺寸或 `align: stretch`），所以要铺满页面的 stack **请给它 `width: 100%` / `height: 100%` 或 `grow`**，例如 `ui.stack(page, { width: "100%", height: "100%" })`，里面依次是模糊背景图（`width/height: 100%`）、遮罩（100%）和上层的内容行。普通盒子（包括内容行和它的各列）与网页 CSS 一样默认透明，背景可以透出；要盖住下面的内容请显式写 `background`。外边距在内容盒内生效。
 
 ```js
 const cover = ui.stack(page, { width: "100%", height: 240, align: "center", justify: "center" });
@@ -38,7 +38,7 @@ ui.text(cover, { text: "Now playing", width: 200, height: 32 });  // 摆在中�
 
 ### 滚动条预留
 
-`list`、`scroll`、`text_area` 默认预留滚动条的 `size.scrollbar` 条带（`scrollbar_gutter: true`，ABI 0.43）：纵向可滚动的在右侧，横向可滚动的在底部，即使滚动条隐藏也保留（同 CSS `scrollbar-gutter: stable`），因此行内靠右的控件不会被滚动条盖住。在某个轴上不能滚动的组件（`overflow_*: hidden`）不预留。它是 `padding_*` 之外额外的内容内边距。设置 `scrollbar_gutter: false` 可恢复旧的覆盖式滚动条。
+`list`、`table`、`tree`、`scroll`、`text_area` 默认预留滚动条的 `size.scrollbar` 条带（`scrollbar_gutter: true`，ABI 0.43）：纵向可滚动的在右侧，横向可滚动的在底部，即使滚动条隐藏也保留（同 CSS `scrollbar-gutter: stable`），因此行内靠右的控件不会被滚动条盖住。在某个轴上不能滚动的组件（`overflow_*: hidden`）不预留。它是 `padding_*` 之外额外的内容内边距。设置 `scrollbar_gutter: false` 可恢复旧的覆盖式滚动条。
 
 ## 尺寸单位
 

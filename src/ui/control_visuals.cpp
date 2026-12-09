@@ -137,8 +137,8 @@ NodeId build_frame(ControlContext& ctx, NodeId parent, BoxStyle box, int height)
 }
 
 // The kList itself, `viewport_height` tall, with the scrollbar gutter.
-NodeId build_list(ControlContext& ctx, NodeId parent, int viewport_height) {
-  const int gutter = ctx.tables.widgets.scrollbar_style().size;
+NodeId build_list(ControlContext& ctx, NodeId parent, int viewport_height, bool reserve_gutter) {
+  const int gutter = reserve_gutter ? ctx.tables.widgets.scrollbar_style().size : 0;
   BoxStyle box;
   box.kind = LayoutKind::kLeaf;
   box.height = viewport_height;
@@ -146,6 +146,7 @@ NodeId build_list(ControlContext& ctx, NodeId parent, int viewport_height) {
   NodeStyle style;
   style.fill = ctx.style.surface;
   style.overflow = Overflow::kClip;
+  style.scrollbar_gutter = reserve_gutter;
   const NodeId list = ctx.layout.add_child(parent, box, style);
   return list;
 }
@@ -404,7 +405,7 @@ RowListNodes build_tree(ControlContext& ctx, NodeId parent, const TreeViewSpec& 
   RowListNodes nodes;
   nodes.root = build_frame(ctx, parent, spec.box, spec.viewport_height);
   nodes.header = nodes.root;
-  nodes.list = build_list(ctx, nodes.root, spec.viewport_height);
+  nodes.list = build_list(ctx, nodes.root, spec.viewport_height, spec.scrollbar_gutter);
   const int count = pool_size(ctx, spec.viewport_height);
   const bool rich = std::any_of(spec.items.begin(), spec.items.end(), [](const TreeItem& item) {
     return item.icon.is_valid() || item.check.has_value() || !item.secondary.empty();
@@ -485,7 +486,7 @@ int tree_disclosure_x(const ControlContext& ctx, int depth) {
 
 RowListNodes build_table(ControlContext& ctx, NodeId parent, const TableSpec& spec) {
   const ControlStyle& style = ctx.style;
-  const int gutter = ctx.tables.widgets.scrollbar_style().size;
+  const int gutter = spec.scrollbar_gutter ? ctx.tables.widgets.scrollbar_style().size : 0;
   RowListNodes nodes;
   const int header_height = spec.header_height > 0 ? spec.header_height : style.row_height;
   nodes.root = build_frame(ctx, parent, spec.box, header_height + spec.viewport_height);
@@ -527,7 +528,7 @@ RowListNodes build_table(ControlContext& ctx, NodeId parent, const TableSpec& sp
     nodes.header_cells.push_back(node);
   }
 
-  nodes.list = build_list(ctx, nodes.root, spec.viewport_height);
+  nodes.list = build_list(ctx, nodes.root, spec.viewport_height, spec.scrollbar_gutter);
   const int count = pool_size(ctx, spec.viewport_height);
   const bool rich = std::any_of(spec.parts.begin(), spec.parts.end(), [](const auto& row) {
     return std::any_of(row.begin(), row.end(), [](const TableCellPart& part) {

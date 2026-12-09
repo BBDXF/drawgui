@@ -788,7 +788,10 @@ TEST_SUITE("abi style and paint properties") {
     pump();
     set(back, DG_PROP_VISIBLE, DG_VALUE_BOOL, 0, 1);
     pump();
-    // boxes default to an opaque color.surface fill: the row hides the backdrop until it is made transparent
+    // boxes are transparent by default; an opaque row hides the backdrop until it is made transparent again
+    set(row, DG_PROP_BACKGROUND_COLOR, DG_VALUE_COLOR, 0, 0xFFFFFFFFU);
+    set(column, DG_PROP_BACKGROUND_COLOR, DG_VALUE_COLOR, 0, 0xFFFFFFFFU);
+    pump();
     const auto hidden = shot(170);
     set(row, DG_PROP_BACKGROUND_COLOR, DG_VALUE_COLOR, 0, 0x00000000U);
     set(column, DG_PROP_BACKGROUND_COLOR, DG_VALUE_COLOR, 0, 0x00000000U);

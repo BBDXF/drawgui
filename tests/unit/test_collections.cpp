@@ -629,6 +629,51 @@ TEST_SUITE("collections extra") {
     dg_model_destroy(m);
   }
 
+  TEST_CASE("scrollers: stylesheet padding applies to a list; table/tree honour scrollbar_gutter") {
+    Env e;
+    REQUIRE(dg_app_load_stylesheet(e.app, ".fl { padding: 5px; }", DG_STYLE_LAYER_APP) >= 0);
+    dg_node_t* a = e.list("1\ta\n2\tb\n3\tc");
+    dg_node_t* b = e.list("1\ta\n2\tb\n3\tc");
+    REQUIRE(dg_node_set_class(b, "fl") == DG_ERR_OK);
+    e.pump();
+    const auto rect = [](dg_node_t* l, std::int32_t& x, std::int32_t& w) {
+      dg_node_t* r = dg_component_part(l, "row:0");
+      REQUIRE(r != nullptr);
+      REQUIRE(dg_node_get_rect(r, &x, nullptr, &w, nullptr) == DG_ERR_OK);
+    };
+    std::int32_t xa = 0, wa = 0, xb = 0, wb = 0;
+    rect(a, xa, wa);
+    rect(b, xb, wb);
+    CHECK(xb > xa);        // the class's padding moved the rows in ...
+    CHECK(wb < wa);        // ... and narrowed them
+    dg_node_t* t = dg_create(e.root, DG_COMPONENT_TABLE, nullptr, nullptr, 0);
+    REQUIRE(t != nullptr);
+    REQUIRE(dg_set_columns(t, "Name\t100\t\t\t\tl\t") == DG_ERR_OK);
+    const std::int32_t cols[] = {DG_MODEL_COL_TEXT};
+    dg_model_t* m = dg_model_create(cols, 1, 0);
+    dg_model_add(m, 1, 0);
+    dg_model_set_text(m, 1, 0, "x");
+    REQUIRE(dg_model_attach(t, m) == DG_ERR_OK);
+    e.pump();
+    dg_node_t* row = dg_component_part(t, "row:0");
+    REQUIRE(row != nullptr);
+    {
+      std::int32_t w0 = 0, w1 = 0;
+      REQUIRE(dg_node_get_rect(row, nullptr, nullptr, &w0, nullptr) == DG_ERR_OK);
+      dg_value off{};
+      off.size = sizeof off;
+      off.type = DG_VALUE_BOOL;
+      off.bits = 0;
+      REQUIRE(dg_node_set_prop(t, DG_PROP_SCROLLBAR_GUTTER, &off) == DG_ERR_OK);
+      e.pump();
+      row = dg_component_part(t, "row:0");
+      REQUIRE(row != nullptr);
+      REQUIRE(dg_node_get_rect(row, nullptr, nullptr, &w1, nullptr) == DG_ERR_OK);
+      CHECK(w1 > w0);  // false: no reserved strip
+    }
+    dg_model_destroy(m);
+  }
+
   TEST_CASE("table: multi-select mode and SELECTED_ROWS") {
     Env e;
     dg_node_t* t = dg_create(e.root, DG_COMPONENT_TABLE, nullptr, nullptr, 0);

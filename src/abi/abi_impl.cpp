@@ -1385,6 +1385,13 @@ std::int32_t node_set_prop(dg_node_t* node_h, std::uint16_t prop_id, const dg_va
   if (prop_id >= DG_PROP_COMPONENT_BASE) {  // ABI 0.26: component-level props (not render props)
     return comp_prop_set(node_h, prop_id, value, nullptr, 0);
   }
+  if (prop_id == DG_PROP_SCROLLBAR_GUTTER && live.slot->table != nullptr) {
+    // A table is a scroll view around header + body list: the rows' strip is the body's.
+    if (dg_node_t* body = table_body_of(node_h); body != nullptr && body != node_h) {
+      const std::int32_t brc = node_set_prop(body, prop_id, value);
+      if (brc != DG_ERR_OK) return brc;
+    }
+  }
   if (live.slot->toggle) {  // ABI 0.23: checkbox/switch/radio kinds own checked/value/group
     std::int32_t trc = DG_ERR_OK;
     if (toggle_set_prop(node_h, prop_id, value, &trc)) return trc;

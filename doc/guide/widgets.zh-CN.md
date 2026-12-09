@@ -88,7 +88,7 @@ table.sort_by(1, true);   // 升序；sort_by(-1) 清除排序
 
 ### 滚动
 
-`scroll` 支持双轴（`overflow_x`/`overflow_y` = `hidden|auto|scroll`，或 `scroll_axis`）。滚动条位于视口边缘；自 ABI 0.43 起 `scrollbar_gutter`（默认 `true`）在每个可滚动的轴上预留 `size.scrollbar` 宽的条带，内容不会被盖住（`scrollbar_gutter: false` = 旧的覆盖式；`list`、`text_area` 同样适用），样式表用 `.scrollbar`/`.thumb`。`sticky`（`top`/`left`/`both`）把滚动内容里的子节点钉在视口内（如表头）。`dg_node_scroll_to`、`dg_node_get_scroll_offset` 读写位置。
+`scroll` 支持双轴（`overflow_x`/`overflow_y` = `hidden|auto|scroll`，或 `scroll_axis`）。滚动条位于视口边缘；自 ABI 0.43 起 `scrollbar_gutter`（默认 `true`）在每个可滚动的轴上预留 `size.scrollbar` 宽的条带，内容不会被盖住（`scrollbar_gutter: false` = 旧的覆盖式；`list`、`table`、`tree`、`text_area` 同样适用），样式表用 `.scrollbar`/`.thumb`。`sticky`（`top`/`left`/`both`）把滚动内容里的子节点钉在视口内（如表头）。`dg_node_scroll_to`、`dg_node_get_scroll_offset` 读写位置。
 
 ## 自定义组件
 

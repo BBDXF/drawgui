@@ -60,6 +60,8 @@ struct TableSpec {
   // ctx.style.row_height (a caller overrides that for a per-table height).
   int header_height = 0;
   BoxStyle box;                                // kind/height overridden
+  // DG_PROP_SCROLLBAR_GUTTER: true reserves the overlay bar's strip right of the rows/header.
+  bool scrollbar_gutter = true;
 };
 
 enum class TableEvent : std::uint8_t {

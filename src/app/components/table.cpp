@@ -111,6 +111,7 @@ void build_table(WinState& window, NodeRecord& record, std::optional<int> select
   spec.viewport_height =
       std::max(ctx.style.row_height, c.built_height - (2 * kFrame) - header_height);
   spec.box.percent.width = 100.0F;
+  spec.scrollbar_gutter = window.tree.render().style(record.id).scrollbar_gutter;
   c.table.build(ctx, record.id, std::move(spec));
   if (c.sort_column.has_value()) {
     c.table.set_sort_indicator(ctx, c.sort_column, c.sort_ascending);
@@ -179,7 +180,7 @@ void restyle_state(WinState& window, NodeRecord& record, TableState& state) {
 
 void after_prop_state(WinState& window, NodeRecord& record, TableState& state,
                       std::uint16_t prop_id) {
-  if (prop_id == DG_PROP_HEIGHT) {
+  if (prop_id == DG_PROP_HEIGHT || prop_id == DG_PROP_SCROLLBAR_GUTTER) {
     build_table(window, record, state.table.selected());
   }
 }
