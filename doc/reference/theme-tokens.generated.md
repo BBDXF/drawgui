@@ -29,7 +29,7 @@ on every change, never edited directly.
 | 16 | `color.scrollbar-thumb` | color | color | The scrollbar thumb at rest (ScrollbarStyle::thumb). |
 | 17 | `color.scrollbar-thumb-hover` | color | color | The scrollbar thumb while the pointer is over it (ScrollbarStyle::thumb_hover). |
 | 18 | `color.scrollbar-thumb-pressed` | color | color | The scrollbar thumb while it is being dragged (ScrollbarStyle::thumb_pressed). |
-| 19 | `size.scrollbar` | int | size | The scrollbar's thickness in device pixels (ScrollbarStyle::size) - also the gutter a scroll view reserves for it. |
+| 19 | `size.scrollbar` | int | size | The scrollbar's thickness in device pixels (ScrollbarStyle::size) - also the width of the strip a scroll view, list or text area reserves for it while scrollbar_gutter is true (the default, ABI 0.43; with false the bar overlays the content). |
 | 20 | `color.scrim` | color | color | The translucent layer a modal dialog lays over the window behind it (PopupStyle::scrim). |
 | 21 | `color.surface-alt` | color | color | Page / chrome background one step off color.surface - the window behind cards, table header, menu bar, tab strip. |
 | 22 | `color.border-strong` | color | color | Outline of an interactive control (input, checkbox, secondary button); color.border stays the quiet divider/card stroke. |

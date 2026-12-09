@@ -431,7 +431,17 @@ int run_growth(AlignContent align, int leftover, int index, int count) {
 }  // namespace
 
 EdgeInsets content_insets(const BoxStyle& box) {
-  return box.border + box.padding;
+  EdgeInsets insets = box.border + box.padding;
+  if (box.scrollbar_gutter && box.gutter_px > 0) {
+    const bool vertical = box.scroll_axis == ScrollAxis::kVertical ||
+                          box.scroll_axis == ScrollAxis::kBoth ||
+                          (box.scroll_axis == ScrollAxis::kNone && box.kind == LayoutKind::kVirtual);
+    const bool horizontal =
+        box.scroll_axis == ScrollAxis::kHorizontal || box.scroll_axis == ScrollAxis::kBoth;
+    insets.right += vertical ? box.gutter_px : 0;
+    insets.bottom += horizontal ? box.gutter_px : 0;
+  }
+  return insets;
 }
 
 namespace {

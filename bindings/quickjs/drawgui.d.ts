@@ -338,6 +338,8 @@ export interface RenderProps {
   mask_char?: number;
   tabInserts?: number;
   tab_inserts?: number;
+  scrollbarGutter?: boolean;
+  scrollbar_gutter?: boolean;
 }
 export interface GenericProps extends RenderProps {
   class?: string;

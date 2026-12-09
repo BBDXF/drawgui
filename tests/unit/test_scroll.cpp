@@ -120,11 +120,14 @@ TEST_CASE("scroll view: both axes scroll on the wheel and clamp") {
   REQUIRE(dg_debug_post_wheel(fx.window, -1000.0F, -1000.0F) == DG_ERR_OK);
   fx.pump();
   fx.offset(x, y);
-  CHECK(x == 600 - 240);
-  CHECK(y == 400 - 160);
+  // The bars' strips (scrollbar_gutter, default true) shrink the viewport on both axes, so
+  // the farthest offset is the content size minus the viewport MINUS the same strip.
+  CHECK(x > 600 - 240);
+  CHECK(y > 400 - 160);
+  CHECK(x - (600 - 240) == y - (400 - 160));
 }
 
-TEST_CASE("scroll view: overlay scrollbars do not shift layout") {
+TEST_CASE("scroll view: scrollbar_gutter reserves the bar strip by default, false overlays it") {
   Fx fx;
   std::int32_t w0 = 0;
   std::int32_t vw = 0;
@@ -132,7 +135,12 @@ TEST_CASE("scroll view: overlay scrollbars do not shift layout") {
   Fx::set(fx.item, DG_PROP_WIDTH, val(DG_VALUE_LENGTH, 100, DG_LENGTH_UNIT_PERCENT));
   fx.pump();
   REQUIRE(dg_node_get_rect(fx.item, nullptr, nullptr, &w0, nullptr) == DG_ERR_OK);
-  CHECK(w0 == vw);  // no gutter reserved even though the vertical bar shows
+  CHECK(w0 < vw);  // default: the strip is reserved (size.scrollbar wide) ...
+  CHECK(vw - w0 <= 32);
+  Fx::set(fx.view, DG_PROP_SCROLLBAR_GUTTER, val(DG_VALUE_BOOL, 0, 0));
+  fx.pump();
+  REQUIRE(dg_node_get_rect(fx.item, nullptr, nullptr, &w0, nullptr) == DG_ERR_OK);
+  CHECK(w0 == vw);  // ... and false restores the overlay bar
   fx.both();
   std::int32_t ix = -1;
   REQUIRE(dg_node_get_rect(fx.item, &ix, nullptr, nullptr, nullptr) == DG_ERR_OK);
@@ -180,8 +188,10 @@ TEST_CASE("scroll view: percent size of a child resolves against the viewport") 
   std::int32_t w = 0;
   std::int32_t h = 0;
   REQUIRE(dg_node_get_rect(fx.item, nullptr, nullptr, &w, &h) == DG_ERR_OK);
-  CHECK(w == 240);
-  CHECK(h == 80);
+  // 100% / 50% of the viewport minus the bar strips (scrollbar_gutter, default true).
+  CHECK(w < 240);
+  CHECK(w >= 240 - 32);
+  CHECK(h * 2 == 160 - (240 - w));
 }
 
 TEST_CASE("sticky: a pinned child keeps its viewport position and is hit there") {

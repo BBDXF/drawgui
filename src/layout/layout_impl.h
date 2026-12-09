@@ -234,6 +234,7 @@ struct LayoutTree::Impl {
   RenderTree render;
   LeafMeasureFn leaf_measure;
   bool default_measure = true;
+  int gutter_size = 0;  // LayoutTree::set_scrollbar_gutter_size()
 
   struct MeasureEntry {
     TextStyle text;  // key: the style, colour and padding mirror cleared

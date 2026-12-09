@@ -78,6 +78,7 @@ Expected<Window*, AppError> App::create_window(const WindowOptions& options) {
   state->animation.set_reduced_motion(app.reduced_motion);
   state->widgets.set_disabled_palette(app_detail::disabled_palette_for(app));
   state->widgets.set_scrollbar_style(app_detail::scrollbar_style_for(app));
+  state->tree.set_scrollbar_gutter_size(app_detail::scrollbar_style_for(app).size);
   // P6 sub-step a2 (second half): enabled for the window's whole lifetime,
   // never toggled per focus change - the identical choice
   // examples/12_text_input/text_field_window.cpp's own Runner::

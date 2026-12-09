@@ -351,6 +351,11 @@ inline constexpr dg_prop_id DG_PROP_MASK_CHAR = 81;
 // type=float; applies_to=box
 inline constexpr dg_prop_id DG_PROP_TAB_INSERTS = 82;
 
+// -- container ---------------------------------------------------
+// ABI 0.43: reserve the scrollbar's strip (theme token size.scrollbar) on the sides where the bar sits - right for the vertical bar, bottom for the horizontal one - on a scroll view, list or text area. Default true (stable like CSS scrollbar-gutter: stable): the strip is kept whether or not the bar is visible, and only on an axis the component can scroll (a component that cannot scroll on that axis, or with overflow hidden, reserves nothing). false restores the old overlay behaviour (the bar floats over the content). Table and tree always reserve their gutter.
+// type=bool; applies_to=box
+inline constexpr dg_prop_id DG_PROP_SCROLLBAR_GUTTER = 83;
+
 // -- enum property values ----------------------------------------------
 //
 // An enum-typed property travels as an ORDINAL, so the order of each
@@ -458,8 +463,8 @@ inline constexpr std::uint32_t DG_WORD_BREAK_BREAK_ALL = 1;
 
 // Highest id currently assigned. Boundary code uses it to reject out of
 // range ids before dispatching; it grows as properties are appended.
-inline constexpr std::uint16_t kDgPropMaxId = 82;
+inline constexpr std::uint16_t kDgPropMaxId = 83;
 
 // Number of properties defined. Not an ABI value - retired ids leave gaps,
 // so this is not the same as kDgPropMaxId.
-inline constexpr std::uint16_t kDgPropCount = 82;
+inline constexpr std::uint16_t kDgPropCount = 83;

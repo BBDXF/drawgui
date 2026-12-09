@@ -390,6 +390,16 @@ struct BoxStyle {
   EdgeInsets border;
   EdgeInsets padding;
 
+  // DG_PROP_SCROLLBAR_GUTTER. True reserves the overlay scrollbar's strip inside the
+  // content area on each axis this node can scroll (right for a vertical bar, bottom for a
+  // horizontal one; a kVirtual list scrolls vertically), always - whether or not the bar is
+  // currently visible. Nodes that cannot scroll reserve nothing. The runtime's scroll view,
+  // list and text area switch it on by default; a plain node leaves it off.
+  bool scrollbar_gutter = false;
+  // Engine-filled (LayoutTree::set_box / set_scrollbar_gutter_size): the strip's thickness
+  // while `scrollbar_gutter` is true. Callers never write it.
+  int gutter_px = 0;
+
   // A definite border-box size. Still clamped by the incoming constraints: a
   // parent that says "at most 60 wide" wins over a child that asked for 200,
   // because the parent has already reserved the space.

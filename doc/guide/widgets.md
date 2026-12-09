@@ -88,7 +88,7 @@ Full example: `examples/04_data`.
 
 ### Scrolling
 
-`scroll` supports both axes (`overflow_x`/`overflow_y` = `hidden|auto|scroll`, or `scroll_axis`). Scrollbars are overlays on the viewport edge and take no layout space; style them in a stylesheet with `.scrollbar`/`.thumb`. `sticky` (`top`/`left`/`both`) pins a child of the scrolled content inside the viewport (such as a header). `dg_node_scroll_to` and `dg_node_get_scroll_offset` write/read the position.
+`scroll` supports both axes (`overflow_x`/`overflow_y` = `hidden|auto|scroll`, or `scroll_axis`). Scrollbars sit on the viewport edge; since ABI 0.43 `scrollbar_gutter` (default `true`) reserves their `size.scrollbar` strip on every scrollable axis so content never sits under them (`scrollbar_gutter: false` = the old overlay; this also applies to `list` and `text_area`); style them in a stylesheet with `.scrollbar`/`.thumb`. `sticky` (`top`/`left`/`both`) pins a child of the scrolled content inside the viewport (such as a header). `dg_node_scroll_to` and `dg_node_get_scroll_offset` write/read the position.
 
 ## Custom components
 

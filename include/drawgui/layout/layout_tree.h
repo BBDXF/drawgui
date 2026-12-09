@@ -183,6 +183,10 @@ class LayoutTree {
   // immediately.
   void set_box(NodeId id, const BoxStyle& box);
 
+  // The scrollbar thickness (device px) a node with BoxStyle::scrollbar_gutter reserves.
+  // Re-lays out the nodes that use it when it changes.
+  void set_scrollbar_gutter_size(int px);
+
   // The render tree this layout drives. Painting, damage and styling go
   // through it directly; there is no wrapper here, because a wrapper would be
   // an interface written for one caller.

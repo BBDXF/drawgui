@@ -851,6 +851,7 @@ export const prop = {
   image_blur: 80,
   mask_char: 81,
   tab_inserts: 82,
+  scrollbar_gutter: 83,
 } as const;
 
 // Token ids (7-6) - themes/schema.toml, re-emitted (see gen_abi.py).

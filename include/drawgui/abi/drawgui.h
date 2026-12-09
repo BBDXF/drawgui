@@ -37,13 +37,13 @@
 extern "C" {
 #endif
 
-/* MAJOR<<16 | MINOR. Current build: 0.42
+/* MAJOR<<16 | MINOR. Current build: 0.43
  * (design.md section 5.8 decision 4). Compare dg_abi_version() against
  * this at link time if the two might disagree (a plugin scenario);
  * this project's own examples do not, because they always link the
  * library they were built against. */
 #define DG_ABI_VERSION_MAJOR 0u
-#define DG_ABI_VERSION_MINOR 42u
+#define DG_ABI_VERSION_MINOR 43u
 
 /* -- Opaque handle types --------------------------------------------------- */
 
@@ -514,10 +514,12 @@ struct dg_theme_err {
 /* written to the scroll view apply to the content node; every other property */
 /* applies to the viewport. The wheel over it scrolls it, its scrollbar */
 /* (DG_PROP_SCROLLBAR, theme tokens color.scrollbar-* and size.scrollbar, */
-/* overlay bars pinned to the viewport edges - no layout gutter; ABI 0.13: */
-/* styled by `.scrollbar` / `.thumb` rules with :hover/:active, and two bars */
-/* with DG_SCROLL_AXIS_BOTH or DG_PROP_OVERFLOW_X/Y) can be dragged or paged, */
-/* and PageUp/PageDown/Home/End scroll it while a node inside it has focus (the */
+/* overlay bars pinned to the viewport edges; ABI 0.43: */
+/* DG_PROP_SCROLLBAR_GUTTER, default true, reserves their size.scrollbar strip */
+/* on the scrolling axes, 0 = the bars float over the content; ABI 0.13: styled */
+/* by `.scrollbar` / `.thumb` rules with :hover/:active, and two bars with */
+/* DG_SCROLL_AXIS_BOTH or DG_PROP_OVERFLOW_X/Y) can be dragged or paged, and */
+/* PageUp/PageDown/Home/End scroll it while a node inside it has focus (the */
 /* bound DG_ACTION_SCROLL_* action is applied, then still reported as */
 /* DG_EVENT_ACTION). dg_node_get_scroll_offset() reads the offset. */
 #define DG_NODE_TYPE_SCROLL_VIEW 7u
@@ -1693,6 +1695,8 @@ typedef uint16_t dg_prop_id;
 #define DG_PROP_MASK_CHAR 81
 /* ABI 0.40: TEXT_AREA only: 1 makes a bare Tab insert a tab character (Shift+Tab and Ctrl+Tab still move focus); 0 (default) keeps Tab as focus traversal. */
 #define DG_PROP_TAB_INSERTS 82
+/* ABI 0.43: reserve the scrollbar's strip (theme token size.scrollbar) on the sides where the bar sits - right for the vertical bar, bottom for the horizontal one - on a scroll view, list or text area. Default true (stable like CSS scrollbar-gutter: stable): the strip is kept whether or not the bar is visible, and only on an axis the component can scroll (a component that cannot scroll on that axis, or with overflow hidden, reserves nothing). false restores the old overlay behaviour (the bar floats over the content). Table and tree always reserve their gutter. */
+#define DG_PROP_SCROLLBAR_GUTTER 83
 
 /* Enum property values (ABI 0.2): the ordinal dg_value::bits carries for
  * a DG_VALUE_ENUM write - the same DG_<PROP>_<VALUE> names
@@ -1855,7 +1859,9 @@ typedef uint16_t dg_token_id;
 /* (ScrollbarStyle::thumb_pressed). */
 #define DG_TOKEN_COLOR_SCROLLBAR_THUMB_PRESSED 18
 /* The scrollbar's thickness in device pixels (ScrollbarStyle::size) - also the */
-/* gutter a scroll view reserves for it. */
+/* width of the strip a scroll view, list or text area reserves for it while */
+/* scrollbar_gutter is true (the default, ABI 0.43; with false the bar overlays */
+/* the content). */
 #define DG_TOKEN_SIZE_SCROLLBAR 19
 /* The translucent layer a modal dialog lays over the window behind it */
 /* (PopupStyle::scrim). */

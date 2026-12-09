@@ -288,6 +288,11 @@ void after_prop_write(WinState& window, const NodeRecord& record, dg::NodeId tar
     follow_scroll_axis(window, record);
   } else if (prop_id == DG_PROP_SCROLLBAR) {
     window.relaid = true;  // re-derive the bar's visibility at the next pump
+  } else if (prop_id == DG_PROP_SCROLLBAR_GUTTER) {
+    window.relaid = true;  // the strip moved: re-lay out and re-derive the bar
+    if (record.kind == NodeKind::kTextArea) {
+      refresh_editor_text(window, record);
+    }
   }
   if (target != record.id && is_editor_kind(record.kind)) {
     refresh_editor_text(window, record);

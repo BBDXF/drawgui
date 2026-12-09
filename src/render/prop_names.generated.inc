@@ -89,3 +89,4 @@
 {"image_blur", 80},
 {"mask_char", 81},
 {"tab_inserts", 82},
+{"scrollbar_gutter", 83},

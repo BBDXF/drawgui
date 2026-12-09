@@ -164,7 +164,7 @@ The stylesheet resolves selectors and writes computed values into the prop store
 
 - Scroll views (`SCROLL_VIEW`, list, table body) clip one content node; the wheel, drag and keyboard scroll it.
   Axes: vertical, horizontal or `DG_SCROLL_AXIS_BOTH`; per-axis `overflow_x/y`.
-- Scroll bars are **overlay** parts styled by `.scrollbar` / `.thumb` rules; they take no layout gutter.
+- Scroll bars are **overlay** parts styled by `.scrollbar` / `.thumb` rules; since ABI 0.43 `scrollbar_gutter` (default true) reserves their `size.scrollbar` strip as extra right/bottom content inset on each scrollable axis (`BoxStyle::scrollbar_gutter`, filled by `LayoutTree::set_scrollbar_gutter_size`).
 - Kinetic/animated scrolling runs in C++; hosts only declare it.
 
 ## 8. Popups

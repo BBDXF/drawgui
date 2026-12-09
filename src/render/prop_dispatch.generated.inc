@@ -307,6 +307,10 @@ switch (prop_id) {
   case DG_PROP_TAB_INSERTS:
     DG_PROP_ASSIGN(tab_inserts, float);
     break;
+  // -- container -------------------------------------------------
+  case DG_PROP_SCROLLBAR_GUTTER:
+    DG_PROP_ASSIGN(scrollbar_gutter, bool);
+    break;
   // No implicit fall-through: an unhandled id is reported, never dropped.
   case DG_PROP_INVALID:
   default:

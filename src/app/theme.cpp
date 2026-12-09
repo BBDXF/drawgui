@@ -73,6 +73,7 @@ void reapply_theme(AppState& app) {
     window.theme_bindings.apply(window.tree, *app.theme, app.variant);
     window.widgets.set_disabled_palette(palette);
     window.widgets.set_scrollbar_style(scrollbar_style_for(app));
+    window.tree.set_scrollbar_gutter_size(scrollbar_style_for(app).size);
     restyle_editors(window);
     for (const NodeRecord* record : records_in_order(window)) {
       if (record->kind == NodeKind::kList) {

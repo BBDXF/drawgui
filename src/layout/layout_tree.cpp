@@ -510,7 +510,8 @@ NodeId LayoutTree::add_child(NodeId parent, const BoxStyle& box, const NodeStyle
   }
   LayoutNode node;
   node.box = box;
-  node.used = resolve_percents(box, node.percent_base);
+  node.box.gutter_px = box.scrollbar_gutter ? impl_->gutter_size : 0;
+  node.used = resolve_percents(node.box, node.percent_base);
   node.parent = parent.index;
   node.depth = impl_->nodes[parent.index].depth + 1;
   impl_->nodes[id.index] = std::move(node);
@@ -616,7 +617,8 @@ void LayoutTree::set_box(NodeId id, const BoxStyle& box) {
   const bool parent_data_changed = differs_in_parent_data(impl_->nodes[id.index].box, box);
   LayoutNode& node = impl_->nodes[id.index];
   node.box = box;
-  node.used = resolve_percents(box, node.percent_base);
+  node.box.gutter_px = box.scrollbar_gutter ? impl_->gutter_size : 0;
+  node.used = resolve_percents(node.box, node.percent_base);
   impl_->mark_needs_layout(id.index, true);
 
   // A parentData change has to reach the node that reads it. Marking only this
@@ -627,6 +629,19 @@ void LayoutTree::set_box(NodeId id, const BoxStyle& box) {
   // relayout boundary rather than climbing to the root.
   if (parent_data_changed && id != root()) {
     impl_->mark_needs_layout(impl_->nodes[id.index].parent, false);
+  }
+}
+
+void LayoutTree::set_scrollbar_gutter_size(int px) {
+  px = std::max(0, px);
+  if (px == impl_->gutter_size) {
+    return;
+  }
+  impl_->gutter_size = px;
+  for (std::uint32_t i = 0; i < impl_->nodes.size(); ++i) {
+    if (impl_->nodes[i].box.scrollbar_gutter && impl_->nodes[i].box.gutter_px != px) {
+      set_box(NodeId{i}, impl_->nodes[i].box);
+    }
   }
 }
 

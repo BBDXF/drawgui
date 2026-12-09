@@ -224,6 +224,9 @@ void editor_defaults(const AppState& app, NodeKind kind, dg::BoxStyle& box,
   } else {
     box.width = kTextAreaWidth;
     box.height = kTextAreaHeight;
+    // ABI 0.43: the wrapped text keeps clear of the overlay scrollbar's strip (DG_PROP_SCROLLBAR_GUTTER).
+    box.scrollbar_gutter = true;
+    style.scrollbar_gutter = true;
   }
   style.overflow = dg::Overflow::kClip;  // colours/border/radius: the default stylesheet
 }

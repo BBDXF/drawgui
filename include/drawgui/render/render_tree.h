@@ -520,6 +520,10 @@ struct NodeStyle {
   // attached scrollbar reads it, at WidgetSet::sync_scrollbar() time.
   ScrollbarMode scrollbar = ScrollbarMode::kAuto;
 
+  // DG_PROP_SCROLLBAR_GUTTER, mirrors BoxStyle::scrollbar_gutter (layout reads that one);
+  // a text area reads this one to wrap its text clear of the bar's strip.
+  bool scrollbar_gutter = false;
+
   // DG_PROP_STICKY. Read by RenderTree::reposition(); painted after (above) its
   // non-sticky siblings and hit-tested before them.
   Sticky sticky = Sticky::kNone;

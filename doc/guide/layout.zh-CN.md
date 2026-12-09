@@ -36,6 +36,10 @@ ui.image(cover, { image_blur: 24 });            // 填满 stack（没有尺寸�
 ui.text(cover, { text: "Now playing", width: 200, height: 32 });  // 摆在中间
 ```
 
+### 滚动条预留
+
+`list`、`scroll`、`text_area` 默认预留滚动条的 `size.scrollbar` 条带（`scrollbar_gutter: true`，ABI 0.43）：纵向可滚动的在右侧，横向可滚动的在底部，即使滚动条隐藏也保留（同 CSS `scrollbar-gutter: stable`），因此行内靠右的控件不会被滚动条盖住。在某个轴上不能滚动的组件（`overflow_*: hidden`）不预留。它是 `padding_*` 之外额外的内容内边距。设置 `scrollbar_gutter: false` 可恢复旧的覆盖式滚动条。
+
 ## 尺寸单位
 
 `dg_value` 的 `DG_VALUE_LENGTH` 用 `bits` 区分单位：`DG_LENGTH_UNIT_PX`（0）、`PERCENT`（1，父节点该轴可用内容盒的百分比，50 = 一半）、`AUTO`（2，恢复为未设置：按内容尺寸，或由父容器 stretch/`grow` 决定）。百分比和 auto 只用于 `width`/`height`/`min_*`/`max_*`；参照轴无界（如滚动视口的滚动轴）时按 auto 处理。

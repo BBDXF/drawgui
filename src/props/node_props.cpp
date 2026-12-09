@@ -1020,6 +1020,17 @@ PropWrite apply_visible(Target& target, const PropValue& value) {
   return PropWrite{};
 }
 
+PropWrite apply_scrollbar_gutter(Target& target, const PropValue& value) {
+  if (value.ordinal() > 1U) {
+    return out_of_range(target, "scrollbar_gutter needs a bool: 0 (false) or 1 (true)");
+  }
+  target.box.scrollbar_gutter = value.ordinal() == 1U;
+  target.style.scrollbar_gutter = target.box.scrollbar_gutter;
+  target.box_changed = true;
+  target.style_changed = true;
+  return PropWrite{};
+}
+
 PropWrite apply_row_height(Target& target, const PropValue& /*value*/) {
   return unsupported(target, "row_height",
                      "it is widget state - dg::Window::set_prop() / dg_node_set_prop() "

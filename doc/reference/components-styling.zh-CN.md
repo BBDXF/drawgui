@@ -289,7 +289,7 @@ TextArea .selection { background: var(--color-primary-subtle); }
 - **状态**: `.scrollbar:disabled`；`.scrollbar .thumb:hover` `:active` `:disabled`
 - **默认外观**: 轨道 `color.scrollbar-track`，滑块 `color.scrollbar-thumb` / `-hover` / `-pressed`，药丸形
 - **属性**: —
-- **注意**: 滚动条粗细 = `size.scrollbar`（创建时读取）。同一套 `.scrollbar` 规则也作用于列表、表格和文本域。
+- **注意**: 滚动条粗细 = `size.scrollbar`（创建时读取）。自 ABI 0.43 起默认预留滚动条的条带（属性 `scrollbar_gutter`，默认 true；在每个可滚动的轴上稳定预留，`overflow: hidden` 的轴不预留）；`scrollbar_gutter: false` 恢复旧的覆盖式。列表和文本域同理（行 / 换行文字不进入滚动条区域）；表格和树始终预留。同一套 `.scrollbar` 规则也作用于列表、表格和文本域。
 
 示例:
 

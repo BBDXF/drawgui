@@ -222,7 +222,7 @@ name = "size.scrollbar"
 id = 19
 type = "int"
 group = "size"
-summary = "The scrollbar's thickness in device pixels (ScrollbarStyle::size) - also the gutter a scroll view reserves for it."
+summary = "The scrollbar's thickness in device pixels (ScrollbarStyle::size) - also the width of the strip a scroll view, list or text area reserves for it while scrollbar_gutter is true (the default, ABI 0.43; with false the bar overlays the content)."
 
 [[token]]
 name = "color.scrim"

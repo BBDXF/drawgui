@@ -74,7 +74,7 @@ schema_version = 1
 
 [meta]
 # The id the next new property must take. Bump it when appending.
-next_id = 83
+next_id = 84
 node_kinds = ["box", "flex", "wrap", "stack"]
 
 # ---------------------------------------------------------------------------
@@ -1024,3 +1024,20 @@ field = "tab_inserts"
 applies_to = ["box"]
 summary = "ABI 0.40: TEXT_AREA only: 1 makes a bare Tab insert a tab character (Shift+Tab and Ctrl+Tab still move focus); 0 (default) keeps Tab as focus traversal."
 
+
+# ---------------------------------------------------------------------------
+# Container - SCROLLBAR GUTTER (ABI 0.43). Reserves the overlay scrollbar's
+# size.scrollbar strip inside the content area of a scrollable component, so
+# content never sits under the bar. Mirrored into BoxStyle (layout) and
+# NodeStyle (text area wrap width). The runtime's scroll view, list and text
+# area default to true; a plain node has no bar, so nothing changes for it.
+# ---------------------------------------------------------------------------
+
+[[property]]
+name = "scrollbar_gutter"
+id = 83
+type = "bool"
+group = "container"
+field = "scrollbar_gutter"
+applies_to = ["box"]
+summary = "ABI 0.43: reserve the scrollbar's strip (theme token size.scrollbar) on the sides where the bar sits - right for the vertical bar, bottom for the horizontal one - on a scroll view, list or text area. Default true (stable like CSS scrollbar-gutter: stable): the strip is kept whether or not the bar is visible, and only on an axis the component can scroll (a component that cannot scroll on that axis, or with overflow hidden, reserves nothing). false restores the old overlay behaviour (the bar floats over the content). Table and tree always reserve their gutter."

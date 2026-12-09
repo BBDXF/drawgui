@@ -36,6 +36,10 @@ ui.image(cover, { image_blur: 24 });            // fills the stack (an image wit
 ui.text(cover, { text: "Now playing", width: 200, height: 32 });  // placed in the middle
 ```
 
+### Scrollbar gutter
+
+`list`, `scroll` and `text_area` reserve the scrollbar's `size.scrollbar` strip by default (`scrollbar_gutter: true`, ABI 0.43): on the right for a vertically scrollable component and at the bottom for a horizontal one, even while the bar is hidden (like CSS `scrollbar-gutter: stable`), so a right-aligned control in a row never sits under the bar. A component that cannot scroll on an axis (`overflow_*: hidden`) reserves nothing. This is extra content inset on top of `padding_*`. Set `scrollbar_gutter: false` for the old overlay bar.
+
 ## Size units
 
 `DG_VALUE_LENGTH` in `dg_value` uses `bits` to distinguish units: `DG_LENGTH_UNIT_PX` (0), `PERCENT` (1, a percentage of the parent's available content box on that axis, 50 = half), `AUTO` (2, reverts to unset: sized by content, or decided by the parent container's stretch/`grow`). Percent and auto only apply to `width`/`height`/`min_*`/`max_*`; when the reference axis is unbounded (e.g. the scroll axis of a scroll viewport) they are treated as auto. 

@@ -19,6 +19,8 @@ Authoritative sources: `props/drawgui.props.toml` (node properties, `DG_PROP_*` 
 
 Text properties (`text`, `mask_char` (text editors: a code point drawn instead of every character, e.g. 8226; 0 = plain; copy/cut disabled, `dg_node_get_text` still returns the value), `tab_inserts` (text area: 1 = a bare Tab inserts a tab character; default Tab moves focus), `placeholder`, `font_family`, `expanded_keys`, `tooltip`, `body`, `selected_rows`, `item_text`) use `dg_node_set_text(node, prop_id, utf8, len)`; read with `dg_node_get_prop_text`. In JS, `node.set(name, v)` picks the right one by name.
 
+`scrollbar_gutter` (bool, ABI 0.43; scroll view / list / text area): default **true** - the component reserves a `size.scrollbar` strip on each axis it can scroll (right for the vertical bar, bottom for the horizontal one), always, whether or not the bar is visible, so content never sits under the bar. A component that cannot scroll on that axis (e.g. `overflow_y: hidden`) reserves nothing. **Behaviour change** from the earlier overlay-only layout: set `scrollbar_gutter: false` to get the old floating bar. Table and tree always reserve their gutter. Not settable from stylesheets.
+
 A failed write never leaves a half-configured node. Return codes: `TYPE_MISMATCH` (wrong type, or a text property written as a scalar), `VALUE_OUT_OF_RANGE` (non-finite number, negative length, enum ordinal out of range, non-integer `grow`/`shrink`), `NOT_APPLICABLE` (does not apply to this node, e.g. `gap` on a leaf), `UNSUPPORTED` (not implemented, or the kind does not declare this property), `UNKNOWN_ID`.
 
 ## Node properties

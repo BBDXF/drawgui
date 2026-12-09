@@ -36,14 +36,16 @@ void follow_scroll_axis(WinState& window, const NodeRecord& record) {
 
 namespace components {
 
-// A clipping kLeaf viewport. The scrollbars overlay its edges: no gutter is
-// reserved, so the bars never change the layout.
+// A clipping kLeaf viewport. The scrollbars overlay its edges and (ABI 0.43, by default) a
+// gutter of size.scrollbar is reserved on the scrolling axes, so content never sits under them.
 void scroll_view_defaults(const WinState& /*window*/, dg::BoxStyle& box, dg::NodeStyle& style) {
   box.kind = dg::LayoutKind::kLeaf;
   box.width = kScrollViewWidth;
   box.height = kScrollViewHeight;
   box.scroll_axis = dg::ScrollAxis::kVertical;
   style.overflow = dg::Overflow::kClip;
+  box.scrollbar_gutter = true;  // ABI 0.43: the bar's strip is reserved (DG_PROP_SCROLLBAR_GUTTER)
+  style.scrollbar_gutter = true;
 }
 
 void compose_overlay_scrollbars(WinState& window, dg::NodeId owner, bool both) {

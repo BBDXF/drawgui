@@ -898,7 +898,7 @@ void lazy_drop_rows(WinState& window, const NodeRecord& record) {
 namespace components {
 
 void list_defaults(const WinState& window, dg::BoxStyle& box, dg::NodeStyle& style) {
-  // A clipping viewport whose overlay scrollbar reserves no gutter, framed like TreeView /
+  // A clipping viewport whose overlay scrollbar gets a reserved gutter, framed like TreeView /
   // Table: 1px color.border outline over a color.surface fill.
   const ListPalette palette = list_palette_for(window.app);
   box.kind = dg::LayoutKind::kVirtual;
@@ -907,6 +907,8 @@ void list_defaults(const WinState& window, dg::BoxStyle& box, dg::NodeStyle& sty
   box.scroll_axis = dg::ScrollAxis::kNone;
   box.border = dg::EdgeInsets::all(kListFrame);
   style.overflow = dg::Overflow::kClip;
+  box.scrollbar_gutter = true;  // ABI 0.43: rows stop short of the bar's strip
+  style.scrollbar_gutter = true;
   style.fill = palette.fill;
   style.border_color = palette.border;
   style.border_width = dg::BorderWidths::all(static_cast<float>(kListFrame));

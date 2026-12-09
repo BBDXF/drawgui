@@ -289,7 +289,7 @@ TextArea .selection { background: var(--color-primary-subtle); }
 - **States**: `.scrollbar:disabled`; `.scrollbar .thumb:hover` `:active` `:disabled`
 - **Default look**: track `color.scrollbar-track`, thumb `color.scrollbar-thumb` / `-hover` / `-pressed`, pill-shaped
 - **Properties**: —
-- **Notes**: Bar thickness = `size.scrollbar` (read at creation). The same `.scrollbar` rules style lists, tables and text areas.
+- **Notes**: Bar thickness = `size.scrollbar` (read at creation). Since ABI 0.43 the bar's strip is reserved by default (property `scrollbar_gutter`, default true; a stable gutter on every axis that can scroll, nothing on an axis with `overflow: hidden`); `scrollbar_gutter: false` restores the old overlay. Lists and text areas do the same (rows / wrapped text stop short of the bar); tables and trees always reserve it. The same `.scrollbar` rules style lists, tables and text areas.
 
 Example:
 

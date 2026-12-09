@@ -2495,7 +2495,7 @@ const size_t kFunctionCount = sizeof(kFunctions) / sizeof(kFunctions[0]);
 
 const ConstEntry kConstants[] = {
     {"DG_ABI_VERSION_MAJOR", 0.0},
-    {"DG_ABI_VERSION_MINOR", 42.0},
+    {"DG_ABI_VERSION_MINOR", 43.0},
     {"DG_NODE_TYPE_BOX", 1.0},
     {"DG_NODE_TYPE_BUTTON", 2.0},
     {"DG_NODE_TYPE_LABEL", 3.0},
@@ -2853,6 +2853,7 @@ const ConstEntry kConstants[] = {
     {"DG_PROP_IMAGE_BLUR", 80.0},
     {"DG_PROP_MASK_CHAR", 81.0},
     {"DG_PROP_TAB_INSERTS", 82.0},
+    {"DG_PROP_SCROLLBAR_GUTTER", 83.0},
     {"DG_OVERFLOW_VISIBLE", 0.0},
     {"DG_OVERFLOW_CLIP", 1.0},
     {"DG_DIRECTION_ROW", 0.0},
@@ -3106,6 +3107,7 @@ const PropEntry kProps[] = {
     {"image_blur", 80.0, "float", ""},
     {"mask_char", 81.0, "float", ""},
     {"tab_inserts", 82.0, "float", ""},
+    {"scrollbar_gutter", 83.0, "bool", ""},
 };
 const size_t kPropCount = sizeof(kProps) / sizeof(kProps[0]);
 

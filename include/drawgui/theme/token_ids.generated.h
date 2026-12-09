@@ -91,7 +91,7 @@ inline constexpr dg_token_id DG_TOKEN_COLOR_SCROLLBAR_THUMB_HOVER = 17;  // "col
 inline constexpr dg_token_id DG_TOKEN_COLOR_SCROLLBAR_THUMB_PRESSED = 18;  // "color.scrollbar-thumb-pressed"
 
 // -- size --------------------------------------------------------
-// The scrollbar's thickness in device pixels (ScrollbarStyle::size) - also the gutter a scroll view reserves for it.
+// The scrollbar's thickness in device pixels (ScrollbarStyle::size) - also the width of the strip a scroll view, list or text area reserves for it while scrollbar_gutter is true (the default, ABI 0.43; with false the bar overlays the content).
 // type=int
 inline constexpr dg_token_id DG_TOKEN_SIZE_SCROLLBAR = 19;  // "size.scrollbar"
 
