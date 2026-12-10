@@ -54,6 +54,7 @@ void drag_held(WinState& window, dg::PixelPoint at) {
              window.focus.current() == held) {
     window.widgets.text_field_click(window.tree.render(), *app.fonts, *held, at.x,
                                     /*extend_selection=*/true);
+    follow_caret(window, *held);
   }
 }
 
@@ -88,6 +89,7 @@ void place_editor_caret(WinState& window, std::optional<dg::NodeId> hit, dg::Pix
   } else {
     window.widgets.text_field_click(window.tree.render(), *app.fonts, *hit, at.x,
                                     /*extend_selection=*/false, clicks);
+    follow_caret(window, *hit);
   }
 }
 

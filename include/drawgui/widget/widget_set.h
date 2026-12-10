@@ -381,9 +381,10 @@ struct Widget {
   // soft wrap: true draws an offset that ends one wrapped line and starts
   // the next at the END of the earlier line (End, or Up/Down landing there).
   // Every other move/edit/click clears it. `focused` mirrors the last
-  // text_area_set_focus(). `content_height` is the wrapped text's height
-  // plus both insets - the scrollable extent. `layout` caches the wrapped
-  // paragraph of the displayed text at the current wrap width.
+  // text_area_set_focus() / text_field_set_focus() call. `content_height` is
+  // the wrapped text's height plus both insets - the scrollable extent.
+  // `layout` caches the wrapped paragraph of the displayed text at the
+  // current wrap width.
   bool caret_upstream = false;
   bool focused = false;
   int content_height = 0;
@@ -1012,9 +1013,11 @@ class WidgetSet {
   // after a theme switch changed the scrollbar size.
   void text_area_refresh(RenderTree& tree, const FontCatalog& fonts, NodeId id);
 
-  // The caret's rectangle in ABSOLUTE device pixels (what an IME's candidate
-  // window should be placed against - WindowManager::start_text_input()),
-  // or nothing when `id` is not a focused kTextArea.
+  // The caret's rectangle in absolute LOGICAL pixels (what an IME's candidate
+  // window should be placed against - follow_caret() scales it with
+  // to_device_rect() for WindowManager::start_text_input(), which takes
+  // device pixels), or nothing when `id` is not a focused text editor
+  // (kTextField or kTextArea - is_editable_text()).
   [[nodiscard]] std::optional<PixelRect> text_area_caret_rect(const RenderTree& tree,
                                                               NodeId id) const;
 

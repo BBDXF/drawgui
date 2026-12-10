@@ -190,9 +190,7 @@ bool insert_into_editor(WinState& window, dg::NodeId editor, const std::string& 
   window.widgets.set_edit_time(dg::steady_anim_time());
   const bool changed =
       window.widgets.editor_insert(window.tree.render(), *app.fonts, editor, text);
-  if (is_text_area(window, editor)) {
-    follow_caret(window, editor);
-  }
+  follow_caret(window, editor); // self-guards: both editor kinds have a caret rect
   return changed;
 }
 

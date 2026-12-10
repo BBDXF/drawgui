@@ -11,7 +11,7 @@
 namespace dg::app_detail {
 
 // Focus/blur side effects for either text editor: the display mode, the
-// border colour, and (text area) the IME's caret rectangle.
+// border colour, and the IME's caret rectangle.
 void set_editor_focus(WinState& window, dg::NodeId id, bool focused) {
   AppState& app = window.app;
   if (!app.fonts.has_value() || !is_text_editor(window, id)) {
@@ -20,11 +20,11 @@ void set_editor_focus(WinState& window, dg::NodeId id, bool focused) {
   dg::RenderTree& tree = window.tree.render();
   if (is_text_area(window, id)) {
     window.widgets.text_area_set_focus(tree, *app.fonts, id, focused);
-    if (focused) {
-      follow_caret(window, id);
-    }
   } else {
     window.widgets.text_field_set_focus(tree, *app.fonts, id, focused);
+  }
+  if (focused) {
+    follow_caret(window, id); // self-guards: the caret rect covers both editor kinds
   }
 }
 

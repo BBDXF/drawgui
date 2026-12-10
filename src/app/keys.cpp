@@ -118,9 +118,7 @@ bool apply_editor_history_key(WinState& window, dg::NodeId editor, const dg::Key
     if (changed) {
       text_changed(window, editor);
     }
-    if (is_text_area(window, editor)) {
-      follow_caret(window, editor);
-    }
+    follow_caret(window, editor); // self-guards: both editor kinds have a caret rect
     return true;
   }
   return false;
@@ -144,9 +142,7 @@ bool apply_editor_clipboard_key(WinState& window, dg::NodeId editor,
   if (changed) {
     text_changed(window, editor);
   }
-  if (is_text_area(window, editor)) {
-    follow_caret(window, editor);
-  }
+  follow_caret(window, editor); // self-guards: both editor kinds have a caret rect
   return true;
 }
 
@@ -433,6 +429,10 @@ void process_key_event(WinState& window, const dg::KeyEvent& event) {
     if (text_changed_now) {
       text_changed(window, *focused);
     }
+    // Arrow/Home/End move the caret (and return false, not "consumed"),
+    // backspace/delete change it: reposition the IME's area after every key.
+    // SetTextInputArea + StartTextInput are idempotent and cheap.
+    follow_caret(window, *focused);
     if (event.key == dg::Key::kEnter) {
       emit(app, dg::events::EditorEvent{window.sdl_window, exact_node(window, *focused),
                                         dg::events::EditorEvent::Kind::kSubmit});
