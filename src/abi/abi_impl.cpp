@@ -2772,6 +2772,37 @@ std::int32_t node_set_image_file(dg_node_t* node_h, const char* path,
                     "dg_node_set_image_file");
 }
 
+std::int32_t node_set_image_rgba(dg_node_t* node_h, const void* pixels, std::int32_t width,
+                                 std::int32_t height, std::uint32_t row_bytes,
+                                 std::uint32_t format) {
+  LiveNode live = resolve_image_target(node_h);
+  if (live.status != DG_ERR_OK) {
+    return live.status;
+  }
+  if (pixels == nullptr || width <= 0 || height <= 0 ||
+      row_bytes < static_cast<std::uint64_t>(width) * 4U) {
+    set_last_error(
+        "dg_node_set_image_rgba: pixels must be non-null, the size positive and "
+        "row_bytes >= width * 4");
+    return DG_ERR_INVALID_ARGUMENT;
+  }
+  dg::PixelFormat pixel_format = dg::PixelFormat::kBgra8888;
+  if (format == DG_PIXEL_FORMAT_RGBA8888) {
+    pixel_format = dg::PixelFormat::kRgba8888;
+  } else if (format != DG_PIXEL_FORMAT_BGRA8888) {
+    set_last_error("dg_node_set_image_rgba: format must be a DG_PIXEL_FORMAT_* value");
+    return DG_ERR_INVALID_ARGUMENT;
+  }
+  // Straight-alpha frames, copied by the catalog before returning (the owned
+  // frame machinery then frees the previous one on every replacement, so a
+  // per-frame caller neither leaks nor grows).
+  return show_image(live,
+                    live.impl->app.images().decode_raw(
+                        static_cast<const std::uint8_t*>(pixels), width, height, row_bytes,
+                        pixel_format, {}),
+                    "dg_node_set_image_rgba");
+}
+
 std::uint32_t timer_add(dg_app_t* app, std::int32_t delay_ms, std::int32_t repeat) {
   AppImpl* impl = resolve_app(app);
   if (impl == nullptr) {

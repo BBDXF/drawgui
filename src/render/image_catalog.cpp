@@ -249,7 +249,13 @@ ImageId ImageCatalog::adopt(ImageEntry entry, std::uint64_t hash, std::size_t so
   m.hash = hash;
   m.source_size = source_size;
   m.bytes = entry_bytes(impl_->images[slot - 1], source_size);
-  impl_->by_hash[hash] = slot;
+  // Hash 0 means "unhashable" (decode_raw's per-frame entries): such an entry
+  // stays out of by_hash instead of every unhashable frame colliding on slot
+  // key 0 and shadowing each other. decode_mode()/poll_async() only ever look
+  // up content_key() values, which is beyond FNV-1a's practical reach of 0.
+  if (hash != 0) {
+    impl_->by_hash[hash] = slot;
+  }
   ++impl_->live;
   return ImageId{slot};
 }
@@ -308,6 +314,43 @@ Expected<ImageId, ImageError> ImageCatalog::decode_svg(const std::uint8_t* encod
                                                        std::size_t size,
                                                        const SvgOptions& options) {
   return decode_mode(2, encoded, size, options);
+}
+
+Expected<ImageId, ImageError> ImageCatalog::decode_raw(const std::uint8_t* pixels, int w, int h,
+                                                       std::size_t row_bytes, PixelFormat format,
+                                                       SvgOptions options) {
+  (void)options;  // symmetry only: a raw frame carries no SVG to tint (see the
+                  // declaration); a caller bounding memory scales before submit.
+  if (pixels == nullptr || w <= 0 || h <= 0 || row_bytes < static_cast<std::size_t>(w) * 4U) {
+    return Unexpected{ImageError{"image: decode_raw() needs pixels, a positive size and "
+                                 "row_bytes >= width * 4"}};
+  }
+  // Skia's own header spelling of the two orders: the prebuilt archive's
+  // kN32_SkColorType macro reads as kRGBA_8888 while its surfaces are
+  // kBGRA_8888 (raster_surface.cpp's peek_pixels() comment), so the order is
+  // named here explicitly, never inferred from kN32.
+  const SkColorType color_type =
+      format == PixelFormat::kRgba8888 ? kRGBA_8888_SkColorType : kBGRA_8888_SkColorType;
+  // Straight alpha: every producer of raw frames (mpv's software renderer,
+  // camera pipelines) hands out unpremultiplied pixels; premultiplying here
+  // would darken every semi-transparent edge.
+  const SkImageInfo info = SkImageInfo::Make(w, h, color_type, kUnpremul_SkAlphaType);
+  const std::size_t len = row_bytes * static_cast<std::size_t>(h);
+  sk_sp<SkData> data = SkData::MakeWithCopy(pixels, len);
+  sk_sp<SkImage> image = SkImages::RasterFromData(info, data, row_bytes);
+  if (!image) {
+    return Unexpected{ImageError{"image: decode_raw() - Skia rejected the pixel buffer (" +
+                                 std::to_string(w) + "x" + std::to_string(h) + ", row_bytes " +
+                                 std::to_string(row_bytes) + ")"}};
+  }
+  ImageEntry entry;
+  entry.bitmap = std::move(image);
+  // Hash 0 = "unhashable": adopt() leaves such entries out of by_hash, so a
+  // per-frame call neither hashes a whole frame nor pollutes the dedup table
+  // (decode_mode()'s lookups are guarded on encoded != nullptr, and a
+  // content_key() of exactly 0 is beyond FNV-1a's practical reach).
+  return adopt(std::move(entry), /*hash=*/0, static_cast<std::size_t>(w) * 4U *
+                                                 static_cast<std::size_t>(h));
 }
 
 bool ImageCatalog::release(ImageId id) {

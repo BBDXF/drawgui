@@ -502,4 +502,5 @@ dg_model_index_of: int32_t(dg_model_t*,dg_node_t*,uint64_t)
 dg_model_select_key: int32_t(dg_model_t*,dg_node_t*,uint64_t)
 dg_model_selected_key: int32_t(dg_model_t*,dg_node_t*,uint64_t*)
 dg_model_scroll_to_key: int32_t(dg_model_t*,dg_node_t*,uint64_t,int32_t)
+dg_node_set_image_rgba: int32_t(dg_node_t*,const void*,int32_t,int32_t,uint32_t,uint32_t)
 

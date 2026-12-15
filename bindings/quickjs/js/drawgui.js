@@ -459,6 +459,16 @@ export class Node {
     const p = dg.dg_component_part(this.handle, name);
     return p === null || p === undefined ? null : new Node(p, 0);
   }
+  /**
+   * setImageRGBA(buf, w, h, stride?, format?) - raw straight-alpha 32-bit pixels (ArrayBuffer or
+   * typed array, row-major, stride >= w*4, default w*4) shown in an IMAGE/BOX node with no
+   * PNG/JPEG encoding - the path for a host's own decoded frames (mpv software render). format
+   * 1 = BGRA8888 (default, the platform's own order), 2 = RGBA8888. The buffer is copied before
+   * returning, so the caller may reuse it for the next frame. Returns the status.
+   */
+  setImageRGBA(buf, w, h, stride = w * 4, format = 1) {
+    return check(dg.dg_node_set_image_rgba(this.handle, buf, w, h, stride, format), "dg_node_set_image_rgba");
+  }
   remove() { disposeNodeScope(this); return check(dg.dg_node_remove(this.handle), "dg_node_remove"); }
   get kindName() { return dg.dg_kind_name(this.kind); }
 }

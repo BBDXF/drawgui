@@ -352,6 +352,9 @@ std::int32_t node_set_image_data_ex(dg_node_t* node, const void* bytes, std::uin
                                     std::uint32_t flags);
 std::int32_t node_set_image_file(dg_node_t* node, const char* path,
                                  std::uint32_t svg_tint_argb);
+std::int32_t node_set_image_rgba(dg_node_t* node, const void* pixels, std::int32_t width,
+                                 std::int32_t height, std::uint32_t row_bytes,
+                                 std::uint32_t format);
 std::uint32_t timer_add(dg_app_t* app, std::int32_t delay_ms, std::int32_t repeat);
 std::int32_t timer_cancel(dg_app_t* app, std::uint32_t timer_id);
 std::int32_t wake(dg_app_t* app);

@@ -304,3 +304,4 @@ export function dg_model_index_of(model: dg_model_t | null, list: dg_node_t | nu
 export function dg_model_select_key(model: dg_model_t | null, list: dg_node_t | null, key: number | bigint): number;
 export function dg_model_selected_key(model: dg_model_t | null, list: dg_node_t | null): { status: number; out_key: number | bigint };
 export function dg_model_scroll_to_key(model: dg_model_t | null, list: dg_node_t | null, key: number | bigint, align: number): number;
+export function dg_node_set_image_rgba(node: dg_node_t | null, pixels: ArrayBuffer | ArrayBufferView | null, width: number, height: number, row_bytes: number, format: number): number;

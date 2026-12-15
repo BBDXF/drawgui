@@ -270,6 +270,26 @@ test("buffers: ArrayBuffer, typed array views, errors", () => {
   eq(dg.dg_window_set_icon(window, new Uint8Array(4 * 4 * 4), 4, 4, 16, K.DG_PIXEL_FORMAT_RGBA8888) <= 0, true, "icon ok/unsupported headless");
 });
 
+test("set_image_rgba: raw straight-alpha frames, no encoding", () => {
+  const img = live(K.DG_NODE_TYPE_IMAGE);
+  const px = new Uint8Array(2 * 2 * 4);
+  for (let i = 0; i < 4; i++) { px[i * 4] = 0xFF; px[i * 4 + 3] = 0xFF; } // opaque red RGBA
+  eq(dg.dg_node_set_image_rgba(img, px, 2, 2, 8, K.DG_PIXEL_FORMAT_RGBA8888), 0, "rgba frame");
+  eq(dg.dg_node_set_image_rgba(img, px.buffer, 2, 2, 8, K.DG_PIXEL_FORMAT_BGRA8888), 0, "bgra frame (ArrayBuffer)");
+  const node = new ui.Node(img, K.DG_NODE_TYPE_IMAGE);
+  eq(node.setImageRGBA(px, 2, 2), 0, "Node.setImageRGBA sugar (defaults: stride w*4, BGRA)");
+  eq(node.setImageRGBA(px, 2, 2, 8, K.DG_PIXEL_FORMAT_RGBA8888), 0, "sugar explicit args");
+  eq(dg.dg_node_set_image_rgba(img, null, 2, 2, 8, K.DG_PIXEL_FORMAT_RGBA8888), K.DG_ERR_INVALID_ARGUMENT, "null pixels");
+  eq(dg.dg_node_set_image_rgba(img, px, 0, 2, 8, K.DG_PIXEL_FORMAT_RGBA8888), K.DG_ERR_INVALID_ARGUMENT, "width 0");
+  eq(dg.dg_node_set_image_rgba(img, px, 2, -1, 8, K.DG_PIXEL_FORMAT_RGBA8888), K.DG_ERR_INVALID_ARGUMENT, "negative height");
+  eq(dg.dg_node_set_image_rgba(img, px, 2, 2, 7, K.DG_PIXEL_FORMAT_RGBA8888), K.DG_ERR_INVALID_ARGUMENT, "row_bytes < width * 4");
+  eq(dg.dg_node_set_image_rgba(img, px, 2, 2, 8, 99), K.DG_ERR_INVALID_ARGUMENT, "unknown format");
+  const label = live(K.DG_NODE_TYPE_LABEL);
+  eq(dg.dg_node_set_image_rgba(label, px, 2, 2, 8, K.DG_PIXEL_FORMAT_RGBA8888), K.DG_ERR_UNSUPPORTED, "LABEL is not an image target");
+  // per-frame replacement: the owned-frame machinery frees the previous frame
+  for (let i = 0; i < 5; i++) eq(dg.dg_node_set_image_rgba(img, px, 2, 2, 8, K.DG_PIXEL_FORMAT_RGBA8888), 0, `frame ${i}`);
+});
+
 test("out-params: returned as {status, ...} objects", () => {
   const sz = dg.dg_window_get_size(window);
   eq(sz.status, 0, "get_size status");

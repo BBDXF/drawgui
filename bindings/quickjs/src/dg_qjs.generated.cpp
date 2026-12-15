@@ -2399,6 +2399,25 @@ JSValue js_dg_model_scroll_to_key(JSContext* ctx, JSValueConst, int argc, JSValu
   return JS_NewInt32(ctx, r_);
 }
 
+JSValue js_dg_node_set_image_rgba(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_node_set_image_rgba");
+  dg_node_t* node = nullptr;
+  if (!c.handle(0, "node", dgq::kNode, reinterpret_cast<void**>(&node))) return JS_EXCEPTION;
+  const void* pixels = nullptr;
+  size_t pixels__len = 0;
+  if (!c.bytes(1, "pixels", &pixels, &pixels__len)) return JS_EXCEPTION;
+  int32_t width = 0;
+  if (!c.i32(2, "width", &width)) return JS_EXCEPTION;
+  int32_t height = 0;
+  if (!c.i32(3, "height", &height)) return JS_EXCEPTION;
+  uint32_t row_bytes = 0;
+  if (!c.u32(4, "row_bytes", &row_bytes)) return JS_EXCEPTION;
+  uint32_t format = 0;
+  if (!c.u32(5, "format", &format)) return JS_EXCEPTION;
+  const auto r_ = dg_node_set_image_rgba(node, pixels, width, height, row_bytes, format);
+  return JS_NewInt32(ctx, r_);
+}
+
 }  // namespace
 
 namespace dgq {
@@ -2594,12 +2613,13 @@ const FunctionEntry kFunctions[] = {
     {"dg_model_select_key", js_dg_model_select_key, 3},
     {"dg_model_selected_key", js_dg_model_selected_key, 2},
     {"dg_model_scroll_to_key", js_dg_model_scroll_to_key, 4},
+    {"dg_node_set_image_rgba", js_dg_node_set_image_rgba, 6},
 };
 const size_t kFunctionCount = sizeof(kFunctions) / sizeof(kFunctions[0]);
 
 const ConstEntry kConstants[] = {
     {"DG_ABI_VERSION_MAJOR", 0.0},
-    {"DG_ABI_VERSION_MINOR", 45.0},
+    {"DG_ABI_VERSION_MINOR", 46.0},
     {"DG_NODE_TYPE_BOX", 1.0},
     {"DG_NODE_TYPE_BUTTON", 2.0},
     {"DG_NODE_TYPE_LABEL", 3.0},

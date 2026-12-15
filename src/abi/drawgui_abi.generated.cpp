@@ -3024,3 +3024,20 @@ extern "C" DG_EXPORT int32_t dg_model_scroll_to_key(dg_model_t* model, dg_node_t
     return DG_ERR_INTERNAL;
   }
 }
+
+extern "C" DG_EXPORT int32_t dg_node_set_image_rgba(dg_node_t* node, const void* pixels,
+                                                    int32_t width, int32_t height,
+                                                    uint32_t row_bytes, uint32_t format) {
+  try {
+    return dg::abi::node_set_image_rgba(node, pixels, width, height, row_bytes, format);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_node_set_image_rgba: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_node_set_image_rgba: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_node_set_image_rgba: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}

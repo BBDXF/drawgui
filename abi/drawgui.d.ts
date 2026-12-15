@@ -2063,4 +2063,18 @@ export declare namespace DrawguiAbi {
   // ABI 0.21: scrolls the attached list to row `key` (align as
   // dg_lazy_scroll_to_row()).
   function dg_model_scroll_to_key(model: dg_model_t | null, list: dg_node_t | null, key: bigint, align: number): number;
+  // ABI 0.46: shows RAW 32-bit pixels in a LIVE DG_NODE_TYPE_IMAGE or
+  // DG_NODE_TYPE_BOX with no PNG/JPEG encoding - the path for a host's own
+  // decoded frames (mpv's software-rendered video, a camera pipeline). `pixels`
+  // is `row_bytes` bytes per row for `height` rows (row_bytes >= width*4; rows
+  // may be padded), straight (unpremultiplied) alpha, channel order per `format`
+  // (DG_PIXEL_FORMAT_*). The buffer is COPIED before returning (like
+  // dg_window_set_icon()), so the caller may reuse it for the next frame
+  // immediately; each call replaces the node's picture and frees the previous
+  // one, so per-frame updates do not grow memory. Raw frames are not
+  // content-hashed (no dedup entry). DG_ERR_INVALID_ARGUMENT for null pixels, a
+  // non-positive size, row_bytes < width*4 or an unknown format;
+  // DG_ERR_UNSUPPORTED for another node type; DG_ERR_INVALID_HANDLE for a stale
+  // node.
+  function dg_node_set_image_rgba(node: dg_node_t | null, pixels: ArrayBufferView | null, width: number, height: number, row_bytes: number, format: number): number;
 }

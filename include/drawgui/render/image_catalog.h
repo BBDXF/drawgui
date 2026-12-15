@@ -39,6 +39,7 @@
 #include "drawgui/base/expected.h"
 #include "drawgui/base/pixel_geometry.h"
 #include "drawgui/graphics/types.h"
+#include "drawgui/window/window_manager.h"
 
 namespace dg {
 
@@ -132,6 +133,25 @@ class ImageCatalog {
   // for bitmaps.
   [[nodiscard]] Expected<ImageId, ImageError> decode_file(const std::string& path,
                                                           const SvgOptions& options = {});
+
+  // ADOPTS RAW PIXELS: a frame already decoded to memory by somebody else
+  // (mpv's software-rendered video frames, a camera pipeline, a test harness)
+  // shown as-is, with no PNG/JPEG encode/decode round trip. `pixels` is
+  // `row_bytes` bytes per row for `h` rows - row_bytes >= w*4, padding
+  // allowed - in the channel order `format` names, and STRAIGHT (not
+  // premultiplied) alpha, which is what every producer of such frames has.
+  // The buffer is copied (SkData::MakeWithCopy), so the caller may reuse it
+  // for the next frame the moment this returns.
+  //
+  // No deduplication: every call adopts a fresh entry (the content hash of a
+  // video frame is wasted work per frame), so the entry is NOT registered in
+  // the by-hash table - hash 0 means "unhashable" and adopt() leaves it out.
+  // `options` is accepted for symmetry with the decode*() family; a raw frame
+  // carries no SVG to tint and is adopted at its own size (a caller bounding
+  // memory scales before submitting). Main thread.
+  [[nodiscard]] Expected<ImageId, ImageError> decode_raw(const std::uint8_t* pixels, int w, int h,
+                                                         std::size_t row_bytes, PixelFormat format,
+                                                         SvgOptions options);
 
   // SHARED OWNERSHIP. Every entry is reference counted. decode*()/decode_file()
   // return an id carrying ONE reference for the caller; an identical source

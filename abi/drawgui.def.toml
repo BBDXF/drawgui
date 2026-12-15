@@ -323,6 +323,10 @@ schema_version = 1
 #        CLOSE reason, focus trap + restore, nested stack), dg_popup_set_anchor, DG_PROP_PLACEMENT/MODAL/OFFSET/DISMISS/OPEN/CLOSE_REASON.
 #   0.28 Components M9: DG_COMPONENT_DROPDOWN/MENU/MENUBAR/TOOLTIP/DIALOG/TABS on the popup layer and dg_model/ITEMS (dg_set_items, dg_model_attach, dg_popup_set_anchor,
 #        dg_component_part, ADD_ITEM/REMOVE_ITEM/SELECT/GET_VALUE), DG_PROP_TOOLTIP on every node, typed codepoint in DG_EVENT_KEY.key.
+#   0.46 dg_node_set_image_rgba(): raw straight-alpha 32-bit pixels (row-major, row_bytes >= width*4,
+#        DG_PIXEL_FORMAT_RGBA8888/BGRA8888) shown on an IMAGE/BOX node with no PNG/JPEG encoding - the path for a
+#        host's own decoded frames (mpv's software-rendered video). The buffer is copied (like dg_window_set_icon()),
+#        frames are not content-hashed, each call replaces the node's picture.
 #   0.45 fonts: the OS default UI font is registered at startup (no add_font needed), dg_app_add_font() on a missing family still fails but warns once and keeps the OS default,
 #        dg_app_add_font_file()/dg_app_add_font_data() (bring your own fonts), dg_app_get_font_warnings()/dg_app_set_font_warnings(), string theme tokens
 #        (font.family, font.family-mono = DG_TOKEN_FONT_FAMILY/_MONO; `font-family: var(--font-family)`) + dg_app_get_token_string().
@@ -360,7 +364,7 @@ schema_version = 1
 #        hand-written dg_exp_* experimental header (no compatibility kept).
 [meta]
 abi_major = 0
-abi_minor = 45
+abi_minor = 46
 
 # --- Opaque handle types -----------------------------------------------------
 #
@@ -2491,6 +2495,13 @@ ret = "int32_t"
 impl = "model_scroll_to_key"
 params = [{ name = "model", type = "dg_model_t*" }, { name = "list", type = "dg_node_t*" }, { name = "key", type = "uint64_t" }, { name = "align", type = "int32_t" }]
 summary = "ABI 0.21: scrolls the attached list to row `key` (align as dg_lazy_scroll_to_row())."
+
+[[function]]
+name = "dg_node_set_image_rgba"
+ret = "int32_t"
+impl = "node_set_image_rgba"
+params = [{ name = "node", type = "dg_node_t*" }, { name = "pixels", type = "const void*" }, { name = "width", type = "int32_t" }, { name = "height", type = "int32_t" }, { name = "row_bytes", type = "uint32_t" }, { name = "format", type = "uint32_t" }]
+summary = "ABI 0.46: shows RAW 32-bit pixels in a LIVE DG_NODE_TYPE_IMAGE or DG_NODE_TYPE_BOX with no PNG/JPEG encoding - the path for a host's own decoded frames (mpv's software-rendered video, a camera pipeline). `pixels` is `row_bytes` bytes per row for `height` rows (row_bytes >= width*4; rows may be padded), straight (unpremultiplied) alpha, channel order per `format` (DG_PIXEL_FORMAT_*). The buffer is COPIED before returning (like dg_window_set_icon()), so the caller may reuse it for the next frame immediately; each call replaces the node's picture and frees the previous one, so per-frame updates do not grow memory. Raw frames are not content-hashed (no dedup entry). DG_ERR_INVALID_ARGUMENT for null pixels, a non-positive size, row_bytes < width*4 or an unknown format; DG_ERR_UNSUPPORTED for another node type; DG_ERR_INVALID_HANDLE for a stale node."
 
 # ---------------------------------------------------------------------------
 # Component registry (single source of truth; T1). tools/gen_abi.py emits

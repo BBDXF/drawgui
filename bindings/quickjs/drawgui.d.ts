@@ -111,6 +111,10 @@ export class Node {
   call(method: string | number, ...args: Array<number | boolean>): any;
   /** A named part of the component as a generic Node, or null. */
   part(name: string): Node | null;
+  /** Raw straight-alpha 32-bit pixels (no encoding) in an IMAGE/BOX node; buf is copied, so it
+   * may be reused for the next frame. stride defaults to w*4; format 1 = BGRA8888 (default),
+   * 2 = RGBA8888. Returns the status. */
+  setImageRGBA(buf: ArrayBuffer | ArrayBufferView, w: number, h: number, stride?: number, format?: number): number;
   remove(): void;
   focus?(): void;
 }

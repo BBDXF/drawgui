@@ -37,13 +37,13 @@
 extern "C" {
 #endif
 
-/* MAJOR<<16 | MINOR. Current build: 0.45
+/* MAJOR<<16 | MINOR. Current build: 0.46
  * (design.md section 5.8 decision 4). Compare dg_abi_version() against
  * this at link time if the two might disagree (a plugin scenario);
  * this project's own examples do not, because they always link the
  * library they were built against. */
 #define DG_ABI_VERSION_MAJOR 0u
-#define DG_ABI_VERSION_MINOR 45u
+#define DG_ABI_VERSION_MINOR 46u
 
 /* -- Opaque handle types --------------------------------------------------- */
 
@@ -3438,6 +3438,22 @@ DG_EXPORT int32_t dg_model_selected_key(dg_model_t* model, dg_node_t* list, uint
 /* dg_lazy_scroll_to_row()). */
 DG_EXPORT int32_t dg_model_scroll_to_key(dg_model_t* model, dg_node_t* list, uint64_t key,
                                          int32_t align);
+
+/* ABI 0.46: shows RAW 32-bit pixels in a LIVE DG_NODE_TYPE_IMAGE or */
+/* DG_NODE_TYPE_BOX with no PNG/JPEG encoding - the path for a host's own */
+/* decoded frames (mpv's software-rendered video, a camera pipeline). `pixels` */
+/* is `row_bytes` bytes per row for `height` rows (row_bytes >= width*4; rows */
+/* may be padded), straight (unpremultiplied) alpha, channel order per `format` */
+/* (DG_PIXEL_FORMAT_*). The buffer is COPIED before returning (like */
+/* dg_window_set_icon()), so the caller may reuse it for the next frame */
+/* immediately; each call replaces the node's picture and frees the previous */
+/* one, so per-frame updates do not grow memory. Raw frames are not */
+/* content-hashed (no dedup entry). DG_ERR_INVALID_ARGUMENT for null pixels, a */
+/* non-positive size, row_bytes < width*4 or an unknown format; */
+/* DG_ERR_UNSUPPORTED for another node type; DG_ERR_INVALID_HANDLE for a stale */
+/* node. */
+DG_EXPORT int32_t dg_node_set_image_rgba(dg_node_t* node, const void* pixels, int32_t width,
+                                         int32_t height, uint32_t row_bytes, uint32_t format);
 
 #ifdef __cplusplus
 } /* extern "C" */
