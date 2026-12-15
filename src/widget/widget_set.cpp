@@ -1497,6 +1497,7 @@ void WidgetSet::text_field_set_focus(RenderTree& tree, const FontCatalog& fonts,
     // of its own (a DIFFERENT field being focused instead).
     text_edit::cancel_composition(widget->edit);
   }
+  widget->focused = focused; // text_area_caret_rect() reads it for either editor kind
   text_field_refresh_display(tree, fonts, id, *widget, focused);
 }
 

@@ -12,7 +12,7 @@ cmake_minimum_required(VERSION 3.24)
 # compiler, not a C++ one told to accept .c files - that distinction is the
 # whole of what proves drawgui.h is C-compilable rather than merely C-shaped.
 project(drawgui
-  VERSION 0.6.0
+  VERSION 0.6.1
   DESCRIPTION "A self-drawn GUI kernel embeddable through a C ABI"
   LANGUAGES CXX C)
 

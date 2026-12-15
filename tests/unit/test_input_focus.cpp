@@ -3,6 +3,7 @@
 #include <string>
 #include <vector>
 
+#include <SDL3/SDL.h>
 #include <doctest/doctest.h>
 
 #include "drawgui/abi/drawgui.h"
@@ -350,5 +351,58 @@ TEST_SUITE("input focus") {
     e.pump();
     e.click_node(cb);
     CHECK(dg_node_get_checked(cb) == 1);
+  }
+
+  // The IME seam needs no framework code: SDL_SetTextInputArea() (reached
+  // through WindowManager::start_text_input()) stores the caret rect on the
+  // SDL window record and the public SDL_GetTextInputArea() reads it back -
+  // the dummy video driver stores it exactly like a real one. Every caret
+  // moment must reposition it; a single-line text_field used to do so only
+  // during composition (pump.cpp), leaving the candidate window wherever the
+  // area last was.
+  TEST_CASE("IME: focus and caret keys reposition the text input area") {
+    int n_before = 0;
+    SDL_Window** listed = SDL_GetWindows(&n_before);
+    std::vector<SDL_Window*> snapshot(listed, listed + n_before);
+    Env e;
+    int n = 0;
+    listed = SDL_GetWindows(&n);
+    SDL_Window* win = nullptr;
+    for (int i = 0; i < n && win == nullptr; ++i) {
+      bool known = false;
+      for (const SDL_Window* w : snapshot) {
+        known = known || (w == listed[i]);
+      }
+      if (!known) {
+        win = listed[i];  // the window Env just created
+      }
+    }
+    REQUIRE(win != nullptr);
+
+    int cursor = 0;
+    SDL_Rect start{};
+    REQUIRE(SDL_GetTextInputArea(win, &start, &cursor));
+    CHECK(start.w <= 1);  // the window-creation placeholder rect (0, 0, 1, 1)
+    CHECK(start.h <= 1);
+
+    dg_node_t* f = e.field("hello");
+    e.focus(f);
+    SDL_Rect focused_rect{};
+    REQUIRE(SDL_GetTextInputArea(win, &focused_rect, &cursor));
+    const bool moved = focused_rect.x != start.x || focused_rect.y != start.y ||
+                       focused_rect.w != start.w || focused_rect.h != start.h;
+    CHECK(moved);  // focusing the field repositioned the area to its caret
+
+    e.edit_key("End");
+    SDL_Rect at_end{};
+    REQUIRE(SDL_GetTextInputArea(win, &at_end, &cursor));
+    e.edit_key("Home");
+    SDL_Rect at_home{};
+    REQUIRE(SDL_GetTextInputArea(win, &at_home, &cursor));
+    CHECK(at_home.x < at_end.x);  // Home moved the caret (and the area) left
+    e.edit_key("Right");
+    SDL_Rect after_right{};
+    REQUIRE(SDL_GetTextInputArea(win, &after_right, &cursor));
+    CHECK(after_right.x > at_home.x);  // Right moved it back right
   }
 }

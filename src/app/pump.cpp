@@ -259,18 +259,12 @@ void route_text_editing(AppState& app, const dg::PumpResult& pumped) {
     if (is_text_area(*window, *focused)) {
       window->widgets.text_area_composition_update(window->tree.render(), *app.fonts, *focused,
                                                    event.text, event.start, event.length);
-      follow_caret(*window, *focused);
     } else {
       window->widgets.text_field_composition_update(window->tree.render(), *app.fonts,
                                                     *focused, event.text, event.start,
                                                     event.length);
-      const std::optional<dg::PixelRect> caret =
-          window->widgets.text_area_caret_rect(window->tree.render(), *focused);
-      if (caret.has_value()) {
-        app.wm.start_text_input(window->sdl_window,
-                                dg::to_device_rect(*caret, window->tree.render().scale()));
-      }
     }
+    follow_caret(*window, *focused); // the caret may have moved under the preedit
     emit(app, dg::events::CompositionEvent{window->sdl_window, *focused, event.start,
                                            event.length, window->widgets.editor_is_composing(*focused)});
   }
