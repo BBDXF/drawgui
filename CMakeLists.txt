@@ -214,7 +214,7 @@ endif()
 find_package(Python3 3.11 REQUIRED COMPONENTS Interpreter)
 set(DRAWGUI_BUILTIN_PACK_CPP "${CMAKE_BINARY_DIR}/generated/builtin_pack.cpp")
 set(DRAWGUI_BUILTIN_PACK_ZIP "${CMAKE_BINARY_DIR}/generated/drawgui-builtin.dgpack")
-file(GLOB DRAWGUI_BUILTIN_ICONS CONFIGURE_DEPENDS ${CMAKE_CURRENT_LIST_DIR}/icons/fluent/*.svg)
+file(GLOB DRAWGUI_BUILTIN_ICONS CONFIGURE_DEPENDS ${CMAKE_CURRENT_LIST_DIR}/icons/fluent/*.svg ${CMAKE_CURRENT_LIST_DIR}/icons/fluent/filled/*.svg)
 add_custom_command(
   OUTPUT "${DRAWGUI_BUILTIN_PACK_CPP}" "${DRAWGUI_BUILTIN_PACK_ZIP}"
   COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_BINARY_DIR}/generated"

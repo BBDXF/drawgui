@@ -22,6 +22,8 @@ def build_zip(root: Path, version: str) -> bytes:
     entries["themes/fluent2/theme.json"] = (root / "themes/builtin/theme.json").read_bytes()
     for svg in sorted((root / "icons/fluent").glob("*.svg")):
         entries[f"icons/fluent/regular/{svg.name}"] = svg.read_bytes()
+    for svg in sorted((root / "icons/fluent/filled").glob("*.svg")):
+        entries[f"icons/fluent/filled/{svg.name}"] = svg.read_bytes()
     entries["icons/fluent/LICENSE"] = (root / "icons/fluent/LICENSE").read_bytes()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         for name in sorted(entries):
