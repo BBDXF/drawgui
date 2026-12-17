@@ -185,9 +185,25 @@ void context_click(WinState& window, const dg::PointerEvent& event) {
   }
   const std::optional<dg::NodeId> node =
       hit.has_value() ? nearest_node(window, *hit) : std::nullopt;
-  // A press on a List/Tree/Table row selects that row first and names it.
+  // A press on a List/Tree/Table row selects that row first and names it. The pointer is often over a
+  // node the app put INSIDE a row (a cell label, a row button): the event keeps that node, but the row
+  // is still resolved against the nearest enclosing List/Tree/Table.
   RowHit row;
-  if (NodeRecord* record = node.has_value() ? record_of(window, *node) : nullptr) {
+  NodeRecord* record = node.has_value() ? record_of(window, *node) : nullptr;
+  {
+    const dg::RenderTree& tree = window.tree.render();
+    while (record != nullptr && record->kind != NodeKind::kList && record->kind != NodeKind::kTree &&
+           record->kind != NodeKind::kTable) {
+      const dg::NodeId parent = tree.parent(record->id);
+      if (parent == record->id) {
+        record = nullptr;
+        break;
+      }
+      const std::optional<dg::NodeId> up = nearest_node(window, parent);
+      record = up.has_value() && *up != record->id ? record_of(window, *up) : nullptr;
+    }
+  }
+  if (record != nullptr) {
     if (record->kind == NodeKind::kList) {
       row = list_context_row(window, *record, at);
     } else if (record->kind == NodeKind::kTree) {
