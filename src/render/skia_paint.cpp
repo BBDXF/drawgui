@@ -219,12 +219,20 @@ float text_origin_x(const PixelRect& bounds, const TextStyle& text, float width)
 // when its text changed from "OK" to "Apply", because the second has a
 // descender and the first does not; centring on the font's own metrics keeps
 // every label in a row sitting on the same line whatever it says.
-float text_baseline_y(const PixelRect& bounds, const SkFont& font) {
-  SkFontMetrics metrics{};
-  font.getMetrics(&metrics);
-  const float span = metrics.fDescent - metrics.fAscent;
+//
+// The ascent / descent are the UNION over every face the string really uses: a
+// CJK run drawn with a fallback face (Noto CJK) is taller than the primary
+// Latin face, and sizing / centring on the primary alone cut the top and bottom
+// off those glyphs. A string that needs no fallback keeps the primary's metrics.
+struct LineExtent {
+  float ascent = 0.0F;   // negative, like SkFontMetrics::fAscent
+  float descent = 0.0F;  // positive
+};
+LineExtent line_extent(const SkFont& primary, const std::vector<TextRun>& runs, float size);
+float text_baseline_y(const PixelRect& bounds, const LineExtent& extent) {
+  const float span = extent.descent - extent.ascent;
   return static_cast<float>(bounds.top()) +
-         ((static_cast<float>(bounds.height) - span) * 0.5F) - metrics.fAscent;
+         ((static_cast<float>(bounds.height) - span) * 0.5F) - extent.ascent;
 }
 
 // Subpixel positioning OFF. With it on, the same string at the same integer
@@ -237,6 +245,22 @@ SkFont run_font(const sk_sp<SkTypeface>& typeface, float size) {
   font.setEdging(SkFont::Edging::kAntiAlias);
   font.setSubpixel(false);
   return font;
+}
+
+LineExtent line_extent(const SkFont& primary, const std::vector<TextRun>& runs, float size) {
+  SkFontMetrics m{};
+  primary.getMetrics(&m);
+  LineExtent out{m.fAscent, m.fDescent};
+  for (const TextRun& run : runs) {
+    if (run.missing || !run.typeface) {
+      continue;  // a missing run draws .notdef in the primary face (already counted)
+    }
+    SkFontMetrics rm{};
+    run_font(run.typeface, size).getMetrics(&rm);
+    out.ascent = std::min(out.ascent, rm.fAscent);
+    out.descent = std::max(out.descent, rm.fDescent);
+  }
+  return out;
 }
 
 // A run nothing covers is drawn as one .notdef box per codepoint, in the font
@@ -394,7 +418,7 @@ void paint_text(SkCanvas& canvas, const PixelRect& bounds, const TextStyle& text
   // mixed label would step up or down mid-sentence.
   const SkFont primary_font = run_font(primary, text.size);
   const PixelRect box = text_box(bounds, text);
-  const float baseline = text_baseline_y(box, primary_font);
+  const float baseline = text_baseline_y(box, line_extent(primary_font, runs, text.size));
   float pen = text_origin_x(box, text, width);
 
   // Clipped to the node. A string is the only thing in NodeStyle that is not
@@ -735,12 +759,11 @@ TextExtent measure_text(const FontCatalog& fonts, const TextStyle& text, int ava
     for (const TextRun& run : runs) {
       width += detail::run_width(run, detail::run_font(run.typeface, text.size), text.text);
     }
-    SkFontMetrics metrics{};
-    detail::run_font(primary, text.size).getMetrics(&metrics);
+    const detail::LineExtent extent = detail::line_extent(detail::run_font(primary, text.size), runs, text.size);
     out.max_width = static_cast<int>(std::ceil(width)) + inset2;
     out.min_width = out.max_width;
     out.width = out.max_width;
-    out.height = static_cast<int>(std::ceil(metrics.fDescent - metrics.fAscent));
+    out.height = static_cast<int>(std::ceil(extent.descent - extent.ascent));
     return out;
   }
   const auto infinite = 100000.0F;
