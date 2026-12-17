@@ -3,9 +3,9 @@
 Bug fix only — no ABI change (stays 0.46). Linux x64 / Windows x64: shared library, CMake package, QuickJS host, examples, resource pack.
 
 ### 中文
-- **修复：右键点击落在行内子节点时没有行信息**。`DG_EVENT_CONTEXT_CLICK` 原来只有在最近的节点本身是 List / Tree / Table 时才填 `item` / `column` / `key` 并选中该行；指针落在行里应用自建的节点（单元格文字、封面、行内按钮）时这些字段全是 -1。现在会沿父节点找到最近的 List / Tree / Table 再解析行；事件的 `node` 仍然是那个子节点，所以原有依赖 `node` 的代码不受影响。
-- 无 API / ABI 变化。
+- **修复：单行文字的自动高度 / 基线只按主字体计算**。字符落到回退字体（如 Noto CJK 显示中文）而该字体比主字体高时，字形的顶部和底部会被裁掉。现在自动高度和垂直居中的基线取主字体与该字符串实际用到的所有字体的最大 ascent / descent；不需要回退字体的文字不变。多行换行文字（SkParagraph）原本就取各字体最大值，未改动。
+- 无 API / ABI 变化。副作用：同一个固定高度的按钮里，含回退字体字符的标签基线可能与纯拉丁标签相差 1–2 px。
 
 ### English
-- **Fix: a context click over a node inside a row carried no row info**. `DG_EVENT_CONTEXT_CLICK` filled `item` / `column` / `key` (and selected the row) only when the nearest node was itself a List / Tree / Table; with the pointer over an app-created node inside a row (cell label, cover, row button) they were all -1. The row is now resolved against the nearest enclosing List / Tree / Table; the event's `node` stays that inner node, so code relying on `node` is unaffected.
-- No API / ABI change.
+- **Fix: single-line auto height / baseline used the primary face only**. When glyphs fall back to another face (e.g. Noto CJK for Chinese) that is taller than the primary, their top and bottom were clipped. Auto height and the vertically centred baseline now take the max ascent / descent over the primary face and every face the string actually draws with; text that needs no fallback is unchanged. Wrapped multi-line text (SkParagraph) already used the per-face maximum and is untouched.
+- No API / ABI change. Side effect: in a fixed-height button, a label with fallback-face glyphs may sit 1–2 px off a Latin-only label's baseline.
