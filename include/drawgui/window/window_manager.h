@@ -109,6 +109,23 @@ enum class PixelFormat : std::uint8_t {
   kRgba8888,
 };
 
+// Which backend is presenting a window's frames. kGl is Skia Ganesh drawing
+// the frame into the window's FBO 0 and swapping it; kCpu is the software
+// surface copy (SDL_GetWindowSurface / SDL_UpdateWindowSurfaceRects) that
+// every window ran before the GL presenter existed - and the destination of
+// a GL window that degraded at runtime, because a GL-flagged window keeps
+// its software surface (measured, examples/probe_gl's hot-switch test 1).
+//
+// Per window, not per manager: the environment (DRAWGUI_RENDERER) decides
+// whether GL is attempted at all, and a window whose GL chain fails - at
+// open() or later, through a context loss - presents through its own CPU
+// path while its siblings keep GL. backend() below reports which one a
+// window ended up with.
+enum class RenderBackend : std::uint8_t {
+  kCpu,
+  kGl,
+};
+
 // Somebody else's pixels, borrowed for the duration of one call.
 //
 // This is the whole of what the window layer knows about rendering: an
@@ -919,6 +936,13 @@ class WindowManager {
   // window is in a format drawgui has never seen, not that the window is
   // broken - see PixelFormat.
   [[nodiscard]] Expected<PixelFormat, WindowError> surface_format(WindowId id) const;
+
+  // Which backend is presenting this window's frames right now: kGl while
+  // its GL presenter is up, kCpu when DRAWGUI_RENDERER=cpu forced it, when
+  // GL never came up at open() (the window is then recreated without
+  // SDL_WINDOW_OPENGL), or when the GL presenter degraded at runtime. See
+  // RenderBackend; the fallback that got there is logged to stderr.
+  [[nodiscard]] Expected<RenderBackend, WindowError> backend(WindowId id) const;
 
   // True until this window's first successful present() - see present()'s
   // own comment ("presenting is what stops the window showing its

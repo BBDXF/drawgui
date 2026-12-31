@@ -343,6 +343,20 @@ if(DRAWGUI_HAVE_SDL3)
   # library still forwards the link requirement itself, so the demo links.
   target_link_libraries(drawgui_core PRIVATE ${DRAWGUI_SDL3_LINK_TARGET})
 
+  # The GL presenter in window_manager.cpp calls glReadPixels/glGetString/
+  # glGetError/glBindFramebuffer directly. skia2 only guarantees opengl32 on
+  # Windows (via its own interface link); on Linux the GL loader has to be
+  # named here - the same reason examples/probe_gl names it. The link is
+  # repeated on the targets that consume drawgui_core's objects below,
+  # because an OBJECT library's link usage requirements do not travel
+  # through $<TARGET_OBJECTS:>.
+  set(DRAWGUI_GL_LINK_TARGET "")
+  if(NOT WIN32)
+    find_package(OpenGL REQUIRED)
+    set(DRAWGUI_GL_LINK_TARGET OpenGL::GL)
+    target_link_libraries(drawgui_core PRIVATE OpenGL::GL)
+  endif()
+
   # The C ABI (design.md section 5.8): dg_app_t wraps dg::App, so nothing here
   # can exist without a real windowing backend. A build without SDL3 has no C
   # ABI at all. Kept out of drawgui_core because the shared library compiles
@@ -383,7 +397,7 @@ add_dependencies(drawgui_core drawgui_props_generate drawgui_theme_generate
 
 add_library(drawgui STATIC $<TARGET_OBJECTS:drawgui_core> ${DRAWGUI_ABI_SOURCES})
 if(DRAWGUI_HAVE_SDL3)
-  target_link_libraries(drawgui PRIVATE ${DRAWGUI_SDL3_LINK_TARGET})
+  target_link_libraries(drawgui PRIVATE ${DRAWGUI_SDL3_LINK_TARGET} ${DRAWGUI_GL_LINK_TARGET})
 endif()
 add_library(drawgui::drawgui ALIAS drawgui)
 
@@ -448,6 +462,7 @@ if(DRAWGUI_HAVE_SDL3)
   target_link_libraries(drawgui_shared PRIVATE
     skia2::skia2
     ${DRAWGUI_SDL3_LINK_TARGET}
+    ${DRAWGUI_GL_LINK_TARGET}
     drawgui_warnings
     drawgui_sanitizers)
   add_dependencies(drawgui_shared drawgui_abi_generate)

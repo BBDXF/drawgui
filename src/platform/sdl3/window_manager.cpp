@@ -6,21 +6,32 @@
 // previous attempt at a platform layer wrote twelve abstract headers against
 // design.md and never ran any of them, so nothing ever disproved a field.
 //
-// There is no abstract base here and no vtable. A second backend is not
-// anticipated in code; when one is written it will be measured first, and
-// whatever the two genuinely share will be extracted then.
+// The one abstract base here is Presenter (CpuPresenter and GlPresenter,
+// below), and it exists because a second backend WAS written - measured
+// first in examples/probe_gl, the same order the old comment argued for.
 //
-// Deliberately no renderer and no GL context. Painting goes through the
-// window's own surface (SDL_GetWindowSurface / SDL_UpdateWindowSurfaceRects),
-// which is the smallest thing that can put pixels on screen.
-// SDL_CreateRenderer would pick an OpenGL backend on Linux and thereby decide,
-// silently, how Skia attaches.
+// Deliberately no SDL_Renderer and no window-level Skia attachment: two
+// internal presenters (the Presenter class below) put the finished frame
+// bytes on screen, chosen per window at open() and queryable through
+// WindowManager::backend(). CpuPresenter copies them into the window's own
+// software surface (SDL_GetWindowSurface / SDL_UpdateWindowSurfaceRects) -
+// the smallest thing that can put pixels on screen, and what every window
+// ran before the GL presenter existed - and GlPresenter, when the
+// environment (DRAWGUI_RENDERER) allows GL, draws them into the window's
+// FBO 0 through Skia Ganesh and swaps. SDL_CreateRenderer would pick an
+// OpenGL backend on Linux and thereby decide, silently, how Skia attaches;
+// here the choice is made here, per window, and logged.
 //
-// present() is the whole of the Skia integration on this side, and it knows
-// nothing about Skia: it takes an address, a shape, a stride and a channel
-// order. The graphics layer owns the rasterizer and hands over finished
-// bytes. That is the same direction the ownership ran in the deleted
-// FrameTarget design, without the abstract base class it did not need.
+// present() is the whole of the Skia integration on this side, and the
+// presenters know nothing about Skia: they take an address, a shape, a
+// stride and a channel order. The graphics layer owns the rasterizer and
+// hands over finished bytes. That is the same direction the ownership ran
+// in the deleted FrameTarget design. The one Presenter base class is the
+// seam the two genuinely share - not an interface guessed against a
+// document: examples/probe_gl measured both backends end to end (the GL
+// chain, the GL<->SW hot-switch in both directions, and the flagless-window
+// rejection that makes SDL_WINDOW_OPENGL a creation-time requirement)
+// before either presenter existed here.
 
 #include "drawgui/window/window_manager.h"
 
@@ -28,9 +39,44 @@
 
 #include "drawgui/widget/click_counter.h"
 
+// Skia (libskia2 prebuilt) - the Ganesh-over-GL half of the GL presenter
+// below. The raster side of this codebase includes its own Skia headers;
+// these are the GL ones, through which the window's FBO 0 is wrapped.
+#include "include/core/SkCanvas.h"
+#include "include/core/SkColorSpace.h"
+#include "include/core/SkData.h"
+#include "include/core/SkImage.h"
+#include "include/core/SkRect.h"
+#include "include/core/SkSurface.h"
+#include "include/gpu/ganesh/GrBackendSurface.h"
+#include "include/gpu/ganesh/GrDirectContext.h"
+#include "include/gpu/ganesh/GrTypes.h"
+#include "include/gpu/ganesh/SkSurfaceGanesh.h"
+#include "include/gpu/ganesh/gl/GrGLAssembleInterface.h"
+#include "include/gpu/ganesh/gl/GrGLBackendSurface.h"
+#include "include/gpu/ganesh/gl/GrGLDirectContext.h"
+#include "include/gpu/ganesh/gl/GrGLInterface.h"
+#include "include/gpu/ganesh/gl/GrGLTypes.h"
+
+// The GL presenter's own direct calls (glReadPixels / glGetString /
+// glGetError / glBindFramebuffer). GL_GLEXT_PROTOTYPES makes Linux's
+// glext.h declare them; on Windows the SDK headers declare them
+// unconditionally and skia2's own interface link guarantees opengl32.
+// CMake names OpenGL::GL on Linux - the same reason examples/probe_gl
+// does, which is where this assembly was proven first.
+#if defined(_WIN32)
+#include <GL/gl.h>
+#include <GL/glext.h>
+#else
+#define GL_GLEXT_PROTOTYPES
+#include <GL/gl.h>
+#include <GL/glext.h>
+#endif
+
 #include <algorithm>
 #include <array>
 #include <bit>
+#include <cctype>
 #include <clocale>
 #include <cmath>
 #include <cstddef>
@@ -74,6 +120,12 @@ static_assert(std::endian::native == std::endian::little,
 bool is_bgra8888(SDL_PixelFormat format) {
   return format == SDL_PIXELFORMAT_XRGB8888 || format == SDL_PIXELFORMAT_ARGB8888;
 }
+
+// How this window's finished frame bytes reach the screen. Forward-declared
+// here because OwnedWindow owns one through a unique_ptr; the class itself
+// (and its two implementations) live with the renderer section further
+// down, where the GL code they need is defined.
+class Presenter;
 
 // One window and everything that has to die with it.
 //
@@ -121,6 +173,14 @@ struct OwnedWindow {
 
   // set_hit_test(); read by sdl_hit_test() below.
   WindowHitTest hit_test;
+
+  // Which backend is presenting this window's frames, and the presenter
+  // that does it. Set once at open() - GL-first when the environment
+  // (DRAWGUI_RENDERER) allows it - and changed only by the GL presenter's
+  // own runtime degrade to CPU (a context loss it could not rebuild
+  // through); see GlPresenter and Presenter below.
+  RenderBackend backend = RenderBackend::kCpu;
+  std::unique_ptr<Presenter> presenter;
 };
 
 SDL_HitTestResult to_sdl_hit(WindowHit hit) {
@@ -489,14 +549,18 @@ auto with_utf8_ctype(Call call) {
 
 // SDL_CreateWindow plus everything WindowSpec asks for beyond a title and a
 // size. Shared by open() and open_dialog(); a limit the platform rejects
-// fails the open rather than leaving a window without it.
-Expected<SDL_Window*, WindowError> create_sdl_window(const WindowSpec& spec) {
+// fails the open rather than leaving a window without it. `gl_window` adds
+// SDL_WINDOW_OPENGL - required AT CREATION TIME (a flagless window can
+// never attach GL later; probe_gl's test 3 measured exactly that rejection),
+// for the GL presenter's attempt. open_window_with_backend() below recreates
+// the window once without the flag when the attempt fails.
+Expected<SDL_Window*, WindowError> create_sdl_window(const WindowSpec& spec, bool gl_window) {
   // HIGH_PIXEL_DENSITY: without it SDL (and Windows, via DPI virtualisation)
   // upscales a 1x framebuffer, which is what makes text blurry on a scaled
   // display. With it the window surface is in device pixels.
   const SDL_WindowFlags flags =
       SDL_WINDOW_HIGH_PIXEL_DENSITY | (spec.resizable ? SDL_WINDOW_RESIZABLE : 0) |
-      (spec.borderless ? SDL_WINDOW_BORDERLESS : 0);
+      (spec.borderless ? SDL_WINDOW_BORDERLESS : 0) | (gl_window ? SDL_WINDOW_OPENGL : 0);
   SDL_Window* window = with_utf8_ctype(
       [&] { return SDL_CreateWindow(spec.title.c_str(), spec.width, spec.height, flags); });
   if (window == nullptr) {
@@ -605,6 +669,618 @@ void apply_initial_scale(OwnedWindow& entry, const WindowSpec& spec) {
   entry.reported_size = pixel_size_of(entry.window);
 }
 
+// -- Renderers: DRAWGUI_RENDERER, and the two presenters --------------------
+//
+// The Presenter seam is the one thing this file's own header comment used to
+// argue against ("no abstract base here"), and it exists because two
+// implementations were MEASURED, not because one is anticipated:
+// examples/probe_gl proved the GL chain end to end (context -> assembled
+// GrGLInterface -> Ganesh -> FBO-0 wrap -> readback-verified swap, plus the
+// GL<->SW hot-switch in both directions), and CpuPresenter is the code that
+// ran before any of that existed, moved here verbatim. What the two genuinely
+// share - an address, a shape, a stride, a channel order in - is exactly
+// Presenter::present, nothing more.
+//
+// Policy (DRAWGUI_RENDERER, read once):
+//   auto (default)  GL-first; a window that cannot present via GL falls back
+//                   to the CPU presenter with one logged line.
+//   gpu             the same attempt, with the fallback line naming the
+//                   request that was missed.
+//   cpu             no SDL_WINDOW_OPENGL flag on any window at all - the
+//                   pre-presenter behaviour exactly.
+//
+// A window is created WITH SDL_WINDOW_OPENGL whenever GL is attempted (the
+// flag must be set at creation time; probe_gl's test 3), and any failure -
+// window creation, context creation, a software GL_RENDERER, interface
+// assembly, Ganesh make, the first-frame readback check, or a runtime
+// context loss the rebuild cannot recover from - degrades THAT window to
+// CpuPresenter with one stderr line saying why. Its siblings keep GL.
+
+enum class RendererPolicy : std::uint8_t {
+  kAuto,
+  kForcedGl,
+  kCpuOnly,
+};
+
+RendererPolicy renderer_policy() {
+  static const RendererPolicy policy = [] {
+    const char* value = std::getenv("DRAWGUI_RENDERER");
+    if (value != nullptr && std::strcmp(value, "gpu") == 0) {
+      return RendererPolicy::kForcedGl;
+    }
+    if (value != nullptr && std::strcmp(value, "cpu") == 0) {
+      return RendererPolicy::kCpuOnly;
+    }
+    // Unset, empty, or anything unrecognised: auto. Junk degrades to the
+    // default the same way env_forced_scale()'s junk degrades to unset.
+    return RendererPolicy::kAuto;
+  }();
+  return policy;
+}
+
+std::string to_lower(std::string text) {
+  for (char& c : text) {
+    c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+  }
+  return text;
+}
+
+std::string gl_string(GLenum name) {
+  const GLubyte* text = glGetString(name);
+  return text != nullptr ? std::string(reinterpret_cast<const char*>(text)) : std::string();
+}
+
+// Drains every pending GL error and returns the first one (GL_NO_ERROR when
+// the queue was empty) - probe_gl.cpp's own helper, same shape.
+GLenum drain_gl_errors() {
+  GLenum first = GL_NO_ERROR;
+  for (;;) {
+    const GLenum error = glGetError();
+    if (error == GL_NO_ERROR) {
+      return first;
+    }
+    if (first == GL_NO_ERROR) {
+      first = error;
+    }
+  }
+}
+
+// The software renderers the probe was written to reject: a GL renderer that
+// rasterises on the CPU is the CPU path with extra copies, so a window it
+// serves degrades instead of pretending.
+bool is_software_renderer(const std::string& renderer) {
+  const std::string lower = to_lower(renderer);
+  return lower.find("llvmpipe") != std::string::npos ||
+         lower.find("softpipe") != std::string::npos || lower.find("swrast") != std::string::npos;
+}
+
+// GLES3 (ES profile, 3.0) first, desktop GL as the fallback - probe_gl's
+// proven order. An ES request that comes back reporting a non-ES version is
+// a miss and is retried, because some drivers silently downgrade it.
+SDL_GLContext create_gl_context(SDL_Window* target, std::string& reason) {
+  struct Attempt {
+    int profile_mask;
+    int major;
+    int minor;
+  };
+  const Attempt attempts[] = {
+      {SDL_GL_CONTEXT_PROFILE_ES, 3, 0},
+      {0, 0, 0},
+  };
+  for (const Attempt& attempt : attempts) {
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, attempt.profile_mask);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, attempt.major);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, attempt.minor);
+    const SDL_GLContext context = SDL_GL_CreateContext(target);
+    if (context == nullptr) {
+      reason = sdl_failure("SDL_GL_CreateContext");
+      continue;
+    }
+    SDL_GL_MakeCurrent(target, context);
+    drain_gl_errors();
+    const std::string version = gl_string(GL_VERSION);
+    if (version.empty()) {
+      reason = "SDL_GL_CreateContext succeeded but GL_VERSION is empty";
+      SDL_GL_DestroyContext(context);
+      continue;
+    }
+    const bool es = version.rfind("OpenGL ES", 0) == 0;
+    if (attempt.profile_mask == SDL_GL_CONTEXT_PROFILE_ES && !es) {
+      reason = "ES profile requested but GL_VERSION is not ES: " + version;
+      SDL_GL_DestroyContext(context);
+      continue;
+    }
+    return context;
+  }
+  return nullptr;
+}
+
+// Assembles the GrGLInterface for the CURRENT GL context. The native
+// interface comes first; libskia2 v0.1.1 (linux-x64) ships the "none"
+// native-interface stub (always null - its GN args select no X11/EGL GL
+// loader), so in practice the SDL-resolved assembled interface is what runs.
+// es picks the GLES vs. desktop variant - the interface must match the
+// context it draws through.
+//
+// The egl* name filter in the resolver is load-bearing, not decoration
+// (probe_gl.cpp's own comment, verbatim in substance): the assembler probes
+// "eglQueryString" / "eglGetCurrentDisplay" through it, and SDL's X11 loader
+// - Mesa's GLX dispatch - resolves BOTH to non-null GLX-side dispatch stubs
+// even when the context is GLX-only, whose garbage result makes
+// GrGLExtensions::init segfault during assembly. Returning null for egl*
+// names makes the assembler skip the EGL extension query; the GL extension
+// list still comes from glGetString(GL_EXTENSIONS), the right source here.
+sk_sp<const GrGLInterface> assemble_gl_interface(bool es) {
+  sk_sp<const GrGLInterface> gl_interface = GrGLMakeNativeInterface();
+  if (!gl_interface) {
+    const auto resolve = +[](void*, const char name[]) -> GrGLFuncPtr {
+      if (name != nullptr && name[0] == 'e' && name[1] == 'g' && name[2] == 'l') {
+        return nullptr;
+      }
+      const SDL_FunctionPointer proc = SDL_GL_GetProcAddress(name);
+      return reinterpret_cast<GrGLFuncPtr>(proc);
+    };
+    gl_interface = es ? GrGLMakeAssembledGLESInterface(nullptr, resolve)
+                      : GrGLMakeAssembledGLInterface(nullptr, resolve);
+  }
+  return gl_interface;
+}
+
+// How one window's finished frame bytes reach the screen.
+//
+// See the section comment above for why this seam exists at all. `owned`
+// carries the SDL window and the shows_fill flag the presenters clear;
+// `dirty` is in the window's own pixel coordinates.
+class Presenter {
+ public:
+  virtual ~Presenter() = default;
+
+  [[nodiscard]] virtual RenderBackend backend() const = 0;
+
+  // Presents `image` onto `owned`. CpuPresenter copies exactly the `dirty`
+  // rectangles; GlPresenter ignores them (it swaps full frames - damage via
+  // eglSwapBuffersWithDamage is not wired up yet). An empty WindowError is
+  // success; a non-empty one is the reason the frame did not reach the
+  // screen.
+  virtual Expected<void, WindowError> present(OwnedWindow& owned, const ImageView& image,
+                                              std::span<const PixelRect> dirty) = 0;
+
+  // Releases everything the backend holds for this window, called before
+  // the window itself is destroyed: the GL presenter's Ganesh destructor
+  // runs GL calls, so the teardown happens while the window (and therefore
+  // its GL context) is still alive.
+  virtual void teardown() = 0;
+};
+
+// The CPU presenter: the code that ran before the GL presenter existed,
+// verbatim - the frame bytes copied into the window's software surface and
+// pushed with SDL_UpdateWindowSurfaceRects.
+class CpuPresenter final : public Presenter {
+ public:
+  [[nodiscard]] RenderBackend backend() const override { return RenderBackend::kCpu; }
+
+  Expected<void, WindowError> present(OwnedWindow& owned, const ImageView& image,
+                                      std::span<const PixelRect> dirty) override;
+
+  void teardown() override {}
+};
+
+Expected<void, WindowError> CpuPresenter::present(OwnedWindow& owned, const ImageView& image,
+                                                  std::span<const PixelRect> dirty) {
+  SDL_Surface* surface = SDL_GetWindowSurface(owned.window);
+  if (surface == nullptr) {
+    return Unexpected{WindowError{sdl_failure("SDL_GetWindowSurface")}};
+  }
+  if (!is_bgra8888(surface->format)) {
+    return Unexpected{WindowError{"window surface is not a format present() can copy into"}};
+  }
+
+  auto* destination = static_cast<std::uint8_t*>(surface->pixels);
+  if (destination == nullptr) {
+    return Unexpected{WindowError{"window surface has no pixels"}};
+  }
+
+  if (debug_window()) {
+    std::fprintf(stderr, "drawgui present: image=%dx%d surface=%dx%d rects=%zu first=(%d,%d %dx%d)\n",
+                 image.width, image.height, surface->w, surface->h, dirty.size(),
+                 dirty.empty() ? 0 : dirty[0].x, dirty.empty() ? 0 : dirty[0].y,
+                 dirty.empty() ? 0 : dirty[0].width, dirty.empty() ? 0 : dirty[0].height);
+  }
+  std::vector<SDL_Rect> updated;
+  updated.reserve(dirty.size());
+
+  for (const PixelRect& requested : dirty) {
+    // Clipped against the image as well as the window. A frame rasterized
+    // before the last resize is smaller than the window it is being shown in,
+    // and copying window-sized rows out of it would read past the end.
+    const PixelRect region =
+        clip_to(clip_to(requested, image.width, image.height), surface->w, surface->h);
+    if (region.width <= 0 || region.height <= 0) {
+      continue;
+    }
+
+    const auto row_span = static_cast<std::size_t>(region.width) * kBytesPerPixel;
+    const auto x_offset = static_cast<std::size_t>(region.x) * kBytesPerPixel;
+    const auto destination_pitch = static_cast<std::size_t>(surface->pitch);
+
+    for (int row = 0; row < region.height; ++row) {
+      const std::size_t source_row = static_cast<std::size_t>(region.y + row) * image.row_bytes;
+      const std::size_t destination_row =
+          static_cast<std::size_t>(region.y + row) * destination_pitch;
+      std::memcpy(destination + destination_row + x_offset,
+                  image.pixels + source_row + x_offset, row_span);
+    }
+    updated.push_back(SDL_Rect{region.x, region.y, region.width, region.height});
+  }
+
+  if (updated.empty()) {
+    return {};
+  }
+  owned.shows_fill = false;
+
+  // One call, however many rectangles. Each call is a round trip to the
+  // display server, and at 1080p that round trip dominates everything else
+  // present() does.
+  if (!SDL_UpdateWindowSurfaceRects(owned.window, updated.data(),
+                                    static_cast<int>(updated.size()))) {
+    return Unexpected{WindowError{sdl_failure("SDL_UpdateWindowSurfaceRects")}};
+  }
+  return {};
+}
+
+// The GL presenter: Skia Ganesh over the window's FBO 0.
+//
+// State is per-window (one context, one Ganesh context, one FBO-0 wrap),
+// because a window's context can be stolen or lost while another window's
+// keeps working, and a wrap is only valid at the size it was made at.
+// present() re-makes this window's context current, re-wraps on a size
+// change, draws the frame, verifies the first frame by readback and swaps;
+// any failure either rebuilds the GL state once (context loss) or degrades
+// the window to CpuPresenter for good (every other failure).
+class GlPresenter final : public Presenter {
+ public:
+  ~GlPresenter() override;
+
+  [[nodiscard]] RenderBackend backend() const override { return RenderBackend::kGl; }
+
+  Expected<void, WindowError> present(OwnedWindow& owned, const ImageView& image,
+                                      std::span<const PixelRect> dirty) override;
+
+  // Releases everything while the window's context is still makeable-
+  // current. Also what the destructor runs, so a presenter dropped without
+  // an explicit teardown (the degrade path) still releases its context.
+  void teardown() override { release(); }
+
+  // Context + interface + Ganesh + FBO-0 wrap for `target`. False and a
+  // reason on any failure; also the rebuild path (release() first), so it
+  // is safe to call on a live presenter.
+  bool init(SDL_Window* target, std::string& reason);
+
+ private:
+  // Releases GL state, oldest first: the wrap, then the Ganesh context
+  // while its GL context is made current (its destructor runs GL calls),
+  // then the context itself.
+  void release();
+
+  // Wraps FBO 0 at the window's current pixel size; re-wraps when the size
+  // moved (a resize invalidates the old wrap).
+  bool ensure_surface(std::string& reason);
+
+  // One GL-presented frame; sets `failure_reason` on failure.
+  Expected<void, WindowError> present_frame(OwnedWindow& owned, const ImageView& image);
+
+  // The first-frame check: read the centre pixel back and compare it with
+  // the source, tolerating the BGRA-interpreted default framebuffer (only R
+  // and B swap) and small rounding. Sets `failure_reason` on failure.
+  //
+  // Sampled at the image's own centre: the kBottomLeft wrap and the
+  // bottom-origin glReadPixels cancel, so readback row r is image row r -
+  // and a centre sample is where a surface-origin flip cannot move the
+  // target off the sample point (probe_gl.cpp's own reason for centring).
+  bool verify_frame(const ImageView& image);
+
+  SDL_Window* window = nullptr;
+  SDL_GLContext context = nullptr;
+  sk_sp<const GrGLInterface> gl_interface;
+  sk_sp<GrDirectContext> gr_context;
+  sk_sp<SkSurface> surface;
+  int surface_width = 0;
+  int surface_height = 0;
+  std::string renderer;
+  bool es = false;
+  // True once the first frame passed the readback check; the check runs
+  // again after a rebuild (release() resets it).
+  bool verified = false;
+  // Why the last present failed; read by present()'s degrade tail before
+  // the presenter is released.
+  std::string failure_reason;
+};
+
+GlPresenter::~GlPresenter() {
+  release();
+}
+
+void GlPresenter::release() {
+  surface.reset();
+  surface_width = 0;
+  surface_height = 0;
+  if (context != nullptr && window != nullptr) {
+    // The Ganesh context's destructor releases GL resources, so its context
+    // must be current while it runs (probe_gl's teardown order).
+    SDL_GL_MakeCurrent(window, context);
+    gr_context.reset();
+    SDL_GL_DestroyContext(context);
+  }
+  context = nullptr;
+  gl_interface.reset();
+  verified = false;
+}
+
+bool GlPresenter::init(SDL_Window* target, std::string& reason) {
+  window = target;
+  release();
+
+  context = create_gl_context(target, reason);
+  if (context == nullptr) {
+    return false;
+  }
+  SDL_GL_MakeCurrent(target, context);
+  drain_gl_errors();
+
+  const std::string version = gl_string(GL_VERSION);
+  renderer = gl_string(GL_RENDERER);
+  es = version.rfind("OpenGL ES", 0) == 0;
+  if (renderer.empty()) {
+    reason = "context created but GL_RENDERER is empty";
+    return false;
+  }
+  if (is_software_renderer(renderer)) {
+    reason = "GL_RENDERER is a software renderer (" + renderer + ")";
+    return false;
+  }
+
+  gl_interface = assemble_gl_interface(es);
+  if (!gl_interface) {
+    reason = "GrGLInterface assembly failed (native and SDL-resolved both null)";
+    return false;
+  }
+
+  gr_context = GrDirectContexts::MakeGL(gl_interface);
+  if (!gr_context) {
+    reason = "GrDirectContexts::MakeGL() failed";
+    return false;
+  }
+
+  if (!ensure_surface(reason)) {
+    return false;
+  }
+
+  if (debug_window()) {
+    std::fprintf(stderr, "drawgui renderer: gl presenter up (GL_RENDERER=%s, %s)\n",
+                 renderer.c_str(), es ? "GLES" : "desktop GL");
+  }
+  return true;
+}
+
+bool GlPresenter::ensure_surface(std::string& reason) {
+  int width = 0;
+  int height = 0;
+  if (!SDL_GetWindowSizeInPixels(window, &width, &height) || width <= 0 || height <= 0) {
+    reason = sdl_failure("SDL_GetWindowSizeInPixels");
+    return false;
+  }
+  if (surface && surface_width == width && surface_height == height) {
+    return true;
+  }
+  surface.reset();
+
+  GLint samples = 0;
+  GLint stencil_bits = 0;
+  glGetIntegerv(GL_SAMPLES, &samples);
+  glGetIntegerv(GL_STENCIL_BITS, &stencil_bits);
+  GrGLFramebufferInfo framebuffer{};
+  framebuffer.fFBOID = 0;
+  // FBO 0's internal format is not queryable on desktop GL; GL_RGBA8 is the
+  // assumption (probe_gl.cpp's own comment), and verify_frame()'s readback
+  // tolerates a BGRA interpretation of the result.
+  framebuffer.fFormat = static_cast<GrGLenum>(GL_RGBA8);
+  const GrBackendRenderTarget target =
+      GrBackendRenderTargets::MakeGL(width, height, samples, stencil_bits, framebuffer);
+  surface = SkSurfaces::WrapBackendRenderTarget(gr_context.get(), target,
+                                                kBottomLeft_GrSurfaceOrigin,
+                                                kRGBA_8888_SkColorType, nullptr, nullptr);
+  if (!surface) {
+    reason = "SkSurfaces::WrapBackendRenderTarget (fbo 0) failed";
+    return false;
+  }
+  surface_width = width;
+  surface_height = height;
+  return true;
+}
+
+Expected<void, WindowError> GlPresenter::present(OwnedWindow& owned, const ImageView& image,
+                                                 std::span<const PixelRect> dirty) {
+  Expected<void, WindowError> result = present_frame(owned, image);
+  if (result) {
+    return result;
+  }
+
+  // Any failure this late degrades the window to the CPU presenter for good:
+  // the bytes are already the right ones, a GL-flagged window still has its
+  // software surface (probe_gl's hot-switch test 1 measured exactly this),
+  // and the GL state is released - by this presenter's own destructor, which
+  // the assignment below runs while `window` is still alive.
+  const std::string why = std::move(failure_reason);
+  std::fprintf(stderr, "drawgui renderer: window %llu degraded to cpu: %s\n",
+               static_cast<unsigned long long>(owned.sdl_id), why.c_str());
+  owned.backend = RenderBackend::kCpu;
+  owned.presenter = std::make_unique<CpuPresenter>();  // releases `this`
+  return owned.presenter->present(owned, image, dirty);
+}
+
+Expected<void, WindowError> GlPresenter::present_frame(OwnedWindow& owned,
+                                                       const ImageView& image) {
+  if (image.width <= 0 || image.height <= 0) {
+    failure_reason = "present() was given a frame with no size";
+    return Unexpected{WindowError{failure_reason}};
+  }
+
+  // This window's context must be current before anything else: another
+  // window may have presented last, and SDL's own 2D paths (the offscreen
+  // driver's texture-framebuffer renderer) can steal it outright. A stolen
+  // or lost context is rebuilt once - release() + a fresh chain - and a
+  // rebuild that fails degrades the window (probe_gl's hot-switch test 1
+  // measured both directions of exactly this).
+  bool context_lost = false;
+  if (!SDL_GL_MakeCurrent(window, context)) {
+    context_lost = true;
+  } else {
+#ifdef GL_CONTEXT_LOST
+    context_lost = glGetError() == GL_CONTEXT_LOST;
+#endif
+  }
+  if (context_lost) {
+    std::string rebuild_reason;
+    if (!init(window, rebuild_reason)) {
+      failure_reason = std::move(rebuild_reason);
+      return Unexpected{WindowError{failure_reason}};
+    }
+  }
+
+  if (!ensure_surface(failure_reason)) {
+    return Unexpected{WindowError{failure_reason}};
+  }
+
+  // Upload: the raster bytes become an SkImage - BGRA8888 premultiplied,
+  // the raster surface's own layout on this little-endian platform (the
+  // present() contract above) - and are drawn full-frame onto FBO 0. The GL
+  // presenter swaps whole frames, so `dirty` is not consulted.
+  const auto bytes = image.row_bytes * static_cast<std::size_t>(image.height);
+  sk_sp<SkData> pixels = SkData::MakeWithCopy(image.pixels, bytes);
+  const SkImageInfo info = SkImageInfo::Make(image.width, image.height, kBGRA_8888_SkColorType,
+                                             kPremul_SkAlphaType);
+  sk_sp<SkImage> frame = SkImages::RasterFromData(info, std::move(pixels), image.row_bytes);
+  if (!frame) {
+    failure_reason = "frame upload failed (SkImages::RasterFromData)";
+    return Unexpected{WindowError{failure_reason}};
+  }
+  surface->getCanvas()->drawImageRect(
+      frame,
+      SkRect::MakeXYWH(0.0F, 0.0F, static_cast<float>(image.width),
+                       static_cast<float>(image.height)),
+      SkSamplingOptions{});
+  gr_context->flushAndSubmit();
+
+  // The first frame through a freshly assembled pipeline is verified by
+  // readback before it is trusted (probe_gl's centre-pixel check); later
+  // frames would pay a full readback every present for no new information.
+  if (!verified && !verify_frame(image)) {
+    return Unexpected{WindowError{failure_reason}};
+  }
+
+  if (!SDL_GL_SwapWindow(window)) {
+    failure_reason = sdl_failure("SDL_GL_SwapWindow");
+    return Unexpected{WindowError{failure_reason}};
+  }
+  verified = true;
+  owned.shows_fill = false;
+  return {};
+}
+
+bool GlPresenter::verify_frame(const ImageView& image) {
+  const int x = image.width / 2;
+  const int y = image.height / 2;
+  glBindFramebuffer(GL_FRAMEBUFFER, 0);
+  unsigned char pixel[4] = {0, 0, 0, 0};
+  glReadPixels(x, y, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+  const GLenum error = drain_gl_errors();
+  if (error != GL_NO_ERROR) {
+    char detail[16];
+    std::snprintf(detail, sizeof detail, "0x%04X", static_cast<unsigned>(error));
+    failure_reason = std::string("first-frame readback errored (glGetError ") + detail + ")";
+    return false;
+  }
+
+  const std::uint8_t* source = image.pixels + static_cast<std::size_t>(y) * image.row_bytes +
+                               static_cast<std::size_t>(x) * kBytesPerPixel;
+  // The default framebuffer may be read back as RGBA or BGRA (only R and B
+  // swap), so either order matches; small rounding is tolerated the same way
+  // the probe's centre-pixel check tolerates it.
+  const auto close_enough = [](unsigned char a, unsigned char b) {
+    const int difference = static_cast<int>(a) - static_cast<int>(b);
+    return difference >= -8 && difference <= 8;
+  };
+  const bool rgba = close_enough(pixel[0], source[2]) && close_enough(pixel[1], source[1]) &&
+                    close_enough(pixel[2], source[0]) && close_enough(pixel[3], source[3]);
+  const bool bgra = close_enough(pixel[0], source[0]) && close_enough(pixel[1], source[1]) &&
+                    close_enough(pixel[2], source[2]) && close_enough(pixel[3], source[3]);
+  if (!rgba && !bgra) {
+    failure_reason = "first-frame readback does not match the source pixel";
+    return false;
+  }
+  return true;
+}
+
+// The window + presenter pair every open() path creates: GL-first when the
+// policy allows it, one retry without SDL_WINDOW_OPENGL on any failure (the
+// flag must be set at window-creation time, so the retry recreates the
+// window, and the CPU path then runs on exactly the window shape it had
+// before the GL presenter existed), and the one-line fallback log the
+// policy asks for.
+struct OpenedWindow {
+  SDL_Window* window = nullptr;
+  std::unique_ptr<Presenter> presenter;
+};
+
+Expected<OpenedWindow, WindowError> open_window_with_backend(const WindowSpec& spec) {
+  // Loudness marker: DRAWGUI_RENDERER=gpu names the request the fallback
+  // missed; auto says nothing more than the reason.
+  const char* loud =
+      renderer_policy() == RendererPolicy::kForcedGl ? " (DRAWGUI_RENDERER=gpu)" : "";
+
+  if (renderer_policy() != RendererPolicy::kCpuOnly) {
+    Expected<SDL_Window*, WindowError> created = create_sdl_window(spec, true);
+    if (created) {
+      SDL_Window* window = created.value();
+      auto presenter = std::make_unique<GlPresenter>();
+      std::string reason;
+      if (presenter->init(window, reason)) {
+        return OpenedWindow{window, std::move(presenter)};
+      }
+      // Release whatever the failed attempt holds (it may already own a
+      // context), log the one fallback line, and recreate without the flag.
+      presenter->teardown();
+      std::fprintf(stderr, "drawgui renderer: window \"%s\" presenting via cpu%s: %s\n",
+                   spec.title.c_str(), loud, reason.c_str());
+      SDL_DestroyWindow(window);
+    } else {
+      // Creation itself failed with the flag (SDL's dummy driver rejects
+      // GL windows outright); the reason is the platform's own.
+      std::fprintf(stderr, "drawgui renderer: window \"%s\" presenting via cpu%s: %s\n",
+                   spec.title.c_str(), loud, created.error().message.c_str());
+    }
+    Expected<SDL_Window*, WindowError> retry = create_sdl_window(spec, false);
+    if (!retry) {
+      return Unexpected{retry.error()};
+    }
+    return OpenedWindow{retry.value(), std::make_unique<CpuPresenter>()};
+  }
+
+  Expected<SDL_Window*, WindowError> created = create_sdl_window(spec, false);
+  if (!created) {
+    return Unexpected{created.error()};
+  }
+  return OpenedWindow{created.value(), std::make_unique<CpuPresenter>()};
+}
+
+// Destroys one window and releases the presenter that presented into it.
+// The GL presenter's teardown runs while the window is still alive, because
+// its Ganesh destructor runs GL calls that need the window's context.
+void destroy_window(SDL_Window* window, Presenter& presenter) {
+  presenter.teardown();
+  SDL_DestroyWindow(window);
+}
+
 }  // namespace
 
 // The whole of the manager's state. Its destructor is the only place windows
@@ -641,7 +1317,7 @@ struct WindowManager::Impl {
       SDL_DestroyTray(tray);
     }
     for (const OwnedWindow& owned : windows) {
-      SDL_DestroyWindow(owned.window);
+      destroy_window(owned.window, *owned.presenter);
     }
     for (std::size_t i = 0; i < system_cursors.size(); ++i) {
       if (system_cursors[i] != nullptr && owned_cursors[i]) {
@@ -665,7 +1341,7 @@ struct WindowManager::Impl {
     if (captured_window == entry->sdl_id) {
       release_capture();
     }
-    SDL_DestroyWindow(entry->window);
+    destroy_window(entry->window, *entry->presenter);
     windows.erase(entry);
   }
 
@@ -1198,15 +1874,16 @@ Expected<WindowId, WindowError> WindowManager::open(const WindowSpec& spec) {
   // SDL3's SDL_CreateWindow takes no x/y - placement belongs to the window
   // manager. Distinguishing one window from another is therefore the caller's
   // job, through the title and the fill colour it chooses.
-  Expected<SDL_Window*, WindowError> created = create_sdl_window(spec);
-  if (!created) {
-    return Unexpected{created.error()};
+  Expected<OpenedWindow, WindowError> opened = open_window_with_backend(spec);
+  if (!opened) {
+    return Unexpected{opened.error()};
   }
-  SDL_Window* window = created.value();
+  SDL_Window* window = opened.value().window;
+  std::unique_ptr<Presenter> presenter = std::move(opened.value().presenter);
 
   const SDL_WindowID sdl_id = SDL_GetWindowID(window);
   if (sdl_id == 0) {
-    SDL_DestroyWindow(window);
+    destroy_window(window, *presenter);
     return Unexpected{WindowError{sdl_failure("SDL_GetWindowID")}};
   }
 
@@ -1217,9 +1894,14 @@ Expected<WindowId, WindowError> WindowManager::open(const WindowSpec& spec) {
                                        .reported_size = pixel_size_of(window),
                                        .cursor = Cursor::kDefault,
                                        .cursor_override = std::nullopt,
-                                       .hit_test = {}});
-  apply_initial_scale(impl_->windows.back(), spec);
-  paint(impl_->windows.back());
+                                       .hit_test = {},
+                                       .backend = RenderBackend::kCpu,
+                                       .presenter = nullptr});
+  OwnedWindow& owned = impl_->windows.back();
+  owned.backend = presenter->backend();
+  owned.presenter = std::move(presenter);
+  apply_initial_scale(owned, spec);
+  paint(owned);
   return WindowId{sdl_id};
 }
 
@@ -1230,11 +1912,12 @@ Expected<WindowId, WindowError> WindowManager::open_dialog(const WindowSpec& spe
     return Unexpected{WindowError{"open_dialog: no such owner window"}};
   }
 
-  Expected<SDL_Window*, WindowError> created = create_sdl_window(spec);
-  if (!created) {
-    return Unexpected{created.error()};
+  Expected<OpenedWindow, WindowError> opened = open_window_with_backend(spec);
+  if (!opened) {
+    return Unexpected{opened.error()};
   }
-  SDL_Window* window = created.value();
+  SDL_Window* window = opened.value().window;
+  std::unique_ptr<Presenter> presenter = std::move(opened.value().presenter);
 
   // Real OS ownership/modality, in that order - SDL_SetWindowModal()'s own
   // documented precondition ("the window must currently be the child of a
@@ -1246,17 +1929,17 @@ Expected<WindowId, WindowError> WindowManager::open_dialog(const WindowSpec& spe
   // trap (dg::Focus::set_guarded()) is a separate mechanism either way - it does not depend on
   // this OS-level call succeeding.
   if (!SDL_SetWindowParent(window, owner_entry->window)) {
-    SDL_DestroyWindow(window);
+    destroy_window(window, *presenter);
     return Unexpected{WindowError{sdl_failure("SDL_SetWindowParent")}};
   }
   if (!SDL_SetWindowModal(window, true)) {
-    SDL_DestroyWindow(window);
+    destroy_window(window, *presenter);
     return Unexpected{WindowError{sdl_failure("SDL_SetWindowModal")}};
   }
 
   const SDL_WindowID sdl_id = SDL_GetWindowID(window);
   if (sdl_id == 0) {
-    SDL_DestroyWindow(window);
+    destroy_window(window, *presenter);
     return Unexpected{WindowError{sdl_failure("SDL_GetWindowID")}};
   }
 
@@ -1267,8 +1950,13 @@ Expected<WindowId, WindowError> WindowManager::open_dialog(const WindowSpec& spe
                                        .reported_size = pixel_size_of(window),
                                        .cursor = Cursor::kDefault,
                                        .cursor_override = std::nullopt,
-                                       .hit_test = {}});
-  paint(impl_->windows.back());
+                                       .hit_test = {},
+                                       .backend = RenderBackend::kCpu,
+                                       .presenter = nullptr});
+  OwnedWindow& owned = impl_->windows.back();
+  owned.backend = presenter->backend();
+  owned.presenter = std::move(presenter);
+  paint(owned);
   return WindowId{sdl_id};
 }
 
@@ -1785,6 +2473,14 @@ Expected<PixelFormat, WindowError> WindowManager::surface_format(WindowId id) co
   return PixelFormat::kBgra8888;
 }
 
+Expected<RenderBackend, WindowError> WindowManager::backend(WindowId id) const {
+  const auto entry = impl_->find(id.value);
+  if (entry == impl_->windows.end()) {
+    return Unexpected{WindowError{"no such window"}};
+  }
+  return entry->backend;
+}
+
 Expected<bool, WindowError> WindowManager::showing_fill(WindowId id) const {
   const auto entry = impl_->find(id.value);
   if (entry == impl_->windows.end()) {
@@ -2109,65 +2805,11 @@ Expected<void, WindowError> WindowManager::present(WindowId id, const ImageView&
     return Unexpected{WindowError{"present() copies BGRA only; convert the frame first"}};
   }
 
-  SDL_Surface* surface = SDL_GetWindowSurface(entry->window);
-  if (surface == nullptr) {
-    return Unexpected{WindowError{sdl_failure("SDL_GetWindowSurface")}};
-  }
-  if (!is_bgra8888(surface->format)) {
-    return Unexpected{WindowError{"window surface is not a format present() can copy into"}};
-  }
-
-  auto* destination = static_cast<std::uint8_t*>(surface->pixels);
-  if (destination == nullptr) {
-    return Unexpected{WindowError{"window surface has no pixels"}};
-  }
-
-  if (debug_window()) {
-    std::fprintf(stderr, "drawgui present: image=%dx%d surface=%dx%d rects=%zu first=(%d,%d %dx%d)\n",
-                 image.width, image.height, surface->w, surface->h, dirty.size(),
-                 dirty.empty() ? 0 : dirty[0].x, dirty.empty() ? 0 : dirty[0].y,
-                 dirty.empty() ? 0 : dirty[0].width, dirty.empty() ? 0 : dirty[0].height);
-  }
-  std::vector<SDL_Rect> updated;
-  updated.reserve(dirty.size());
-
-  for (const PixelRect& requested : dirty) {
-    // Clipped against the image as well as the window. A frame rasterized
-    // before the last resize is smaller than the window it is being shown in,
-    // and copying window-sized rows out of it would read past the end.
-    const PixelRect region =
-        clip_to(clip_to(requested, image.width, image.height), surface->w, surface->h);
-    if (region.width <= 0 || region.height <= 0) {
-      continue;
-    }
-
-    const auto row_span = static_cast<std::size_t>(region.width) * kBytesPerPixel;
-    const auto x_offset = static_cast<std::size_t>(region.x) * kBytesPerPixel;
-    const auto destination_pitch = static_cast<std::size_t>(surface->pitch);
-
-    for (int row = 0; row < region.height; ++row) {
-      const std::size_t source_row = static_cast<std::size_t>(region.y + row) * image.row_bytes;
-      const std::size_t destination_row =
-          static_cast<std::size_t>(region.y + row) * destination_pitch;
-      std::memcpy(destination + destination_row + x_offset,
-                  image.pixels + source_row + x_offset, row_span);
-    }
-    updated.push_back(SDL_Rect{region.x, region.y, region.width, region.height});
-  }
-
-  if (updated.empty()) {
-    return {};
-  }
-  entry->shows_fill = false;
-
-  // One call, however many rectangles. Each call is a round trip to the
-  // display server, and at 1080p that round trip dominates everything else
-  // present() does.
-  if (!SDL_UpdateWindowSurfaceRects(entry->window, updated.data(),
-                                    static_cast<int>(updated.size()))) {
-    return Unexpected{WindowError{sdl_failure("SDL_UpdateWindowSurfaceRects")}};
-  }
-  return {};
+  // The window's presenter decides how the bytes reach the screen. The GL
+  // presenter ignores `dirty` (it swaps full frames), and may degrade itself
+  // to the CPU presenter mid-call on a failure it cannot rebuild through -
+  // the degrade re-enters through the new presenter's own present().
+  return entry->presenter->present(*entry, image, dirty);
 }
 
 
