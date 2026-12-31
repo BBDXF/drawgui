@@ -35,6 +35,12 @@ option(DRAWGUI_WERROR "Treat compiler warnings as errors" ON)
 option(DRAWGUI_BUILD_QJS "Build the QuickJS host (drawgui_qjs) and its dg bindings (fetches quickjs-ng)" ON)
 option(DRAWGUI_REQUIRE_SDL3 "Fail configuration if SDL3 is not found (release/CI builds)" OFF)
 
+# The GPU presenter probe (examples/probe_gl): a standalone SDL3 + Skia binary
+# that answers "can this host present via GL (GLES3 or desktop), and can a
+# window switch presenters at runtime?" for the GPU->CPU fallback decision.
+# Off by default - it is a decision tool, not part of the normal build.
+option(DRAWGUI_BUILD_GPU_PROBE "Build the standalone GPU presenter probe (examples/probe_gl)" OFF)
+
 # libskia2's windows-x64-msvc tarball is a Release build that links the
 # dynamic CRT (/MD). MSVC's default for a Debug config is /MDd, which
 # mismatches Skia's /MD and fails every target at link time with LNK2038
@@ -470,6 +476,17 @@ endif()
 
 if(DRAWGUI_BUILD_EXAMPLES)
   add_subdirectory(examples)
+endif()
+
+# The GPU presenter probe: standalone (SDL3 + Skia only, no drawgui), opt-in
+# via DRAWGUI_BUILD_GPU_PROBE. See examples/probe_gl/CMakeLists.txt.
+if(DRAWGUI_BUILD_GPU_PROBE)
+  if(NOT DRAWGUI_HAVE_SDL3)
+    message(FATAL_ERROR
+      "DRAWGUI_BUILD_GPU_PROBE is ON but SDL3 was not found "
+      "(pkg-config sdl3 / find_package(SDL3)); the probe needs a windowing backend")
+  endif()
+  add_subdirectory(examples/probe_gl)
 endif()
 
 # QuickJS host (poll-based; JS runs on the main thread). Needs the C ABI, so
