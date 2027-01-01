@@ -323,6 +323,13 @@ schema_version = 1
 #        CLOSE reason, focus trap + restore, nested stack), dg_popup_set_anchor, DG_PROP_PLACEMENT/MODAL/OFFSET/DISMISS/OPEN/CLOSE_REASON.
 #   0.28 Components M9: DG_COMPONENT_DROPDOWN/MENU/MENUBAR/TOOLTIP/DIALOG/TABS on the popup layer and dg_model/ITEMS (dg_set_items, dg_model_attach, dg_popup_set_anchor,
 #        dg_component_part, ADD_ITEM/REMOVE_ITEM/SELECT/GET_VALUE), DG_PROP_TOOLTIP on every node, typed codepoint in DG_EVENT_KEY.key.
+#   0.47 GPU-present (external GL textures): dg_node_set_image_gl_texture() shows an externally-owned GL texture
+#        (mpv-style video producer rendering into a texture - no CPU-side frame copy) on an IMAGE/BOX node; the
+#        texture is BORROWED (never deleted by drawgui) and released through dg_release_fn when replaced/removed.
+#        dg_window_gl_info() reports the window's backend (DG_GL_BACKEND_CPU/GL) and GL flavor (DG_GL_FLAVOR_*),
+#        dg_gl_get_proc_address() resolves GL entry points (SDL_GL_GetProcAddress) for the host's own wrapping.
+#        A CPU backend (or a window degraded back to one) answers DG_ERR_UNSUPPORTED so the caller falls back to
+#        dg_node_set_image_rgba(); a mid-run GL->CPU degrade leaves the node blank and queues DG_EVENT_RENDERER_CHANGED.
 #   0.46 dg_node_set_image_rgba(): raw straight-alpha 32-bit pixels (row-major, row_bytes >= width*4,
 #        DG_PIXEL_FORMAT_RGBA8888/BGRA8888) shown on an IMAGE/BOX node with no PNG/JPEG encoding - the path for a
 #        host's own decoded frames (mpv's software-rendered video). The buffer is copied (like dg_window_set_icon()),
@@ -364,7 +371,7 @@ schema_version = 1
 #        hand-written dg_exp_* experimental header (no compatibility kept).
 [meta]
 abi_major = 0
-abi_minor = 46
+abi_minor = 47
 
 # --- Opaque handle types -----------------------------------------------------
 #
@@ -545,6 +552,15 @@ fields = [
   { name = "status", type = "uint32_t", summary = "DG_THEME_ERR_* - mirrors dg::ThemeLoadStatus." },
 ]
 
+[[struct]]
+name = "dg_gl_info"
+summary = "ABI 0.47: out-param of dg_window_gl_info() - what a window's renderer is right now. Size-first like every out struct here; the caller sets size = sizeof(dg_gl_info) before the call."
+fields = [
+  { name = "size", type = "uint32_t", summary = "sizeof(dg_gl_info)." },
+  { name = "backend", type = "uint32_t", summary = "DG_GL_BACKEND_* - the render backend the window is presenting through right now (a window can degrade GL -> CPU between pumps; DG_EVENT_RENDERER_CHANGED says so)." },
+  { name = "flavor", type = "uint32_t", summary = "DG_GL_FLAVOR_* - which GL profile the backend is (DESKTOP/GL_ES) or DG_GL_FLAVOR_UNKNOWN when the backend is not GL." },
+]
+
 # --- Constant groups -----------------------------------------------------------
 #
 # Every group emits plain `#define NAME value` constants, matching this
@@ -654,6 +670,7 @@ values = [
   { name = "RESIZE", id = 56, summary = "ABI 0.20 shared component event: a component was resized (shared kind; see also RESIZED).", fields = [] },
   { name = "USER_BASE", id = 4096, summary = "ABI 0.31: first id given to an event that dg_register_component() declares under a name that is not already a built-in event; raised with dg_component_emit()." },
   { name = "TRAY_ACTIVATE", id = 58, summary = "ABI 0.42: a system-tray menu entry (dg_app_tray_set_menu()) was chosen. `index` is the entry id; `value` is the new checked state (0/1) of a checkbox entry, else 0. `window`/`node` are null. SDL has no tray-icon click event: apps should offer a Show-window entry.", fields = ["index", "value"] },
+  { name = "RENDERER_CHANGED", id = 59, summary = "ABI 0.47: a window's render backend changed between two pumps (currently only GPU -> CPU: the GL presenter failed its own frame verification and degraded). `window` is the window; every GL image set on it with dg_node_set_image_gl_texture() has been released and left BLANK - poll dg_window_gl_info() and re-push frames through dg_node_set_image_rgba() while it reads DG_GL_BACKEND_CPU.", fields = ["window"] },
   { name = "FOCUS", id = 57, summary = "ABI 0.20 shared component event: a component gained focus (shared kind; see also FOCUS_CHANGED).", fields = [] },
 ]
 
@@ -1092,6 +1109,37 @@ values = [
   { name = "PATH_TRAVERSAL", id = 7, summary = "ThemeLoadStatus::kPathTraversal - design.md section 5.7.5's restriction; a resolved path escaped the package root." },
   { name = "RESOURCE_TOO_LARGE", id = 8, summary = "ThemeLoadStatus::kResourceTooLarge - a single file exceeded its size bound." },
   { name = "TOO_MANY_RESOURCES", id = 9, summary = "ThemeLoadStatus::kTooManyResources - the resource tree exceeded a file-count or aggregate-size bound." },
+]
+
+[[constant_group]]
+name = "gl_backend"
+prefix = "DG_GL_BACKEND_"
+c_type = "uint32_t"
+summary = "ABI 0.47: dg_gl_info::backend - the render backend a window is presenting through (dg::RenderBackend)."
+values = [
+  { name = "CPU", id = 0, summary = "The window presents through its software surface (no GL context). dg_node_set_image_gl_texture() on such a window answers DG_ERR_UNSUPPORTED - fall back to dg_node_set_image_rgba()." },
+  { name = "GL", id = 1, summary = "The window presents through a GL context (desktop GL or GLES, per dg_gl_info::flavor); dg_node_set_image_gl_texture() is accepted." },
+]
+
+[[constant_group]]
+name = "gl_flavor"
+prefix = "DG_GL_FLAVOR_"
+c_type = "uint32_t"
+summary = "ABI 0.47: dg_gl_info::flavor - which GL profile the backend speaks (GL_RENDERER/GL_VERSION probe at context creation)."
+values = [
+  { name = "UNKNOWN", id = 0, summary = "Not a GL backend (or the probe failed); nothing to wrap against." },
+  { name = "DESKTOP", id = 1, summary = "Desktop OpenGL (GL_VERSION does not start with \"OpenGL ES\")." },
+  { name = "GLES", id = 2, summary = "OpenGL ES (GL_VERSION starts with \"OpenGL ES\") - WSLg/Android/_embedded paths; the wrap calls are the same entry points." },
+]
+
+[[constant_group]]
+name = "gl_origin"
+prefix = "DG_GL_ORIGIN_"
+c_type = "uint32_t"
+summary = "ABI 0.47: dg_node_set_image_gl_texture()'s origin - which corner of the host's texture maps to the top-left of the node. mpv's video renders bottom-left-first (DG_GL_ORIGIN_BOTTOM_LEFT); most hand-rolled producers are top-left."
+values = [
+  { name = "TOP_LEFT", id = 0, summary = "Row 0 of the host's texture is the top row of the displayed image (the usual GL convention)." },
+  { name = "BOTTOM_LEFT", id = 1, summary = "Row 0 of the host's texture is the BOTTOM row (mpv/video producers): the image is flipped vertically when drawn." },
 ]
 
 # --- Functions ---------------------------------------------------------------
@@ -2502,6 +2550,27 @@ ret = "int32_t"
 impl = "node_set_image_rgba"
 params = [{ name = "node", type = "dg_node_t*" }, { name = "pixels", type = "const void*" }, { name = "width", type = "int32_t" }, { name = "height", type = "int32_t" }, { name = "row_bytes", type = "uint32_t" }, { name = "format", type = "uint32_t" }]
 summary = "ABI 0.46: shows RAW 32-bit pixels in a LIVE DG_NODE_TYPE_IMAGE or DG_NODE_TYPE_BOX with no PNG/JPEG encoding - the path for a host's own decoded frames (mpv's software-rendered video, a camera pipeline). `pixels` is `row_bytes` bytes per row for `height` rows (row_bytes >= width*4; rows may be padded), straight (unpremultiplied) alpha, channel order per `format` (DG_PIXEL_FORMAT_*). The buffer is COPIED before returning (like dg_window_set_icon()), so the caller may reuse it for the next frame immediately; each call replaces the node's picture and frees the previous one, so per-frame updates do not grow memory. Raw frames are not content-hashed (no dedup entry). DG_ERR_INVALID_ARGUMENT for null pixels, a non-positive size, row_bytes < width*4 or an unknown format; DG_ERR_UNSUPPORTED for another node type; DG_ERR_INVALID_HANDLE for a stale node."
+
+[[function]]
+name = "dg_node_set_image_gl_texture"
+ret = "int32_t"
+impl = "node_set_image_gl_texture"
+params = [{ name = "node", type = "dg_node_t*" }, { name = "tex_id", type = "uint32_t" }, { name = "width", type = "int32_t" }, { name = "height", type = "int32_t" }, { name = "origin", type = "uint32_t" }, { name = "release", type = "dg_release_fn" }, { name = "user", type = "void*" }]
+summary = "ABI 0.47: shows an externally-owned GL texture on a LIVE DG_NODE_TYPE_IMAGE or DG_NODE_TYPE_BOX with NO CPU-side frame copy - the mpv-style path: the producer (mpv, a camera pipeline, the host's own renderer) draws into its own GL texture and hands drawgui the name. `tex_id` is the GL texture object name (GL_TEXTURE_2D), `width`/`height` its size. The texture is BORROWED: drawgui wraps it (GrBackendTextures::MakeGL + SkImages::BorrowTextureFrom) for the lifetime of the node's picture and NEVER deletes it; the producer owns it. `origin` is DG_GL_ORIGIN_* (BOTTOM_LEFT flips vertically - mpv renders bottom-up). `release`(user) - may be null - is called exactly once when this texture is replaced (any dg_node_set_image_* call on the node), the node is removed, the window degrades GL -> CPU (the node goes BLANK and DG_EVENT_RENDERER_CHANGED is queued), or the call itself fails (dg_set_provider_ex()'s `also if installing fails` precedent), mirroring dg_set_provider_ex()'s release. Returns DG_ERR_UNSUPPORTED when the window's renderer is not GL (dg_window_gl_info().backend != DG_GL_BACKEND_GL, including a degraded window) or `node` is neither IMAGE nor BOX - the caller then falls back to dg_node_set_image_rgba(); DG_ERR_INVALID_ARGUMENT for a non-positive size or unknown origin; DG_ERR_INVALID_HANDLE for a stale node. Re-pushing the SAME texture id on every frame re-wraps (cheap) and keeps the same release slot; the per-frame call replaces the picture exactly like dg_node_set_image_rgba() does."
+
+[[function]]
+name = "dg_window_gl_info"
+ret = "int32_t"
+impl = "window_gl_info"
+params = [{ name = "window", type = "dg_window_t*" }, { name = "out", type = "dg_gl_info*" }]
+summary = "ABI 0.47: fills `out` (caller sets out.size = sizeof(dg_gl_info)) with the window's CURRENT render backend and GL flavor (dg_gl_info::backend/flavor, DG_GL_BACKEND_* and DG_GL_FLAVOR_* values). A CPU window (or one degraded back to CPU) answers DG_GL_BACKEND_CPU - the signal to push frames through dg_node_set_image_rgba() instead of dg_node_set_image_gl_texture(). DG_ERR_INVALID_HANDLE for a stale window, DG_ERR_INVALID_ARGUMENT for a null `out`."
+
+[[function]]
+name = "dg_gl_get_proc_address"
+ret = "void*"
+impl = "gl_get_proc_address"
+params = [{ name = "name", type = "const char*" }]
+summary = "ABI 0.47: resolves a GL entry point by name (SDL_GL_GetProcAddress - the same resolver the GL presenter assembles its Skia interface from, so it covers WSLg's libGL dispatch). Returns the function pointer, or null when no GL context is current or the name is unknown. For a host that wants to wrap textures with its own GL calls (glGenTextures etc.) without linking GL itself. Safe to call any time; null when the app has no GL window."
 
 # ---------------------------------------------------------------------------
 # Component registry (single source of truth; T1). tools/gen_abi.py emits

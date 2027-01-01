@@ -546,6 +546,27 @@ struct WinState {
   std::unordered_map<dg::NodeId, NodeRecord, NodeIdHash> records;
   std::vector<dg::NodeId> order;
   std::function<void(dg::NodeId)> on_removed;
+
+  // ABI 0.47: the GL images this window shows (dg_node_set_image_gl_texture,
+  // ABI 0.47): every node currently displaying an externally-owned GL
+  // texture, with the producer's release callback. std::function<void()>
+  // rather than dg_release_fn because this layer must not name C ABI types
+  // (app.no_c_abi) - the ABI layer wraps (release, user) into it. The
+  // callback fires exactly once when the node's picture is replaced (any
+  // Window::set_image() call), the node is removed, the window is destroyed,
+  // or the window degrades GL -> CPU - pump.cpp's renderer-change check
+  // blanks the nodes first, then fires.
+  struct GlImage {
+    dg::ImageId image{};
+    std::function<void()> release;
+  };
+  std::unordered_map<dg::NodeId, GlImage, NodeIdHash> gl_images;
+
+  // The render backend this window last presented through (pump.cpp's
+  // renderer-change check, which runs after repaint_and_present() because a
+  // degrade happens inside present()). nullopt = not checked yet; the first
+  // check only initializes.
+  std::optional<dg::RenderBackend> seen_backend;
 };
 
 // One dg::App: the window manager every one of its windows shares (SDL3's

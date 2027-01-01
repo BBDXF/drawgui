@@ -817,6 +817,10 @@ void dgjs_free(dgjs_t* hh) {
   h.rejected.clear();
   JS_FreeValue(h.ctx, h.handler);
   JS_FreeValue(h.ctx, h.main_promise);
+  // dg_register_component(): every registered kind keeps a dup'd spec JSValue
+  // and is never released (kinds live for the life of the process); free them
+  // with the rest of the host-owned values before the context goes.
+  dgq::free_components();
   JS_FreeContext(h.ctx);
   JS_FreeRuntime(h.rt);
   g_host = nullptr;

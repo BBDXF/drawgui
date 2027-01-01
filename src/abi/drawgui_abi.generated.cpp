@@ -3041,3 +3041,51 @@ extern "C" DG_EXPORT int32_t dg_node_set_image_rgba(dg_node_t* node, const void*
     return DG_ERR_INTERNAL;
   }
 }
+
+extern "C" DG_EXPORT int32_t dg_node_set_image_gl_texture(dg_node_t* node, uint32_t tex_id,
+                                                          int32_t width, int32_t height,
+                                                          uint32_t origin,
+                                                          dg_release_fn release, void* user) {
+  try {
+    return dg::abi::node_set_image_gl_texture(node, tex_id, width, height, origin, release, user);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_node_set_image_gl_texture: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_node_set_image_gl_texture: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_node_set_image_gl_texture: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT int32_t dg_window_gl_info(dg_window_t* window, dg_gl_info* out) {
+  try {
+    return dg::abi::window_gl_info(window, out);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_window_gl_info: out of memory");
+    return DG_ERR_OOM;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_window_gl_info: ") + e.what());
+    return DG_ERR_INTERNAL;
+  } catch (...) {
+    dg::abi::set_last_error("dg_window_gl_info: unknown exception");
+    return DG_ERR_INTERNAL;
+  }
+}
+
+extern "C" DG_EXPORT void* dg_gl_get_proc_address(const char* name) {
+  try {
+    return dg::abi::gl_get_proc_address(name);
+  } catch (const std::bad_alloc&) {
+    dg::abi::set_last_error("dg_gl_get_proc_address: out of memory");
+    return nullptr;
+  } catch (const std::exception& e) {
+    dg::abi::set_last_error(std::string("dg_gl_get_proc_address: ") + e.what());
+    return nullptr;
+  } catch (...) {
+    dg::abi::set_last_error("dg_gl_get_proc_address: unknown exception");
+    return nullptr;
+  }
+}

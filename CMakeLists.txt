@@ -35,6 +35,12 @@ option(DRAWGUI_WERROR "Treat compiler warnings as errors" ON)
 option(DRAWGUI_BUILD_QJS "Build the QuickJS host (drawgui_qjs) and its dg bindings (fetches quickjs-ng)" ON)
 option(DRAWGUI_REQUIRE_SDL3 "Fail configuration if SDL3 is not found (release/CI builds)" OFF)
 
+# The GPU presenter probe (examples/probe_gl): a standalone SDL3 + Skia binary
+# that answers "can this host present via GL (GLES3 or desktop), and can a
+# window switch presenters at runtime?" for the GPU->CPU fallback decision.
+# Off by default - it is a decision tool, not part of the normal build.
+option(DRAWGUI_BUILD_GPU_PROBE "Build the standalone GPU presenter probe (examples/probe_gl)" OFF)
+
 # libskia2's windows-x64-msvc tarball is a Release build that links the
 # dynamic CRT (/MD). MSVC's default for a Debug config is /MDd, which
 # mismatches Skia's /MD and fails every target at link time with LNK2038
@@ -276,6 +282,11 @@ add_library(drawgui_core OBJECT
   src/widget/widget_set.cpp)
 
 if(DRAWGUI_HAVE_SDL3)
+  # The GL seam: image_catalog.cpp's adopt_gl_texture() (ABI 0.47) wraps an
+  # externally-owned texture and needs the GL headers; named here so a
+  # no-SDL3 build compiles the catalog without them (adopt_gl_texture() then
+  # answers an ImageError - see its declaration).
+  target_compile_definitions(drawgui_core PRIVATE DRAWGUI_HAVE_GL)
   target_sources(drawgui_core PRIVATE
     src/platform/sdl3/window_manager.cpp
     src/window/popup_host.cpp
@@ -337,6 +348,20 @@ if(DRAWGUI_HAVE_SDL3)
   # library still forwards the link requirement itself, so the demo links.
   target_link_libraries(drawgui_core PRIVATE ${DRAWGUI_SDL3_LINK_TARGET})
 
+  # The GL presenter in window_manager.cpp calls glReadPixels/glGetString/
+  # glGetError/glBindFramebuffer directly. skia2 only guarantees opengl32 on
+  # Windows (via its own interface link); on Linux the GL loader has to be
+  # named here - the same reason examples/probe_gl names it. The link is
+  # repeated on the targets that consume drawgui_core's objects below,
+  # because an OBJECT library's link usage requirements do not travel
+  # through $<TARGET_OBJECTS:>.
+  set(DRAWGUI_GL_LINK_TARGET "")
+  if(NOT WIN32)
+    find_package(OpenGL REQUIRED)
+    set(DRAWGUI_GL_LINK_TARGET OpenGL::GL)
+    target_link_libraries(drawgui_core PRIVATE OpenGL::GL)
+  endif()
+
   # The C ABI (design.md section 5.8): dg_app_t wraps dg::App, so nothing here
   # can exist without a real windowing backend. A build without SDL3 has no C
   # ABI at all. Kept out of drawgui_core because the shared library compiles
@@ -377,7 +402,7 @@ add_dependencies(drawgui_core drawgui_props_generate drawgui_theme_generate
 
 add_library(drawgui STATIC $<TARGET_OBJECTS:drawgui_core> ${DRAWGUI_ABI_SOURCES})
 if(DRAWGUI_HAVE_SDL3)
-  target_link_libraries(drawgui PRIVATE ${DRAWGUI_SDL3_LINK_TARGET})
+  target_link_libraries(drawgui PRIVATE ${DRAWGUI_SDL3_LINK_TARGET} ${DRAWGUI_GL_LINK_TARGET})
 endif()
 add_library(drawgui::drawgui ALIAS drawgui)
 
@@ -442,6 +467,7 @@ if(DRAWGUI_HAVE_SDL3)
   target_link_libraries(drawgui_shared PRIVATE
     skia2::skia2
     ${DRAWGUI_SDL3_LINK_TARGET}
+    ${DRAWGUI_GL_LINK_TARGET}
     drawgui_warnings
     drawgui_sanitizers)
   add_dependencies(drawgui_shared drawgui_abi_generate)
@@ -470,6 +496,17 @@ endif()
 
 if(DRAWGUI_BUILD_EXAMPLES)
   add_subdirectory(examples)
+endif()
+
+# The GPU presenter probe: standalone (SDL3 + Skia only, no drawgui), opt-in
+# via DRAWGUI_BUILD_GPU_PROBE. See examples/probe_gl/CMakeLists.txt.
+if(DRAWGUI_BUILD_GPU_PROBE)
+  if(NOT DRAWGUI_HAVE_SDL3)
+    message(FATAL_ERROR
+      "DRAWGUI_BUILD_GPU_PROBE is ON but SDL3 was not found "
+      "(pkg-config sdl3 / find_package(SDL3)); the probe needs a windowing backend")
+  endif()
+  add_subdirectory(examples/probe_gl)
 endif()
 
 # QuickJS host (poll-based; JS runs on the main thread). Needs the C ABI, so

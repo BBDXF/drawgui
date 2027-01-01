@@ -11,6 +11,10 @@
 #   08_platform  C      multi-window, custom titlebar, HiDPI, clipboard, drop
 #   10_user_files JS   embedded default.css + user.css / user.json overrides
 #   09_todo_ts/js TS/JS todo app: text_field, list provider, checkbox rows, register(); typed + JSDoc
+#   11_gl_texture C    ABI 0.47: an externally-owned GL texture on an IMAGE node
+#                      (raw GL through dg_gl_get_proc_address; --verify checks
+#                      the CPU/dummy-driver contract; a real display exercises
+#                      the GL path with a centre-pixel readback)
 #
 # Every example has a self-check (C: --verify; JS: DG_VERIFY=1, which
 # `drawgui_qjs --verify` sets) driven by injected input. They read no hard-coded
@@ -75,4 +79,5 @@ if(DRAWGUI_HAVE_SDL3)
 
   drawgui_add_c_example(drawgui_hello_c 01_hello_c/main.c)
   drawgui_add_c_example(drawgui_platform 08_platform/main.c LINK_SDL)
+  drawgui_add_c_example(drawgui_gl_texture 11_gl_texture/main.c)
 endif()

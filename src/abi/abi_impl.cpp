@@ -702,6 +702,7 @@ dg_event to_dg_event(AppImpl& impl, const dg::Event& event) {
               out.item = static_cast<std::int32_t>(e.paths.size());
             }
           },
+          [&](const dg::events::RendererChangedEvent& e) { on_window(e.window); },
       },
       event);
   return out;
@@ -920,10 +921,14 @@ std::uint32_t dg_event_kind(const dg::Event& event) {
           },
           [](const dg::events::RowBindEvent&) -> std::uint32_t { return DG_EVENT_ROW_BIND; },
           [](const dg::events::KeyNodeEvent&) -> std::uint32_t { return DG_EVENT_KEY; },
-          [](const dg::events::CompositionEvent&) -> std::uint32_t { return DG_EVENT_COMPOSITION; },
+          [](const dg::events::CompositionEvent&) -> std::uint32_t {
+            return DG_EVENT_COMPOSITION;
+          },
           [](const dg::events::DragEvent&) -> std::uint32_t { return DG_EVENT_DRAG; },
           [](const dg::events::ResizedEvent&) -> std::uint32_t { return DG_EVENT_RESIZED; },
-          [](const dg::events::RowReleasedEvent&) -> std::uint32_t { return DG_EVENT_ROW_RELEASED; },
+          [](const dg::events::RowReleasedEvent&) -> std::uint32_t {
+            return DG_EVENT_ROW_RELEASED;
+          },
           [](const dg::events::ListSelectEvent&) -> std::uint32_t {
             return DG_EVENT_LIST_SELECT;
           },
@@ -1008,6 +1013,9 @@ std::uint32_t dg_event_kind(const dg::Event& event) {
           },
           [](const dg::events::FileDialogEvent&) -> std::uint32_t {
             return DG_EVENT_FILE_DIALOG;
+          },
+          [](const dg::events::RendererChangedEvent&) -> std::uint32_t {
+            return DG_EVENT_RENDERER_CHANGED;
           },
       },
       event);
@@ -2801,6 +2809,115 @@ std::int32_t node_set_image_rgba(dg_node_t* node_h, const void* pixels, std::int
                         static_cast<const std::uint8_t*>(pixels), width, height, row_bytes,
                         pixel_format, {}),
                     "dg_node_set_image_rgba");
+}
+
+std::int32_t node_set_image_gl_texture(dg_node_t* node_h, std::uint32_t tex_id,
+                                       std::int32_t width, std::int32_t height,
+                                       std::uint32_t origin, dg_release_fn release,
+                                       void* user) {
+  LiveNode live = resolve_image_target(node_h);
+  if (live.status != DG_ERR_OK) {
+    return live.status;
+  }
+  // From here on every failure owns the release: the call never lands, so it
+  // fires here - dg_set_provider_ex()'s "also if installing fails" precedent,
+  // and the caller's callback cannot leak.
+  auto fire_release = [&]() {
+    if (release != nullptr) {
+      release(user);
+    }
+  };
+  if (tex_id == 0) {
+    set_last_error("dg_node_set_image_gl_texture: tex_id must name a GL texture");
+    fire_release();
+    return DG_ERR_INVALID_ARGUMENT;
+  }
+  if (width <= 0 || height <= 0) {
+    set_last_error("dg_node_set_image_gl_texture: width and height must be positive");
+    fire_release();
+    return DG_ERR_INVALID_ARGUMENT;
+  }
+  bool bottom_left;
+  if (origin == DG_GL_ORIGIN_TOP_LEFT) {
+    bottom_left = false;
+  } else if (origin == DG_GL_ORIGIN_BOTTOM_LEFT) {
+    bottom_left = true;
+  } else {
+    set_last_error("dg_node_set_image_gl_texture: origin must be a DG_GL_ORIGIN_* value");
+    fire_release();
+    return DG_ERR_INVALID_ARGUMENT;
+  }
+  // The app layer owns the bookkeeping (std::function<void()> - app.no_c_abi
+  // forbids dg_release_fn there); this wraps the C pair into it. The callback
+  // fires exactly once: replaced / removed / window destroyed / GL -> CPU
+  // degrade (the node goes blank, DG_EVENT_RENDERER_CHANGED follows).
+  std::function<void()> callback;
+  if (release != nullptr) {
+    callback = [release, user] { release(user); };
+  }
+  const auto adopted = live.window->set_image_gl_texture(
+      live.slot->node_id, tex_id, width, height, bottom_left, std::move(callback));
+  if (!adopted) {
+    // kUnsupported is the designed answer: the window's renderer is not GL
+    // (a CPU window, or one already degraded) - the caller falls back to
+    // dg_node_set_image_rgba(). Anything else is the wrap itself refusing.
+    if (adopted.error() == dg::Status::kUnsupported) {
+      set_last_error(
+          "dg_node_set_image_gl_texture: the window's renderer is not GL - push "
+          "frames with dg_node_set_image_rgba() instead");
+    } else {
+      set_last_error("dg_node_set_image_gl_texture: the GL texture wrap was rejected");
+    }
+    fire_release();
+    return to_error_code(adopted.error());
+  }
+  // The node now shows the borrowed texture; its previous picture (and any
+  // pending async request) is unreferenced. The app layer has already fired
+  // the OLD record's release callback (inside set_image_gl_texture); this
+  // releases the old catalog entry.
+  release_owned_image(*live.impl, *live.slot);
+  live.slot->owned_image = adopted.value();
+  return DG_ERR_OK;
+}
+
+std::int32_t window_gl_info(dg_window_t* window_h, dg_gl_info* out) {
+  WindowImpl* window = resolve_window(window_h);
+  if (window == nullptr) {
+    set_last_error("dg_window_gl_info: invalid window handle");
+    return DG_ERR_INVALID_HANDLE;
+  }
+  if (out == nullptr) {
+    set_last_error("dg_window_gl_info: out is null");
+    return DG_ERR_INVALID_ARGUMENT;
+  }
+  const dg::Expected<dg::GlInfo, dg::WindowError> info =
+      manager_of(window_h).gl_info(window->window->id());
+  if (!info) {
+    set_last_error(std::string("dg_window_gl_info: ") + info.error().message);
+    return DG_ERR_INVALID_HANDLE;
+  }
+  out->size = static_cast<std::uint32_t>(sizeof(dg_gl_info));
+  out->backend =
+      info.value().backend == dg::RenderBackend::kGl ? DG_GL_BACKEND_GL : DG_GL_BACKEND_CPU;
+  switch (info.value().flavor) {
+    case dg::GlFlavor::kDesktop:
+      out->flavor = DG_GL_FLAVOR_DESKTOP;
+      break;
+    case dg::GlFlavor::kGles:
+      out->flavor = DG_GL_FLAVOR_GLES;
+      break;
+    case dg::GlFlavor::kUnknown:
+      out->flavor = DG_GL_FLAVOR_UNKNOWN;
+      break;
+  }
+  return DG_ERR_OK;
+}
+
+void* gl_get_proc_address(const char* name) {
+  if (name == nullptr) {
+    return nullptr;
+  }
+  return dg::gl_proc_address(name);
 }
 
 std::uint32_t timer_add(dg_app_t* app, std::int32_t delay_ms, std::int32_t repeat) {

@@ -107,6 +107,11 @@ export interface dg_theme_err {
   status?: number;
 }
 
+export interface dg_gl_info {
+  backend?: number;
+  flavor?: number;
+}
+
 export const constants: { readonly [name: string]: number };
 export const prop: { readonly [name: string]: number };
 // per property: wire id, value type (float|length|color|enum|bool|text|...) and the
@@ -305,3 +310,6 @@ export function dg_model_select_key(model: dg_model_t | null, list: dg_node_t | 
 export function dg_model_selected_key(model: dg_model_t | null, list: dg_node_t | null): { status: number; out_key: number | bigint };
 export function dg_model_scroll_to_key(model: dg_model_t | null, list: dg_node_t | null, key: number | bigint, align: number): number;
 export function dg_node_set_image_rgba(node: dg_node_t | null, pixels: ArrayBuffer | ArrayBufferView | null, width: number, height: number, row_bytes: number, format: number): number;
+export function dg_node_set_image_gl_texture(node: dg_node_t, tex_id: number, width: number, height: number, origin?: number, release?: (() => void) | null): number;
+export function dg_window_gl_info(window: dg_window_t | null): { status: number; out: { backend: number; flavor: number } };
+export function dg_gl_get_proc_address(name: string): number | null;

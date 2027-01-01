@@ -167,6 +167,16 @@ struct JsComp {
   JSValue spec;
 };
 
+// Every JsComp, in registration order. A kind is never unregistered (the ABI
+// contract: `user` must outlive the process), so the entries live until the
+// host tears the runtime down - free_components() releases them then, with the
+// rest of the host-owned JS values (otherwise the dup'd spec keeps the object
+// on rt->gc_obj_list and JS_FreeRuntime() trips its leak assertion).
+std::vector<JsComp*>& live_components() {
+  static std::vector<JsComp*> v;
+  return v;
+}
+
 void report_ex(JSContext* ctx, const char* what) {
   JSValue ex = JS_GetException(ctx);
   const char* msg = JS_ToCString(ctx, ex);
@@ -350,7 +360,93 @@ JSValue manual_dg_register_component(JSContext* ctx, JSValueConst, int argc, JSV
     delete jc;
     return JS_NewInt32(ctx, st);
   }
+  live_components().push_back(jc);
   return JS_NewInt32(ctx, kind);
+}
+
+// Frees every registered kind's JsComp (see live_components()): releases the
+// dup'd spec JSValue and the entry. Called by the host (dgjs_free()) when it
+// tears the runtime down, before JS_FreeContext().
+void free_components() {
+  for (JsComp* jc : live_components()) {
+    JS_FreeValue(jc->ctx, jc->spec);
+    delete jc;
+  }
+  live_components().clear();
+}
+
+// -- dg_node_set_image_gl_texture: a JS function as the borrowed texture's release callback
+// ------
+//
+// Same shape as JsProvider above: the function is heap-allocated and dup'd,
+// the C release callback frees it when the texture is replaced, the node is
+// removed, the window degrades GL -> CPU, or the call itself fails (the ABI
+// layer fires it then - dg_set_provider_ex()'s "also if installing fails"
+// precedent). A throwing function is reported like JsProvider's.
+
+namespace {
+
+struct JsGlRelease {
+  JSContext* ctx = nullptr;
+  JSValue fn = JS_UNDEFINED;
+};
+
+void js_gl_release_trampoline(void* user) {
+  auto* p = static_cast<JsGlRelease*>(user);
+  JSValue r = JS_Call(p->ctx, p->fn, JS_UNDEFINED, 0, nullptr);
+  if (JS_IsException(r)) {
+    JSValue ex = JS_GetException(p->ctx);
+    const char* msg = JS_ToCString(p->ctx, ex);
+    std::fprintf(stderr, "dg_node_set_image_gl_texture release threw: %s\n",
+                 msg != nullptr ? msg : "?");
+    if (msg != nullptr) JS_FreeCString(p->ctx, msg);
+    JS_FreeValue(p->ctx, ex);
+  }
+  JS_FreeValue(p->ctx, r);
+  JS_FreeValue(p->ctx, p->fn);
+  delete p;
+}
+
+}  // namespace
+
+JSValue manual_dg_node_set_image_gl_texture(JSContext* ctx, JSValueConst, int argc,
+                                            JSValueConst* argv) {
+  Call c(ctx, argc, argv, "dg_node_set_image_gl_texture");
+  void* node = nullptr;
+  if (!c.handle(0, "node", kNode, &node)) return JS_EXCEPTION;
+  uint32_t tex_id = 0;
+  if (!c.u32(1, "tex_id", &tex_id)) return JS_EXCEPTION;
+  int32_t width = 0;
+  if (!c.i32(2, "width", &width)) return JS_EXCEPTION;
+  int32_t height = 0;
+  if (!c.i32(3, "height", &height)) return JS_EXCEPTION;
+  uint32_t origin = DG_GL_ORIGIN_TOP_LEFT;
+  if (argc > 4 && !JS_IsUndefined(argv[4]) && !JS_IsNull(argv[4])) {
+    if (!c.u32(4, "origin", &origin)) return JS_EXCEPTION;
+  }
+  dg_release_fn release = nullptr;
+  void* user = nullptr;
+  if (argc > 5 && JS_IsFunction(ctx, argv[5])) {
+    auto* p = new JsGlRelease{ctx, JS_DupValue(ctx, argv[5])};
+    release = &js_gl_release_trampoline;
+    user = p;
+  }
+  return JS_NewInt32(ctx, dg_node_set_image_gl_texture(static_cast<dg_node_t*>(node), tex_id,
+                                                       width, height, origin, release, user));
+}
+
+// -- dg_gl_get_proc_address: a void* return the generator cannot express ------
+
+JSValue manual_dg_gl_get_proc_address(JSContext* ctx, JSValueConst, int argc,
+                                      JSValueConst* argv) {
+  Call c(ctx, argc, argv, "dg_gl_get_proc_address");
+  const char* name = nullptr;
+  size_t len = 0;
+  if (!c.str(0, "name", &name, &len)) return JS_EXCEPTION;
+  if (name == nullptr) return JS_NULL;
+  void* addr = dg_gl_get_proc_address(name);
+  if (addr == nullptr) return JS_NULL;
+  return num_u64(ctx, static_cast<uint64_t>(reinterpret_cast<uintptr_t>(addr)));
 }
 
 }  // namespace dgq

@@ -417,6 +417,24 @@ void process_pump(AppState& app, int timeout_ms) {
       relayout(window);
       resync_widgets(window);
       repaint_and_present(window);
+
+      // ABI 0.47: the renderer-change check. A degrade happens INSIDE
+      // repaint_and_present() (the GL presenter degrades at present time),
+      // so this - after it - is the first place the change is visible. The
+      // first check only initializes; a later one that disagrees blanks the
+      // window's GL images (their producer's texture can no longer be
+      // presented) and tells the app, which re-pushes frames through
+      // dg_node_set_image_rgba() while dg_window_gl_info() reads CPU.
+      if (const auto backend = app.wm.backend(window.sdl_window)) {
+        const dg::RenderBackend now = backend.value();
+        if (!window.seen_backend.has_value()) {
+          window.seen_backend = now;
+        } else if (window.seen_backend.value() != now) {
+          window.seen_backend = now;
+          blank_gl_images(window);
+          emit(app, dg::events::RendererChangedEvent{window.sdl_window});
+        }
+      }
     }
   }
 }
