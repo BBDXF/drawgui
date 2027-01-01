@@ -1823,7 +1823,7 @@ JSValue js_dg_kind_name(JSContext* ctx, JSValueConst, int argc, JSValueConst* ar
   return dgq::str_or_null(ctx, r_);
 }
 
-// dg_register_component: hand-written (takes a spec object with JS callbacks (trampolines keep the functions for the life of the process); returns the new kind id or a negative DG_ERR_*), see dgq_manual.cpp
+// dg_register_component: hand-written (takes a spec object with JS callbacks (trampolines keep the functions until the host tears the runtime down); returns the new kind id or a negative DG_ERR_*), see dgq_manual.cpp
 
 JSValue js_dg_component_emit(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   dgq::Call c(ctx, argc, argv, "dg_component_emit");

@@ -94,8 +94,8 @@ MANUAL["dg_register_component"] = (
     "create?: (node: dg_node_t) => number | void; "
     "set_prop?: (node: dg_node_t, prop: number, value: number | boolean | string) => number | void; "
     "call?: (node: dg_node_t, method: number, args: (number | boolean)[]) => number | boolean | void }): number",
-    "takes a spec object with JS callbacks (trampolines keep the functions for the life of the process); "
-    "returns the new kind id or a negative DG_ERR_*",
+    "takes a spec object with JS callbacks (trampolines keep the functions until the host tears the runtime "
+    "down); returns the new kind id or a negative DG_ERR_*",
     2,
 )
 

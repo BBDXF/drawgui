@@ -167,6 +167,16 @@ struct JsComp {
   JSValue spec;
 };
 
+// Every JsComp, in registration order. A kind is never unregistered (the ABI
+// contract: `user` must outlive the process), so the entries live until the
+// host tears the runtime down - free_components() releases them then, with the
+// rest of the host-owned JS values (otherwise the dup'd spec keeps the object
+// on rt->gc_obj_list and JS_FreeRuntime() trips its leak assertion).
+std::vector<JsComp*>& live_components() {
+  static std::vector<JsComp*> v;
+  return v;
+}
+
 void report_ex(JSContext* ctx, const char* what) {
   JSValue ex = JS_GetException(ctx);
   const char* msg = JS_ToCString(ctx, ex);
@@ -350,7 +360,19 @@ JSValue manual_dg_register_component(JSContext* ctx, JSValueConst, int argc, JSV
     delete jc;
     return JS_NewInt32(ctx, st);
   }
+  live_components().push_back(jc);
   return JS_NewInt32(ctx, kind);
+}
+
+// Frees every registered kind's JsComp (see live_components()): releases the
+// dup'd spec JSValue and the entry. Called by the host (dgjs_free()) when it
+// tears the runtime down, before JS_FreeContext().
+void free_components() {
+  for (JsComp* jc : live_components()) {
+    JS_FreeValue(jc->ctx, jc->spec);
+    delete jc;
+  }
+  live_components().clear();
 }
 
 // -- dg_node_set_image_gl_texture: a JS function as the borrowed texture's release callback
