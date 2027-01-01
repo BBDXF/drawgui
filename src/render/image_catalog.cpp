@@ -40,6 +40,14 @@
 // dg_window_gl_info() reports no GL window on such a build.
 #ifdef DRAWGUI_HAVE_GL
 #if defined(_WIN32)
+// <GL/gl.h> needs WINGDIAPI/APIENTRY from <windows.h> first (MSVC).
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
 #include <GL/gl.h>
 #include <GL/glext.h>
 #else
