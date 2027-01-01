@@ -74,7 +74,11 @@
 #endif
 #include <windows.h>
 #include <GL/gl.h>
-#include <GL/glext.h>
+// The Windows SDK ships GL 1.1 only (no <GL/glext.h>): the one later entry
+// point needed (glBindFramebuffer) is resolved through SDL_GL_GetProcAddress.
+#ifndef GL_FRAMEBUFFER
+#define GL_FRAMEBUFFER 0x8D40
+#endif
 #else
 #define GL_GLEXT_PROTOTYPES
 #include <GL/gl.h>
@@ -1227,7 +1231,18 @@ Expected<void, WindowError> GlPresenter::present_frame(OwnedWindow& owned,
 bool GlPresenter::verify_frame(const ImageView& image) {
   const int x = image.width / 2;
   const int y = image.height / 2;
+#if defined(_WIN32)
+  {
+    using BindFb = void(APIENTRY*)(GLenum, GLuint);
+    static const BindFb bind_fb =
+        reinterpret_cast<BindFb>(SDL_GL_GetProcAddress("glBindFramebuffer"));
+    if (bind_fb != nullptr) {
+      bind_fb(GL_FRAMEBUFFER, 0);
+    }
+  }
+#else
   glBindFramebuffer(GL_FRAMEBUFFER, 0);
+#endif
   unsigned char pixel[4] = {0, 0, 0, 0};
   glReadPixels(x, y, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
   const GLenum error = drain_gl_errors();

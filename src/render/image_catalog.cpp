@@ -48,8 +48,7 @@
 #define WIN32_LEAN_AND_MEAN
 #endif
 #include <windows.h>
-#include <GL/gl.h>
-#include <GL/glext.h>
+#include <GL/gl.h>  // GL 1.1 only: GL_RGBA8 / GL_TEXTURE_2D suffice here
 #else
 #define GL_GLEXT_PROTOTYPES
 #include <GL/gl.h>
