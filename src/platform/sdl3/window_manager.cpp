@@ -79,6 +79,9 @@
 #ifndef GL_FRAMEBUFFER
 #define GL_FRAMEBUFFER 0x8D40
 #endif
+#ifndef GL_SAMPLES
+#define GL_SAMPLES 0x80A9
+#endif
 #else
 #define GL_GLEXT_PROTOTYPES
 #include <GL/gl.h>
