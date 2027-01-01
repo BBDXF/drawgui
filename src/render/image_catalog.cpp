@@ -31,6 +31,29 @@
 #include "include/core/SkSize.h"
 #include "include/core/SkStream.h"
 
+// The GL wrap (adopt_gl_texture(), ABI 0.47): window_manager.cpp's own GL
+// include block, same reasoning - GL_GLEXT_PROTOTYPES makes Linux's glext.h
+// declare the entry points, and CMake names DRAWGUI_HAVE_GL exactly when a
+// GL backend exists (SDL3 found; OpenGL::GL linked on Linux). A build
+// without it still compiles: adopt_gl_texture() answers an ImageError there
+// (see its declaration), and the ABI layer never reaches it because
+// dg_window_gl_info() reports no GL window on such a build.
+#ifdef DRAWGUI_HAVE_GL
+#if defined(_WIN32)
+#include <GL/gl.h>
+#include <GL/glext.h>
+#else
+#define GL_GLEXT_PROTOTYPES
+#include <GL/gl.h>
+#include <GL/glext.h>
+#endif
+
+#include "include/gpu/ganesh/GrBackendSurface.h"
+#include "include/gpu/ganesh/GrDirectContext.h"
+#include "include/gpu/ganesh/SkImageGanesh.h"
+#include "include/gpu/ganesh/gl/GrGLBackendSurface.h"
+#endif
+
 #include "modules/svg/include/SkSVGDOM.h"
 #include "modules/svg/include/SkSVGRenderContext.h"
 #include "modules/svg/include/SkSVGSVG.h"
@@ -351,6 +374,56 @@ Expected<ImageId, ImageError> ImageCatalog::decode_raw(const std::uint8_t* pixel
   // content_key() of exactly 0 is beyond FNV-1a's practical reach).
   return adopt(std::move(entry), /*hash=*/0, static_cast<std::size_t>(w) * 4U *
                                                  static_cast<std::size_t>(h));
+}
+
+Expected<ImageId, ImageError> ImageCatalog::adopt_gl_texture(GrDirectContext* context,
+                                                             std::uint32_t tex_id, int w, int h,
+                                                             bool bottom_left) {
+#ifdef DRAWGUI_HAVE_GL
+  if (context == nullptr || tex_id == 0 || w <= 0 || h <= 0) {
+    return Unexpected{
+        ImageError{"image: adopt_gl_texture() needs a GL context, a texture name "
+                   "and a positive size"}};
+  }
+  // The wrap: a GL_TEXTURE_2D of the producer's own name, borrowed.
+  // BorrowTextureFrom() takes no release proc, so the texture's lifetime is
+  // the producer's alone - drawgui holds the WRAP (and a strong reference to
+  // `context`, which keeps a lost-context image from outliving its own
+  // validity), never the GL object.
+  GrGLTextureInfo tex_info{};
+  tex_info.fTarget = GL_TEXTURE_2D;
+  tex_info.fID = tex_id;
+  tex_info.fFormat = GL_RGBA8;
+  const GrBackendTexture backend =
+      GrBackendTextures::MakeGL(w, h, skgpu::Mipmapped::kNo, tex_info);
+  if (!backend.isValid()) {
+    return Unexpected{
+        ImageError{"image: adopt_gl_texture() - the GL backend texture wrap was "
+                   "rejected (" +
+                   std::to_string(w) + "x" + std::to_string(h) + ")"}};
+  }
+  sk_sp<SkImage> image = SkImages::BorrowTextureFrom(
+      context, backend, bottom_left ? kBottomLeft_GrSurfaceOrigin : kTopLeft_GrSurfaceOrigin,
+      kRGBA_8888_SkColorType, kPremul_SkAlphaType, /*colorSpace=*/nullptr);
+  if (!image) {
+    return Unexpected{ImageError{
+        "image: adopt_gl_texture() - Skia rejected the texture wrap (" + std::to_string(w) +
+        "x" + std::to_string(h) + ", tex " + std::to_string(tex_id) + ")"}};
+  }
+  ImageEntry entry;
+  entry.bitmap = std::move(image);
+  // Hash 0 = "unhashable", exactly decode_raw()'s per-frame story: every
+  // frame re-wraps, nothing pollutes by_hash, no content hash is computed.
+  return adopt(std::move(entry), /*hash=*/0,
+               static_cast<std::size_t>(w) * 4U * static_cast<std::size_t>(h));
+#else
+  (void)context;
+  (void)tex_id;
+  (void)w;
+  (void)h;
+  (void)bottom_left;
+  return Unexpected{ImageError{"image: adopt_gl_texture() - this build has no GL backend"}};
+#endif
 }
 
 bool ImageCatalog::release(ImageId id) {

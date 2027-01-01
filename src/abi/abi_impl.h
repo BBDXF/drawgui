@@ -355,6 +355,14 @@ std::int32_t node_set_image_file(dg_node_t* node, const char* path,
 std::int32_t node_set_image_rgba(dg_node_t* node, const void* pixels, std::int32_t width,
                                  std::int32_t height, std::uint32_t row_bytes,
                                  std::uint32_t format);
+// ABI 0.47: the GL seam - an externally-owned texture borrowed onto an
+// IMAGE/BOX node, the window's current backend/flavor, and the GL entry
+// point resolver.
+std::int32_t node_set_image_gl_texture(dg_node_t* node, std::uint32_t tex_id,
+                                       std::int32_t width, std::int32_t height,
+                                       std::uint32_t origin, dg_release_fn release, void* user);
+std::int32_t window_gl_info(dg_window_t* window, dg_gl_info* out);
+void* gl_get_proc_address(const char* name);
 std::uint32_t timer_add(dg_app_t* app, std::int32_t delay_ms, std::int32_t repeat);
 std::int32_t timer_cancel(dg_app_t* app, std::uint32_t timer_id);
 std::int32_t wake(dg_app_t* app);

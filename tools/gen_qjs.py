@@ -99,6 +99,23 @@ MANUAL["dg_register_component"] = (
     2,
 )
 
+MANUAL["dg_node_set_image_gl_texture"] = (
+    "(node: dg_node_t, tex_id: number, width: number, height: number, origin?: number, "
+    "release?: (() => void) | null): number",
+    "takes a JS function as the borrowed texture's release callback (fired exactly once when the texture is "
+    "replaced, the node is removed or the window degrades GL -> CPU); the trampoline keeps the function until "
+    "then. Returns the DG_ERR_* status (DG_ERR_UNSUPPORTED: the window's renderer is not GL - fall back to "
+    "dg_node_set_image_rgba)",
+    6,
+)
+
+MANUAL["dg_gl_get_proc_address"] = (
+    "(name: string): number | null",
+    "returns a GL entry point's address as a number, or null when unknown - a void* return the generator "
+    "cannot express; for a host producing its own textures without linking GL",
+    1,
+)
+
 COUNT_NAMES = {"count", "filter_count", "menu_count", "entry_total"}
 SCALARS = {
     "int32_t": "i32",

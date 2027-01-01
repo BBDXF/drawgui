@@ -282,6 +282,11 @@ add_library(drawgui_core OBJECT
   src/widget/widget_set.cpp)
 
 if(DRAWGUI_HAVE_SDL3)
+  # The GL seam: image_catalog.cpp's adopt_gl_texture() (ABI 0.47) wraps an
+  # externally-owned texture and needs the GL headers; named here so a
+  # no-SDL3 build compiles the catalog without them (adopt_gl_texture() then
+  # answers an ImageError - see its declaration).
+  target_compile_definitions(drawgui_core PRIVATE DRAWGUI_HAVE_GL)
   target_sources(drawgui_core PRIVATE
     src/platform/sdl3/window_manager.cpp
     src/window/popup_host.cpp

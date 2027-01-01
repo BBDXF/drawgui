@@ -153,6 +153,29 @@ class ImageCatalog {
                                                          std::size_t row_bytes, PixelFormat format,
                                                          SvgOptions options);
 
+  // ADOPTS AN EXTERNAL GL TEXTURE (ABI 0.47): a frame already living in a GL
+  // texture the producer owns (mpv's video output, a camera pipeline, the
+  // host's own renderer) shown with NO CPU-side frame copy. `context` is the
+  // window's GrDirectContext - the one the texture is wrapped against - and
+  // `tex_id` its GL_TEXTURE_2D name. `bottom_left` flips the image vertically
+  // (mpv renders bottom-up); false is the usual top-left convention.
+  //
+  // The texture is BORROWED, never copied and never deleted by drawgui:
+  // SkImages::BorrowTextureFrom() wraps it (no release proc), so the entry
+  // holds the texture for as long as the catalog holds the entry and the
+  // producer keeps owning it. Like decode_raw(), every call adopts a fresh
+  // UNHASHABLE entry (no dedup - a video frame's content hash is wasted work
+  // per frame), and the wrap is made against `context`, which the borrowed
+  // image keeps alive. Main thread, with the context current.
+  //
+  // A build without a GL backend (no SDL3) answers an ImageError: the ABI
+  // layer's dg_node_set_image_gl_texture() never gets that far on such a
+  // build (dg_window_gl_info() reports no GL window), so the error is a
+  // backstop, not a path.
+  [[nodiscard]] Expected<ImageId, ImageError> adopt_gl_texture(GrDirectContext* context,
+                                                               std::uint32_t tex_id, int w,
+                                                               int h, bool bottom_left);
+
   // SHARED OWNERSHIP. Every entry is reference counted. decode*()/decode_file()
   // return an id carrying ONE reference for the caller; an identical source
   // (same file path + options, or same bytes + options, by content hash)

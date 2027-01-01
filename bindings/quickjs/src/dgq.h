@@ -119,6 +119,10 @@ JSValue manual_dg_debug_capture_png(JSContext* ctx, JSValueConst this_val, int a
 JSValue manual_dg_set_provider_ex(JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv);
 JSValue manual_dg_call(JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv);
 JSValue manual_dg_register_component(JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv);
+JSValue manual_dg_node_set_image_gl_texture(JSContext* ctx, JSValueConst this_val, int argc,
+                                            JSValueConst* argv);
+JSValue manual_dg_gl_get_proc_address(JSContext* ctx, JSValueConst this_val, int argc,
+                                      JSValueConst* argv);
 
 // dg_poll_events() as a JS array of event objects (also used by the host loop).
 JSValue poll_events_to_array(JSContext* ctx, dg_app_t* app, int32_t max);

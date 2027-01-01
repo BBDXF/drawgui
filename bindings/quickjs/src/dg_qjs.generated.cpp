@@ -60,6 +60,13 @@ JSValue write_dg_component_desc(JSContext* ctx, const dg_component_desc& v) {
   return o;
 }
 
+JSValue write_dg_gl_info(JSContext* ctx, const dg_gl_info& v) {
+  JSValue o = JS_NewObject(ctx);
+  JS_SetPropertyStr(ctx, o, "backend", dgq::num_u32(ctx, v.backend));
+  JS_SetPropertyStr(ctx, o, "flavor", dgq::num_u32(ctx, v.flavor));
+  return o;
+}
+
 JSValue write_dg_method_desc(JSContext* ctx, const dg_method_desc& v) {
   JSValue o = JS_NewObject(ctx);
   JS_SetPropertyStr(ctx, o, "id", dgq::num_i32(ctx, v.id));
@@ -2418,6 +2425,23 @@ JSValue js_dg_node_set_image_rgba(JSContext* ctx, JSValueConst, int argc, JSValu
   return JS_NewInt32(ctx, r_);
 }
 
+// dg_node_set_image_gl_texture: hand-written (takes a JS function as the borrowed texture's release callback (fired exactly once when the texture is replaced, the node is removed or the window degrades GL -> CPU); the trampoline keeps the function until then. Returns the DG_ERR_* status (DG_ERR_UNSUPPORTED: the window's renderer is not GL - fall back to dg_node_set_image_rgba)), see dgq_manual.cpp
+
+JSValue js_dg_window_gl_info(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  dgq::Call c(ctx, argc, argv, "dg_window_gl_info");
+  dg_window_t* window = nullptr;
+  if (!c.handle(0, "window", dgq::kWindow, reinterpret_cast<void**>(&window))) return JS_EXCEPTION;
+  dg_gl_info out = {};
+  out.size = static_cast<uint32_t>(sizeof(dg_gl_info));
+  const auto r_ = dg_window_gl_info(window, &out);
+  JSValue o_ = JS_NewObject(ctx);
+  JS_SetPropertyStr(ctx, o_, "status", JS_NewInt32(ctx, r_));
+  JS_SetPropertyStr(ctx, o_, "out", write_dg_gl_info(ctx, out));
+  return o_;
+}
+
+// dg_gl_get_proc_address: hand-written (returns a GL entry point's address as a number, or null when unknown - a void* return the generator cannot express; for a host producing its own textures without linking GL), see dgq_manual.cpp
+
 }  // namespace
 
 namespace dgq {
@@ -2614,12 +2638,15 @@ const FunctionEntry kFunctions[] = {
     {"dg_model_selected_key", js_dg_model_selected_key, 2},
     {"dg_model_scroll_to_key", js_dg_model_scroll_to_key, 4},
     {"dg_node_set_image_rgba", js_dg_node_set_image_rgba, 6},
+    {"dg_node_set_image_gl_texture", dgq::manual_dg_node_set_image_gl_texture, 6},
+    {"dg_window_gl_info", js_dg_window_gl_info, 1},
+    {"dg_gl_get_proc_address", dgq::manual_dg_gl_get_proc_address, 1},
 };
 const size_t kFunctionCount = sizeof(kFunctions) / sizeof(kFunctions[0]);
 
 const ConstEntry kConstants[] = {
     {"DG_ABI_VERSION_MAJOR", 0.0},
-    {"DG_ABI_VERSION_MINOR", 46.0},
+    {"DG_ABI_VERSION_MINOR", 47.0},
     {"DG_NODE_TYPE_BOX", 1.0},
     {"DG_NODE_TYPE_BUTTON", 2.0},
     {"DG_NODE_TYPE_LABEL", 3.0},
@@ -2696,6 +2723,7 @@ const ConstEntry kConstants[] = {
     {"DG_EVENT_RESIZE", 56.0},
     {"DG_EVENT_USER_BASE", 4096.0},
     {"DG_EVENT_TRAY_ACTIVATE", 58.0},
+    {"DG_EVENT_RENDERER_CHANGED", 59.0},
     {"DG_EVENT_FOCUS", 57.0},
     {"DG_FILE_DIALOG_OK", 0.0},
     {"DG_FILE_DIALOG_CANCELED", 1.0},
@@ -2894,6 +2922,13 @@ const ConstEntry kConstants[] = {
     {"DG_THEME_ERR_PATH_TRAVERSAL", 7.0},
     {"DG_THEME_ERR_RESOURCE_TOO_LARGE", 8.0},
     {"DG_THEME_ERR_TOO_MANY_RESOURCES", 9.0},
+    {"DG_GL_BACKEND_CPU", 0.0},
+    {"DG_GL_BACKEND_GL", 1.0},
+    {"DG_GL_FLAVOR_UNKNOWN", 0.0},
+    {"DG_GL_FLAVOR_DESKTOP", 1.0},
+    {"DG_GL_FLAVOR_GLES", 2.0},
+    {"DG_GL_ORIGIN_TOP_LEFT", 0.0},
+    {"DG_GL_ORIGIN_BOTTOM_LEFT", 1.0},
     {"DG_PROP_INVALID", 0.0},
     {"DG_PROP_WIDTH", 1.0},
     {"DG_PROP_HEIGHT", 2.0},

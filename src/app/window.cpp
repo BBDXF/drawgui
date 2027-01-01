@@ -39,6 +39,43 @@ std::vector<NodeRecord*> records_in_order(WinState& window) {
   return out;
 }
 
+// -- ABI 0.47: GL image bookkeeping (see internal.h's declarations) -------------
+
+void drop_gl_image(WinState& window, dg::NodeId node) {
+  const auto it = window.gl_images.find(node);
+  if (it == window.gl_images.end()) {
+    return;
+  }
+  std::function<void()> release = std::move(it->second.release);
+  window.gl_images.erase(it);
+  if (release) {
+    release();
+  }
+}
+
+void blank_gl_images(WinState& window) {
+  if (window.gl_images.empty()) {
+    return;
+  }
+  RenderTree& tree = window.tree.render();
+  for (auto& [node, gl] : window.gl_images) {
+    if (record_of(window, node) != nullptr) {
+      // Blank: the renderer the texture was wrapped against is gone (or on
+      // its way out), so the node paints its placeholder until the caller
+      // pushes a frame the current backend can present. The catalog entry's
+      // reference belongs to the ABI slot and is released by the caller's
+      // next set call, not here.
+      ImageStyle style = tree.style(node).image;
+      style.source = ImageId{};
+      tree.set_image(node, style);
+    }
+    if (gl.release) {
+      gl.release();
+    }
+  }
+  window.gl_images.clear();
+}
+
 std::optional<dg::NodeId> exact_node(const WinState& window, dg::NodeId id) {
   return window.records.contains(id) ? std::optional<dg::NodeId>(id) : std::nullopt;
 }
@@ -360,7 +397,12 @@ Window::Window(std::unique_ptr<WinState> state) : state_(std::move(state)) {
   state_->self = this;
 }
 
-Window::~Window() = default;
+Window::~Window() {
+  // ABI 0.47: every GL image this window still shows owes its producer a
+  // release. The tree dies with the window, so the blanking half of
+  // blank_gl_images() is moot here - the releases are the point.
+  app_detail::blank_gl_images(*state_);
+}
 
 WindowId Window::id() const {
   return state_->sdl_window;
@@ -495,6 +537,9 @@ Status Window::remove(NodeId node) {
   std::erase_if(window.order, inside);
   for (const NodeId id : removed) {
     window.records.erase(id);
+    // ABI 0.47: a removed node's GL record owes its producer a release
+    // (the node is gone, so nothing needs blanking).
+    app_detail::drop_gl_image(window, id);
   }
   for (NodeRecord* record : app_detail::records_in_order(window)) {
     if (auto* tabs = std::get_if<app_detail::TabsState>(&record->state)) {
@@ -975,11 +1020,54 @@ Status Window::set_image(NodeId node, ImageId image) {
   if (record->kind != NodeKind::kImage && record->kind != NodeKind::kBox) {
     return Status::kUnsupported;
   }
+  // ABI 0.47: any picture replacement drops the node's GL record - the
+  // producer's release fires here. The catalog reference itself belongs to
+  // the ABI slot (released by the caller's next set call), not to this map.
+  app_detail::drop_gl_image(*state_, node);
   RenderTree& tree = state_->tree.render();
   ImageStyle style = tree.style(record->id).image;
   style.source = image;
   tree.set_image(record->id, style);
   return Status::kOk;
+}
+
+Expected<ImageId, Status> Window::set_image_gl_texture(NodeId node, std::uint32_t tex_id,
+                                                       int width, int height, bool bottom_left,
+                                                       std::function<void()> release) {
+  WinState& window = *state_;
+  const NodeRecord* record = app_detail::record_of(window, node);
+  if (record == nullptr) {
+    return Unexpected{Status::kInvalidNode};
+  }
+  if (record->kind != NodeKind::kImage && record->kind != NodeKind::kBox) {
+    return Unexpected{Status::kUnsupported};
+  }
+  if (tex_id == 0 || width <= 0 || height <= 0) {
+    return Unexpected{Status::kInvalidArgument};
+  }
+  // The window's Ganesh context: null when the window presents through its
+  // software surface - never a GL window, or one already degraded - which is
+  // the unsupported path the caller answers with dg_node_set_image_rgba().
+  GrDirectContext* context = window.app.wm.gl_direct_context(window.sdl_window);
+  if (context == nullptr) {
+    return Unexpected{Status::kUnsupported};
+  }
+  auto adopted =
+      window.app.images.adopt_gl_texture(context, tex_id, width, height, bottom_left);
+  if (!adopted) {
+    return Unexpected{Status::kUnsupported};
+  }
+  const ImageId image = adopted.value();
+  // The old GL record (if any) goes first: its release fires before the new
+  // picture is installed, so a host watching its own release never sees the
+  // new texture under the old callback.
+  drop_gl_image(window, node);
+  RenderTree& tree = window.tree.render();
+  ImageStyle style = tree.style(record->id).image;
+  style.source = image;
+  tree.set_image(record->id, style);
+  window.gl_images[node] = WinState::GlImage{image, std::move(release)};
+  return image;
 }
 
 Status Window::set_icon(NodeId node, ImageId image) {

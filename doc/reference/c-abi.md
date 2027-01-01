@@ -29,17 +29,17 @@ Property ids come from `props/drawgui.props.toml` (`DG_PROP_*`, see [properties.
 ## Handles and structs
 
 - Four opaque handles: `dg_app_t`, `dg_window_t`, `dg_node_t`, `dg_theme_t` (plus `dg_model_t`). Each is a small `{index, generation}` wrapper allocated once and never freed; using a stale one yields `DG_ERR_INVALID_HANDLE`.
-- The first field of every struct is `size`: the caller zeroes it with `memset` and sets `size = sizeof`, so that short structs can be recognized when fields are appended later. Main structs: `dg_value`, `dg_prop_kv`, `dg_window_opts`, `dg_app_opts`, `dg_event`, `dg_theme_err`, `dg_component_def` (and `dg_prop_decl`/`dg_method_decl`), `dg_component_desc`.
+- The first field of every struct is `size`: the caller zeroes it with `memset` and sets `size = sizeof`, so that short structs can be recognized when fields are appended later. Main structs: `dg_value`, `dg_prop_kv`, `dg_window_opts`, `dg_app_opts`, `dg_event`, `dg_theme_err`, `dg_gl_info`, `dg_component_def` (and `dg_prop_decl`/`dg_method_decl`), `dg_component_desc`.
 
 ### `dg_event`
 
 Fields are interpreted by `kind`: `window`, `node`, `x`/`y`, `action_id`, `clicks`, `item`/`column`, `command`, `item_key`. `dg_poll_events` always writes each entry using the current `sizeof(dg_event)`, so passing an uninitialized array is safe. The `index`/`key`/`value` conventions of the generic component events (`CHANGE`, `ACTIVATE`, `SELECT`, `TOGGLE`, `OPEN`, `CLOSE`, `SORT`, `RESIZE`, `FOCUS`) are in the def.toml `event_kind`; meaningless fields are -1 / 0.
 
-Event groups: window (`WINDOW_*`, `CLOSE_REQUESTED`), pointer/focus (`CLICK`, `CONTEXT_CLICK`, `DRAG`, `FOCUS_CHANGED`, `KEY`, `SCROLL`, `RESIZED`), editing (`TEXT_CHANGED`, `SUBMIT`, `BLUR`, `COMPOSITION`), shortcuts/loop (`ACTION`, `TIMER`, `USER`), animation/async (`ANIMATION_FINISHED`, `IMAGE_LOADED`, `FILE_DIALOG`, `DROP_*`), components (the generic events above).
+Event groups: window (`WINDOW_*`, `CLOSE_REQUESTED`, `RENDERER_CHANGED`), pointer/focus (`CLICK`, `CONTEXT_CLICK`, `DRAG`, `FOCUS_CHANGED`, `KEY`, `SCROLL`, `RESIZED`), editing (`TEXT_CHANGED`, `SUBMIT`, `BLUR`, `COMPOSITION`), shortcuts/loop (`ACTION`, `TIMER`, `USER`), animation/async (`ANIMATION_FINISHED`, `IMAGE_LOADED`, `FILE_DIALOG`, `DROP_*`), components (the generic events above).
 
 ## Constant groups
 
-`node_type`, `component`, `value_type`, `event_kind`, `method`, `component_prop`, `placement`, `close_reason`, `provider_op`, `model_col`, `model_flag`, `length_unit`, `curve`, `pointer_button`, `pixel_format`, `window_state`, `window_flag`, `style_layer`, `node_state`, `image_load_flag`, `file_dialog_status`, `behavior`, `key`, `user_action`, `error`, `theme_err`, plus the values `DG_<PROP>_<VALUE>` of every enum property.
+`node_type`, `component`, `value_type`, `event_kind`, `method`, `component_prop`, `placement`, `close_reason`, `provider_op`, `model_col`, `model_flag`, `length_unit`, `curve`, `pointer_button`, `pixel_format`, `window_state`, `window_flag`, `style_layer`, `node_state`, `image_load_flag`, `file_dialog_status`, `behavior`, `key`, `user_action`, `error`, `theme_err`, `gl_backend` / `gl_flavor` / `gl_origin` (0.47), plus the values `DG_<PROP>_<VALUE>` of every enum property.
 
 Error codes `DG_ERR_*`: `OK`, `OOM`, `INTERNAL`, `INVALID_ARGUMENT`, `INVALID_HANDLE`, `UNKNOWN_ID`, `TYPE_MISMATCH`, `VALUE_OUT_OF_RANGE`, `NOT_APPLICABLE`, `UNSUPPORTED`, `ALREADY_ATTACHED`, `NO_WINDOW`, `NO_ACTIVE_THEME`, `NOT_FOUND`, `REENTRANT`. On failure `dg_last_error()` gives this thread's most recent failure message, valid until the next drawgui call.
 
@@ -53,6 +53,7 @@ Error codes `DG_ERR_*`: `OK`, `OOM`, `INTERNAL`, `INVALID_ARGUMENT`, `INVALID_HA
 | Node | `dg_node_create` (window root only), `_insert_before`, `_remove`, `_get_rect`, `_get_checked`, `_get_text`, `_get_composition`, `_set_user_data` / `_get_user_data`, `_set_tooltip`, `_set_class` / `_add_class` / `_remove_class`, `_set_drag_events` / `_set_key_events` / `_set_resize_events` / `_set_behaviors` |
 | Focus/scroll | `dg_node_focus`, `dg_window_get_focus`, `dg_window_clear_focus`, `dg_node_scroll_to`, `dg_node_get_scroll_offset` |
 | Images/icons | `dg_node_set_image_data(_ex)` / `_set_image_file` / `_set_image_id` / `_set_icon` / `_set_item_icon`, `dg_app_load_image(_ex)` / `_load_image_file(_ex)` / `_load_icon` / `_retain_image` / `_release_image` / `_set_image_cache_limit` / `_set_command_icon` |
+| GL textures (0.47) | `dg_node_set_image_gl_texture` (borrows an externally-owned GL texture onto an IMAGE/BOX node, no CPU-side copy; `DG_ERR_UNSUPPORTED` means "not GL - fall back to `dg_node_set_image_rgba`", and a GL -> CPU degrade blanks the node and queues `DG_EVENT_RENDERER_CHANGED`), `dg_window_gl_info` (the window's backend + GL flavor), `dg_gl_get_proc_address` (resolve a GL entry point without linking GL; see `examples/11_gl_texture`) |
 | Title bar | `dg_titlebar_create` / `_slot` / `_set_title` / `_set_icon` |
 | Shortcuts | `dg_node_scope_action`, `dg_shortcut_label`, `dg_app_add_shortcut`, `dg_window_add_shortcut`, `dg_app_remove_shortcut`, `dg_chord_label` |
 | Event loop | `dg_wait_events`, `dg_poll_events`, `dg_timer_add` / `_cancel`, `dg_wake`, `dg_post_user_event`, `dg_event_get_text` |
@@ -67,7 +68,7 @@ Threading rule: apart from `dg_wake` / `dg_post_user_event`, all functions may o
 
 ## Limits
 
-- There are no event callbacks (events are always polled) and no custom-draw nodes; the only synchronous callbacks are the `dg_set_provider` provider (UI thread, called during layout/scroll, may only touch the given `cell` subtree, otherwise `DG_ERR_REENTRANT`) and the custom component's `create`/`set_prop`/`call`.
+- There are no event callbacks (events are always polled) and no custom-draw nodes; the only synchronous callbacks are the `dg_set_provider` provider (UI thread, called during layout/scroll, may only touch the given `cell` subtree, otherwise `DG_ERR_REENTRANT`), the custom component's `create`/`set_prop`/`call`, and `dg_node_set_image_gl_texture`'s `release` (fires exactly once - when the texture is replaced, the node is removed, or the window degrades GL -> CPU).
 - The setters for the three complex properties gradient/shadow/transform are not yet exported; `transform` itself is not implemented.
 - The internal native node types of popups, lists, tables etc. (`DG_NODE_TYPE_LIST` and so on) are internal; `dg_node_create` rejects them.
 

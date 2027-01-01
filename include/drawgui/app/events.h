@@ -313,19 +313,30 @@ struct FileDialogEvent {
   std::string error;
 };
 
+// ABI 0.47: a window's render backend changed between two pumps - currently
+// only GPU -> CPU (the GL presenter's own frame verification failed and it
+// degraded). Every GL image the window carried (dg_node_set_image_gl_texture)
+// has been released and left BLANK by then; the app re-pushes frames through
+// dg_node_set_image_rgba() while dg_window_gl_info() reads CPU. Queued by
+// src/app/pump.cpp's per-window backend check, which runs after present() -
+// the degrade happens INSIDE a present, so the check is the first place the
+// change is visible.
+struct RendererChangedEvent {
+  WindowId window;
+};
+
 }  // namespace events
 
-using Event = std::variant<events::ClickEvent, events::ContextClickEvent, events::ActionEvent,
-                           events::TextChangedEvent, events::FocusChangedEvent,
-                           events::ListSelectEvent, events::ValueChangedEvent,
-                           events::MenuEvent, events::DialogResultEvent, events::TabSelectEvent,
-                           events::TreeEvent, events::TableEvent, events::WindowStateEvent,
-                           events::WindowClosedEvent, events::TimerEvent, events::UserEvent,
-                           events::SliderEvent, events::RowPartEvent,
-                           events::CloseRequestedEvent, events::AnimationFinishedEvent,
-                           events::DropEvent, events::FileDialogEvent, events::EditorEvent, events::ScrollEvent,
-                           events::RowBindEvent, events::DragEvent,
-                           events::RowReleasedEvent, events::ResizedEvent, events::KeyNodeEvent, events::CompositionEvent>;
+using Event = std::variant<
+    events::ClickEvent, events::ContextClickEvent, events::ActionEvent,
+    events::TextChangedEvent, events::FocusChangedEvent, events::ListSelectEvent,
+    events::ValueChangedEvent, events::MenuEvent, events::DialogResultEvent,
+    events::TabSelectEvent, events::TreeEvent, events::TableEvent, events::WindowStateEvent,
+    events::WindowClosedEvent, events::TimerEvent, events::UserEvent, events::SliderEvent,
+    events::RowPartEvent, events::CloseRequestedEvent, events::AnimationFinishedEvent,
+    events::DropEvent, events::FileDialogEvent, events::EditorEvent, events::ScrollEvent,
+    events::RowBindEvent, events::DragEvent, events::RowReleasedEvent, events::ResizedEvent,
+    events::KeyNodeEvent, events::CompositionEvent, events::RendererChangedEvent>;
 
 // std::visit(Overloaded{[](const events::ClickEvent& e) {...}, [](const auto&) {}}, event)
 template <class... F>

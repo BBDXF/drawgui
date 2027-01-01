@@ -27,6 +27,14 @@ namespace dg::app_detail {
 void emit(AppState& app, const dg::Event& event);
 [[nodiscard]] dg::Status to_status(dg::PropStatus status);
 
+// ABI 0.47: GL image bookkeeping (WinState::gl_images). drop_gl_image()
+// fires one node's release and erases its record; blank_gl_images() fires
+// every release the window holds and blanks each node's picture (the
+// renderer changed underneath it). Both are idempotent - a node without a
+// GL record is a no-op.
+void drop_gl_image(WinState& window, dg::NodeId node);
+void blank_gl_images(WinState& window);
+
 [[nodiscard]] bool is_text_editor(const WinState& window, dg::NodeId id);
 [[nodiscard]] bool is_text_area(const WinState& window, dg::NodeId id);
 // Adds a node of `kind` under `parent_id` (any node, composed or not), with

@@ -154,6 +154,18 @@ class Window {
   Status set_key_events(NodeId node, bool enabled);
   [[nodiscard]] Expected<std::uint64_t, Status> user_data(NodeId node) const;
   Status set_image(NodeId node, ImageId image);
+  // ABI 0.47: shows an externally-owned GL texture on an IMAGE/BOX node -
+  // the mpv-style path: the producer draws into its own GL_TEXTURE_2D and
+  // drawgui borrows it (no CPU-side frame copy). `release` (may be empty)
+  // fires exactly once when this texture is replaced (any set_image() call),
+  // the node is removed, the window is destroyed, or the window degrades
+  // GL -> CPU (the node then goes BLANK and a RendererChangedEvent is
+  // queued). kUnsupported when the window's renderer is not GL - the caller
+  // falls back to set_image(); kInvalidNode / kInvalidArgument for a stale
+  // node / a non-positive size or tex_id 0.
+  Expected<ImageId, Status> set_image_gl_texture(NodeId node, std::uint32_t tex_id, int width,
+                                                 int height, bool bottom_left,
+                                                 std::function<void()> release);
   // A leading icon for a DG_NODE_TYPE_BUTTON (an invalid id removes it). The
   // icon is tinted with the button's text colour; size and gap follow the
   // size.icon / space.icon-gap tokens.

@@ -35,6 +35,15 @@
 #include "drawgui/shortcuts/chord.h"
 #include "drawgui/window/window_id.h"
 
+// Forward decl only, at GLOBAL scope on purpose: the GL seam below hands out
+// a GrDirectContext* so a caller can wrap an externally-owned texture into an
+// SkImage, and nothing here needs Skia's headers. Global rather than inside
+// namespace dg because the real type is Skia's global GrDirectContext - a
+// dg:: forward declaration would be a DIFFERENT incomplete type, and the
+// upcast to GrRecordingContext* (BorrowTextureFrom's parameter) would not
+// compile where the real header is included.
+class GrDirectContext;
+
 namespace dg {
 
 // Why an operation failed, in a form fit for a diagnostic.
@@ -125,6 +134,31 @@ enum class RenderBackend : std::uint8_t {
   kCpu,
   kGl,
 };
+
+// Which GL profile a kGl backend speaks - GL_VERSION's own prefix, probed
+// once at context creation (GlPresenter::init()). kUnknown is what a CPU
+// window reports: the question only exists on a GL backend.
+enum class GlFlavor : std::uint8_t {
+  kUnknown,
+  kDesktop,
+  kGles,
+};
+
+// The GL seam's answer to "what is this window's renderer?" - the shape
+// dg_window_gl_info() copies straight into its out struct, so the two are
+// kept field-for-field identical here.
+struct GlInfo {
+  RenderBackend backend = RenderBackend::kCpu;
+  GlFlavor flavor = GlFlavor::kUnknown;
+};
+
+// Resolves a GL entry point by name - SDL_GL_GetProcAddress, the same
+// resolver the GL presenter assembles its Skia interface from (so WSLg's
+// libGL dispatch is covered). Process-wide, not per window: SDL resolves
+// against whatever GL library the process loaded. Returns null when no GL
+// context is current or the name is unknown. For a host that wants to
+// produce textures with its own GL calls without linking GL itself.
+void* gl_proc_address(const char* name);
 
 // Somebody else's pixels, borrowed for the duration of one call.
 //
@@ -943,6 +977,21 @@ class WindowManager {
   // SDL_WINDOW_OPENGL), or when the GL presenter degraded at runtime. See
   // RenderBackend; the fallback that got there is logged to stderr.
   [[nodiscard]] Expected<RenderBackend, WindowError> backend(WindowId id) const;
+
+  // backend() plus the GL flavor: what dg_window_gl_info() reports. A CPU
+  // window answers {kCpu, kUnknown}; a GL window its profile.
+  [[nodiscard]] Expected<GlInfo, WindowError> gl_info(WindowId id) const;
+
+  // The window's Skia Ganesh context - the one a host's externally-owned
+  // texture must be wrapped against - or null when the window presents
+  // through its software surface (no GL context, or one already degraded
+  // away). Null also for an id naming no open window. A caller that got a
+  // non-null context wraps the texture while it is CURRENT, which for a
+  // GL-flagged window means on the thread that called pump()/present()
+  // (SDL makes the context current around them); after a runtime degrade
+  // the context is gone and this answers null, which is how the unsupported
+  // path is told from the GL one.
+  GrDirectContext* gl_direct_context(WindowId id);
 
   // True until this window's first successful present() - see present()'s
   // own comment ("presenting is what stops the window showing its

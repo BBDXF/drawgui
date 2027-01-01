@@ -163,6 +163,15 @@ export interface dg_theme_err {
   status: number;
 }
 
+// ABI 0.47: out-param of dg_window_gl_info() - what a window's renderer is
+// right now. Size-first like every out struct here; the caller sets size =
+// sizeof(dg_gl_info) before the call.
+export interface dg_gl_info {
+  size: number;
+  backend: number;
+  flavor: number;
+}
+
 // ABI 0.9: synchronous row provider of a lazy container (dg_lazy_set()). Called
 // on the UI thread from the layout / scroll step, BEFORE the frame is painted,
 // whenever `row` becomes part of the materialised window (visible rows + a
@@ -319,6 +328,7 @@ export const event_kind = {
   RESIZE: 56,
   USER_BASE: 4096,
   TRAY_ACTIVATE: 58,
+  RENDERER_CHANGED: 59,
   FOCUS: 57,
 } as const;
 
@@ -654,6 +664,30 @@ export const theme_err = {
   PATH_TRAVERSAL: 7,
   RESOURCE_TOO_LARGE: 8,
   TOO_MANY_RESOURCES: 9,
+} as const;
+
+// ABI 0.47: dg_gl_info::backend - the render backend a window is presenting
+// through (dg::RenderBackend).
+export const gl_backend = {
+  CPU: 0,
+  GL: 1,
+} as const;
+
+// ABI 0.47: dg_gl_info::flavor - which GL profile the backend speaks
+// (GL_RENDERER/GL_VERSION probe at context creation).
+export const gl_flavor = {
+  UNKNOWN: 0,
+  DESKTOP: 1,
+  GLES: 2,
+} as const;
+
+// ABI 0.47: dg_node_set_image_gl_texture()'s origin - which corner of the
+// host's texture maps to the top-left of the node. mpv's video renders
+// bottom-left-first (DG_GL_ORIGIN_BOTTOM_LEFT); most hand-rolled producers are
+// top-left.
+export const gl_origin = {
+  TOP_LEFT: 0,
+  BOTTOM_LEFT: 1,
 } as const;
 
 // Enum property values (ABI 0.2) - the ordinal a DG_VALUE_ENUM write carries.
@@ -2077,4 +2111,41 @@ export declare namespace DrawguiAbi {
   // DG_ERR_UNSUPPORTED for another node type; DG_ERR_INVALID_HANDLE for a stale
   // node.
   function dg_node_set_image_rgba(node: dg_node_t | null, pixels: ArrayBufferView | null, width: number, height: number, row_bytes: number, format: number): number;
+  // ABI 0.47: shows an externally-owned GL texture on a LIVE DG_NODE_TYPE_IMAGE
+  // or DG_NODE_TYPE_BOX with NO CPU-side frame copy - the mpv-style path: the
+  // producer (mpv, a camera pipeline, the host's own renderer) draws into its own
+  // GL texture and hands drawgui the name. `tex_id` is the GL texture object name
+  // (GL_TEXTURE_2D), `width`/`height` its size. The texture is BORROWED: drawgui
+  // wraps it (GrBackendTextures::MakeGL + SkImages::BorrowTextureFrom) for the
+  // lifetime of the node's picture and NEVER deletes it; the producer owns it.
+  // `origin` is DG_GL_ORIGIN_* (BOTTOM_LEFT flips vertically - mpv renders
+  // bottom-up). `release`(user) - may be null - is called exactly once when this
+  // texture is replaced (any dg_node_set_image_* call on the node), the node is
+  // removed, the window degrades GL -> CPU (the node goes BLANK and
+  // DG_EVENT_RENDERER_CHANGED is queued), or the call itself fails
+  // (dg_set_provider_ex()'s `also if installing fails` precedent), mirroring
+  // dg_set_provider_ex()'s release. Returns DG_ERR_UNSUPPORTED when the window's
+  // renderer is not GL (dg_window_gl_info().backend != DG_GL_BACKEND_GL,
+  // including a degraded window) or `node` is neither IMAGE nor BOX - the caller
+  // then falls back to dg_node_set_image_rgba(); DG_ERR_INVALID_ARGUMENT for a
+  // non-positive size or unknown origin; DG_ERR_INVALID_HANDLE for a stale node.
+  // Re-pushing the SAME texture id on every frame re-wraps (cheap) and keeps the
+  // same release slot; the per-frame call replaces the picture exactly like
+  // dg_node_set_image_rgba() does.
+  function dg_node_set_image_gl_texture(node: dg_node_t | null, tex_id: number, width: number, height: number, origin: number, release: dg_release_fn, user: unknown): number;
+  // ABI 0.47: fills `out` (caller sets out.size = sizeof(dg_gl_info)) with the
+  // window's CURRENT render backend and GL flavor (dg_gl_info::backend/flavor,
+  // DG_GL_BACKEND_* and DG_GL_FLAVOR_* values). A CPU window (or one degraded
+  // back to CPU) answers DG_GL_BACKEND_CPU - the signal to push frames through
+  // dg_node_set_image_rgba() instead of dg_node_set_image_gl_texture().
+  // DG_ERR_INVALID_HANDLE for a stale window, DG_ERR_INVALID_ARGUMENT for a null
+  // `out`.
+  function dg_window_gl_info(window: dg_window_t | null, out: dg_gl_info): number;
+  // ABI 0.47: resolves a GL entry point by name (SDL_GL_GetProcAddress - the same
+  // resolver the GL presenter assembles its Skia interface from, so it covers
+  // WSLg's libGL dispatch). Returns the function pointer, or null when no GL
+  // context is current or the name is unknown. For a host that wants to wrap
+  // textures with its own GL calls (glGenTextures etc.) without linking GL
+  // itself. Safe to call any time; null when the app has no GL window.
+  function dg_gl_get_proc_address(name: string | null): unknown;
 }

@@ -180,6 +180,12 @@ struct OwnedWindow {
   // own runtime degrade to CPU (a context loss it could not rebuild
   // through); see GlPresenter and Presenter below.
   RenderBackend backend = RenderBackend::kCpu;
+
+  // Which GL profile the backend speaks (GlPresenter::init()'s GL_VERSION
+  // probe); kUnknown on a CPU window, and reset to kUnknown by the degrade
+  // tail - after it, the question no longer has an answer. Read by
+  // WindowManager::gl_info().
+  GlFlavor flavor = GlFlavor::kUnknown;
   std::unique_ptr<Presenter> presenter;
 };
 
@@ -837,6 +843,18 @@ class Presenter {
 
   [[nodiscard]] virtual RenderBackend backend() const = 0;
 
+  // The GL profile this presenter's context speaks (GlPresenter::init()'s
+  // own GL_VERSION probe); kUnknown for CpuPresenter - the question only
+  // exists on a GL backend.
+  [[nodiscard]] virtual GlFlavor flavor() const { return GlFlavor::kUnknown; }
+
+  // The window's Ganesh context - what an externally-owned texture must be
+  // wrapped against (ABI 0.47's dg_node_set_image_gl_texture path) - or
+  // null when there is none: CpuPresenter, or a GlPresenter whose release()
+  // has already run (the degrade tail destroys it right after swapping in
+  // the CpuPresenter).
+  [[nodiscard]] virtual GrDirectContext* direct_context() { return nullptr; }
+
   // Presents `image` onto `owned`. CpuPresenter copies exactly the `dirty`
   // rectangles; GlPresenter ignores them (it swaps full frames - damage via
   // eglSwapBuffersWithDamage is not wired up yet). An empty WindowError is
@@ -942,6 +960,12 @@ class GlPresenter final : public Presenter {
   ~GlPresenter() override;
 
   [[nodiscard]] RenderBackend backend() const override { return RenderBackend::kGl; }
+
+  [[nodiscard]] GlFlavor flavor() const override {
+    return es ? GlFlavor::kGles : GlFlavor::kDesktop;
+  }
+
+  [[nodiscard]] GrDirectContext* direct_context() override { return gr_context.get(); }
 
   Expected<void, WindowError> present(OwnedWindow& owned, const ImageView& image,
                                       std::span<const PixelRect> dirty) override;
@@ -1114,6 +1138,7 @@ Expected<void, WindowError> GlPresenter::present(OwnedWindow& owned, const Image
   std::fprintf(stderr, "drawgui renderer: window %llu degraded to cpu: %s\n",
                static_cast<unsigned long long>(owned.sdl_id), why.c_str());
   owned.backend = RenderBackend::kCpu;
+  owned.flavor = GlFlavor::kUnknown;                   // the GL question is answered no more
   owned.presenter = std::make_unique<CpuPresenter>();  // releases `this`
   return owned.presenter->present(owned, image, dirty);
 }
@@ -1282,6 +1307,14 @@ void destroy_window(SDL_Window* window, Presenter& presenter) {
 }
 
 }  // namespace
+
+// The GL seam's name resolver (header's own gl_proc_address()): SDL's own
+// loader, which is what the GL presenter's interface assembly resolves
+// through too - so a host resolves exactly the entry points this process's
+// GL library can serve, WSLg's libGL dispatch included.
+void* gl_proc_address(const char* name) {
+  return reinterpret_cast<void*>(SDL_GL_GetProcAddress(name));
+}
 
 // The whole of the manager's state. Its destructor is the only place windows
 // and the video subsystem are released, so a moved-from WindowManager - whose
@@ -1899,6 +1932,7 @@ Expected<WindowId, WindowError> WindowManager::open(const WindowSpec& spec) {
                                        .presenter = nullptr});
   OwnedWindow& owned = impl_->windows.back();
   owned.backend = presenter->backend();
+  owned.flavor = presenter->flavor();
   owned.presenter = std::move(presenter);
   apply_initial_scale(owned, spec);
   paint(owned);
@@ -1955,6 +1989,7 @@ Expected<WindowId, WindowError> WindowManager::open_dialog(const WindowSpec& spe
                                        .presenter = nullptr});
   OwnedWindow& owned = impl_->windows.back();
   owned.backend = presenter->backend();
+  owned.flavor = presenter->flavor();
   owned.presenter = std::move(presenter);
   paint(owned);
   return WindowId{sdl_id};
@@ -2479,6 +2514,22 @@ Expected<RenderBackend, WindowError> WindowManager::backend(WindowId id) const {
     return Unexpected{WindowError{"no such window"}};
   }
   return entry->backend;
+}
+
+Expected<GlInfo, WindowError> WindowManager::gl_info(WindowId id) const {
+  const auto entry = impl_->find(id.value);
+  if (entry == impl_->windows.end()) {
+    return Unexpected{WindowError{"no such window"}};
+  }
+  return GlInfo{entry->backend, entry->flavor};
+}
+
+GrDirectContext* WindowManager::gl_direct_context(WindowId id) {
+  const auto entry = impl_->find(id.value);
+  if (entry == impl_->windows.end() || entry->presenter == nullptr) {
+    return nullptr;
+  }
+  return entry->presenter->direct_context();
 }
 
 Expected<bool, WindowError> WindowManager::showing_fill(WindowId id) const {

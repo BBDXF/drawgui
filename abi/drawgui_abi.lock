@@ -31,6 +31,7 @@ dg_app_opts: size:uint32_t
 dg_window_opts: size:uint32_t,title:const char*,width:int32_t,height:int32_t,background_argb:uint32_t,resizable:int32_t,min_width:int32_t,min_height:int32_t,max_width:int32_t,max_height:int32_t,flags:uint32_t
 dg_event: size:uint32_t,kind:uint32_t,window:dg_window_t*,node:dg_node_t*,x:int32_t,y:int32_t,action_id:uint16_t,clicks:uint16_t,item:int32_t,column:int32_t,command:int32_t,item_key:uint64_t,index:int32_t,key:int64_t,value:double
 dg_theme_err: size:uint32_t,status:uint32_t
+dg_gl_info: size:uint32_t,backend:uint32_t,flavor:uint32_t
 
 [constant_group]
 node_type.BOX=1
@@ -109,6 +110,7 @@ event_kind.SORT=55
 event_kind.RESIZE=56
 event_kind.USER_BASE=4096
 event_kind.TRAY_ACTIVATE=58
+event_kind.RENDERER_CHANGED=59
 event_kind.FOCUS=57
 file_dialog_status.OK=0
 file_dialog_status.CANCELED=1
@@ -307,6 +309,13 @@ theme_err.IO_ERROR=6
 theme_err.PATH_TRAVERSAL=7
 theme_err.RESOURCE_TOO_LARGE=8
 theme_err.TOO_MANY_RESOURCES=9
+gl_backend.CPU=0
+gl_backend.GL=1
+gl_flavor.UNKNOWN=0
+gl_flavor.DESKTOP=1
+gl_flavor.GLES=2
+gl_origin.TOP_LEFT=0
+gl_origin.BOTTOM_LEFT=1
 
 [function]
 dg_abi_version: uint32_t()
@@ -503,4 +512,7 @@ dg_model_select_key: int32_t(dg_model_t*,dg_node_t*,uint64_t)
 dg_model_selected_key: int32_t(dg_model_t*,dg_node_t*,uint64_t*)
 dg_model_scroll_to_key: int32_t(dg_model_t*,dg_node_t*,uint64_t,int32_t)
 dg_node_set_image_rgba: int32_t(dg_node_t*,const void*,int32_t,int32_t,uint32_t,uint32_t)
+dg_node_set_image_gl_texture: int32_t(dg_node_t*,uint32_t,int32_t,int32_t,uint32_t,dg_release_fn,void*)
+dg_window_gl_info: int32_t(dg_window_t*,dg_gl_info*)
+dg_gl_get_proc_address: void*(const char*)
 
