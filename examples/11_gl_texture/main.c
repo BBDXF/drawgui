@@ -128,8 +128,9 @@ static int verify_gl(dg_app_t* app, dg_window_t* window, dg_node_t* image, int w
     return 3;
   }
   bind_texture(GL_TEXTURE_2D, tex);
-  const uint8_t red[2 * 2 * 4] = {255, 0, 0, 255, 255, 0, 0, 255,
-                                  255, 0, 0, 255, 255, 0, 0, 255};
+  /* memory row 0: red, green; memory row 1: blue, white */
+  const uint8_t red[2 * 2 * 4] = {255, 0, 0, 255, 0, 255, 0, 255,
+                                  0, 0, 255, 255, 255, 255, 255, 255};
   tex_image_2d(GL_TEXTURE_2D, 0, GL_RGBA8, 2, 2, 0, GL_RGBA, GL_UNSIGNED_BYTE, red);
 
   g_released = 0;
@@ -139,7 +140,7 @@ static int verify_gl(dg_app_t* app, dg_window_t* window, dg_node_t* image, int w
     printf("  FAIL dg_node_set_image_gl_texture: %s\n", dg_last_error());
     return 4;
   }
-  printf("  ok   pushed texture %u (2x2 red) onto the IMAGE node\n", tex);
+  printf("  ok   pushed texture %u (2x2, four colours) onto the IMAGE node\n", tex);
 
   for (int i = 0; i < 30; ++i) {
     (void)dg_wait_events(app, 20); /* let the first frame present */
@@ -148,18 +149,36 @@ static int verify_gl(dg_app_t* app, dg_window_t* window, dg_node_t* image, int w
   /* The centre pixel of the presented frame: the logical centre scales to
    * the pixel centre under uniform scale, and a full-window red image makes
    * the whole frame red, so any rounding still lands on red. */
-  uint8_t px[4] = {0, 0, 0, 255};
-  read_pixels(width / 4, height / 2, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, px);
-  const int r = px[0];
-  const int b = px[2];
-  /* R/B swap tolerated (the default framebuffer's channel order is not
-   * queryable on desktop GL - verify_frame()'s own reasoning). */
-  const int red_ok =
-      (channel_diff(r, 255) <= 8 && b <= 8) || (channel_diff(b, 255) <= 8 && r <= 8);
-  printf("  %s   left-half readback is the texture's red (got r=%d g=%d b=%d)\n",
-         red_ok ? "ok  " : "FAIL", r, px[1], b);
-  if (!red_ok) {
-    return 5;
+  /* Orientation: the texture's memory row 0 (red, green) must land at the TOP
+   * of the node for DG_GL_ORIGIN_TOP_LEFT, left to right (a mirrored or flipped
+   * video is the visible symptom of getting this wrong). Probes are in GL
+   * window coordinates (row 0 = bottom). R/B swap tolerated. */
+  {
+    static const uint8_t expect[2][2][3] = {
+        /* top row:    */ {{255, 0, 0}, {0, 255, 0}},
+        /* bottom row: */ {{0, 0, 255}, {255, 255, 255}}};
+    const int xs[2] = {width / 8, width * 3 / 8};
+    const int ys[2] = {height * 3 / 4, height / 4}; /* top, bottom */
+    int ok_all = 1;
+    for (int yi = 0; yi < 2; ++yi) {
+      for (int xi = 0; xi < 2; ++xi) {
+        uint8_t q[4] = {0, 0, 0, 255};
+        read_pixels(xs[xi], ys[yi], 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, q);
+        const uint8_t* e = expect[yi][xi];
+        const int plain = channel_diff(q[0], e[0]) <= 8 && channel_diff(q[1], e[1]) <= 8 &&
+                          channel_diff(q[2], e[2]) <= 8;
+        const int swapped = channel_diff(q[0], e[2]) <= 8 && channel_diff(q[1], e[1]) <= 8 &&
+                            channel_diff(q[2], e[0]) <= 8;
+        if (!plain && !swapped) {
+          ok_all = 0;
+        }
+        printf("  %s   %s-%s quadrant (got %d %d %d)\n", (plain || swapped) ? "ok  " : "FAIL",
+               yi ? "bottom" : "top", xi ? "right" : "left", q[0], q[1], q[2]);
+      }
+    }
+    if (!ok_all) {
+      return 5;
+    }
   }
 
   /* The right half is plain UI (window background 0x202020): the UI frame is
