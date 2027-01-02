@@ -1,6 +1,6 @@
-## drawgui __TAG__ (pre-release)
+## drawgui __TAG__
 
-No ABI change (stays 0.47). 预发布：用于在 AMD / native Linux 上验证 mmplayerEx issue #5。
+No ABI change (stays 0.47). 已在 AMD 上验证 mmplayerEx issue #5 修复。
 
 ### 中文
 - **修复：GL 呈现下视频节点每帧被读回 CPU**。UI 由 CPU 光栅绘制，GL 纹理节点此前被画进光栅画布，Skia 每帧同步读回 GPU 纹理（在 UI 线程等待生产者的 GPU 工作），可能导致画面停滞。现在光栅绘制只留透明洞，GL 呈现器先画视频纹理，再把 UI 帧叠在上面；不再有逐帧读回。
