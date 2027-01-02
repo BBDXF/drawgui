@@ -7,6 +7,8 @@
 #include "include/core/SkPictureRecorder.h"
 #include "include/core/SkRect.h"
 
+#include "render/image_access.h"
+#include "render/image_catalog_impl.h"
 #include "render/skia_paint.h"
 #include "render/tree_impl.h"
 
@@ -293,6 +295,49 @@ void RenderTree::Impl::paint_region(SkCanvas& canvas, const PixelRect& region,
     }
   }
   canvas.restore();
+}
+
+void RenderTree::Impl::collect_video_layers(std::uint32_t index,
+                                            std::vector<VideoLayer>& out) const {
+  const Node& node = nodes[index];
+  if (paints_nothing(node.style)) {
+    return;
+  }
+  const PixelRect visible = node.visible_bounds();
+  const ImageStyle& image = node.style.image;
+  if (images.has_value() && image.source.is_valid() && !visible.is_empty() &&
+      !node.absolute.is_empty()) {
+    const ImageEntry* entry = ImageAccess::entry(*images, image.source);
+    if (entry != nullptr && entry->gl_texture != 0 && entry->gl_width > 0 &&
+        entry->gl_height > 0) {
+      const auto dst = detail::image_dst(node.absolute, static_cast<float>(entry->gl_width),
+                                         static_cast<float>(entry->gl_height), image.fit);
+      VideoLayer layer;
+      layer.texture = entry->gl_texture;
+      layer.width = entry->gl_width;
+      layer.height = entry->gl_height;
+      layer.bottom_left = entry->gl_bottom_left;
+      layer.dst_x = dst[0];
+      layer.dst_y = dst[1];
+      layer.dst_w = dst[2];
+      layer.dst_h = dst[3];
+      layer.node = node.absolute;
+      layer.radii = node.style.radii;
+      layer.clip = visible;
+      layer.scale = scale;
+      out.push_back(layer);
+    }
+  }
+  for (const std::uint32_t child : node.children) {
+    if (nodes[child].style.sticky == Sticky::kNone) {
+      collect_video_layers(child, out);
+    }
+  }
+  for (const std::uint32_t child : node.children) {
+    if (nodes[child].style.sticky != Sticky::kNone) {
+      collect_video_layers(child, out);
+    }
+  }
 }
 
 RepaintStats RenderTree::Impl::paint(RasterSurface& surface, const DamageRegion& region) {

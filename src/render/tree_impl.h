@@ -258,6 +258,7 @@ struct RenderTree::Impl {
   void paint_subtree(const PaintPass& pass, std::uint32_t index) const;
   void paint_node_and_children(const PaintPass& pass, std::uint32_t index) const;
   void paint_region(SkCanvas& canvas, const PixelRect& region, RepaintStats& stats);
+  void collect_video_layers(std::uint32_t index, std::vector<VideoLayer>& out) const;
   RepaintStats paint(RasterSurface& surface, const DamageRegion& region);
 };
 

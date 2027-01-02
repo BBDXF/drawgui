@@ -32,6 +32,7 @@
 #include "drawgui/base/expected.h"
 #include "drawgui/base/pixel_geometry.h"
 #include "drawgui/graphics/types.h"
+#include "drawgui/render/video_layer.h"
 #include "drawgui/shortcuts/chord.h"
 #include "drawgui/window/window_id.h"
 
@@ -977,6 +978,12 @@ class WindowManager {
   // SDL_WINDOW_OPENGL), or when the GL presenter degraded at runtime. See
   // RenderBackend; the fallback that got there is logged to stderr.
   [[nodiscard]] Expected<RenderBackend, WindowError> backend(WindowId id) const;
+
+  // The GL-texture image nodes of the NEXT present() (see video_layer.h): the
+  // GL presenter draws each texture under the UI frame, in the hole the raster
+  // paint left. Replaces the previous list; the CPU presenter ignores it.
+  // Unknown window: no-op.
+  void set_video_layers(WindowId id, std::vector<VideoLayer> layers);
 
   // backend() plus the GL flavor: what dg_window_gl_info() reports. A CPU
   // window answers {kCpu, kUnknown}; a GL window its profile.

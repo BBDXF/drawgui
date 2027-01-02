@@ -38,6 +38,7 @@
 #include "drawgui/render/damage.h"
 #include "drawgui/render/font_catalog.h"
 #include "drawgui/render/image_catalog.h"
+#include "drawgui/render/video_layer.h"
 #include "drawgui/render/node_id.h"
 #include "drawgui/render/removal_key.h"
 
@@ -834,6 +835,12 @@ class RenderTree {
   // `surface` must be the size of the viewport; anything outside it is
   // clipped away rather than trusted.
   RepaintStats repaint(RasterSurface& surface);
+
+  // The GL-texture image nodes that are currently visible, bottom to top, for
+  // the GL presenter (see video_layer.h): the raster paint leaves a hole for
+  // each, and the presenter draws the texture under the UI frame. Empty when
+  // no node carries a GL texture.
+  [[nodiscard]] std::vector<VideoLayer> video_layers() const;
 
   // Redraws everything, discarding accumulated damage. This is the reference
   // the damage path is verified against, and it is what the demo switches to

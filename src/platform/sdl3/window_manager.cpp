@@ -46,9 +46,11 @@
 #include "include/core/SkColorSpace.h"
 #include "include/core/SkData.h"
 #include "include/core/SkImage.h"
+#include "include/core/SkRRect.h"
 #include "include/core/SkRect.h"
 #include "include/core/SkSurface.h"
 #include "include/gpu/ganesh/GrBackendSurface.h"
+#include "include/gpu/ganesh/SkImageGanesh.h"
 #include "include/gpu/ganesh/GrDirectContext.h"
 #include "include/gpu/ganesh/GrTypes.h"
 #include "include/gpu/ganesh/SkSurfaceGanesh.h"
@@ -157,6 +159,9 @@ struct OwnedWindow {
   SDL_WindowID sdl_id = 0;
   SDL_Window* window = nullptr;
   Color fill;
+
+  // GL-texture image nodes for the next present() (set_video_layers()).
+  std::vector<VideoLayer> video_layers;
 
   // Cleared by the first present(). Until then the window shows its flat
   // WindowSpec::fill and repaints itself on exposure; afterwards the owner's
@@ -1191,8 +1196,60 @@ Expected<void, WindowError> GlPresenter::present_frame(OwnedWindow& owned,
     }
   }
 
+  // Other GL users share this context between frames (the video host renders
+  // mpv into its own FBO with raw GL calls), so Skia's cached GL state cannot
+  // be trusted: re-sync it before touching Skia.
+  gr_context->resetContext();
+
   if (!ensure_surface(failure_reason)) {
     return Unexpected{WindowError{failure_reason}};
+  }
+
+  // GL-texture image nodes: the raster paint left a transparent hole for each
+  // (never read back to the CPU); the texture goes UNDER the UI frame.
+  SkCanvas* canvas = surface->getCanvas();
+  if (!owned.video_layers.empty()) {
+    canvas->clear(SK_ColorBLACK);
+    for (const VideoLayer& layer : owned.video_layers) {
+      GrGLTextureInfo tex_info{};
+      tex_info.fTarget = GL_TEXTURE_2D;
+      tex_info.fID = layer.texture;
+      tex_info.fFormat = GL_RGBA8;
+      const GrBackendTexture backend = GrBackendTextures::MakeGL(
+          layer.width, layer.height, skgpu::Mipmapped::kNo, tex_info);
+      if (!backend.isValid()) {
+        continue;
+      }
+      sk_sp<SkImage> video = SkImages::BorrowTextureFrom(
+          gr_context.get(), backend,
+          layer.bottom_left ? kBottomLeft_GrSurfaceOrigin : kTopLeft_GrSurfaceOrigin,
+          kRGBA_8888_SkColorType, kPremul_SkAlphaType, nullptr);
+      if (!video) {
+        continue;
+      }
+      canvas->save();
+      canvas->scale(layer.scale, layer.scale);
+      canvas->clipRect(SkRect::MakeXYWH(static_cast<float>(layer.clip.left()),
+                                        static_cast<float>(layer.clip.top()),
+                                        static_cast<float>(layer.clip.width),
+                                        static_cast<float>(layer.clip.height)));
+      if (!layer.radii.is_zero()) {
+        const SkVector radii[4] = {{layer.radii.top_left, layer.radii.top_left},
+                                   {layer.radii.top_right, layer.radii.top_right},
+                                   {layer.radii.bottom_right, layer.radii.bottom_right},
+                                   {layer.radii.bottom_left, layer.radii.bottom_left}};
+        SkRRect rrect;
+        rrect.setRectRadii(SkRect::MakeXYWH(static_cast<float>(layer.node.left()),
+                                            static_cast<float>(layer.node.top()),
+                                            static_cast<float>(layer.node.width),
+                                            static_cast<float>(layer.node.height)),
+                           radii);
+        canvas->clipRRect(rrect, true);
+      }
+      canvas->drawImageRect(video, SkRect::MakeXYWH(layer.dst_x, layer.dst_y, layer.dst_w, layer.dst_h),
+                            SkSamplingOptions(SkFilterMode::kLinear));
+      canvas->restore();
+    }
   }
 
   // Upload: the raster bytes become an SkImage - BGRA8888 premultiplied,
@@ -1208,7 +1265,7 @@ Expected<void, WindowError> GlPresenter::present_frame(OwnedWindow& owned,
     failure_reason = "frame upload failed (SkImages::RasterFromData)";
     return Unexpected{WindowError{failure_reason}};
   }
-  surface->getCanvas()->drawImageRect(
+  canvas->drawImageRect(
       frame,
       SkRect::MakeXYWH(0.0F, 0.0F, static_cast<float>(image.width),
                        static_cast<float>(image.height)),
@@ -1953,6 +2010,7 @@ Expected<WindowId, WindowError> WindowManager::open(const WindowSpec& spec) {
   impl_->windows.push_back(OwnedWindow{.sdl_id = sdl_id,
                                        .window = window,
                                        .fill = spec.fill,
+                                       .video_layers = {},
                                        .cancellable_close = spec.cancellable_close,
                                        .reported_size = pixel_size_of(window),
                                        .cursor = Cursor::kDefault,
@@ -2010,6 +2068,7 @@ Expected<WindowId, WindowError> WindowManager::open_dialog(const WindowSpec& spe
   impl_->windows.push_back(OwnedWindow{.sdl_id = sdl_id,
                                        .window = window,
                                        .fill = spec.fill,
+                                       .video_layers = {},
                                        .cancellable_close = spec.cancellable_close,
                                        .reported_size = pixel_size_of(window),
                                        .cursor = Cursor::kDefault,
@@ -2536,6 +2595,13 @@ Expected<PixelFormat, WindowError> WindowManager::surface_format(WindowId id) co
     return Unexpected{WindowError{std::move(message)}};
   }
   return PixelFormat::kBgra8888;
+}
+
+void WindowManager::set_video_layers(WindowId id, std::vector<VideoLayer> layers) {
+  const auto entry = impl_->find(id.value);
+  if (entry != impl_->windows.end()) {
+    entry->video_layers = std::move(layers);
+  }
 }
 
 Expected<RenderBackend, WindowError> WindowManager::backend(WindowId id) const {

@@ -29,6 +29,7 @@
  *   3  the GL entry points or the texture setup failed (GL path)
  *   4  dg_node_set_image_gl_texture refused the push (GL path)
  *   5  the centre-pixel readback did not find the texture's red (GL path)
+ *   7  the UI outside the node did not composite over the video layer (GL path)
  *   6  the release callback did not fire exactly once on removal
  *   7  the CPU contract broke (dummy-driver path)
  */
@@ -148,17 +149,29 @@ static int verify_gl(dg_app_t* app, dg_window_t* window, dg_node_t* image, int w
    * the pixel centre under uniform scale, and a full-window red image makes
    * the whole frame red, so any rounding still lands on red. */
   uint8_t px[4] = {0, 0, 0, 255};
-  read_pixels(width / 2, height / 2, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, px);
+  read_pixels(width / 4, height / 2, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, px);
   const int r = px[0];
   const int b = px[2];
   /* R/B swap tolerated (the default framebuffer's channel order is not
    * queryable on desktop GL - verify_frame()'s own reasoning). */
   const int red_ok =
       (channel_diff(r, 255) <= 8 && b <= 8) || (channel_diff(b, 255) <= 8 && r <= 8);
-  printf("  %s   centre readback is the texture's red (got r=%d g=%d b=%d)\n",
+  printf("  %s   left-half readback is the texture's red (got r=%d g=%d b=%d)\n",
          red_ok ? "ok  " : "FAIL", r, px[1], b);
   if (!red_ok) {
     return 5;
+  }
+
+  /* The right half is plain UI (window background 0x202020): the UI frame is
+   * drawn over the video layer, and only the image node's own rect is a hole. */
+  uint8_t bg[4] = {0, 0, 0, 255};
+  read_pixels(width * 3 / 4, height / 2, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, bg);
+  const int bg_ok = channel_diff(bg[0], 0x20) <= 8 && channel_diff(bg[1], 0x20) <= 8 &&
+                    channel_diff(bg[2], 0x20) <= 8;
+  printf("  %s   UI outside the node composites over the video layer (got %d %d %d)\n",
+         bg_ok ? "ok  " : "FAIL", bg[0], bg[1], bg[2]);
+  if (!bg_ok) {
+    return 7;
   }
 
   dg_node_remove(image);
@@ -249,7 +262,7 @@ int main(int argc, char** argv) {
     return 1;
   }
   (void)dg_node_insert_before(root, image, NULL);
-  set_px(image, "width", 320);
+  set_px(image, "width", 160); /* left half only: the right half stays plain UI */
   set_px(image, "height", 240);
 
   dg_gl_info info;
