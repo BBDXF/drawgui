@@ -20,29 +20,61 @@ jobs:
   build:
     name: linux / gcc / ${{ matrix.build_type }}
     runs-on: ubuntu-latest
+    # Same fixed base as the release workflow (Debian 12, glibc 2.36).
+    container: debian:bookworm
     timeout-minutes: 45
+    env:
+      SDL3_VERSION: 3.4.22
+      SDL3_SHA256: 60311d7eb782ba4db8dcf29c01c25e04071973a464a31dd96016dcdbe3ec9427
+      PKG_CONFIG_PATH: /usr/local/lib/pkgconfig:/usr/local/lib/x86_64-linux-gnu/pkgconfig:/usr/local/share/pkgconfig
     strategy:
       fail-fast: false
       matrix:
         build_type: [Release]
 
     steps:
+      - name: Install container prerequisites
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends git ca-certificates curl xz-utils
+
       - uses: actions/checkout@v4
 
       - name: Install toolchain
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            ninja-build libfreetype-dev libfontconfig1-dev \
-            fontconfig fonts-noto-cjk
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build pkg-config \
+            libfreetype-dev libfontconfig1-dev \
+            fontconfig fonts-noto-cjk \
+            libgl-dev libegl-dev \
+            libasound2-dev libpulse-dev libpipewire-0.3-dev \
+            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev \
+            libxfixes-dev libxss-dev libxinerama-dev libxxf86vm-dev \
+            libwayland-dev wayland-protocols libxkbcommon-dev libdecor-0-dev \
+            libdrm-dev libgbm-dev libudev-dev libdbus-1-dev libibus-1.0-dev
 
       # Required: without SDL3 the C ABI, the shared library and every example
       # silently vanish from the build (this is how preview.1 shipped a Linux
       # package with no examples - one apt download failed and `|| true`
-      # swallowed it). Retry the download, fail the job if it still fails, and
-      # configure with DRAWGUI_REQUIRE_SDL3=ON so a missing SDL3 can never pass.
-      - name: Install SDL3
-        run: sudo apt-get -o Acquire::Retries=5 install -y --no-install-recommends libsdl3-dev
+      # swallowed it). Build a pinned SDL3 from source so the CI/release base
+      # does not need a distro libsdl3-dev package.
+      - name: Build SDL3 from source
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 -o /tmp/SDL3.tar.gz \
+            "https://github.com/libsdl-org/SDL/releases/download/release-${SDL3_VERSION}/SDL3-${SDL3_VERSION}.tar.gz"
+          echo "${SDL3_SHA256}  /tmp/SDL3.tar.gz" | sha256sum -c -
+          rm -rf /tmp/sdl3-src /tmp/sdl3-build && mkdir -p /tmp/sdl3-src
+          tar -xzf /tmp/SDL3.tar.gz -C /tmp/sdl3-src --strip-components=1
+          cmake -S /tmp/sdl3-src -B /tmp/sdl3-build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX=/usr/local \
+            -DSDL_SHARED=ON -DSDL_STATIC=OFF -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF -DSDL_TEST_LIBRARY=OFF
+          cmake --build /tmp/sdl3-build
+          cmake --install /tmp/sdl3-build
+          mkdir -p /usr/local/share/licenses/SDL3
+          cp /tmp/sdl3-src/LICENSE.txt /usr/local/share/licenses/SDL3/LICENSE.txt
+          ldconfig
 
       # libskia.a references FreeType unconditionally, and the prebuilt
       # archive plus the pinned headers are large enough that re-fetching them
@@ -65,6 +97,7 @@ jobs:
         run: |
           cmake -B build -G Ninja \
             -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} \
+            -DCMAKE_PREFIX_PATH=/usr/local \
             -DDRAWGUI_WERROR=OFF \
             -DDRAWGUI_REQUIRE_SDL3=ON \
             -DDRAWGUI_INSTALL_SDL3_RUNTIME=ON
