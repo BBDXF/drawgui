@@ -30,6 +30,9 @@ jobs:
     runs-on: ubuntu-latest
     # Fixed old base: Debian 12 (glibc 2.36) so the package runs on more Linux distros.
     container: debian:bookworm
+    defaults:
+      run:
+        shell: bash
     timeout-minutes: 60
     env:
       SDL3_VERSION: 3.4.22
