@@ -1,11 +1,13 @@
-## drawgui __TAG__
+## drawgui __TAG__ (pre-release)
 
-ABI 0.47 (unchanged). Linux x64 / Windows x64: shared library, CMake package, QuickJS host, examples, resource pack.
+No ABI change (stays 0.47). 预发布：用于在 AMD / native Linux 上验证 mmplayerEx issue #5。
 
 ### 中文
-- **Linux 包兼容性**：Linux x64 包改为在 **Debian 12（glibc 2.36）** 上构建，SDL3 在 CI 中从固定版本源码编译（不再依赖构建机系统包），可运行于 Debian 12/13、Ubuntu 24.04+、Arch 等使用 glibc 的现代发行版（Ubuntu 22.04 的 glibc 2.35 不支持）。包本身仍不捆绑 SDL3，运行环境需要 libSDL3.so.0（可由下层应用自带）。
-- ABI、C API、JS 绑定与 v0.6.6 相同；Windows 包不变。
+- **修复：GL 呈现下视频节点每帧被读回 CPU**。UI 由 CPU 光栅绘制，GL 纹理节点此前被画进光栅画布，Skia 每帧同步读回 GPU 纹理（在 UI 线程等待生产者的 GPU 工作），可能导致画面停滞。现在光栅绘制只留透明洞，GL 呈现器先画视频纹理，再把 UI 帧叠在上面；不再有逐帧读回。
+- 每次 GL 呈现前调用 `GrDirectContext::resetContext()`，避免宿主用裸 GL（如 mpv 渲染）改动状态后 Skia 缓存失效。
+- 限制：仅 WSLg(D3D12 GLES) 上验证；GL 视频节点位于 opacity<1 的子树时不做透明度合成（按不透明绘制）。
 
 ### English
-- **Linux package compatibility**: the Linux x64 package is now built on **Debian 12 (glibc 2.36)**; SDL3 is compiled from a pinned source release in CI instead of using the runner's system package. It runs on glibc-based modern distros such as Debian 12/13, Ubuntu 24.04+ and Arch (Ubuntu 22.04 with glibc 2.35 is not supported). The package still does not bundle SDL3; the runtime needs libSDL3.so.0 (an application on top may ship it).
-- ABI, C API, JS bindings are unchanged from v0.6.6; the Windows package is unchanged.
+- **Fix: GL-texture image nodes were read back to the CPU every frame.** The UI is painted on a CPU raster surface; a GL-texture node drawn into it forced a synchronous GPU readback on the UI thread. The raster paint now leaves a transparent hole and the GL presenter draws the texture under the UI frame — no per-frame readback.
+- `GrDirectContext::resetContext()` before every GL present, for hosts that use raw GL (e.g. mpv) on the shared context.
+- Caveats: verified on WSLg (D3D12 GLES) only; a GL-texture node inside a subtree with opacity < 1 is drawn opaque.
