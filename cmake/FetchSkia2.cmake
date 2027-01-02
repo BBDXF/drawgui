@@ -74,7 +74,11 @@ set(DRAWGUI_FETCH_SKIA2_INCLUDED TRUE)
 
 # --- Pins -------------------------------------------------------------------
 
-set(DRAWGUI_SKIA2_VERSION "0.1.1"
+# v0.1.2: linux-x64 is built on Debian 12 (glibc 2.36, clang-16), so its static
+# archives reference older libc/libstdc++ symbols and link on Debian 12/13 and
+# Ubuntu 24.04+ (v0.1.1's linux-x64 archive was built on Ubuntu 26.04 / glibc 2.43
+# and required __isoc23_* / GLIBCXX_3.4.31+).
+set(DRAWGUI_SKIA2_VERSION "0.1.2"
     CACHE STRING "libskia2 release tag (without the leading v)")
 set(DRAWGUI_SKIA2_REPO "https://github.com/BBDXF/libskia2"
     CACHE STRING "Repository hosting libskia2 releases")
@@ -93,14 +97,14 @@ set(DRAWGUI_SKIA2_REPO "https://github.com/BBDXF/libskia2"
 # feat/windows-custom-directory-fontmgr.
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$")
   set(_dg_skia2_target "linux-x64")
-  set(_dg_skia2_sha256 "e661ee33bdd539110d9cd0daafb3ba5606e69619bacdf7d025ffb79110385c9f")
+  set(_dg_skia2_sha256 "378994597a0a4ad4fb1664714f48e04303493fb076832fb9778a7cd1843046d1")
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Windows" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$")
   # CMake reports WIN32 hosts as x86_64 under both MinGW and MSVC; the
   # tarball is MSVC-built, so the pin is MSVC-specific regardless of which
   # generator drives this file. A MinGW consumer is expected to fail at link
   # time (different C runtime/ABI) and is not a supported combination.
   set(_dg_skia2_target "windows-x64-msvc")
-  set(_dg_skia2_sha256 "d07cbce327375ef7d8f3ed51ac65260c45c4083133f80c7e06fb1ddff0c2176a")
+  set(_dg_skia2_sha256 "073a43ec266473f5ee7c9ae263d79002de3dd078434a47fe737d610ba755dc1a")
 else()
   message(FATAL_ERROR
     "FetchSkia2.cmake: no libskia2 mapping for ${CMAKE_SYSTEM_NAME} / "
