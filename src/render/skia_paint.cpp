@@ -579,6 +579,17 @@ void paint_image(SkCanvas& canvas, const PixelRect& bounds, const ImageStyle& im
       paint.setColorFilter(SkColorFilters::Blend(to_sk_color(image.tint), SkBlendMode::kSrcIn));
     }
     const SkRect dst = image_dst_rect(rect, source_width, source_height, image.fit);
+    if (entry->gl_texture != 0) {
+      // An externally owned GL texture is never drawn into this raster canvas
+      // (that would read the GPU texture back on the UI thread every frame).
+      // Leave a transparent hole; the GL presenter draws the texture under the
+      // finished frame (RenderTree::video_layers()).
+      SkPaint hole;
+      hole.setBlendMode(SkBlendMode::kClear);
+      canvas.drawRect(dst, hole);
+      canvas.restore();
+      return;
+    }
     if (image.blur > 0.0F) {
       // Clamp tiling inside the image's own rect: edges replicate instead of
       // fading to transparent; the node clip above bounds the result.
@@ -639,6 +650,12 @@ void paint_border(SkCanvas& canvas, const SkRect& rect, const NodeStyle& style,
 }
 
 }  // namespace
+
+std::array<float, 4> image_dst(const PixelRect& bounds, float source_width, float source_height,
+                               ImageFit fit) {
+  const SkRect r = image_dst_rect(to_sk_rect(bounds), source_width, source_height, fit);
+  return {r.fLeft, r.fTop, r.width(), r.height()};
+}
 
 SkRect to_sk_rect(const PixelRect& rect) {
   return SkRect::MakeXYWH(static_cast<float>(rect.x), static_cast<float>(rect.y),

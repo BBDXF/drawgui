@@ -72,6 +72,12 @@ void repaint_and_present(WinState& window) {
       device_rects.push_back(dg::to_device_rect(rect, scale));
     }
   }
+  // GL-texture image nodes (video): the raster paint left holes; the GL
+  // presenter draws the textures under the frame (never read back to the CPU).
+  if (const auto backend = window.app.wm.backend(window.sdl_window);
+      backend.has_value() && backend.value() == dg::RenderBackend::kGl) {
+    window.app.wm.set_video_layers(window.sdl_window, window.tree.render().video_layers());
+  }
   (void)window.app.wm.present(window.sdl_window, image, device_rects);
 }
 

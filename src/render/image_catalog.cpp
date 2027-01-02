@@ -419,6 +419,10 @@ Expected<ImageId, ImageError> ImageCatalog::adopt_gl_texture(GrDirectContext* co
   }
   ImageEntry entry;
   entry.bitmap = std::move(image);
+  entry.gl_texture = tex_id;
+  entry.gl_width = w;
+  entry.gl_height = h;
+  entry.gl_bottom_left = bottom_left;
   // Hash 0 = "unhashable", exactly decode_raw()'s per-frame story: every
   // frame re-wraps, nothing pollutes by_hash, no content hash is computed.
   return adopt(std::move(entry), /*hash=*/0,

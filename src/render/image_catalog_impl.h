@@ -37,6 +37,13 @@ struct ImageEntry {
   SkSize intrinsic = SkSize::MakeEmpty();
   std::optional<Color> tint;
   bool keep_colors = false;
+  // Non-zero for an externally owned GL texture (adopt_gl_texture): the paint
+  // leaves a hole instead of drawing `bitmap` (a GPU image would be read back
+  // to the CPU raster canvas), and the GL presenter composites the texture.
+  std::uint32_t gl_texture = 0;
+  int gl_width = 0;
+  int gl_height = 0;
+  bool gl_bottom_left = false;
 };
 
 // A finished background decode waiting for the main thread to adopt it.

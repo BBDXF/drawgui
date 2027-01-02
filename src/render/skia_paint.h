@@ -12,6 +12,8 @@
 #include <memory>
 
 #include "drawgui/base/pixel_geometry.h"
+#include <array>
+
 #include "drawgui/render/render_tree.h"
 
 #include "include/core/SkRect.h"
@@ -21,6 +23,12 @@ class SkCanvas;
 namespace dg::detail {
 
 [[nodiscard]] SkRect to_sk_rect(const PixelRect& rect);
+
+// Where an image of `source_width` x `source_height` lands inside `bounds`
+// under `fit` ({x, y, w, h}); the same arithmetic paint_image() uses, shared
+// with the GL presenter's video layers so the texture lands where the hole is.
+[[nodiscard]] std::array<float, 4> image_dst(const PixelRect& bounds, float source_width,
+                                             float source_height, ImageFit fit);
 
 // Draws `style` at `bounds`, touching no pixel outside `bounds`. That
 // containment is the contract the whole damage model rests on: a node whose

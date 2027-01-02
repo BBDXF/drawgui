@@ -534,6 +534,14 @@ void RenderTree::damage_all() {
   impl_->damage.add(PixelRect{0, 0, impl_->viewport.width, impl_->viewport.height});
 }
 
+std::vector<VideoLayer> RenderTree::video_layers() const {
+  std::vector<VideoLayer> out;
+  if (!impl_->nodes.empty()) {
+    impl_->collect_video_layers(0, out);
+  }
+  return out;
+}
+
 RepaintStats RenderTree::repaint(RasterSurface& surface) {
   DamageRegion expanded = impl_->expand(impl_->damage);
   RepaintStats stats = impl_->paint(surface, expanded);
